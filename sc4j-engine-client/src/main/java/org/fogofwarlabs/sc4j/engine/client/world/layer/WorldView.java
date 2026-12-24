@@ -50,13 +50,12 @@ public final class WorldView implements WorldLayer {
     /**
      * Updates every layer in order ({@link WorldLayer#update}).
      *
-     * @param milliseconds   the time since the last frame in milliseconds
-     * @param interfaceTicks the number of interface ticks due since the last frame
+     * @param time the time of the frame, filled again for the next frame
      */
     @Override
-    public void update(long milliseconds, int interfaceTicks) {
+    public void update(@NotNull FrameTime time) {
         for (int index = 0; index < this.layers.size(); index++) {
-            this.layers.get(index).update(milliseconds, interfaceTicks);
+            this.layers.get(index).update(time);
         }
     }
 

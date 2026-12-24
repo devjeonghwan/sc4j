@@ -23,7 +23,7 @@ import java.util.Map;
  * <p>
  * A picture may have detail pictures at whole multiples of its size, named {@code <key>-2x}, {@code <key>-3x} and {@code <key>-4x}
  * ({@link DetailUtils#loadPictures}). A picture is laid out at its own size and drawn from the smallest detail whose multiple is at least the
- * framebuffer pixels per picture pixel ({@link Canvas#getPixelScale} times the canvas units per picture pixel), or else from the largest one;
+ * framebuffer pixels per picture pixel ({@link Canvas#getPixelScaleX} times the canvas units per picture pixel), or else from the largest one;
  * a picture without details is scaled.
  */
 public final class PictureRenderer implements AutoCloseable {
@@ -50,14 +50,15 @@ public final class PictureRenderer implements AutoCloseable {
      *
      * @param canvas    the canvas the pictures are drawn on
      * @param resources the provider the pictures are loaded from
+     * @param sampling  how the pictures' textures are sampled
      */
-    public PictureRenderer(@NotNull Canvas canvas, @NotNull ResourceProvider resources) {
+    public PictureRenderer(@NotNull Canvas canvas, @NotNull ResourceProvider resources, @NotNull TextureSampling sampling) {
         this.canvas    = canvas;
         this.resources = resources;
 
         this.pictures = new HashMap<>();
         this.details  = new IdentityHashMap<>();
-        this.textures = new TeamColorTextures(canvas);
+        this.textures = new TeamColorTextures(canvas, sampling);
     }
 
     /**
@@ -65,6 +66,13 @@ public final class PictureRenderer implements AutoCloseable {
      */
     public @NotNull Canvas getCanvas() {
         return this.canvas;
+    }
+
+    /**
+     * @return how the pictures' textures are sampled
+     */
+    public @NotNull TextureSampling getSampling() {
+        return this.textures.getSampling();
     }
 
     /**
@@ -126,13 +134,13 @@ public final class PictureRenderer implements AutoCloseable {
     public int findDrawnMultiple(@NotNull Picture picture, float scale) {
         DetailSet<Picture> pictureDetails = this.details.get(picture);
 
-        return pictureDetails != null ? pictureDetails.findMultiple(this.canvas.getPixelScale() * scale) : 1;
+        return pictureDetails != null ? pictureDetails.findMultiple(this.canvas.getPixelScaleX() * scale) : 1;
     }
 
     private @NotNull Picture findDrawnPicture(@NotNull Picture picture, float scale) {
         DetailSet<Picture> pictureDetails = this.details.get(picture);
 
-        return pictureDetails != null ? pictureDetails.find(this.canvas.getPixelScale() * scale) : picture;
+        return pictureDetails != null ? pictureDetails.find(this.canvas.getPixelScaleX() * scale) : picture;
     }
 
     /**

@@ -71,7 +71,7 @@ final class PictureRendererTest {
         ImageCanvas canvas = new ImageCanvas(CANVAS_SIZE, CANVAS_SIZE);
 
         try (PackAssets pack = openPack(folder);
-             PictureRenderer renderer = new PictureRenderer(canvas, pack)) {
+             PictureRenderer renderer = new PictureRenderer(canvas, pack, TextureSampling.PICTURE)) {
             canvas.begin(CANVAS_SIZE, CANVAS_SIZE);
             renderer.draw(canvas, portrait, 0, 0, colors.length, 1, PictureScaling.STRETCH, TEAM_COLOR, PictureRenderer.OPAQUE_WHITE);
             canvas.end();
@@ -85,7 +85,7 @@ final class PictureRendererTest {
         ImageCanvas canvas = new ImageCanvas(CANVAS_SIZE, CANVAS_SIZE);
 
         try (PackAssets pack = openPack(folder);
-             PictureRenderer renderer = new PictureRenderer(canvas, pack)) {
+             PictureRenderer renderer = new PictureRenderer(canvas, pack, TextureSampling.PICTURE)) {
             ResourceKey key = ResourceKey.of("icons/red");
             ResourceKey missing = ResourceKey.of("icons/missing");
 
@@ -111,7 +111,7 @@ final class PictureRendererTest {
                                                        """, StandardCharsets.UTF_8);
 
         try (PackAssets pack = PackAssets.open(folder);
-             PictureRenderer renderer = new PictureRenderer(canvas, pack)) {
+             PictureRenderer renderer = new PictureRenderer(canvas, pack, TextureSampling.PICTURE)) {
             Picture icon = renderer.getPicture(ResourceKey.of("icon"));
 
             canvas.begin(CANVAS_SIZE, CANVAS_SIZE);

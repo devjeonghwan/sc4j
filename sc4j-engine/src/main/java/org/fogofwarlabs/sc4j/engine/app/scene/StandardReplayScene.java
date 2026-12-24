@@ -302,8 +302,9 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
     }
 
     /**
-     * Runs the session for the time since the last update: shows the new game of a restarted playback, then runs the ticks of a running seek or
-     * plays the ticks the time allows at the playback speed.
+     * Runs the session for the time since the last update: shows the new game of a restarted playback, shows the playback's pause and a running
+     * seek as a jump in the screen's frame time ({@link GameScreen#setPaused}, {@link GameScreen#reportTimeJump}), then runs the ticks of the
+     * seek or plays the ticks the time allows at the playback speed.
      *
      * @param elapsedMilliseconds the time since the last update in milliseconds
      */
@@ -315,6 +316,14 @@ public class StandardReplayScene extends SessionScene implements ReplayPanel.Vie
             this.restarted = false;
 
             this.showGame(playing, true);
+        }
+
+        GameScreen shown = this.getScreen();
+
+        shown.setPaused(playing.isPaused());
+
+        if (playing.isSeeking()) {
+            shown.reportTimeJump();
         }
 
         playing.update(elapsedMilliseconds);

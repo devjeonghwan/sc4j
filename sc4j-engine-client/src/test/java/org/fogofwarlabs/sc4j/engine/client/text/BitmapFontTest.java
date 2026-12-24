@@ -101,7 +101,7 @@ final class BitmapFontTest {
                                                                (proxy, method, arguments) -> null);
 
             this.canvas = (Canvas) Proxy.newProxyInstance(Canvas.class.getClassLoader(), new Class<?>[]{Canvas.class}, (proxy, method, arguments) -> {
-                if (method.getName().equals("getPixelScale")) {
+                if (method.getName().equals("getPixelScaleX")) {
                     return pixelScaleX;
                 }
 

@@ -41,8 +41,8 @@ final class TeamColorTexturesTest {
         ImageCanvas maskedCanvas = new ImageCanvas(colors.length, 1);
         ImageCanvas composedCanvas = new ImageCanvas(colors.length, 1);
 
-        try (TeamColorTextures masked = new TeamColorTextures(maskedCanvas);
-             TeamColorTextures composed = new TeamColorTextures(composedCanvas)) {
+        try (TeamColorTextures masked = new TeamColorTextures(maskedCanvas, TextureSampling.PICTURE);
+             TeamColorTextures composed = new TeamColorTextures(composedCanvas, TextureSampling.PICTURE)) {
             maskedCanvas.begin(colors.length, 1);
             masked.draw(picture, TEAM_COLOR, 0, 0, colors.length, 1, 0, 0, 1, 1, OPAQUE_WHITE);
             maskedCanvas.end();

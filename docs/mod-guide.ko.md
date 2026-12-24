@@ -1159,8 +1159,16 @@ HUD 위젯:
 
 - `world.layer`: 카메라의 변환으로 그리는 `WorldLayer`들의 `WorldView`. 그림 없는 `TerrainLayer`, `UnitLayer`, `ProjectileLayer`, 팩의 그림을 쓰는 `TilesetLayer`와 `UnitSpriteLayer`(배율이 큰 화면에서는 세밀 버전 `<id>-2x`부터 `<id>-4x`, `DetailUtils`).
 - 지형 레이어는 첫 그리기부터 닫힐 때까지 게임의 지형을 듣습니다(`TerrainTileCache`, 모드 자신의 지형 레이어도 같은 방법으로 씀). 게임 화면은 지형 레이어가 없는 자기 월드 뷰에만 색 레이어를 만듭니다.
-- 인터페이스 틱에 단계를 밟는 색 순환이나 프레임 시간에 사라지는 표시처럼 시간이 있는 시각을 가진 레이어는 `update(milliseconds, interfaceTicks)`를 재정의합니다(기본 구현은 아무것도 갱신하지 않음). `WorldView.update`가 레이어를 순서대로 돌리고 게임 화면이 부분 단계에서 이를 부르므로, 레이어에 따로 루프가 필요 없습니다.
+- 인터페이스 틱에 단계를 밟는 색 순환이나 프레임 시간에 사라지는 표시처럼 시간이 있는 시각을 가진 레이어는 `update(FrameTime)`을 재정의합니다(기본 구현은 아무것도 갱신하지 않음). `WorldView.update`가 레이어를 순서대로 돌리고 게임 화면이 부분 단계에서 이를 부르므로, 레이어에 따로 루프가 필요 없습니다.
+- `FrameTime`은 화면이 매 프레임 채우는 객체 하나입니다(`GameScreen.getFrameTime()`): 실제 밀리초, 도래한 인터페이스 틱, 이번 프레임에 보이는 게임이 돈 게임 틱, `isPaused()`, `hasJumped()`. 게임을 따르는 시각은 게임이 도는 동안 움직이고, 일시 정지나 게임 틱이 0인 동안 멈추며, 건너뜀 뒤에는 처음부터 시작합니다. 게임을 진행하는 장면이 `GameScreen.setPaused`를 정하고, 리플레이 탐색은 `reportTimeJump()`를 부르며, 게임 시간이 뒤로 가도 건너뜀입니다.
 - `world.sprite`(`VisualSprite`, `VisualSprites`, `ImpactSprite`)와 `world.pick`(`WorldPicker`, `SelectionBox`).
+- `world.particle`: 클라이언트의 파티클이고 게임 상태, 해시, 스냅샷 밖에 있습니다. `ParticleSystem`(기본 `StandardParticleSystem(budget, seed)`, 월드 뷰마다 하나)이 방출기를 가지고, 예산만큼의 파티클만 살리며, 프레임 시간에 움직이고 그립니다. `ParticleLayer(canvas, particles)`가 이를 월드 뷰의 레이어 목록에 넣으며, 보통 안개 레이어 앞에 둡니다. 시스템을 만들지 않는 게임에는 파티클이 없습니다.
+- `ParticleStyle.Builder`는 파티클을 어떻게 내보내고(`setBurst`, `setRate`, 궤적용 `setDistanceRate`, `setDuration`, `setShape`), 태어나게 하고(`setLife`, `setSpeed`, `setRise`, `setAngle`, `setSpin`, `setSize`, `setGrowth`), 수명 동안 바꾸고(`setColors(ColorRamp)`, `setGrowthCurve(LifeCurve)`, `addForce`, `setCeiling`, `setGroundKilling`, `addDeathBurst(style, count)`), 보이게 할지(`setSheet(ParticleSheet)`, 프레임을 재생하는 `setFrameCycles`, 불꽃과 불티에는 `BlendMode.ADDITIVE` 같은 `setBlendMode`, 줄무늬용 `setStretch`, `setDrawOrder`)를 정합니다. 시트가 없으면 파티클은 부드러운 흰 점입니다(`ParticleSheet.SOFT_DOT`).
+- 열린 부품은 게임이 더하는 interface입니다: `EmitterShape`(엔진 `PointShape`, `CircleShape`, `RectangleShape`)와 `ParticleForce`(중력이나 부력용 엔진 `AccelerationForce`, 시스템의 바람(`setWind`) 쪽으로 끄는 `DragForce`). 다른 모델을 원하는 게임은 `ParticleSystem`을 구현하거나 자기 레이어를 그립니다. 그 방출기는 파티클을 `ParticleBuffer`(`add`, `move`, `truncate`)에 두고 엔진의 모양과 힘을 그 위에서 돌릴 수 있습니다. `StandardParticleEmitter`의 하위 클래스는 `draw`를 재정의할 수 있고, 각 파티클의 모습은 버퍼에서 읽습니다(`getStartSize`, `getEndSize`, `getAngle`, `getFrame`).
+- `createEmitter(style, seed)`는 게임이 가지고 움직이는 방출기를 줍니다(`setPosition`, `setRate`, `emit(count)`, `setTint`, `setOpacity`, `stop`). `play(style, x, y, height)`는 한 지점에서 스타일을 한 번 재생하고, 파티클이 다 죽으면 시스템이 방출기를 버립니다. 표시 리스너가 효과를 시작합니다: 사후 이벤트가 일어난 곳에서 스타일을 재생하고, `onRetracted`에서 돌려받은 방출기를 지웁니다(`removeEmitter`). 유닛을 따르는 방출기는 매 프레임 옮기고 유닛이 떠날 때 멈춥니다.
+- 기본 시스템은 게임이 일시 정지했거나 붙잡는 시간 동안 틱이 돌지 않으면 파티클을 붙잡습니다. 이 시간은 150 ms이고, 틱 간격이 더 긴 게임은 더 길게 정합니다(`setHoldMilliseconds`). 건너뜀 뒤에는 재생한 방출기와 함께 파티클을 지웁니다.
+- `FogLayer`는 보는 플레이어가 탐색하지 않은 타일과 시야 밖 타일을 덮습니다. 음영은 맵 위 `CellFieldTexture` 하나입니다: 칸마다 값 하나가 목표로 서서히 옮겨 가고(`setFadeMilliseconds`), 이웃 칸과 평활되며(`setSmoothingPasses`), `TexelPainter`(`TexelPainter.gradient(colors)`)로 텍셀이 됩니다. 그릴 때 바뀐 텍셀 줄만 같은 텍스처에 씁니다. 기본은 타일당 선명한 텍셀 하나이고, `setTexelsPerCell`, `setSmoothingPasses`, `setFadeMilliseconds`, `setSampling(TextureSampling.LINEAR)`로 부드럽게 합니다. 미니맵도 같은 방식으로 안개를 그립니다.
+- 게임의 다른 필드(예: 맵 위 스모그)는 `CellFieldTexture`를 바로 씁니다: `FogLayer.writeSight`가 플레이어 시야를 필드에 넣고, `VisibleCellRange.writeCellTransform`이 칸 좌표에서 월드로 가는 변환을 주며, `draw(Affine2)`가 사각과 등각 격자에 필드를 그립니다. `TexelPainter`는 `0xAARRGGBB` 텍셀을 돌려주고, `gradient`는 `0xRRGGBBAA` 그리기 색을 받습니다. `CellFieldTexture`의 하위 클래스는 평활 한 번(`smooth`)이나 텍셀 샘플링(`sample`)을 자기 필터로 바꿉니다.
 - 팀 색은 모든 그리기에서 한 규칙 `TeamColorTextures`를 따릅니다: 마스크를 그리는 캔버스(`Canvas.supportsTeamColorMask()`, `drawTexture(texture, mask, teamColor, ...)`)에서는 마스크로, 아니면 색마다 한 번 합성합니다.
 
 게임 뷰:
@@ -1221,9 +1229,9 @@ HUD 위젯:
   - `issuer.addListener(listener)`와 `removeListener`는 `CommandIssuer.Listener`에 보낸 커맨드(`onCommandSubmitted`)와 거부된 행동(`onCommandRefused`)을 알립니다. 예를 들어 명령 표시를 그릴 때 씁니다. 화면은 자기 알림을 하나로 더하고 닫을 때 뺍니다.
 - `setPlacement`(`PlacementLayer`, 기본값은 선택의 대기 건설 자리도 보여 주는 엔진 레이어). 화면이 이를 옮기고 보이고 숨기며 자리를 여기서 고릅니다.
 - `setWorldView`(`WorldView`. 컨텍스트의 `getPlacement()`를 넣을 수 있음).
-  - `GameScreen.createStandardWorldLayers(context, terrainLayer, unitLayer, damagedUnitBarsShown)`는 엔진 레이어를 새 목록으로 줍니다(지형, 유닛, 선택, 집결 지점, 배치, 안개). 게임은 레이어를 끼우거나 바꾸거나 빼고 목록을 `WorldView`로 감쌉니다.
+  - `GameScreen.createStandardWorldLayers(context, terrainLayer, unitLayer, damagedUnitBarsShown)`는 엔진 레이어를 새 목록으로 줍니다(지형, 유닛, 선택, 집결 지점, 배치, 안개). 게임은 레이어를 끼우거나 바꾸거나 빼고 목록을 `WorldView`로 감쌉니다. 목록의 안개 레이어는 처음 그릴 때부터 텍스처를 가지므로 자기 월드 뷰를 만드는 게임이 닫습니다.
   - 월드 레이어와 배치 레이어는 `WorldLayer.setTheme`으로 테마를 받습니다.
-  - 월드 레이어는 부분 단계가 부르는 `WorldLayer.update(milliseconds, interfaceTicks)`에서 시간 있는 시각을 돌립니다.
+  - 월드 레이어는 부분 단계가 부르는 `WorldLayer.update(FrameTime)`에서 시간 있는 시각을 돌립니다.
 - `setHud`(게임 자신의 `HudLayer`).
 - `setWaitingDialog`(`WaitingDialog`, 네트워크 세션에서만 만듦. 기본값은 화면 글꼴의 엔진 창).
 - `setNotices`(`ScreenNotices`, 기본값 `StandardScreenNotices`, `screen.addListener`로 더하고 `removeListener`로 빼는 `HudListener`들의 공급원). 대기를 시작한 생산자는 시뮬레이션의 `ProductionWaitListener`에서 오며, 화면은 갱신 때 저널의 재생 단계(`TickEffects.play()`)로 듣되, 생산자가 대기를 시작한 그 유닛일 때만 듣습니다.
@@ -1248,6 +1256,9 @@ HUD 위젯:
 - 애플리케이션이 플랫폼을 고릅니다: 데스크톱에서는 `FfmpegVideoDecoder`와 함께 `LwjglPlatform`(OpenGL 컨텍스트 버전은 생성자 옵션, 기본값 3.3), 테스트와 도구에서는 `HeadlessPlatform`.
 - 런타임은 `ModHostOptions.setClientPlatform`으로 플랫폼을 정하며, 플랫폼 없는 창 실행은 실패합니다.
 - `Canvas`는 인터페이스를 그립니다: 텍스처, `GlyphAtlas`의 `drawDistanceField` 글리프, 도형. 창이나 `RenderTarget`에 그립니다(`begin(target, width, height)`).
+- 캔버스 상태: 변환(`translate`, `scale`, `rotate`, `transform(Affine2)`), `setOpacity`, `setBlendMode`/`getBlendMode`(프리셋에 `BlendMode.ADDITIVE`가 있음), `setClip`. `save()`는 `CanvasState`를 돌려주고, 보통 `try`로 이것을 닫으면 넷을 모두 되돌립니다. 그리기마다 항등 변환, 완전 불투명, `ALPHA_COVERAGE`, 자기 클립 없음으로 시작합니다. 클립은 변환을 거친 사각형을 감싸는 사각형입니다.
+- `uploadTexture(width, height, colors, sampling)`은 `TextureSampling`을 받고, `PictureRenderer`와 `TeamColorTextures`는 만들 때 받습니다. `TextureSampling.LINEAR`는 확대한 그림을 부드럽게, `PICTURE`는 픽셀을 선명하게 둡니다.
+- `getPixelScaleX()`와 `getPixelScaleY()`는 변환과 관계없이 그리기 단위당 프레임버퍼 픽셀을 줍니다.
 - 렌더러 자신의 그리기는 `GraphicsDevice`를 씁니다: `createTexture`(`TextureFormat`, `TextureSampling`), `createTextureArray`, `createTextureBuffer`, `createRenderTarget`(인덱스별 색 대상), `createShaderProgram`(`GraphicsCapabilities.getShaderLanguages()`의 언어로 쓴 `ShaderSource`, 예를 들어 `ShaderLanguage.GLSL_330`. 타입이 있는 유니폼 `getIntUniform`, `getFloatUniform`, `getVector2Uniform`, `getVector4Uniform`), `createVertexBuffer`(`VertexLayout`).
 - 그다음 `beginPass(target)`: 뷰포트, 시저, `BlendMode`, `ColorMask`, `clear`, `setProgram`, `setTexture`, `draw`, `copyToTexture`, `end`.
 - 로더 스레드는 `createSharedContext()`로 올립니다. OpenGL 호출은 필요 없습니다.

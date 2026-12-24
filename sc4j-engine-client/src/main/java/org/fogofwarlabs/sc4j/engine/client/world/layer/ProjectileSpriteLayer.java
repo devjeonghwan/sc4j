@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.TeamColorTextures;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.ProjectileView;
 import org.fogofwarlabs.sc4j.engine.client.world.sprite.ImpactSprite;
@@ -239,7 +240,7 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
         this.sprites = sprites;
         this.impacts = impacts;
 
-        this.textures = new TeamColorTextures(canvas);
+        this.textures = new TeamColorTextures(canvas, TextureSampling.PICTURE);
 
         this.flights  = new ArrayList<>();
         this.seenTick = NO_TICK;
@@ -390,7 +391,7 @@ public final class ProjectileSpriteLayer implements WorldLayer, AutoCloseable {
             return;
         }
 
-        SpriteSheet drawn = sheets.find(this.canvas.getPixelScale() * zoom);
+        SpriteSheet drawn = sheets.find(this.canvas.getPixelScaleX() * zoom);
 
         this.canvas.drawTexture(this.textures.getTexture(drawn, frameIndex, TeamColorTextures.NO_TEAM_COLOR), left, top, width, height, OPAQUE_WHITE);
     }

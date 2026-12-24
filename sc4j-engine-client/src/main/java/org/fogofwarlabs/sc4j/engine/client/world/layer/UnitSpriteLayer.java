@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.TeamColorTextures;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
@@ -61,7 +62,7 @@ public final class UnitSpriteLayer implements WorldLayer, PlacementGhost, AutoCl
         this.order  = new UnitDrawOrder();
         this.shapes = new UnitLayer(canvas, view);
 
-        this.textures = new TeamColorTextures(canvas);
+        this.textures = new TeamColorTextures(canvas, TextureSampling.PICTURE);
     }
 
     /**
@@ -86,7 +87,7 @@ public final class UnitSpriteLayer implements WorldLayer, PlacementGhost, AutoCl
         WorldProjection projection = viewport.getProjection();
         List<Unit> units = this.order.sort(this.view, projection);
         float zoom = viewport.getZoom();
-        float pixelsPerUnit = this.canvas.getPixelScale() * zoom;
+        float pixelsPerUnit = this.canvas.getPixelScaleX() * zoom;
 
         for (int index = 0; index < units.size(); index++) {
             Unit unit = units.get(index);
@@ -174,7 +175,7 @@ public final class UnitSpriteLayer implements WorldLayer, PlacementGhost, AutoCl
 
         float left = viewport.toScreenX(projection.toProjectedX(x, y) - sheet.getAnchorX() + frame.getX());
         float top = viewport.toScreenY(projection.toProjectedY(x, y) - sheet.getAnchorY() + frame.getY());
-        SpriteSheet drawn = sprite.getSheets().find(this.canvas.getPixelScale() * zoom);
+        SpriteSheet drawn = sprite.getSheets().find(this.canvas.getPixelScaleX() * zoom);
 
         this.textures.draw(drawn, frameIndex, teamColor, left, top, frame.getWidth() * zoom, frame.getHeight() * zoom, color);
     }

@@ -203,18 +203,28 @@ public final class TeamColorTextures implements AutoCloseable {
 
 
     private final @NotNull Canvas canvas;
+    private final @NotNull TextureSampling sampling;
 
     private final @NotNull Map<@NotNull Object, @Nullable FrameTextures @NotNull []> textures;
 
     /**
      * Creates an empty {@link TeamColorTextures} instance.
      *
-     * @param canvas the canvas the textures are uploaded to and drawn on
+     * @param canvas   the canvas the textures are uploaded to and drawn on
+     * @param sampling how the uploaded textures are sampled
      */
-    public TeamColorTextures(@NotNull Canvas canvas) {
-        this.canvas = canvas;
+    public TeamColorTextures(@NotNull Canvas canvas, @NotNull TextureSampling sampling) {
+        this.canvas   = canvas;
+        this.sampling = sampling;
 
         this.textures = new IdentityHashMap<>();
+    }
+
+    /**
+     * @return how the uploaded textures are sampled
+     */
+    public @NotNull TextureSampling getSampling() {
+        return this.sampling;
     }
 
     /**
@@ -258,7 +268,7 @@ public final class TeamColorTextures implements AutoCloseable {
         Texture texture = frame.find(teamColor);
 
         if (texture == null) {
-            texture = this.canvas.uploadTexture(width, height, compose(color, mask, shadow, offset, width * height, teamColor));
+            texture = this.canvas.uploadTexture(width, height, compose(color, mask, shadow, offset, width * height, teamColor), this.sampling);
             frame.add(teamColor, texture);
         }
 
@@ -271,7 +281,7 @@ public final class TeamColorTextures implements AutoCloseable {
         Texture texture = frame.mask;
 
         if (texture == null) {
-            texture    = this.canvas.uploadTexture(width, height, composeMask(color, mask, shadow, offset, width * height));
+            texture    = this.canvas.uploadTexture(width, height, composeMask(color, mask, shadow, offset, width * height), this.sampling);
             frame.mask = texture;
         }
 

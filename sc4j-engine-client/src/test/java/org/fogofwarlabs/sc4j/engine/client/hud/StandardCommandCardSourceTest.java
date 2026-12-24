@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Icon;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.IconCatalog;
@@ -327,7 +328,7 @@ final class StandardCommandCardSourceTest {
         Files.writeString(folder.resolve("pack.json"), "{\"format\": 1, \"namespace\": \"test\"}", StandardCharsets.UTF_8);
 
         try (PackAssets pack = PackAssets.open(folder);
-             PictureRenderer renderer = new PictureRenderer(new ImageCanvas(1, 1), pack)) {
+             PictureRenderer renderer = new PictureRenderer(new ImageCanvas(1, 1), pack, TextureSampling.PICTURE)) {
             IconCatalog icons = new IconCatalog(renderer);
 
             icons.put(HudIcons.ORDER, content.getMove(), picture);

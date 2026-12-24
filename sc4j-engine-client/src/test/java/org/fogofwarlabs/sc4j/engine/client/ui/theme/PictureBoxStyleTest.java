@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.ui.theme;
 
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
 import org.fogofwarlabs.sc4j.engine.client.render.SliceFill;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
@@ -28,7 +29,7 @@ final class PictureBoxStyleTest {
         Files.writeString(folder.resolve("pack.json"), "{\"format\": 1, \"namespace\": \"test\"}", StandardCharsets.UTF_8);
 
         try (PackAssets pack = PackAssets.open(folder);
-             PictureRenderer renderer = new PictureRenderer(new ImageCanvas(1, 1), pack)) {
+             PictureRenderer renderer = new PictureRenderer(new ImageCanvas(1, 1), pack, TextureSampling.PICTURE)) {
             PictureBoxStyle stretched = new PictureBoxStyle(renderer, picture);
             PictureBoxStyle tiled = new PictureBoxStyle(renderer, fill, picture, SliceFill.TILE, PictureRenderer.OPAQUE_WHITE);
 

@@ -1,8 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.client.ui;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.client.render.Affine2;
+import org.fogofwarlabs.sc4j.engine.client.render.BlendMode;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.render.CanvasState;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -53,13 +57,30 @@ final class ScrollPaneTest {
     }
 
     /**
-     * Records the clips set on it and draws nothing.
+     * Limits its drawing to a rectangle under a moved and scaled transform of its own, lifts the limit and restores the transform.
+     */
+    private static final class TransformedClippingRow extends Widget {
+        @Override
+        protected void drawWidget(@NotNull Canvas canvas, @NotNull Theme theme, float x, float y) {
+            try (CanvasState ignored = canvas.save()) {
+                canvas.translate(x + 10, y + 20);
+                canvas.scale(2, 2);
+                canvas.setClip(0, 0, 50, 50);
+                canvas.setClip(0, 0, -1, -1);
+            }
+        }
+    }
+
+    /**
+     * Records the clips set on it in drawing coordinates, the rectangle around the transformed one, and draws nothing.
      */
     private static final class ClipRecordingCanvas implements Canvas {
         private final @NotNull List<@NotNull List<@NotNull Integer>> clips;
+        private final @NotNull Affine2 transform;
 
         private ClipRecordingCanvas() {
-            this.clips = new ArrayList<>();
+            this.clips     = new ArrayList<>();
+            this.transform = new Affine2();
         }
 
         @Override
@@ -78,11 +99,64 @@ final class ScrollPaneTest {
 
         @Override
         public void setClip(int x, int y, int width, int height) {
-            this.clips.add(List.of(x, y, width, height));
+            if (width < 0) {
+                this.clips.add(List.of(x, y, width, height));
+
+                return;
+            }
+
+            Affine2 current = this.transform;
+            int left = Math.round(Math.min(current.transformX(x, y), current.transformX(x + width, y + height)));
+            int top = Math.round(Math.min(current.transformY(x, y), current.transformY(x + width, y + height)));
+            int right = Math.round(Math.max(current.transformX(x, y), current.transformX(x + width, y + height)));
+            int bottom = Math.round(Math.max(current.transformY(x, y), current.transformY(x + width, y + height)));
+
+            this.clips.add(List.of(left, top, right - left, bottom - top));
         }
 
         @Override
-        public @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors) {
+        public @NotNull CanvasState save() {
+            Affine2 saved = new Affine2(this.transform);
+
+            return () -> this.transform.set(saved);
+        }
+
+        @Override
+        public void translate(float x, float y) {
+            this.transform.translate(x, y);
+        }
+
+        @Override
+        public void scale(float x, float y) {
+            this.transform.scale(x, y);
+        }
+
+        @Override
+        public void rotate(float radians) {
+            this.transform.rotate(radians);
+        }
+
+        @Override
+        public void transform(@NotNull Affine2 transform) {
+            this.transform.concatenate(transform);
+        }
+
+        @Override
+        public float getOpacity() {
+            return 1;
+        }
+
+        @Override
+        public void setOpacity(float opacity) {
+        }
+
+        @Override
+        public @NotNull BlendMode getBlendMode() {
+            return BlendMode.ALPHA_COVERAGE;
+        }
+
+        @Override
+        public @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors, @NotNull TextureSampling sampling) {
             throw Exceptions.newUnsupportedOperationException("The recording canvas uploads no textures.");
         }
 
@@ -247,5 +321,24 @@ final class ScrollPaneTest {
                                         List.of(0, 30, (int) WIDTH, (int) HEIGHT - 30),
                                         List.of(0, 0, (int) WIDTH, (int) HEIGHT),
                                         List.of(0, 0, -1, -1)), canvas.clips);
+    }
+
+    @Test
+    void the_clips_of_the_content_set_under_a_transform_stay_within_the_pane() {
+        ScrollPane pane = new ScrollPane();
+        TransformedClippingRow row = new TransformedClippingRow();
+        UiLayer layer = host(pane);
+        ClipRecordingCanvas canvas = new ClipRecordingCanvas();
+
+        row.setBounds(0, 0, WIDTH, HEIGHT);
+        pane.getContent().add(row);
+        pane.setContentHeight(HEIGHT);
+        layer.draw(canvas);
+
+        Assertions.assertEquals(List.of(List.of(0, 0, (int) WIDTH, (int) HEIGHT),
+                                        List.of(10, 20, (int) WIDTH - 10, (int) HEIGHT - 20),
+                                        List.of(0, 0, (int) WIDTH, (int) HEIGHT),
+                                        List.of(0, 0, -1, -1)), canvas.clips);
+        Assertions.assertTrue(canvas.transform.isIdentity(), "the row's transform is restored");
     }
 }

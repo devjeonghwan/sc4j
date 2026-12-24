@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.QuadrilateralUtils;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelFormat;
@@ -109,7 +110,7 @@ public final class TilesetLayer implements WorldLayer, AutoCloseable {
     @Override
     public void draw(@NotNull ViewTransform viewport) {
         GridTopology grid = this.tiles.getTerrain().getTileGrid();
-        float pixelScale = this.canvas.getPixelScale();
+        float pixelScale = this.canvas.getPixelScaleX();
         int tileWidth = this.graphics.getResource().getTileWidth();
 
         this.cells.update(viewport, grid);
@@ -155,7 +156,7 @@ public final class TilesetLayer implements WorldLayer, AutoCloseable {
                 colors[index] = pixels.getValue(offset + index);
             }
 
-            texture              = this.canvas.uploadTexture(drawn.getTileWidth(), drawn.getTileHeight(), colors);
+            texture              = this.canvas.uploadTexture(drawn.getTileWidth(), drawn.getTileHeight(), colors, TextureSampling.PICTURE);
             detailTextures[tile] = texture;
         }
 

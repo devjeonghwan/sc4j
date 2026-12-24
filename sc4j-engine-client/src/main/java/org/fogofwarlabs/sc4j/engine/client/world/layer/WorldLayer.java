@@ -23,10 +23,9 @@ public interface WorldLayer {
     /**
      * Updates the layer's timed visuals before the frame draws. The default does nothing.
      *
-     * @param milliseconds   the time since the last frame in milliseconds
-     * @param interfaceTicks the number of interface ticks due since the last frame
+     * @param time the time of the frame, filled again for the next frame
      */
-    default void update(long milliseconds, int interfaceTicks) {
+    default void update(@NotNull FrameTime time) {
     }
 
     /**

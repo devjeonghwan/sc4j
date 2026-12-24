@@ -1,33 +1,43 @@
 package org.fogofwarlabs.sc4j.engine.client.world.layer;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.client.render.Affine2;
+import org.fogofwarlabs.sc4j.engine.client.render.BlendMode;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.render.CanvasState;
 import org.fogofwarlabs.sc4j.engine.client.render.QuadrilateralUtils;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureFormat;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.jetbrains.annotations.NotNull;
 
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Records what a layer draws on a canvas of a fixed size, without pixels: the kind, colour and box of each fill, outline and line.
+ * Records what is drawn on a canvas of a fixed size, without pixels: the kind, colour, blend mode and box of each texture drawing, fill, outline
+ * and line, the textures uploaded and released, and the ints last written into each texture's rows. It keeps the blend mode in its saved state
+ * and no transform, opacity or clip.
  */
-final class RecordingCanvas implements Canvas {
+public final class RecordingCanvas implements Canvas {
     /**
      * The kinds of recorded drawings.
      */
-    enum Kind {
+    public enum Kind {
+        TEXTURE,
         FILL,
         OUTLINE,
         LINE
     }
 
     /**
-     * Holds one recorded drawing: its kind, colour, whether it is an axis-aligned rectangle and the box around it.
+     * Holds one recorded drawing: its kind, colour, blend mode, whether it is an axis-aligned rectangle and the box around it.
      */
-    static final class Drawing {
+    public static final class Drawing {
         private final @NotNull Kind kind;
         private final int color;
+        private final @NotNull BlendMode blendMode;
         private final boolean rectangle;
 
         private final float left;
@@ -35,9 +45,11 @@ final class RecordingCanvas implements Canvas {
         private final float right;
         private final float bottom;
 
-        private Drawing(@NotNull Kind kind, int color, boolean rectangle, float left, float top, float right, float bottom) {
+        private Drawing(@NotNull Kind kind, int color, @NotNull BlendMode blendMode, boolean rectangle,
+                        float left, float top, float right, float bottom) {
             this.kind      = kind;
             this.color     = color;
+            this.blendMode = blendMode;
             this.rectangle = rectangle;
 
             this.left   = left;
@@ -49,35 +61,42 @@ final class RecordingCanvas implements Canvas {
         /**
          * @return the kind of the drawing
          */
-        @NotNull Kind getKind() {
+        public @NotNull Kind getKind() {
             return this.kind;
         }
 
         /**
          * @return the packed colour
          */
-        int getColor() {
+        public int getColor() {
             return this.color;
+        }
+
+        /**
+         * @return the blend mode the drawing was drawn in
+         */
+        public @NotNull BlendMode getBlendMode() {
+            return this.blendMode;
         }
 
         /**
          * @return {@code true} if the drawing is an axis-aligned rectangle, {@code false} otherwise
          */
-        boolean isRectangle() {
+        public boolean isRectangle() {
             return this.rectangle;
         }
 
         /**
          * @return the left edge of the box around the drawing
          */
-        float getLeft() {
+        public float getLeft() {
             return this.left;
         }
 
         /**
          * @return the top edge of the box around the drawing
          */
-        float getTop() {
+        public float getTop() {
             return this.top;
         }
 
@@ -90,7 +109,7 @@ final class RecordingCanvas implements Canvas {
          * @param bottom the bottom edge
          * @return {@code true} if the boxes are equal, {@code false} otherwise
          */
-        boolean hasBox(float left, float top, float right, float bottom) {
+        public boolean hasBox(float left, float top, float right, float bottom) {
             return this.left == left && this.top == top && this.right == right && this.bottom == bottom;
         }
 
@@ -103,8 +122,113 @@ final class RecordingCanvas implements Canvas {
          * @param bottom the bottom edge
          * @return {@code true} if the drawing lies inside the box, {@code false} otherwise
          */
-        boolean isInside(float left, float top, float right, float bottom) {
+        public boolean isInside(float left, float top, float right, float bottom) {
             return this.left >= left && this.top >= top && this.right <= right && this.bottom <= bottom;
+        }
+    }
+
+    /**
+     * Holds the size of an uploaded texture, the ints last written into its rows and whether it was released.
+     */
+    private final class RecordedTexture implements Texture {
+        private final int width;
+        private final int height;
+
+        private @NotNull TextureSampling sampling;
+        private final int @NotNull [] writtenRows;
+        private boolean closed;
+
+        private RecordedTexture(int width, int height, @NotNull TextureSampling sampling) {
+            this.width  = width;
+            this.height = height;
+
+            this.sampling    = sampling;
+            this.writtenRows = new int[width * height];
+            this.closed      = false;
+        }
+
+        /**
+         * @return the texel layout
+         */
+        @Override
+        public @NotNull TextureFormat getFormat() {
+            return TextureFormat.RGBA8;
+        }
+
+        /**
+         * @return the width in texels
+         */
+        @Override
+        public int getWidth() {
+            return this.width;
+        }
+
+        /**
+         * @return the height in texels
+         */
+        @Override
+        public int getHeight() {
+            return this.height;
+        }
+
+        /**
+         * @return the sampling of the texture
+         */
+        @Override
+        public @NotNull TextureSampling getSampling() {
+            return this.sampling;
+        }
+
+        /**
+         * Sets how the texture is sampled.
+         *
+         * @param sampling the sampling
+         * @throws IllegalStateException if the texture is closed
+         */
+        @Override
+        public void setSampling(@NotNull TextureSampling sampling) {
+            if (this.closed) {
+                throw Exceptions.newIllegalStateException("The texture is closed.");
+            }
+
+            this.sampling = sampling;
+        }
+
+        /**
+         * Ignores the texels: the recorded texture keeps none.
+         *
+         * @param x      the left texel
+         * @param y      the top texel
+         * @param width  the width in texels
+         * @param height the height in texels
+         * @param texels the texels in the texture's format, from the buffer's position
+         */
+        @Override
+        public void write(int x, int y, int width, int height, @NotNull ByteBuffer texels) {
+        }
+
+        /**
+         * Keeps the ints of the rows as they are given.
+         *
+         * @param top    the first row to replace
+         * @param bottom the last row to replace
+         * @param pixels the whole texture's row-major texels, top row first
+         */
+        @Override
+        public void writeRows(int top, int bottom, int @NotNull [] pixels) {
+            System.arraycopy(pixels, top * this.width, this.writtenRows, top * this.width, (bottom - top + 1) * this.width);
+        }
+
+        /**
+         * Disposes resources: records the texture as released. Closing again does nothing.
+         */
+        @Override
+        public void close() {
+            if (!this.closed) {
+                this.closed = true;
+
+                RecordingCanvas.this.releasedTextures.add(this);
+            }
         }
     }
 
@@ -112,6 +236,9 @@ final class RecordingCanvas implements Canvas {
     private final int height;
 
     private final @NotNull List<@NotNull Drawing> drawings;
+    private final @NotNull List<@NotNull Texture> uploadedTextures;
+    private final @NotNull List<@NotNull Texture> releasedTextures;
+    private @NotNull BlendMode blendMode;
 
     /**
      * Creates a {@link RecordingCanvas} instance.
@@ -119,18 +246,39 @@ final class RecordingCanvas implements Canvas {
      * @param width  the width of the drawing coordinates
      * @param height the height of the drawing coordinates
      */
-    RecordingCanvas(int width, int height) {
+    public RecordingCanvas(int width, int height) {
         this.width  = width;
         this.height = height;
 
-        this.drawings = new ArrayList<>();
+        this.drawings         = new ArrayList<>();
+        this.uploadedTextures = new ArrayList<>();
+        this.releasedTextures = new ArrayList<>();
+        this.blendMode        = BlendMode.ALPHA_COVERAGE;
     }
 
     /**
      * @return the recorded drawings in drawing order
      */
-    @NotNull List<@NotNull Drawing> getDrawings() {
+    public @NotNull List<@NotNull Drawing> getDrawings() {
         return this.drawings;
+    }
+
+    /**
+     * Finds the recorded drawings of a kind.
+     *
+     * @param kind the kind
+     * @return the drawings in drawing order
+     */
+    public @NotNull List<@NotNull Drawing> findDrawings(@NotNull Kind kind) {
+        List<Drawing> found = new ArrayList<>();
+
+        for (Drawing drawing : this.drawings) {
+            if (drawing.kind == kind) {
+                found.add(drawing);
+            }
+        }
+
+        return found;
     }
 
     /**
@@ -140,7 +288,7 @@ final class RecordingCanvas implements Canvas {
      * @param color the packed colour
      * @return the drawings in drawing order
      */
-    @NotNull List<@NotNull Drawing> findDrawings(@NotNull Kind kind, int color) {
+    public @NotNull List<@NotNull Drawing> findDrawings(@NotNull Kind kind, int color) {
         List<Drawing> found = new ArrayList<>();
 
         for (Drawing drawing : this.drawings) {
@@ -153,9 +301,33 @@ final class RecordingCanvas implements Canvas {
     }
 
     /**
+     * @return the uploaded textures in upload order
+     */
+    public @NotNull List<@NotNull Texture> getUploadedTextures() {
+        return this.uploadedTextures;
+    }
+
+    /**
+     * Gives the ints last written into the rows of an uploaded texture ({@link Texture#writeRows}), {@code 0} for a texel never written.
+     *
+     * @param texture the uploaded texture
+     * @return a copy of the texture's row-major ints, top row first
+     */
+    public int @NotNull [] getWrittenRows(@NotNull Texture texture) {
+        return ((RecordedTexture) texture).writtenRows.clone();
+    }
+
+    /**
+     * @return the uploaded textures that were released, in release order
+     */
+    public @NotNull List<@NotNull Texture> getReleasedTextures() {
+        return this.releasedTextures;
+    }
+
+    /**
      * Forgets the recorded drawings.
      */
-    void clear() {
+    public void clear() {
         this.drawings.clear();
     }
 
@@ -198,17 +370,106 @@ final class RecordingCanvas implements Canvas {
     }
 
     /**
-     * Uploads an image as a texture of this canvas.
+     * Saves the blend mode, the only drawing state the recording canvas keeps.
      *
-     * @param width  the image width in pixels
-     * @param height the image height in pixels
-     * @param colors the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha
-     * @return never
-     * @throws UnsupportedOperationException always
+     * @return the state whose closing restores the blend mode
      */
     @Override
-    public @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors) {
-        throw Exceptions.newUnsupportedOperationException("The recording canvas holds no textures.");
+    public @NotNull CanvasState save() {
+        BlendMode saved = this.blendMode;
+
+        return () -> this.blendMode = saved;
+    }
+
+    /**
+     * Ignores the offset: the recording canvas keeps no transform.
+     *
+     * @param x the offset across
+     * @param y the offset down
+     */
+    @Override
+    public void translate(float x, float y) {
+    }
+
+    /**
+     * Ignores the factors: the recording canvas keeps no transform.
+     *
+     * @param x the factor across
+     * @param y the factor down
+     */
+    @Override
+    public void scale(float x, float y) {
+    }
+
+    /**
+     * Ignores the angle: the recording canvas keeps no transform.
+     *
+     * @param radians the angle in radians
+     */
+    @Override
+    public void rotate(float radians) {
+    }
+
+    /**
+     * Ignores the transform: the recording canvas keeps no transform.
+     *
+     * @param transform the transform
+     */
+    @Override
+    public void transform(@NotNull Affine2 transform) {
+    }
+
+    /**
+     * @return {@code 1}; the recording canvas keeps no opacity
+     */
+    @Override
+    public float getOpacity() {
+        return 1;
+    }
+
+    /**
+     * Ignores the opacity: the recording canvas keeps no opacity.
+     *
+     * @param opacity the opacity
+     */
+    @Override
+    public void setOpacity(float opacity) {
+    }
+
+    /**
+     * @return how the following drawing combines with what is drawn below
+     */
+    @Override
+    public @NotNull BlendMode getBlendMode() {
+        return this.blendMode;
+    }
+
+    /**
+     * Sets how the following drawing combines with what is drawn below.
+     *
+     * @param mode the blend mode
+     */
+    @Override
+    public void setBlendMode(@NotNull BlendMode mode) {
+        this.blendMode = mode;
+    }
+
+    /**
+     * Records an uploaded texture of the image's size, without its pixels.
+     *
+     * @param width    the image width in pixels
+     * @param height   the image height in pixels
+     * @param colors   the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha
+     * @param sampling how the texture is sampled
+     * @return the created {@link Texture} instance, recorded as released once it is closed
+     */
+    @Override
+    public @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors, @NotNull TextureSampling sampling) {
+        Texture texture = new RecordedTexture(width, height, sampling);
+
+        this.uploadedTextures.add(texture);
+
+        return texture;
     }
 
     /**
@@ -223,6 +484,7 @@ final class RecordingCanvas implements Canvas {
      */
     @Override
     public void drawTexture(@NotNull Texture texture, float x, float y, float width, float height, int color) {
+        this.record(Kind.TEXTURE, color, true, x, y, x + width, y + height);
     }
 
     /**
@@ -243,6 +505,7 @@ final class RecordingCanvas implements Canvas {
     public void drawTexture(@NotNull Texture texture, float x, float y, float width, float height,
                             float left, float top, float right, float bottom,
                             int color) {
+        this.record(Kind.TEXTURE, color, true, x, y, x + width, y + height);
     }
 
     /**
@@ -256,7 +519,7 @@ final class RecordingCanvas implements Canvas {
      */
     @Override
     public void fillRectangle(float x, float y, float width, float height, int color) {
-        this.drawings.add(new Drawing(Kind.FILL, color, true, x, y, x + width, y + height));
+        this.record(Kind.FILL, color, true, x, y, x + width, y + height);
     }
 
     /**
@@ -271,7 +534,7 @@ final class RecordingCanvas implements Canvas {
      */
     @Override
     public void drawRectangle(float x, float y, float width, float height, float thickness, int color) {
-        this.drawings.add(new Drawing(Kind.OUTLINE, color, true, x, y, x + width, y + height));
+        this.record(Kind.OUTLINE, color, true, x, y, x + width, y + height);
     }
 
     /**
@@ -286,9 +549,8 @@ final class RecordingCanvas implements Canvas {
      */
     @Override
     public void drawLine(float sourceX, float sourceY, float destinationX, float destinationY, float thickness, int color) {
-        this.drawings.add(new Drawing(Kind.LINE, color, false,
-                                      Math.min(sourceX, destinationX), Math.min(sourceY, destinationY),
-                                      Math.max(sourceX, destinationX), Math.max(sourceY, destinationY)));
+        this.record(Kind.LINE, color, false, Math.min(sourceX, destinationX), Math.min(sourceY, destinationY), Math.max(sourceX, destinationX),
+                    Math.max(sourceY, destinationY));
     }
 
     /**
@@ -299,9 +561,8 @@ final class RecordingCanvas implements Canvas {
      */
     @Override
     public void fillQuadrilateral(float @NotNull [] corners, int color) {
-        this.drawings.add(new Drawing(Kind.FILL, color, QuadrilateralUtils.isRectangle(corners),
-                                      QuadrilateralUtils.getLeft(corners), QuadrilateralUtils.getTop(corners),
-                                      QuadrilateralUtils.getRight(corners), QuadrilateralUtils.getBottom(corners)));
+        this.record(Kind.FILL, color, QuadrilateralUtils.isRectangle(corners), QuadrilateralUtils.getLeft(corners),
+                    QuadrilateralUtils.getTop(corners), QuadrilateralUtils.getRight(corners), QuadrilateralUtils.getBottom(corners));
     }
 
     /**
@@ -313,9 +574,8 @@ final class RecordingCanvas implements Canvas {
      */
     @Override
     public void drawQuadrilateral(float @NotNull [] corners, float thickness, int color) {
-        this.drawings.add(new Drawing(Kind.OUTLINE, color, QuadrilateralUtils.isRectangle(corners),
-                                      QuadrilateralUtils.getLeft(corners), QuadrilateralUtils.getTop(corners),
-                                      QuadrilateralUtils.getRight(corners), QuadrilateralUtils.getBottom(corners)));
+        this.record(Kind.OUTLINE, color, QuadrilateralUtils.isRectangle(corners), QuadrilateralUtils.getLeft(corners),
+                    QuadrilateralUtils.getTop(corners), QuadrilateralUtils.getRight(corners), QuadrilateralUtils.getBottom(corners));
     }
 
     /**
@@ -323,5 +583,12 @@ final class RecordingCanvas implements Canvas {
      */
     @Override
     public void end() {
+    }
+
+    /**
+     * Records a drawing in the present blend mode.
+     */
+    private void record(@NotNull Kind kind, int color, boolean rectangle, float left, float top, float right, float bottom) {
+        this.drawings.add(new Drawing(kind, color, this.blendMode, rectangle, left, top, right, bottom));
     }
 }

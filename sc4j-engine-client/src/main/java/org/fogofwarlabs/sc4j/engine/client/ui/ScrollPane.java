@@ -2,14 +2,20 @@ package org.fogofwarlabs.sc4j.engine.client.ui;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
+import org.fogofwarlabs.sc4j.engine.client.render.Affine2;
 import org.fogofwarlabs.sc4j.engine.client.render.BlendMode;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.render.CanvasState;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Shows a vertically scrolled part of a taller content: the content ({@link #getContent}) lies in the pane at the scroll offset, as wide as the
@@ -30,15 +36,50 @@ public class ScrollPane extends Container {
     private static final int DEFAULT_STEP = 16;
 
     /**
-     * Draws through another canvas with every clip limited to a rectangle: a set clip is cut to the rectangle, a lifted clip returns to it.
+     * Draws through another canvas with every clip limited to a rectangle: a set clip is cut to the rectangle, a lifted clip returns to it. The
+     * rectangle stays in the coordinates of the canvas at {@link #open}: a clip set under a transform is cut there.
      */
     private static final class ClippedCanvas implements Canvas {
+        /**
+         * Holds the transform at a save together with the state the canvas drawn through saved, reused by later saves once closed.
+         */
+        private final class ClippedState implements CanvasState {
+            private final int depth;
+            private final @NotNull Affine2 transform;
+
+            private @Nullable CanvasState targetState;
+
+            private ClippedState(int depth) {
+                this.depth     = depth;
+                this.transform = new Affine2();
+
+                this.targetState = null;
+            }
+
+            /**
+             * Restores the transform, the opacity, the blend mode and the clip of the canvas to those at the save; the states saved after this
+             * one are closed with it. Closing a closed state does nothing until a later save returns the state again; closing it then closes
+             * that save.
+             */
+            @Override
+            public void close() {
+                ClippedCanvas.this.restore(this);
+            }
+        }
+
+
         private @Nullable Canvas target;
 
         private int clipX;
         private int clipY;
         private int clipWidth;
         private int clipHeight;
+
+        private final @NotNull Affine2 transform;
+        private final @NotNull Affine2 inverse;
+
+        private final @NotNull List<@NotNull ClippedState> states;
+        private int stateCount;
 
         private ClippedCanvas() {
             this.target = null;
@@ -47,6 +88,12 @@ public class ScrollPane extends Container {
             this.clipY      = 0;
             this.clipWidth  = 0;
             this.clipHeight = 0;
+
+            this.transform = new Affine2();
+            this.inverse   = new Affine2();
+
+            this.states     = new ArrayList<>();
+            this.stateCount = 0;
         }
 
         private @NotNull Canvas getTarget() {
@@ -69,6 +116,9 @@ public class ScrollPane extends Container {
             this.clipY      = y;
             this.clipWidth  = Math.max(width, 0);
             this.clipHeight = Math.max(height, 0);
+
+            this.transform.setToIdentity();
+            this.dropStates(0);
 
             canvas.setClip(this.clipX, this.clipY, this.clipWidth, this.clipHeight);
         }
@@ -119,8 +169,8 @@ public class ScrollPane extends Container {
         }
 
         @Override
-        public float getPixelScale() {
-            return this.getTarget().getPixelScale();
+        public float getPixelScaleX() {
+            return this.getTarget().getPixelScaleX();
         }
 
         @Override
@@ -133,20 +183,107 @@ public class ScrollPane extends Container {
             return this.getTarget().supportsTeamColorMask();
         }
 
+        /**
+         * Sets the clip of the canvas drawn through, cut to the rectangle. Under a transform the clip is the axis-aligned rectangle around the
+         * transformed one, cut to the rectangle in the coordinates at {@link #open} and set there: the transform of the canvas drawn through
+         * returns to those coordinates for the call. Under a transform with no inverse the clip is empty.
+         *
+         * @param x      the left coordinate
+         * @param y      the top coordinate
+         * @param width  the width, or a negative value to lift the limit to the rectangle
+         * @param height the height
+         */
         @Override
         public void setClip(int x, int y, int width, int height) {
+            Canvas current = this.getTarget();
+            Affine2 drawn = this.transform;
+
             if (width < 0) {
-                this.getTarget().setClip(this.clipX, this.clipY, this.clipWidth, this.clipHeight);
+                this.setTargetClip(current, drawn, this.clipX, this.clipY, this.clipX + this.clipWidth, this.clipY + this.clipHeight);
 
                 return;
             }
 
-            int left = Math.max(x, this.clipX);
-            int top = Math.max(y, this.clipY);
-            int right = Math.min(x + width, this.clipX + this.clipWidth);
-            int bottom = Math.min(y + height, this.clipY + this.clipHeight);
+            int left = x;
+            int top = y;
+            int right = x + width;
+            int bottom = y + Math.max(height, 0);
 
-            this.getTarget().setClip(left, top, Math.max(right - left, 0), Math.max(bottom - top, 0));
+            if (!drawn.isIdentity()) {
+                float firstX = drawn.transformX(left, top);
+                float secondX = drawn.transformX(right, top);
+                float thirdX = drawn.transformX(right, bottom);
+                float fourthX = drawn.transformX(left, bottom);
+                float firstY = drawn.transformY(left, top);
+                float secondY = drawn.transformY(right, top);
+                float thirdY = drawn.transformY(right, bottom);
+                float fourthY = drawn.transformY(left, bottom);
+
+                left   = (int) Math.floor(Math.min(Math.min(firstX, secondX), Math.min(thirdX, fourthX)));
+                top    = (int) Math.floor(Math.min(Math.min(firstY, secondY), Math.min(thirdY, fourthY)));
+                right  = (int) Math.ceil(Math.max(Math.max(firstX, secondX), Math.max(thirdX, fourthX)));
+                bottom = (int) Math.ceil(Math.max(Math.max(firstY, secondY), Math.max(thirdY, fourthY)));
+            }
+
+            this.setTargetClip(current, drawn, Math.max(left, this.clipX), Math.max(top, this.clipY), Math.min(right, this.clipX + this.clipWidth),
+                               Math.min(bottom, this.clipY + this.clipHeight));
+        }
+
+        @Override
+        public @NotNull CanvasState save() {
+            CanvasState targetState = this.getTarget().save();
+
+            if (this.stateCount == this.states.size()) {
+                this.states.add(new ClippedState(this.stateCount));
+            }
+
+            ClippedState state = this.states.get(this.stateCount);
+
+            this.stateCount++;
+
+            state.transform.set(this.transform);
+            state.targetState = targetState;
+
+            return state;
+        }
+
+        @Override
+        public void translate(float x, float y) {
+            this.getTarget().translate(x, y);
+            this.transform.translate(x, y);
+        }
+
+        @Override
+        public void scale(float x, float y) {
+            this.getTarget().scale(x, y);
+            this.transform.scale(x, y);
+        }
+
+        @Override
+        public void rotate(float radians) {
+            this.getTarget().rotate(radians);
+            this.transform.rotate(radians);
+        }
+
+        @Override
+        public void transform(@NotNull Affine2 transform) {
+            this.getTarget().transform(transform);
+            this.transform.concatenate(transform);
+        }
+
+        @Override
+        public float getOpacity() {
+            return this.getTarget().getOpacity();
+        }
+
+        @Override
+        public void setOpacity(float opacity) {
+            this.getTarget().setOpacity(opacity);
+        }
+
+        @Override
+        public @NotNull BlendMode getBlendMode() {
+            return this.getTarget().getBlendMode();
         }
 
         @Override
@@ -155,8 +292,8 @@ public class ScrollPane extends Container {
         }
 
         @Override
-        public @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors) {
-            return this.getTarget().uploadTexture(width, height, colors);
+        public @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors, @NotNull TextureSampling sampling) {
+            return this.getTarget().uploadTexture(width, height, colors, sampling);
         }
 
         @Override
@@ -216,6 +353,54 @@ public class ScrollPane extends Container {
         @Override
         public void end() {
             this.getTarget().end();
+        }
+
+        /**
+         * Sets a clip rectangle in the coordinates at {@link #open} on the canvas drawn through, turning its transform back to those coordinates
+         * for the call.
+         */
+        private void setTargetClip(@NotNull Canvas current, @NotNull Affine2 drawn, int left, int top, int right, int bottom) {
+            int width = Math.max(right - left, 0);
+            int height = Math.max(bottom - top, 0);
+
+            if (drawn.isIdentity()) {
+                current.setClip(left, top, width, height);
+
+                return;
+            }
+
+            float determinant = drawn.getScaleX() * drawn.getScaleY() - drawn.getShearX() * drawn.getShearY();
+
+            if (determinant == 0 || !Float.isFinite(determinant)) {
+                current.setClip(left, top, 0, 0);
+
+                return;
+            }
+
+            current.transform(this.inverse.set(drawn).invert());
+            current.setClip(left, top, width, height);
+            current.transform(drawn);
+        }
+
+        private void restore(@NotNull ClippedState state) {
+            CanvasState targetState = state.targetState;
+
+            if (targetState == null) {
+                return;
+            }
+
+            this.dropStates(state.depth);
+            this.transform.set(state.transform);
+
+            targetState.close();
+        }
+
+        private void dropStates(int depth) {
+            for (int index = depth; index < this.stateCount; index++) {
+                this.states.get(index).targetState = null;
+            }
+
+            this.stateCount = depth;
         }
     }
 

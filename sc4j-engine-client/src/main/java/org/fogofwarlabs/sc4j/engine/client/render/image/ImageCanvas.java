@@ -8,10 +8,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.awt.*;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Draws into pictures in memory with Java2D: the {@link Canvas} of an {@link ImageGraphicsDevice}. Drawing has no antialiasing and textures
@@ -22,6 +25,9 @@ import java.awt.image.BufferedImage;
  * once per colour and kept with the texture. A texture drawn with a team colour mask is composed on the CPU once per mask, team colour and
  * colour and kept the same way. A distance field glyph draws the texels whose field reaches {@link Canvas#DISTANCE_FIELD_EDGE} in its colour,
  * without a shadow.
+ * <p>
+ * The transform passes to Java2D. {@link BlendMode#ALPHA_COVERAGE} and {@link BlendMode#ALPHA} draw over and {@link BlendMode#REPLACE}
+ * replaces, with the opacity as the extra alpha of Java2D; every other blend mode is composed on the CPU by its factors.
  */
 public final class ImageCanvas implements DeviceCanvas {
     private static final int OPAQUE_BLACK = 0x000000FF;
@@ -32,6 +38,41 @@ public final class ImageCanvas implements DeviceCanvas {
     private static final int CHANNEL_MASK = 0xFF;
 
     private static final int COORDINATES_PER_CORNER = 2;
+
+    /**
+     * Holds a drawing state saved by {@link #save}, reused by later saves once closed.
+     */
+    private final class SavedState implements CanvasState {
+        private final int depth;
+        private final @NotNull Affine2 transform;
+
+        private boolean open;
+
+        private float opacity;
+        private @NotNull BlendMode blendMode;
+        private @Nullable Rectangle2D clip;
+
+        private SavedState(int depth) {
+            this.depth     = depth;
+            this.transform = new Affine2();
+
+            this.open = false;
+
+            this.opacity   = 1;
+            this.blendMode = BlendMode.ALPHA_COVERAGE;
+            this.clip      = null;
+        }
+
+        /**
+         * Restores the transform, the opacity, the blend mode and the clip of the canvas to those at the save; the states saved after this one
+         * are closed with it. Closing a closed state, or a state of a drawing that ended, does nothing until a later save returns the state
+         * again; closing it then closes that save.
+         */
+        @Override
+        public void close() {
+            ImageCanvas.this.restore(this);
+        }
+    }
 
     private static @NotNull Color toColor(int color) {
         return new Color(color >>> RGBA_RED_SHIFT, color >>> RGBA_GREEN_SHIFT & CHANNEL_MASK, color >>> RGBA_BLUE_SHIFT & CHANNEL_MASK,
@@ -50,6 +91,14 @@ public final class ImageCanvas implements DeviceCanvas {
     private float scaleY;
 
     private @Nullable Rectangle2D drawingClip;
+
+    private final @NotNull Affine2 transform;
+    private float opacity;
+    private @NotNull BlendMode blendMode;
+    private @Nullable Rectangle2D clip;
+
+    private final @NotNull List<@NotNull SavedState> savedStates;
+    private int savedCount;
 
     /**
      * Creates an {@link ImageCanvas} instance on a device of its own whose window picture has the given size, opaque black.
@@ -79,6 +128,14 @@ public final class ImageCanvas implements DeviceCanvas {
         this.scaleY = 1;
 
         this.drawingClip = null;
+
+        this.transform = new Affine2();
+        this.opacity   = 1;
+        this.blendMode = BlendMode.ALPHA_COVERAGE;
+        this.clip      = null;
+
+        this.savedStates = new ArrayList<>();
+        this.savedCount  = 0;
 
         this.begin(this.width, this.height);
         this.fillRectangle(0, 0, this.width, this.height, OPAQUE_BLACK);
@@ -214,6 +271,8 @@ public final class ImageCanvas implements DeviceCanvas {
         started.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
         started.setComposite(AlphaComposite.SrcOver);
         this.graphics = started;
+
+        this.resetState();
     }
 
     /**
@@ -224,7 +283,7 @@ public final class ImageCanvas implements DeviceCanvas {
                                                  Math.max(0, clipWidth) * this.scaleX, Math.max(0, clipHeight) * this.scaleY);
 
         this.drawingClip = clip;
-        this.requireGraphics().setClip(clip);
+        this.applyPixelClip(clip);
     }
 
     /**
@@ -244,17 +303,17 @@ public final class ImageCanvas implements DeviceCanvas {
     }
 
     /**
-     * Returns the framebuffer pixels one drawing unit covers in the current drawing.
+     * Returns the framebuffer pixels one drawing unit covers across in the current drawing, whatever the transform.
      *
      * @return the pixels per drawing unit across
      */
     @Override
-    public float getPixelScale() {
+    public float getPixelScaleX() {
         return this.scaleX;
     }
 
     /**
-     * Returns the framebuffer pixels one drawing unit covers down in the current drawing.
+     * Returns the framebuffer pixels one drawing unit covers down in the current drawing, whatever the transform.
      *
      * @return the pixels per drawing unit down
      */
@@ -275,9 +334,27 @@ public final class ImageCanvas implements DeviceCanvas {
     }
 
     /**
+     * @return the opacity of the following drawing, {@code 0} to {@code 1}
+     */
+    @Override
+    public float getOpacity() {
+        return this.opacity;
+    }
+
+    /**
+     * @return how the following drawing combines with what is drawn below
+     */
+    @Override
+    public @NotNull BlendMode getBlendMode() {
+        return this.blendMode;
+    }
+
+    /**
      * Sets the rectangle the following drawing is limited to, or lifts the limit. Within a drawing begun with a clip of its own
      * ({@link #begin(int, int, int, int, int, int)}, {@link #begin(RenderTarget, int, int, int, int, int, int)}) the rectangle is limited to that
      * clip, and lifting the limit returns to it.
+     * <p>
+     * The rectangle passes through the present transform; the clip is the axis-aligned rectangle around the transformed one.
      *
      * @param x      the left coordinate
      * @param y      the top coordinate
@@ -286,62 +363,256 @@ public final class ImageCanvas implements DeviceCanvas {
      */
     @Override
     public void setClip(int x, int y, int width, int height) {
-        Graphics2D current = this.requireGraphics();
         Rectangle2D bounds = this.drawingClip;
 
+        this.requireGraphics();
+
         if (width < 0) {
-            current.setClip(bounds);
+            this.clip = null;
+            this.applyPixelClip(bounds);
 
             return;
         }
 
         Rectangle2D clip = new Rectangle2D.Float(x * this.scaleX, y * this.scaleY, width * this.scaleX, height * this.scaleY);
 
+        if (!this.transform.isIdentity()) {
+            clip = this.createPixelTransform().createTransformedShape(clip).getBounds2D();
+        }
+
         if (bounds != null) {
             clip = clip.createIntersection(bounds);
         }
 
-        current.setClip(clip.isEmpty() ? new Rectangle2D.Float() : clip);
+        Rectangle2D applied = clip.isEmpty() ? new Rectangle2D.Float() : clip;
+
+        this.clip = applied;
+        this.applyPixelClip(applied);
+    }
+
+    /**
+     * Sets the clip of the Java2D graphics to a rectangle of window or target pixels, or lifts it, whatever the transform.
+     */
+    private void applyPixelClip(@Nullable Rectangle2D clip) {
+        Graphics2D current = this.requireGraphics();
+
+        if (this.transform.isIdentity()) {
+            current.setClip(clip);
+
+            return;
+        }
+
+        AffineTransform drawn = current.getTransform();
+
+        current.setTransform(new AffineTransform());
+        current.setClip(clip);
+        current.setTransform(drawn);
+    }
+
+    /**
+     * Saves the transform, the opacity, the blend mode and the clip of the current drawing; closing the returned state restores them. Ending
+     * the drawing drops the saved states. A later save may return a closed or dropped state again; closing it then closes that save.
+     *
+     * @return the saved state
+     */
+    @Override
+    public @NotNull CanvasState save() {
+        this.requireGraphics();
+
+        if (this.savedCount == this.savedStates.size()) {
+            this.savedStates.add(new SavedState(this.savedCount));
+        }
+
+        SavedState state = this.savedStates.get(this.savedCount);
+
+        this.savedCount++;
+
+        state.transform.set(this.transform);
+
+        state.open      = true;
+        state.opacity   = this.opacity;
+        state.blendMode = this.blendMode;
+        state.clip      = this.clip;
+
+        return state;
+    }
+
+    private void restore(@NotNull SavedState state) {
+        if (!state.open) {
+            return;
+        }
+
+        for (int depth = state.depth; depth < this.savedCount; depth++) {
+            this.savedStates.get(depth).open = false;
+        }
+
+        this.savedCount = state.depth;
+
+        this.transform.set(state.transform);
+        this.applyTransform();
+
+        this.opacity   = state.opacity;
+        this.blendMode = state.blendMode;
+        this.clip      = state.clip;
+
+        this.applyComposite();
+
+        Rectangle2D restored = state.clip;
+
+        this.applyPixelClip(restored != null ? restored : this.drawingClip);
+    }
+
+    /**
+     * Marks the saved states closed and drops them, and sets the identity transform, full opacity, {@link BlendMode#ALPHA_COVERAGE} and no clip
+     * of the drawing's own; the graphics are not changed.
+     */
+    private void resetState() {
+        for (int depth = 0; depth < this.savedCount; depth++) {
+            this.savedStates.get(depth).open = false;
+        }
+
+        this.savedCount = 0;
+
+        this.transform.setToIdentity();
+
+        this.opacity   = 1;
+        this.blendMode = BlendMode.ALPHA_COVERAGE;
+        this.clip      = null;
+    }
+
+    /**
+     * Moves the coordinates of the following drawing by an offset before the present transform.
+     *
+     * @param x the offset across
+     * @param y the offset down
+     */
+    @Override
+    public void translate(float x, float y) {
+        this.transform.translate(x, y);
+        this.applyTransform();
+    }
+
+    /**
+     * Scales the coordinates of the following drawing about the origin before the present transform.
+     *
+     * @param x the factor across
+     * @param y the factor down
+     */
+    @Override
+    public void scale(float x, float y) {
+        this.transform.scale(x, y);
+        this.applyTransform();
+    }
+
+    /**
+     * Rotates the coordinates of the following drawing about the origin before the present transform; a positive angle turns clockwise.
+     *
+     * @param radians the angle in radians
+     */
+    @Override
+    public void rotate(float radians) {
+        this.transform.rotate(radians);
+        this.applyTransform();
+    }
+
+    /**
+     * Applies a transform to the coordinates of the following drawing before the present transform ({@link Affine2#concatenate}).
+     *
+     * @param transform the transform, read at the call
+     */
+    @Override
+    public void transform(@NotNull Affine2 transform) {
+        this.transform.concatenate(transform);
+        this.applyTransform();
+    }
+
+    /**
+     * Sets the transform of the Java2D graphics: the canvas transform in window or target pixels, which the drawing calls reach already scaled
+     * from drawing units.
+     */
+    private void applyTransform() {
+        this.requireGraphics().setTransform(this.createPixelTransform());
+    }
+
+    private @NotNull AffineTransform createPixelTransform() {
+        Affine2 drawn = this.transform;
+
+        return new AffineTransform(drawn.getScaleX(), drawn.getShearY() * this.scaleY / this.scaleX,
+                                   drawn.getShearX() * this.scaleX / this.scaleY, drawn.getScaleY(),
+                                   drawn.getTranslateX() * this.scaleX, drawn.getTranslateY() * this.scaleY);
+    }
+
+    /**
+     * Sets the opacity of the following drawing, until the drawing ends: the drawn alpha is multiplied by it, and under a blend mode that takes
+     * the drawn colour channels whole ({@link BlendFactor#ONE}, as {@link BlendMode#PREMULTIPLIED}) the colour channels too.
+     *
+     * @param opacity the opacity, {@code 0} to {@code 1}
+     * @throws IllegalArgumentException if the opacity is outside {@code 0} to {@code 1}
+     */
+    @Override
+    public void setOpacity(float opacity) {
+        if (!(opacity >= 0 && opacity <= 1)) {
+            throw Exceptions.newIllegalArgumentException("Invalid opacity: {0}", opacity);
+        }
+
+        this.requireGraphics();
+
+        this.opacity = opacity;
+        this.applyComposite();
     }
 
     /**
      * Sets how the following drawing combines with what is drawn below, until the drawing ends; every drawing starts with
      * {@link BlendMode#ALPHA_COVERAGE}.
      * <p>
-     * {@link BlendMode#ALPHA_COVERAGE} and {@link BlendMode#ALPHA} draw over, {@link BlendMode#REPLACE} replaces.
+     * The canvas draws in every blend mode.
      *
      * @param mode the blend mode
-     * @throws UnsupportedOperationException if the canvas does not blend in that mode
      */
     @Override
     public void setBlendMode(@NotNull BlendMode mode) {
-        Graphics2D current = this.requireGraphics();
+        this.requireGraphics();
 
-        if (mode.equals(BlendMode.ALPHA_COVERAGE) || mode.equals(BlendMode.ALPHA)) {
-            current.setComposite(AlphaComposite.SrcOver);
-        } else if (mode.equals(BlendMode.REPLACE)) {
-            current.setComposite(AlphaComposite.Src);
-        } else {
-            throw Exceptions.newUnsupportedOperationException("The image canvas does not blend in {0}.", mode);
-        }
+        this.blendMode = mode;
+        this.applyComposite();
     }
 
     /**
-     * Uploads an image as an {@link TextureFormat#RGBA8} texture of the canvas's device, sampled as {@link TextureSampling#PICTURE}.
+     * Sets the composite of the Java2D graphics for the blend mode and the opacity.
+     */
+    private void applyComposite() {
+        BlendMode mode = this.blendMode;
+        float drawnOpacity = this.opacity;
+        Composite composite;
+
+        if (mode.equals(BlendMode.ALPHA_COVERAGE) || mode.equals(BlendMode.ALPHA)) {
+            composite = drawnOpacity == 1 ? AlphaComposite.SrcOver : AlphaComposite.SrcOver.derive(drawnOpacity);
+        } else if (mode.equals(BlendMode.REPLACE)) {
+            composite = drawnOpacity == 1 ? AlphaComposite.Src : AlphaComposite.Src.derive(drawnOpacity);
+        } else {
+            composite = new BlendComposite(mode, drawnOpacity);
+        }
+
+        this.requireGraphics().setComposite(composite);
+    }
+
+    /**
+     * Uploads an image as an {@link TextureFormat#RGBA8} texture of the canvas's device.
      *
-     * @param width  the image width in pixels
-     * @param height the image height in pixels
-     * @param colors the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha
+     * @param width    the image width in pixels
+     * @param height   the image height in pixels
+     * @param colors   the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha
+     * @param sampling how the texture is sampled
      * @return the created {@link Texture} instance, closed by the caller
      * @throws IllegalArgumentException if a dimension is not positive or the pixels do not match the dimensions
      */
     @Override
-    public @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors) {
+    public @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors, @NotNull TextureSampling sampling) {
         if (width <= 0 || height <= 0 || colors.length != width * height) {
             throw Exceptions.newIllegalArgumentException("Invalid texture {0}x{1} of {2} pixels", width, height, colors.length);
         }
 
-        ImageTexture texture = this.device.createTexture(width, height, TextureFormat.RGBA8, TextureSampling.PICTURE);
+        ImageTexture texture = this.device.createTexture(width, height, TextureFormat.RGBA8, sampling);
 
         texture.writeArgb(colors);
 
@@ -546,6 +817,8 @@ public final class ImageCanvas implements DeviceCanvas {
         this.graphics      = null;
         this.targetTexture = null;
         current.dispose();
+
+        this.resetState();
 
         if (texture != null) {
             texture.invalidate();

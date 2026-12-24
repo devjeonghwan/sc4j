@@ -9,6 +9,8 @@ import org.jetbrains.annotations.Nullable;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.FloatBuffer;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.lwjgl.opengl.GL33C.*;
 
@@ -16,6 +18,8 @@ import static org.lwjgl.opengl.GL33C.*;
  * Draws RGBA images, images with a team colour mask, solid rectangles, lines and signed distance field glyphs on an OpenGL 3.3 context: the
  * {@link DeviceCanvas} of the OpenGL device ({@link GraphicsDevice#createCanvas}). Quads are batched per texture, mask and team colour and
  * submitted when the texture, the shader, the blend mode or the clip changes, before a texture of the device changes, and at {@link #end}.
+ * <p>
+ * The transform and the opacity apply to the vertices on the CPU and do not break a batch.
  */
 final class GlCanvas implements DeviceCanvas {
     /**
@@ -167,6 +171,52 @@ final class GlCanvas implements DeviceCanvas {
                                                                }
                                                                """;
 
+    /**
+     * Holds a drawing state saved by {@link #save}, reused by later saves once closed.
+     */
+    private final class SavedState implements CanvasState {
+        private final int depth;
+        private final @NotNull Affine2 transform;
+
+        private boolean open;
+
+        private float opacity;
+        private @NotNull BlendMode blendMode;
+
+        private boolean clipped;
+        private int clipLeft;
+        private int clipTop;
+        private int clipRight;
+        private int clipBottom;
+
+        private SavedState(int depth) {
+            this.depth     = depth;
+            this.transform = new Affine2();
+
+            this.open = false;
+
+            this.opacity   = 1;
+            this.blendMode = BlendMode.ALPHA_COVERAGE;
+
+            this.clipped    = false;
+            this.clipLeft   = 0;
+            this.clipTop    = 0;
+            this.clipRight  = 0;
+            this.clipBottom = 0;
+        }
+
+        /**
+         * Restores the transform, the opacity, the blend mode and the clip of the canvas to those at the save; the states saved after this one
+         * are closed with it. Closing a closed state, or a state of a drawing that ended, does nothing until a later save returns the state
+         * again; closing it then closes that save.
+         */
+        @Override
+        public void close() {
+            GlCanvas.this.restore(this);
+        }
+    }
+
+
     private final @NotNull GlGraphicsDevice device;
 
     private final int program;
@@ -212,6 +262,21 @@ final class GlCanvas implements DeviceCanvas {
     private int drawingClipTop;
     private int drawingClipRight;
     private int drawingClipBottom;
+
+    private final @NotNull Affine2 transform;
+    private boolean transformed;
+    private float opacity;
+    private float colorOpacity;
+    private @NotNull BlendMode blendMode;
+
+    private boolean clipped;
+    private int clipLeft;
+    private int clipTop;
+    private int clipRight;
+    private int clipBottom;
+
+    private final @NotNull List<@NotNull SavedState> savedStates;
+    private int savedCount;
 
     private boolean closed;
 
@@ -271,6 +336,21 @@ final class GlCanvas implements DeviceCanvas {
             this.drawingClipRight  = 0;
             this.drawingClipBottom = 0;
 
+            this.transform    = new Affine2();
+            this.transformed  = false;
+            this.opacity      = 1;
+            this.colorOpacity = 1;
+            this.blendMode    = BlendMode.ALPHA_COVERAGE;
+
+            this.clipped    = false;
+            this.clipLeft   = 0;
+            this.clipTop    = 0;
+            this.clipRight  = 0;
+            this.clipBottom = 0;
+
+            this.savedStates = new ArrayList<>();
+            this.savedCount  = 0;
+
             this.closed = false;
 
             glBindVertexArray(this.vertexArray);
@@ -313,17 +393,17 @@ final class GlCanvas implements DeviceCanvas {
     }
 
     /**
-     * Returns the framebuffer pixels one drawing unit covers in the current drawing.
+     * Returns the framebuffer pixels one drawing unit covers across in the current drawing, whatever the transform.
      *
      * @return the pixels per drawing unit across
      */
     @Override
-    public float getPixelScale() {
+    public float getPixelScaleX() {
         return this.clipScaleX;
     }
 
     /**
-     * Returns the framebuffer pixels one drawing unit covers down in the current drawing.
+     * Returns the framebuffer pixels one drawing unit covers down in the current drawing, whatever the transform.
      *
      * @return the pixels per drawing unit down
      */
@@ -344,6 +424,22 @@ final class GlCanvas implements DeviceCanvas {
     }
 
     /**
+     * @return the opacity of the following drawing, {@code 0} to {@code 1}
+     */
+    @Override
+    public float getOpacity() {
+        return this.opacity;
+    }
+
+    /**
+     * @return how the following drawing combines with what is drawn below
+     */
+    @Override
+    public @NotNull BlendMode getBlendMode() {
+        return this.blendMode;
+    }
+
+    /**
      * @return the target the canvas draws into, or {@code null} when it does not draw
      */
     @Nullable GlRenderTarget getDrawingTarget() {
@@ -352,16 +448,17 @@ final class GlCanvas implements DeviceCanvas {
 
 
     /**
-     * Uploads an image as an {@link TextureFormat#RGBA8} texture of the canvas's device, sampled as {@link TextureSampling#PICTURE}.
+     * Uploads an image as an {@link TextureFormat#RGBA8} texture of the canvas's device.
      *
-     * @param width  the image width in pixels
-     * @param height the image height in pixels
-     * @param colors the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha
+     * @param width    the image width in pixels
+     * @param height   the image height in pixels
+     * @param colors   the row-major pixels, top row first, packed {@code 0xAARRGGBB} with straight alpha
+     * @param sampling how the texture is sampled
      * @return the created {@link Texture} instance, closed by the caller
      * @throws IllegalArgumentException if a dimension is not positive or the pixels do not match the dimensions
      */
     @Override
-    public @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors) {
+    public @NotNull Texture uploadTexture(int width, int height, int @NotNull [] colors, @NotNull TextureSampling sampling) {
         if (width <= 0 || height <= 0 || colors.length != width * height) {
             throw Exceptions.newIllegalArgumentException("Pixels do not match {0} by {1}.", width, height);
         }
@@ -378,7 +475,7 @@ final class GlCanvas implements DeviceCanvas {
             rgbaPixels[offset + RGBA_ALPHA] = (byte) (color >>> ARGB_ALPHA_SHIFT);
         }
 
-        GlTexture texture = this.device.createTexture(width, height, TextureFormat.RGBA8, TextureSampling.PICTURE);
+        GlTexture texture = this.device.createTexture(width, height, TextureFormat.RGBA8, sampling);
 
         texture.writeRgba(rgbaPixels);
 
@@ -482,6 +579,8 @@ final class GlCanvas implements DeviceCanvas {
         this.viewportHeight = viewportHeight;
         this.drawingClipped = false;
 
+        this.resetState();
+
         target.bindFirst();
         glViewport(0, 0, viewportWidth, viewportHeight);
         glDisable(GL_DEPTH_TEST);
@@ -534,14 +633,9 @@ final class GlCanvas implements DeviceCanvas {
     public void setClip(int x, int y, int width, int height) {
         this.flush();
 
-        if (width < 0 && !this.drawingClipped) {
-            glDisable(GL_SCISSOR_TEST);
-
-            return;
-        }
-
         if (width < 0) {
-            this.applyScissor(this.drawingClipLeft, this.drawingClipTop, this.drawingClipRight, this.drawingClipBottom);
+            this.clipped = false;
+            this.applyClip();
 
             return;
         }
@@ -551,6 +645,23 @@ final class GlCanvas implements DeviceCanvas {
         int right = x + width;
         int bottom = y + Math.max(0, height);
 
+        if (this.transformed) {
+            Affine2 current = this.transform;
+            float firstX = current.transformX(left, top);
+            float secondX = current.transformX(right, top);
+            float thirdX = current.transformX(right, bottom);
+            float fourthX = current.transformX(left, bottom);
+            float firstY = current.transformY(left, top);
+            float secondY = current.transformY(right, top);
+            float thirdY = current.transformY(right, bottom);
+            float fourthY = current.transformY(left, bottom);
+
+            left   = (int) Math.floor(Math.min(Math.min(firstX, secondX), Math.min(thirdX, fourthX)));
+            top    = (int) Math.floor(Math.min(Math.min(firstY, secondY), Math.min(thirdY, fourthY)));
+            right  = (int) Math.ceil(Math.max(Math.max(firstX, secondX), Math.max(thirdX, fourthX)));
+            bottom = (int) Math.ceil(Math.max(Math.max(firstY, secondY), Math.max(thirdY, fourthY)));
+        }
+
         if (this.drawingClipped) {
             left   = Math.max(left, this.drawingClipLeft);
             top    = Math.max(top, this.drawingClipTop);
@@ -558,7 +669,26 @@ final class GlCanvas implements DeviceCanvas {
             bottom = Math.min(bottom, this.drawingClipBottom);
         }
 
-        this.applyScissor(left, top, right, bottom);
+        this.clipped    = true;
+        this.clipLeft   = left;
+        this.clipTop    = top;
+        this.clipRight  = right;
+        this.clipBottom = bottom;
+
+        this.applyClip();
+    }
+
+    /**
+     * Limits the drawing to its clip: the clip set within the drawing, else the drawing's own clip, else none.
+     */
+    private void applyClip() {
+        if (this.clipped) {
+            this.applyScissor(this.clipLeft, this.clipTop, this.clipRight, this.clipBottom);
+        } else if (this.drawingClipped) {
+            this.applyScissor(this.drawingClipLeft, this.drawingClipTop, this.drawingClipRight, this.drawingClipBottom);
+        } else {
+            glDisable(GL_SCISSOR_TEST);
+        }
     }
 
     /**
@@ -584,7 +714,167 @@ final class GlCanvas implements DeviceCanvas {
     public void setBlendMode(@NotNull BlendMode mode) {
         this.flush();
 
+        this.blendMode    = mode;
+        this.colorOpacity = takesColorWhole(mode) ? this.opacity : 1;
+
         GlRenderPass.applyBlendMode(mode);
+    }
+
+    private static boolean takesColorWhole(@NotNull BlendMode mode) {
+        return mode.isEnabled() && mode.getSourceColor() == BlendFactor.ONE;
+    }
+
+    /**
+     * Sets the opacity of the following drawing, until the drawing ends: the drawn alpha is multiplied by it, and under a blend mode that takes
+     * the drawn colour channels whole ({@link BlendFactor#ONE}, as {@link BlendMode#PREMULTIPLIED}) the colour channels too.
+     *
+     * @param opacity the opacity, {@code 0} to {@code 1}
+     * @throws IllegalArgumentException if the opacity is outside {@code 0} to {@code 1}
+     */
+    @Override
+    public void setOpacity(float opacity) {
+        if (!(opacity >= 0 && opacity <= 1)) {
+            throw Exceptions.newIllegalArgumentException("Invalid opacity: {0}", opacity);
+        }
+
+        this.opacity      = opacity;
+        this.colorOpacity = takesColorWhole(this.blendMode) ? opacity : 1;
+    }
+
+    /**
+     * Saves the transform, the opacity, the blend mode and the clip of the current drawing; closing the returned state restores them. Ending
+     * the drawing drops the saved states. A later save may return a closed or dropped state again; closing it then closes that save.
+     *
+     * @return the saved state
+     */
+    @Override
+    public @NotNull CanvasState save() {
+        if (this.savedCount == this.savedStates.size()) {
+            this.savedStates.add(new SavedState(this.savedCount));
+        }
+
+        SavedState state = this.savedStates.get(this.savedCount);
+
+        this.savedCount++;
+
+        state.transform.set(this.transform);
+
+        state.open       = true;
+        state.opacity    = this.opacity;
+        state.blendMode  = this.blendMode;
+        state.clipped    = this.clipped;
+        state.clipLeft   = this.clipLeft;
+        state.clipTop    = this.clipTop;
+        state.clipRight  = this.clipRight;
+        state.clipBottom = this.clipBottom;
+
+        return state;
+    }
+
+    private void restore(@NotNull SavedState state) {
+        if (!state.open) {
+            return;
+        }
+
+        for (int depth = state.depth; depth < this.savedCount; depth++) {
+            this.savedStates.get(depth).open = false;
+        }
+
+        this.savedCount = state.depth;
+
+        this.transform.set(state.transform);
+
+        this.transformed = !state.transform.isIdentity();
+
+        this.setOpacity(state.opacity);
+
+        if (!this.blendMode.equals(state.blendMode)) {
+            this.setBlendMode(state.blendMode);
+        }
+
+        if (this.clipped == state.clipped && this.clipLeft == state.clipLeft && this.clipTop == state.clipTop &&
+            this.clipRight == state.clipRight && this.clipBottom == state.clipBottom) {
+            return;
+        }
+
+        this.flush();
+
+        this.clipped    = state.clipped;
+        this.clipLeft   = state.clipLeft;
+        this.clipTop    = state.clipTop;
+        this.clipRight  = state.clipRight;
+        this.clipBottom = state.clipBottom;
+
+        this.applyClip();
+    }
+
+    /**
+     * Moves the coordinates of the following drawing by an offset before the present transform.
+     *
+     * @param x the offset across
+     * @param y the offset down
+     */
+    @Override
+    public void translate(float x, float y) {
+        this.transform.translate(x, y);
+
+        this.transformed = !this.transform.isIdentity();
+    }
+
+    /**
+     * Scales the coordinates of the following drawing about the origin before the present transform.
+     *
+     * @param x the factor across
+     * @param y the factor down
+     */
+    @Override
+    public void scale(float x, float y) {
+        this.transform.scale(x, y);
+
+        this.transformed = !this.transform.isIdentity();
+    }
+
+    /**
+     * Rotates the coordinates of the following drawing about the origin before the present transform; a positive angle turns clockwise.
+     *
+     * @param radians the angle in radians
+     */
+    @Override
+    public void rotate(float radians) {
+        this.transform.rotate(radians);
+
+        this.transformed = !this.transform.isIdentity();
+    }
+
+    /**
+     * Applies a transform to the coordinates of the following drawing before the present transform ({@link Affine2#concatenate}).
+     *
+     * @param transform the transform, read at the call
+     */
+    @Override
+    public void transform(@NotNull Affine2 transform) {
+        this.transform.concatenate(transform);
+
+        this.transformed = !this.transform.isIdentity();
+    }
+
+    /**
+     * Sets the identity transform, full opacity, {@link BlendMode#ALPHA_COVERAGE} and no clip of the drawing's own, and drops the saved states.
+     */
+    private void resetState() {
+        for (int depth = 0; depth < this.savedCount; depth++) {
+            this.savedStates.get(depth).open = false;
+        }
+
+        this.savedCount = 0;
+
+        this.transform.setToIdentity();
+
+        this.transformed  = false;
+        this.opacity      = 1;
+        this.colorOpacity = 1;
+        this.blendMode    = BlendMode.ALPHA_COVERAGE;
+        this.clipped      = false;
     }
 
 
@@ -773,10 +1063,10 @@ final class GlCanvas implements DeviceCanvas {
             this.flush();
         }
 
-        float red = (color >>> RGBA_RED_SHIFT) / CHANNEL_MAXIMUM;
-        float green = (color >>> RGBA_GREEN_SHIFT & CHANNEL_MASK) / CHANNEL_MAXIMUM;
-        float blue = (color >>> RGBA_BLUE_SHIFT & CHANNEL_MASK) / CHANNEL_MAXIMUM;
-        float alpha = (color & CHANNEL_MASK) / CHANNEL_MAXIMUM;
+        float red = (color >>> RGBA_RED_SHIFT) / CHANNEL_MAXIMUM * this.colorOpacity;
+        float green = (color >>> RGBA_GREEN_SHIFT & CHANNEL_MASK) / CHANNEL_MAXIMUM * this.colorOpacity;
+        float blue = (color >>> RGBA_BLUE_SHIFT & CHANNEL_MASK) / CHANNEL_MAXIMUM * this.colorOpacity;
+        float alpha = (color & CHANNEL_MASK) / CHANNEL_MAXIMUM * this.opacity;
 
         this.appendVertex(sourceX + offsetX, sourceY + offsetY, 0, 0, red, green, blue, alpha);
         this.appendVertex(destinationX + offsetX, destinationY + offsetY, 1, 0, red, green, blue, alpha);
@@ -810,10 +1100,10 @@ final class GlCanvas implements DeviceCanvas {
             this.flush();
         }
 
-        float red = (color >>> RGBA_RED_SHIFT) / CHANNEL_MAXIMUM;
-        float green = (color >>> RGBA_GREEN_SHIFT & CHANNEL_MASK) / CHANNEL_MAXIMUM;
-        float blue = (color >>> RGBA_BLUE_SHIFT & CHANNEL_MASK) / CHANNEL_MAXIMUM;
-        float alpha = (color & CHANNEL_MASK) / CHANNEL_MAXIMUM;
+        float red = (color >>> RGBA_RED_SHIFT) / CHANNEL_MAXIMUM * this.colorOpacity;
+        float green = (color >>> RGBA_GREEN_SHIFT & CHANNEL_MASK) / CHANNEL_MAXIMUM * this.colorOpacity;
+        float blue = (color >>> RGBA_BLUE_SHIFT & CHANNEL_MASK) / CHANNEL_MAXIMUM * this.colorOpacity;
+        float alpha = (color & CHANNEL_MASK) / CHANNEL_MAXIMUM * this.opacity;
 
         this.appendVertex(corners[0], corners[1], 0, 0, red, green, blue, alpha);
         this.appendVertex(corners[2], corners[3], 1, 0, red, green, blue, alpha);
@@ -852,10 +1142,10 @@ final class GlCanvas implements DeviceCanvas {
             this.flush();
         }
 
-        float red = (color >>> RGBA_RED_SHIFT) / CHANNEL_MAXIMUM;
-        float green = (color >>> RGBA_GREEN_SHIFT & CHANNEL_MASK) / CHANNEL_MAXIMUM;
-        float blue = (color >>> RGBA_BLUE_SHIFT & CHANNEL_MASK) / CHANNEL_MAXIMUM;
-        float alpha = (color & CHANNEL_MASK) / CHANNEL_MAXIMUM;
+        float red = (color >>> RGBA_RED_SHIFT) / CHANNEL_MAXIMUM * this.colorOpacity;
+        float green = (color >>> RGBA_GREEN_SHIFT & CHANNEL_MASK) / CHANNEL_MAXIMUM * this.colorOpacity;
+        float blue = (color >>> RGBA_BLUE_SHIFT & CHANNEL_MASK) / CHANNEL_MAXIMUM * this.colorOpacity;
+        float alpha = (color & CHANNEL_MASK) / CHANNEL_MAXIMUM * this.opacity;
 
         this.appendVertex(left, top, textureLeft, textureTop, red, green, blue, alpha);
         this.appendVertex(right, top, textureRight, textureTop, red, green, blue, alpha);
@@ -866,7 +1156,15 @@ final class GlCanvas implements DeviceCanvas {
     }
 
     private void appendVertex(float x, float y, float textureX, float textureY, float red, float green, float blue, float alpha) {
-        this.vertices.put(x).put(y).put(textureX).put(textureY).put(red).put(green).put(blue).put(alpha);
+        if (this.transformed) {
+            Affine2 current = this.transform;
+
+            this.vertices.put(current.transformX(x, y)).put(current.transformY(x, y));
+        } else {
+            this.vertices.put(x).put(y);
+        }
+
+        this.vertices.put(textureX).put(textureY).put(red).put(green).put(blue).put(alpha);
     }
 
 
@@ -884,6 +1182,8 @@ final class GlCanvas implements DeviceCanvas {
         this.drawing        = false;
         this.drawingTarget  = null;
         this.drawingClipped = false;
+
+        this.resetState();
 
         this.device.endCanvas(this);
     }

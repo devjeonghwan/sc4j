@@ -1020,6 +1020,7 @@ Layers:
 
 - A `UiLayer` is the root of a widget tree (a dialog, a popup, the HUD): pointer, focus, Tab, Enter, Escape, hotkeys; placement `FIXED`, `CENTERED` or `FILL`.
 - The `UiLayerStack` is the one place of layering and modality and holds the `PointerCapture` of drags: modal layers take all input; the client draws the layers over the scene and routes input to them first.
+- A drag may keep the pointer in a rectangle (`PointerDrag.findClip()`, none by default). While the capture holds such a drag, the `SceneClient` sets the rectangle as the window's pointer clip. A clip set on the window before or during the drag stays in force: the drag's rectangle is cut to it (the window's clip holds alone where the two do not overlap), and it comes back when the drag ends. The engine's selection box keeps the pointer in the world view and the engine minimap's drag in the map area.
 - A layer may live in a coordinate space of its own (`layer.setSpace(space)`, a `UiSpace` such as `ScaledUiSpace` of a fixed-size compose target the scene's renderer scales into the window, `setPlacement(left, top, scaleX, scaleY)`).
   - The stack places it in the space's size, maps the pointer into the space and keeps it in its order and modality.
   - The scene's renderer draws it into its target with `client.getLayers().draw(canvas, space)`.
@@ -1104,7 +1105,7 @@ Look:
 - `ThemeTable` chooses a theme per faction.
 - Content pictures live in an `IconCatalog` (`IconKind`, `HudIcons`); a faction's theme holds its faction's icons, for example its capacity icons.
 - List rows take the theme's `Widget.ROW_HEIGHT` (else the font's line height), the queue region the theme's `HudStyles.QUEUE_PANEL_WIDTH`.
-- A `Tooltip` draws its lines in a box next to an anchor (`draw(canvas, theme, left, top, bottom)`): above it, below it when it does not fit above, kept on the canvas. Its looks are `Tooltip.STYLE`, `Tooltip.PADDING`, `Tooltip.GAP` and `Tooltip.MAXIMUM_WIDTH` (wider lines wrap; none by default). The code that draws tooltips decides when and how many show.
+- A `Tooltip` draws its lines in a box next to an anchor (`draw(canvas, theme, left, top, bottom)`): above it, below it when it does not fit above, kept on the canvas. Its looks are `Tooltip.STYLE`, `Tooltip.PADDING`, `Tooltip.GAP` and `Tooltip.MAXIMUM_WIDTH` (wider lines wrap; none by default). A line is a text in one colour or a `StyledText` (`addLine(text, color)`), whose spans keep their colours when it wraps. The code that draws tooltips decides when and how many show.
 - A line with spans in colours of their own is a `StyledText` (`StyledText.builder().append(name, color).append(text).build()`, `StyledText.of(text)`). `draw(canvas, font, x, y, color)` draws the text outside the spans in the line colour and each span in its own colour at the line colour's alpha; colour codes work inside each part.
 
 HUD roles:
@@ -1135,7 +1136,7 @@ HUD widgets:
 - The content drawing of `SelectionPanel`, `ResourceBar` and `Minimap` is a `WidgetSkin` under their `SKIN` key, so a game draws its own portraits or minimap terrain in its theme.
 - Command card hotkeys come from `CommandHotkeys` (`setHotkey(type, hotkey)` for unit types, techs and upgrades, `setRallyHotkey`, `setCancelHotkey`, from the game's key bindings).
 - Minimap ping counts and their frame interval are constructor values.
-- The engine `Minimap` follows the terrain's changes and rewrites only the rows of its terrain image that changed. A game draws over its map area with a `MinimapOverlay` (`minimap.addOverlay(overlay)`, `removeOverlay`), after the units and pings; `worldToMinimapX`, `worldToMinimapY` and `outlineOnMinimap` convert world positions.
+- The engine `Minimap` follows the terrain's changes and rewrites only the rows of its terrain image that changed. A game draws over its map area with a `MinimapOverlay` (`minimap.addOverlay(overlay)`, `removeOverlay`), after the units and pings; `worldToMinimapX`, `worldToMinimapY` and `outlineOnMinimap` convert world positions. The camera outline stays inside the map area, also where the camera shows its margins beyond the map.
 - A game that swaps in its own `Minimap.SKIN` calls `minimap.drawOverlays(canvas, theme)` where the overlays belong.
 - The engine `CommandCard` draws the icons in the team colour of the issuer's player.
 - A ping is of a kind (`MinimapDisplay.addPing(x, y, kind)`; the engine's `MinimapPingKind.ALERT`, or a game's own `MinimapPingKind.of(name, color)` constant, compared by identity) or in a player's colour (`addPing(x, y, player)`). The engine `Minimap` draws a kind in its colour, and a game's own minimap display shows each kind its own way.
@@ -1144,7 +1145,7 @@ HUD widgets:
 
 Command buttons:
 
-- `CommandButton.builder(label, action)` with `setHotkey(hotkey)`, `setIcon(lookup)`, `setCell(column, row)` and `setEnabled(false)`, then `build()`.
+- `CommandButton.builder(label, action)` with `setDescription(styledText)` (a `StyledText` line the button's tooltip shows under the cost), `setHotkey(hotkey)`, `setIcon(lookup)`, `setCell(column, row)` and `setEnabled(false)`, then `build()`.
 - The `CommandDisplay` shows its buttons in a grid (`setGrid(columns, rows)`): a button with a cell shows there, so a card may have gaps, and the others take the free cells row by row.
 - `setButtons` refuses buttons that do not fit (two in one cell, a cell outside the grid, more buttons than cells), and a grid they no longer all fit drops them all.
 - `CommandDisplay.findCells(buttons, columns, rows)` gives the cell of each button by this rule (row times the columns plus the column), or `null` if they do not fit, so a game's own `CommandDisplay` places and checks its buttons as the engine card does.
@@ -1331,7 +1332,7 @@ Update:
 - `AudioMixer.createStreamingSound(bus, stream, decoder)` plays a long sound without decoding it whole: the decoder, for example the background lane of `client.getWork()`, decodes the next part while one plays.
 - `client.getMusic()` is a `MusicPlaylist`: `play(resources, tracks)` streams a list of pack sounds and fades from the list before over `getFadeMilliseconds()`; an empty list fades out. The tracks of a list play in turn; a subclass picks the next one (`selectNextTrack`). The example mod's look plays its menu track this way.
 - `MusicPlayer.setVolumeSource(volume)` makes the player follow a `VolumeSource` (for example a `SettingVolume` of the run's options), with its ducking and fades multiplied in. A silent volume stops the track; the mod starts a track again when it hears the volume rise, as a listener added after the player.
-- The platform packages for mods are `engine.client.platform` (`ClientPlatform`, `PlatformExtras`), `engine.client.render` (`HostWindow.getGraphicsDevice()`), `engine.client.audio` (`ClientPlatform.openAudio()`) and the `engine.client.host` interfaces (`ClientPlatform.createHost()`; `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `setPointerClip` (a `PointerClip` the pointer stays in while the window is focused, in every pointer mode), `createCursorSurface`, focus, clipboard, dropped files, `getTextInputMethod`; `SystemPointerSpeed`, `HostTickClock`). The packages under `engine.client.lwjgl` are internal ([section 4.7](#47-api-and-versions)).
+- The platform packages for mods are `engine.client.platform` (`ClientPlatform`, `PlatformExtras`), `engine.client.render` (`HostWindow.getGraphicsDevice()`), `engine.client.audio` (`ClientPlatform.openAudio()`) and the `engine.client.host` interfaces (`ClientPlatform.createHost()`; `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `setPointerClip` (a `PointerClip` the pointer stays in while the window is focused, in every pointer mode; `getPointerClip` gives it back), `createCursorSurface`, focus, clipboard, dropped files, `getTextInputMethod`; `SystemPointerSpeed`, `HostTickClock`). The packages under `engine.client.lwjgl` are internal ([section 4.7](#47-api-and-versions)).
 
 #### 2.5.13 The engine default client
 
@@ -2102,6 +2103,7 @@ Input scripts:
 
 - The runtime's `--input-script <file>` feeds a client run window input from a text file, one step per line: `wait N`, `pause MS`, `key NAME [shift+ctrl+alt]`, `keydown`, `keyup`, `keyrepeat`, `type TEXT`, `move X,Y`, `click X,Y [left|right|middle]`, `press`, `release`, `scroll N`, `shot FILE`, `exit`.
 - Points are fractions of the framebuffer, and `#` starts a comment.
+- `wait N` holds the following steps until the client has drawn `N` more frames; a frame skipped with `skipFrame` does not count.
 - `shot FILE` saves the next drawn frame; the following steps run once the file is written.
 - The events take the window input's route, keys held by the script count as down for `SceneClient.isKeyDown`, and a malformed script ends the run with exit code 2.
 - In a test, `SceneClient.runInputScript(InputScript.parse(lines))` runs a script on an offscreen client.

@@ -370,8 +370,9 @@ public final class HeadlessHostWindow implements HostWindow {
     }
 
     /**
-     * @return the pointer clip last set, or {@code null} for none
+     * @return the pointer clip last set, applied or not, or {@code null} for none
      */
+    @Override
     public @Nullable PointerClip getPointerClip() {
         return this.pointerClip;
     }

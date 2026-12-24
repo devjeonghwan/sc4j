@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.ui;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
+import org.fogofwarlabs.sc4j.engine.client.text.StyledText;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
@@ -14,7 +15,7 @@ import java.util.List;
 
 /**
  * Tests that a tooltip stands above its anchor, flips below it when it does not fit above, stays on the canvas and wraps lines wider than the
- * theme's maximum width.
+ * theme's maximum width, a styled line with the colours of its spans.
  */
 final class TooltipTest {
     private static final int CANVAS_WIDTH = 200;
@@ -26,6 +27,7 @@ final class TooltipTest {
     private static final float BOX_HEIGHT = LINE_HEIGHT + 2 * PADDING;
     private static final int TEXT_COLOR = 0x102030FF;
     private static final int COST_COLOR = 0x405060FF;
+    private static final int SPAN_COLOR = 0x20C020FF;
 
     /**
      * Keeps every drawn line with its position and colour and measures each character as one width.
@@ -135,6 +137,21 @@ final class TooltipTest {
         Assertions.assertEquals(List.of("Barra", "cks", "150", "gold", "50", "wood"), font.lines);
         Assertions.assertEquals(List.of(TEXT_COLOR, TEXT_COLOR, COST_COLOR, COST_COLOR, COST_COLOR, COST_COLOR), font.colors);
         Assertions.assertEquals(80 - GAP - (6 * LINE_HEIGHT + 2 * PADDING) + PADDING, font.positions.getFirst()[1], "the box holds every row");
+    }
+
+    @Test
+    void draw_should_wrap_a_styled_line_with_the_colours_of_its_spans() {
+        RecordingFont font = new RecordingFont();
+        Tooltip tooltip = new Tooltip(font);
+        Theme theme = Theme.builder().set(Tooltip.MAXIMUM_WIDTH, 6 * CHARACTER_WIDTH).build();
+
+        tooltip.addLine(StyledText.EMPTY, TEXT_COLOR);
+        tooltip.addLine(StyledText.builder().append("an ").append("iron wall", SPAN_COLOR).build(), TEXT_COLOR);
+        draw(tooltip, theme, CANVAS_HEIGHT, 10, 80, 90);
+
+        Assertions.assertEquals(List.of("an", "iron", "wall"), font.lines);
+        Assertions.assertEquals(List.of(TEXT_COLOR, SPAN_COLOR, SPAN_COLOR), font.colors);
+        Assertions.assertEquals(80 - GAP - (3 * LINE_HEIGHT + 2 * PADDING) + PADDING, font.positions.getFirst()[1], "an empty line takes no row");
     }
 
     @Test

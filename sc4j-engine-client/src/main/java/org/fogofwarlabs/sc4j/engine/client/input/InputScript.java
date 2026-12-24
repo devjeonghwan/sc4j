@@ -17,7 +17,7 @@ import java.util.Locale;
  * <p>
  * One step per line; blank lines and lines starting with {@code #} are ignored:
  * <ul>
- * <li>{@code wait N}: the next steps run {@code N} client frames later;</li>
+ * <li>{@code wait N}: the next steps run after {@code N} more drawn client frames;</li>
  * <li>{@code pause MS}: the next steps run {@code MS} milliseconds later;</li>
  * <li>{@code key NAME [mods]}: press and release a key, named as its {@link Key} (for example {@code F5}, {@code ENTER}); a digit names its main
  * keyboard key ({@code 0} is {@link Key#DIGIT_0}) and {@code KP_} stands for {@code KEYPAD_}; {@code mods} is a {@code +}-separated list of
@@ -332,7 +332,7 @@ public final class InputScript {
      * Runs the steps due at a client frame, in order until a {@code wait} or {@code pause} holds the rest. A {@code shot} holds the rest until a
      * later frame on which the sink saved the asked frame ({@link Sink#isCapturePending}).
      *
-     * @param frame the client frame counter
+     * @param frame the number of client frames drawn so far
      * @param sink  the receiver of the events
      * @throws IllegalStateException if a step is not one of the known step kinds
      */

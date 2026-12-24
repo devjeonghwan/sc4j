@@ -17,6 +17,7 @@ final class TextLayoutTest {
     private static final int LINE_HEIGHT = 10;
     private static final float WIDTH = 10;
     private static final float SCALE = 2;
+    private static final int SPAN_COLOR = 0x20C020FF;
 
     /**
      * Advances every character by one unit and records the drawn lines and their left edges.
@@ -99,6 +100,26 @@ final class TextLayoutTest {
         TextLayout layout = new TextLayout(new UnitFont(), WIDTH);
 
         Assertions.assertEquals(List.of("ab", "0123456789", "abcdef"), layout.wrap("ab 0123456789abcdef"));
+    }
+
+    @Test
+    void wrap_should_drop_the_spaces_at_a_break_and_keep_the_others() {
+        TextLayout layout = new TextLayout(new UnitFont(), WIDTH);
+
+        Assertions.assertEquals(List.of("a  b", "0123456789", "c"), layout.wrap(" a  b 0123456789  c "));
+    }
+
+    @Test
+    void wrap_should_break_a_styled_text_like_a_plain_text_and_keep_the_colours_of_its_spans() {
+        TextLayout layout = new TextLayout(new UnitFont(), WIDTH);
+        StyledText text = StyledText.builder().append("one ").append("two three", SPAN_COLOR).append(" four\nfive").build();
+
+        Assertions.assertEquals(List.of(StyledText.builder().append("one ").append("two", SPAN_COLOR).build(),
+                                        StyledText.builder().append("three", SPAN_COLOR).append(" four").build(),
+                                        StyledText.of("five")),
+                                layout.wrap(text));
+        Assertions.assertEquals(layout.wrap(text.getText()), layout.wrap(text).stream().map(StyledText::getText).toList());
+        Assertions.assertEquals(List.of(StyledText.EMPTY), layout.wrap(StyledText.EMPTY));
     }
 
     @Test

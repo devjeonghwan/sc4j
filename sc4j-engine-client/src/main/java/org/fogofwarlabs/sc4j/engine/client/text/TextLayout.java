@@ -20,6 +20,35 @@ public final class TextLayout {
     private static final char SPACE = ' ';
     private static final float HALF = 2;
 
+    /**
+     * Measures a range of the text that is broken into lines.
+     */
+    @FunctionalInterface
+    private interface RangeMeasure {
+        /**
+         * Measures how far the pen moves over the characters of a range.
+         *
+         * @param start the index of the first character
+         * @param end   the index after the last character
+         * @return the advance in canvas units
+         */
+        float measure(int start, int end);
+    }
+
+    /**
+     * Receives the lines in order as ranges of the text.
+     */
+    @FunctionalInterface
+    private interface LineReceiver {
+        /**
+         * Adds a line.
+         *
+         * @param start the index of the first character
+         * @param end   the index after the last character
+         */
+        void addLine(int start, int end);
+    }
+
     private final @NotNull Font font;
     private final @NotNull TextStyle style;
     private final float width;
@@ -77,6 +106,29 @@ public final class TextLayout {
      */
     public @NotNull List<@NotNull String> wrap(@NotNull String text) {
         List<String> lines = new ArrayList<>();
+
+        this.breakLines(text, (start, end) -> this.font.measure(text.substring(start, end), this.style),
+                        (start, end) -> lines.add(text.substring(start, end)));
+
+        return lines;
+    }
+
+    /**
+     * Breaks a styled text into lines by the rules of a plain text; the parts of a span on several lines keep its colour.
+     *
+     * @param text the text, with line feeds ({@code \n} or {@code \r\n}) between paragraphs
+     * @return the lines in order, at least one
+     */
+    public @NotNull List<@NotNull StyledText> wrap(@NotNull StyledText text) {
+        List<StyledText> lines = new ArrayList<>();
+
+        this.breakLines(text.getText(), (start, end) -> text.substring(start, end).measure(this.font, this.style),
+                        (start, end) -> lines.add(text.substring(start, end)));
+
+        return lines;
+    }
+
+    private void breakLines(@NotNull String text, @NotNull RangeMeasure measure, @NotNull LineReceiver lines) {
         int start = 0;
 
         while (true) {
@@ -87,69 +139,73 @@ public final class TextLayout {
                 paragraphEnd--;
             }
 
-            this.wrapParagraph(text.substring(start, paragraphEnd), lines);
+            this.breakParagraph(text, start, paragraphEnd, measure, lines);
 
             if (end < 0) {
-                return lines;
+                return;
             }
 
             start = end + 1;
         }
     }
 
-    private void wrapParagraph(@NotNull String paragraph, @NotNull List<String> lines) {
-        StringBuilder line = new StringBuilder();
-        int index = 0;
+    private void breakParagraph(@NotNull String text, int start, int end, @NotNull RangeMeasure measure, @NotNull LineReceiver lines) {
+        int lineStart = start;
+        int lineEnd = start;
+        int index = start;
 
-        while (index < paragraph.length()) {
-            int wordEnd = paragraph.indexOf(SPACE, index);
+        while (index < end) {
+            int wordEnd = text.indexOf(SPACE, index);
 
-            if (wordEnd < 0) {
-                wordEnd = paragraph.length();
+            if (wordEnd < 0 || wordEnd > end) {
+                wordEnd = end;
             }
 
-            String word = paragraph.substring(index, wordEnd);
-            String joined = line.isEmpty() ? word : line + String.valueOf(SPACE) + word;
+            if (lineStart == lineEnd) {
+                lineStart = index;
+            }
 
-            if (this.font.measure(joined, this.style) <= this.width) {
-                line.setLength(0);
-                line.append(joined);
-            } else {
-                if (!line.isEmpty()) {
-                    lines.add(line.toString());
-                    line.setLength(0);
+            if (measure.measure(lineStart, wordEnd) > this.width) {
+                if (lineEnd > lineStart) {
+                    lines.addLine(lineStart, lineEnd);
                 }
 
-                this.breakWord(word, line, lines);
+                lineStart = this.breakWord(text, index, wordEnd, measure, lines);
             }
 
-            index = wordEnd + 1;
+            lineEnd = wordEnd;
+            index   = wordEnd + 1;
         }
 
-        lines.add(line.toString());
+        lines.addLine(lineStart, lineEnd);
     }
 
     /**
-     * Appends a word to an empty line and breaks it between characters where it is wider than the width.
+     * Breaks a word between characters where it is wider than the width.
      *
-     * @param word  the word
-     * @param line  the empty current line, left holding the last part of the word
-     * @param lines the finished lines
+     * @param text    the text that holds the word
+     * @param start   the index of the first character of the word
+     * @param end     the index after the last character of the word
+     * @param measure the measure of the text
+     * @param lines   the receiver of the finished lines
+     * @return the index of the first character of the last part of the word, which starts the current line
      */
-    private void breakWord(@NotNull String word, @NotNull StringBuilder line, @NotNull List<String> lines) {
-        for (int index = 0; index < word.length(); ) {
-            int codePoint = word.codePointAt(index);
-            int next = index + Character.charCount(codePoint);
-            String part = line + word.substring(index, next);
+    private int breakWord(@NotNull String text, int start, int end, @NotNull RangeMeasure measure, @NotNull LineReceiver lines) {
+        int lineStart = start;
+        int index = start;
 
-            if (!line.isEmpty() && this.font.measure(part, this.style) > this.width) {
-                lines.add(line.toString());
-                line.setLength(0);
+        while (index < end) {
+            int next = index + Character.charCount(text.codePointAt(index));
+
+            if (index > lineStart && measure.measure(lineStart, next) > this.width) {
+                lines.addLine(lineStart, index);
+                lineStart = index;
             }
 
-            line.append(word, index, next);
             index = next;
         }
+
+        return lineStart;
     }
 
     /**

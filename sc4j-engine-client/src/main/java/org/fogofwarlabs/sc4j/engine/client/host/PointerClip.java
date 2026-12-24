@@ -1,12 +1,14 @@
 package org.fogofwarlabs.sc4j.engine.client.host;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerDrag;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Describes the rectangle of a window's content area that the pointer stays in ({@link HostWindow#setPointerClip}), in framebuffer pixels from
- * the content area's top left corner; the right and bottom edges are exclusive.
+ * the content area's top left corner; the right and bottom edges are exclusive. The clip of a drag ({@link PointerDrag#findClip}) is in the
+ * coordinates of the drag's moves instead.
  */
 public final class PointerClip {
     /**

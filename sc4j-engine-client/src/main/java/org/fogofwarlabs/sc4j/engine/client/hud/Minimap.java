@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.hud;
 
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
+import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
@@ -39,16 +40,16 @@ import java.util.List;
  * projected plane of the camera's {@link WorldProjection} fill the rectangle at their own aspect, centered: the map area ({@link #getMapAreaLeft}).
  * <p>
  * The plain {@link #SKIN} draws the theme's {@link HudStyles#MINIMAP_BACKGROUND}, the terrain of {@link TerrainColors}, the viewed player's fog by
- * tile, the units the player sees as dots, the pings, the overlays ({@link #drawOverlays}), the camera's shown area ({@link Camera#getShownX})
- * as an outline and the theme's {@link HudStyles#MINIMAP_BORDER}. The colours and the ping size come from the theme's {@link MinimapStyle}
- * ({@link HudStyles#MINIMAP}). A custom skin calls {@link #drawOverlays} where its overlays belong.
+ * tile, the units the player sees as dots, the pings, the overlays ({@link #drawOverlays}), the part of the camera's shown area
+ * ({@link Camera#getShownX}) inside the map area as an outline and the theme's {@link HudStyles#MINIMAP_BORDER}. The colours and the ping size
+ * come from the theme's {@link MinimapStyle} ({@link HudStyles#MINIMAP}). A custom skin calls {@link #drawOverlays} where its overlays belong.
  * <p>
  * The terrain image follows the changes of the game's terrain in the layers of {@link TerrainColors#getColorLayers}: the minimap paints the
  * pixels of the changed tiles again and rewrites only the rows of its texture that hold them.
  * <p>
  * A left press moves the camera's center to the pointed place and begins a drag in the client's {@link PointerCapture} that follows the pointer
- * until the left release. Pings ({@link #addPing}) last a number of frames of a frame interval each ({@link #update}), at most a number of pings
- * at once.
+ * until the left release and keeps the pointer in the map area. Pings ({@link #addPing}) last a number of frames of a frame interval each
+ * ({@link #update}), at most a number of pings at once.
  */
 public final class Minimap extends Widget implements MinimapDisplay, AutoCloseable {
     /**
@@ -80,6 +81,20 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
      * Moves the camera's center to the pointer while the left button is held.
      */
     private final class CameraDrag implements PointerDrag {
+        /**
+         * Returns the rectangle the pointer stays in while the drag runs: the map area.
+         *
+         * @return the rectangle in the coordinates of {@link #move}
+         */
+        @Override
+        public @NotNull PointerClip findClip() {
+            float left = Minimap.this.getMapAreaLeft();
+            float top = Minimap.this.getMapAreaTop();
+
+            return PointerClip.of(left, top, left + Minimap.this.areaWidth, top + Minimap.this.areaHeight);
+        }
+
+
         /**
          * Follows a pointer move while the drag runs: centers the camera on the map position under the pointer, at the map's edge for a
          * pointer outside the minimap.
@@ -536,22 +551,33 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
             this.repaintTerrain(texture);
         }
 
-        float scaleX = this.getMapScaleX();
-        float scaleY = this.getMapScaleY();
-
         theme.get(HudStyles.MINIMAP_BACKGROUND).draw(canvas, x, y, this.getWidth(), this.getHeight());
         canvas.drawTexture(texture, this.areaLeft, this.areaTop, this.areaWidth, this.areaHeight, OPAQUE_WHITE);
         this.drawFog(canvas);
         this.drawUnits(canvas);
         this.drawPings(canvas);
         this.drawOverlays(canvas, theme);
-        canvas.setClip((int) x, (int) y, (int) Math.ceil(this.getWidth()), (int) Math.ceil(this.getHeight()));
-        canvas.drawRectangle(this.areaLeft + (this.camera.getShownX() - this.camera.getBoundsLeft()) * scaleX,
-                             this.areaTop + (this.camera.getShownY() - this.camera.getBoundsTop()) * scaleY,
-                             this.camera.getShownWidth() * scaleX, this.camera.getShownHeight() * scaleY,
-                             LINE_THICKNESS, this.style.getCameraColor());
-        canvas.setClip(0, 0, -1, -1);
+        this.drawCameraOutline(canvas);
         theme.get(HudStyles.MINIMAP_BORDER).draw(canvas, x, y, this.getWidth(), this.getHeight());
+    }
+
+    /**
+     * Draws the outline of the camera's shown area, each edge at most at the edge of the map area.
+     *
+     * @param canvas the canvas that draws
+     */
+    private void drawCameraOutline(@NotNull Canvas canvas) {
+        float scaleX = this.getMapScaleX();
+        float scaleY = this.getMapScaleY();
+        float shownLeft = (this.camera.getShownX() - this.camera.getBoundsLeft()) * scaleX;
+        float shownTop = (this.camera.getShownY() - this.camera.getBoundsTop()) * scaleY;
+
+        float left = Math.clamp(shownLeft, 0, this.areaWidth);
+        float top = Math.clamp(shownTop, 0, this.areaHeight);
+        float right = Math.clamp(shownLeft + this.camera.getShownWidth() * scaleX, 0, this.areaWidth);
+        float bottom = Math.clamp(shownTop + this.camera.getShownHeight() * scaleY, 0, this.areaHeight);
+
+        canvas.drawRectangle(this.areaLeft + left, this.areaTop + top, right - left, bottom - top, LINE_THICKNESS, this.style.getCameraColor());
     }
 
     /**
@@ -778,10 +804,15 @@ public final class Minimap extends Widget implements MinimapDisplay, AutoCloseab
     }
 
     /**
-     * Disposes resources: releases the uploaded terrain image and the fog's texture and stops following the terrain's changes.
+     * Disposes resources: cancels the minimap's running drag, releases the uploaded terrain image and the fog's texture and stops following the
+     * terrain's changes.
      */
     @Override
     public void close() {
+        if (this.isDragging()) {
+            this.capture.cancel();
+        }
+
         this.closeImages();
         this.closeFog();
         this.tileColors.close();

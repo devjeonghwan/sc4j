@@ -200,6 +200,35 @@ public final class StyledText {
 
 
     /**
+     * Returns a part of the line; its spans keep their colours.
+     *
+     * @param start the index of the first character
+     * @param end   the index after the last character
+     * @return the characters from the start to the end with the parts of the spans among them
+     * @throws IndexOutOfBoundsException if the range does not lie in the text
+     */
+    public @NotNull StyledText substring(int start, int end) {
+        Objects.checkFromToIndex(start, end, this.text.length());
+
+        Builder part = builder();
+        int position = start;
+
+        for (int span = 0; span < this.spanStarts.length; span++) {
+            int spanStart = Math.max(this.spanStarts[span], start);
+            int spanEnd = Math.min(this.spanEnds[span], end);
+
+            if (spanStart >= spanEnd) {
+                continue;
+            }
+
+            part.append(this.text.substring(position, spanStart)).append(this.text.substring(spanStart, spanEnd), this.spanColors[span]);
+            position = spanEnd;
+        }
+
+        return part.append(this.text.substring(position, end)).build();
+    }
+
+    /**
      * Measures how far the pen moves over the line in the font's {@linkplain Font#getDefaultStyle() default style}.
      *
      * @param font the font

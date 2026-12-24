@@ -90,4 +90,16 @@ final class StyledTextTest {
         Assertions.assertEquals(line.getText().length() * ADVANCE, line.measure(recording.font));
         Assertions.assertEquals(0, StyledText.EMPTY.measure(recording.font));
     }
+
+    @Test
+    void substring_should_keep_the_colours_of_the_spans_in_the_range() {
+        StyledText line = StyledText.builder().append("Ann", NAME_COLOR).append(" and ").append("Bob", OTHER_COLOR).build();
+
+        Assertions.assertEquals(StyledText.builder().append("nn", NAME_COLOR).append(" and ").append("B", OTHER_COLOR).build(), line.substring(1, 9));
+        Assertions.assertEquals(StyledText.of("and"), line.substring(4, 7));
+        Assertions.assertEquals(StyledText.EMPTY, line.substring(4, 4));
+        Assertions.assertEquals(line, line.substring(0, line.getText().length()));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> line.substring(0, line.getText().length() + 1));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> line.substring(2, 1));
+    }
 }

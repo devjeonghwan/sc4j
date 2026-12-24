@@ -101,7 +101,8 @@ public final class HudStyles {
      */
     public static final @NotNull StyleKey<Integer> WARNING_COLOR = StyleKey.of("hud-warning-color", 0xFFC040FF);
     /**
-     * The colour of stats and statuses: a selected unit's armour, damage and progress texts, counts and the replay's speed.
+     * The colour of stats and statuses: a selected unit's armour, damage and progress texts, counts, the replay's speed and the
+     * descriptions of command buttons.
      */
     public static final @NotNull StyleKey<Integer> STAT_COLOR = StyleKey.of("hud-stat-color", 0xC8D2DCFF);
     /**

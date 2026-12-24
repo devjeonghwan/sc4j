@@ -149,6 +149,11 @@ public interface HostWindow extends AutoCloseable {
     void setPointerMode(@NotNull PointerMode mode);
 
     /**
+     * @return the pointer clip last set, applied or not, or {@code null} for none
+     */
+    @Nullable PointerClip getPointerClip();
+
+    /**
      * Sets the rectangle of the content area the pointer stays in.
      * <p>
      * The clip holds in every pointer mode while the window is focused and not minimized ({@link PointerClip#isApplied}); otherwise it is

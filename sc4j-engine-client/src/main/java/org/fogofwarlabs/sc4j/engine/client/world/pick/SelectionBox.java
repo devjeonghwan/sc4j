@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
 import org.fogofwarlabs.sc4j.engine.client.command.SelectionFilter;
 import org.fogofwarlabs.sc4j.engine.client.command.SelectionRules;
 import org.fogofwarlabs.sc4j.engine.client.command.StandardSelectionRules;
+import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.input.*;
 import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.QuadrilateralUtils;
@@ -27,7 +28,8 @@ import java.util.List;
  * ({@link SelectionFilter#filterBox}) and Shift held merges them into the selection; a box without such units keeps the selection.</li>
  * </ul>
  * Each unit stands for its main unit. A left press begins the box's drag in the {@link PointerCapture}; cancelling the capture drops the box
- * without selecting. The box edges are in logical units. A unit overlaps the box when the screen box of its footprint outline does.
+ * without selecting. The drag keeps the pointer in the world view. The box edges are in logical units. A unit overlaps the box when the screen
+ * box of its footprint outline does.
  */
 public final class SelectionBox implements SelectionDrag {
     /**
@@ -39,6 +41,17 @@ public final class SelectionBox implements SelectionDrag {
      * Follows the pointer from the left press and selects on the left release.
      */
     private final class BoxDrag implements PointerDrag {
+        /**
+         * Returns the rectangle the pointer stays in while the drag runs: the world view.
+         *
+         * @return the rectangle in the coordinates of {@link #move}
+         */
+        @Override
+        public @NotNull PointerClip findClip() {
+            return PointerClip.of(0, 0, SelectionBox.this.picker.getScreenWidth(), SelectionBox.this.picker.getScreenHeight());
+        }
+
+
         /**
          * Follows a pointer move while the drag runs: moves the box's end to the pointer; from {@link #DRAG_DISTANCE} pixels on, the press is
          * a box.

@@ -1,48 +1,233 @@
 package org.fogofwarlabs.sc4j.engine.client.world.layer;
 
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
+import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
+import org.fogofwarlabs.sc4j.engine.client.projection.IsometricProjection;
+import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
+import org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection;
+import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.render.CanvasPoolScenario;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
+import org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
+import org.fogofwarlabs.sc4j.engine.map.grid.IsometricGridTopology;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TileShape;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend;
+import org.fogofwarlabs.sc4j.engine.terrain.GameTerrain;
+import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.util.Map;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 /**
- * Tests that {@link TilesetLayer} selects the tile pictures by the terrain's tile codes and selects a tile's picture again after its code changes.
+ * Tests that {@link TilesetLayer} draws the final tiles of the terrain's tile layer, reads a tile again after the game changed it, draws each tile
+ * as the layer of its picture in the tile arrays of the pool and draws diamond tiles into the boxes of the diamonds on isometric maps.
  */
 final class TilesetLayerTest {
     private static final int TILE_SIZE = 2;
     private static final int TILE_COUNT = 4;
     private static final int CANVAS_SIZE = 8;
+    private static final int VIEWPORT_SIZE = 0x1000;
 
     private static final int GROUND_TILE = 2;
     private static final int WALL_TILE = 3;
-    private static final char GROUND_CODE = '.';
-    private static final char WALL_CODE = '#';
+
+    private static final int DIAMOND_WIDTH = 64;
+    private static final int DIAMOND_HEIGHT = 32;
+    private static final int DIAMOND_COLUMNS = 3;
+    private static final int DIAMOND_ROWS = 2;
+    private static final int WALK_DIVISIONS = 2;
+    private static final int HALF_DIVISOR = 2;
+    private static final float DELTA = 1e-3f;
+
+    /**
+     * The index of the layer argument of {@link Canvas#drawTextureLayer}.
+     */
+    private static final int LAYER_ARGUMENT = 1;
+    /**
+     * The index of the x argument of {@link Canvas#drawTextureLayer}, followed by the y, the width and the height.
+     */
+    private static final int BOX_ARGUMENT = 2;
+    /**
+     * The argument count of the {@link Canvas#drawTextureLayer} form with texture coordinates.
+     */
+    private static final int PART_ARGUMENTS = 11;
+
+    private static @NotNull TileGraphics createGraphics(@NotNull TileShape shape) {
+        PixelStorage pixels = PixelStorage.ofRgba(TILE_SIZE, TILE_COUNT * TILE_SIZE, new int[TILE_COUNT * TILE_SIZE * TILE_SIZE]);
+
+        return new TileGraphics(TILE_SIZE, TILE_SIZE, shape, pixels);
+    }
+
+    /**
+     * Creates a canvas of one pixel per unit that records the drawn texture array layers.
+     *
+     * @param layers the drawn layers
+     * @param boxes  the x, y, width and height of each drawn layer
+     * @return the created {@link Canvas} instance
+     */
+    private static @NotNull Canvas createLayerCanvas(@NotNull Set<@NotNull Integer> layers, @NotNull List<float @NotNull []> boxes) {
+        return (Canvas) Proxy.newProxyInstance(Canvas.class.getClassLoader(), new Class<?>[]{Canvas.class}, (proxy, method, arguments) -> {
+            if (method.getName().equals("drawTextureLayer") && arguments.length == PART_ARGUMENTS) {
+                layers.add((Integer) arguments[LAYER_ARGUMENT]);
+                boxes.add(new float[]{(Float) arguments[BOX_ARGUMENT], (Float) arguments[BOX_ARGUMENT + 1], (Float) arguments[BOX_ARGUMENT + 2],
+                                      (Float) arguments[BOX_ARGUMENT + 3]});
+
+                return null;
+            }
+
+            if (method.isDefault()) {
+                return InvocationHandler.invokeDefault(proxy, method, arguments);
+            }
+
+            return null;
+        });
+    }
+
+    /**
+     * Creates a view whose terrain is a map of diamond cells with a tile layer.
+     *
+     * @return the created {@link GameView} instance
+     */
+    private static @NotNull GameView createDiamondView() {
+        IsometricGridTopology tiles = new IsometricGridTopology(DIAMOND_WIDTH, DIAMOND_HEIGHT, DIAMOND_COLUMNS, DIAMOND_ROWS);
+        TerrainGrid map = new TerrainGrid(tiles, tiles.subdivide(WALK_DIVISIONS));
+
+        map.seal();
+
+        GameTerrain terrain = new GameTerrain(map);
+
+        return (GameView) Proxy.newProxyInstance(GameView.class.getClassLoader(), new Class<?>[]{GameView.class},
+                                                 (proxy, method, arguments) -> method.getName().equals("getTerrain") ? terrain : null);
+    }
+
+    /**
+     * Draws every cell of a view's terrain once in a viewport that shows the whole map.
+     *
+     * @param view       the view
+     * @param projection the projection of the viewport
+     * @param boxes      the x, y, width and height of each drawn tile
+     */
+    private static void drawWholeMap(@NotNull GameView view, @NotNull WorldProjection projection, @NotNull List<float @NotNull []> boxes) {
+        GridTopology grid = view.getTerrain().getTileGrid();
+        ViewTransform viewport = new ViewTransform(projection);
+
+        viewport.set(VIEWPORT_SIZE, VIEWPORT_SIZE, projection.getProjectedLeft(grid.getWorldWidth(), grid.getWorldHeight()),
+                     projection.getProjectedTop(grid.getWorldWidth(), grid.getWorldHeight()), 1);
+
+        try (CanvasPoolScenario residency = new CanvasPoolScenario(new ImageGraphicsDevice(1, 1));
+             TilesetLayer layer = new TilesetLayer(createLayerCanvas(new HashSet<>(), boxes), view, DetailSet.of(createGraphics(TileShape.DIAMOND)),
+                                                   TerrainLayerKey.TILE, residency.getPool())) {
+            view.getTerrain().fillLayer(TerrainLayerKey.TILE, GROUND_TILE);
+            layer.draw(viewport);
+        }
+    }
+
 
     @Test
-    void the_layer_selects_the_pictures_of_the_tile_codes_of_the_game_terrain() throws IOException {
+    void the_layer_shows_the_final_tiles_of_the_tile_layer() throws IOException {
         GameView view = new SkirmishSessionScenario().getView();
-        PixelLayer pixels = PixelLayer.ofRgba(new int[TILE_COUNT * TILE_SIZE * TILE_SIZE]);
-        TileGraphics graphics = new TileGraphics(TILE_SIZE, TILE_SIZE, TileShape.SQUARE, pixels);
-        TilesetLegend legend = new TilesetLegend(Map.of(GROUND_CODE, new int[]{GROUND_TILE}, WALL_CODE, new int[]{WALL_TILE}));
+        DetailSet<TileGraphics> graphics = DetailSet.of(createGraphics(TileShape.SQUARE));
 
-        try (TilesetLayer layer = new TilesetLayer(new ImageCanvas(CANVAS_SIZE, CANVAS_SIZE), view, DetailSet.of(graphics), legend)) {
-            Assertions.assertEquals(GROUND_TILE, layer.getTile(1, 1), "the map's tile code");
-            Assertions.assertEquals(TilesetLayer.NO_TILE, layer.getTile(0, 0), "a code the legend does not know");
+        try (CanvasPoolScenario residency = new CanvasPoolScenario(new ImageGraphicsDevice(1, 1));
+             TilesetLayer layer = new TilesetLayer(new ImageCanvas(CANVAS_SIZE, CANVAS_SIZE), view, graphics, TerrainLayerKey.TILE,
+                                                   residency.getPool())) {
+            view.getTerrain().set(TerrainLayerKey.TILE, 1, 1, GROUND_TILE);
+            view.getTerrain().set(TerrainLayerKey.TILE, 0, 0, TILE_COUNT);
 
-            view.getTerrain().set(TerrainLayerKey.TILE, 1, 1, WALL_CODE);
+            Assertions.assertEquals(GROUND_TILE, layer.getTile(1, 1), "the final tile of the cell");
+            Assertions.assertEquals(TilesetLayer.NO_TILE, layer.getTile(0, 0), "a tile past the last picture");
 
-            Assertions.assertEquals(WALL_TILE, layer.getTile(1, 1), "the code the game set");
-            Assertions.assertEquals(GROUND_TILE, layer.getTile(2, 1));
+            view.getTerrain().set(TerrainLayerKey.TILE, 1, 1, WALL_TILE);
+
+            Assertions.assertEquals(WALL_TILE, layer.getTile(1, 1), "the tile the game set");
+
+            Assertions.assertThrows(IllegalArgumentException.class,
+                                    () -> new TilesetLayer(new ImageCanvas(CANVAS_SIZE, CANVAS_SIZE), view, graphics, TerrainLayerKey.ELEVATION,
+                                                           residency.getPool()),
+                                    "a layer over the walk cells");
+        }
+    }
+
+    @Test
+    void the_layer_draws_each_tile_as_the_array_layer_of_its_picture() throws IOException {
+        GameView view = new SkirmishSessionScenario().getView();
+        ViewTransform viewport = new ViewTransform(new SquareProjection());
+        Set<Integer> layers = new HashSet<>();
+
+        viewport.set(VIEWPORT_SIZE, VIEWPORT_SIZE, 0, 0, 1);
+
+        try (CanvasPoolScenario residency = new CanvasPoolScenario(new ImageGraphicsDevice(1, 1));
+             TilesetLayer layer = new TilesetLayer(createLayerCanvas(layers, new ArrayList<>()), view, DetailSet.of(createGraphics(TileShape.SQUARE)),
+                                                   TerrainLayerKey.TILE, residency.getPool())) {
+            view.getTerrain().fillLayer(TerrainLayerKey.TILE, GROUND_TILE);
+            layer.draw(viewport);
+
+            Assertions.assertEquals(Set.of(GROUND_TILE), layers, "the ground tiles of the map");
+
+            layers.clear();
+            view.getTerrain().set(TerrainLayerKey.TILE, 1, 1, WALL_TILE);
+            layer.draw(viewport);
+
+            Assertions.assertEquals(Set.of(GROUND_TILE, WALL_TILE), layers, "the tile the game set draws its own layer");
+        }
+    }
+
+    @Test
+    void diamond_cells_draw_their_tiles_into_the_boxes_of_the_diamonds() {
+        GameView view = createDiamondView();
+        GridTopology grid = view.getTerrain().getTileGrid();
+        List<float[]> boxes = new ArrayList<>();
+        Set<String> expected = new HashSet<>();
+        Set<String> drawn = new HashSet<>();
+
+        drawWholeMap(view, new SquareProjection(), boxes);
+
+        for (int row = 0; row < grid.getRowCount(); row++) {
+            for (int column = 0; column < grid.getColumnCount(); column++) {
+                int left = grid.getCenterX(column, row) - DIAMOND_WIDTH / HALF_DIVISOR;
+                int top = grid.getCenterY(column, row) - DIAMOND_HEIGHT / HALF_DIVISOR;
+
+                expected.add(left + " " + top);
+            }
+        }
+
+        for (float[] box : boxes) {
+            Assertions.assertEquals(DIAMOND_WIDTH, box[2], "the width of a diamond");
+            Assertions.assertEquals(DIAMOND_HEIGHT, box[3], "the height of a diamond");
+
+            drawn.add((int) box[0] + " " + (int) box[1]);
+        }
+
+        Assertions.assertEquals(expected, drawn, "every cell once, at the box of its diamond");
+        Assertions.assertEquals(grid.getColumnCount() * grid.getRowCount(), boxes.size());
+    }
+
+    @Test
+    void square_cells_in_an_isometric_projection_draw_their_tiles_into_the_boxes_of_the_diamonds() throws IOException {
+        GameView view = new SkirmishSessionScenario().getView();
+        GridTopology grid = view.getTerrain().getTileGrid();
+        List<float[]> boxes = new ArrayList<>();
+
+        drawWholeMap(view, new IsometricProjection(grid.getCellWidth(), DIAMOND_WIDTH, DIAMOND_HEIGHT), boxes);
+
+        Assertions.assertEquals(grid.getColumnCount() * grid.getRowCount(), boxes.size(), "every cell once");
+
+        for (float[] box : boxes) {
+            Assertions.assertEquals(DIAMOND_WIDTH, box[2], DELTA, "the width of a diamond");
+            Assertions.assertEquals(DIAMOND_HEIGHT, box[3], DELTA, "the height of a diamond");
         }
     }
 }

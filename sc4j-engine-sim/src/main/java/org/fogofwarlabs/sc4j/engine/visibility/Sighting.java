@@ -1,23 +1,37 @@
 package org.fogofwarlabs.sc4j.engine.visibility;
 
+import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
+import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
+import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
+import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.movement.Direction;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Holds what a {@link SightingMemory} keeps of one unit: its type, owner, position and bounds when its player last saw it, and the game time of
- * that sight. The unit itself may have moved, changed or left the game since.
+ * Holds what a {@link SightingMemory} keeps of one unit: its type, owner, position, bounds and look when its player last saw it, and the game time
+ * of that sight. The look is what the unit's visual showed: the visual type, the kind of the animation it played, the frame and the heading. The
+ * unit itself may have moved, changed or left the game since.
  */
 public final class Sighting {
     private final @NotNull EntityPool<Unit> units;
+    private final @NotNull TypeTable<UnitType> unitTypes;
     private final long unitReference;
     private final int unitIndex;
 
     private @NotNull UnitType type;
     private @Nullable Player owner;
+
+    private @Nullable VisualType visualType;
+    private @Nullable AnimationKind animationKind;
+    private int visualFrame;
+    private @NotNull Direction heading;
 
     private int x;
     private int y;
@@ -33,17 +47,26 @@ public final class Sighting {
      * Creates a {@link Sighting} instance of a unit.
      *
      * @param units         the unit pool of the game
+     * @param unitTypes     the unit type table of the game
      * @param unitReference the encoded reference to the unit ({@link EntityPool#encodeRef})
      * @param unitIndex     the unit's index in its pool
      * @param type          the unit's type when seen
+     * @param heading       the unit's heading when seen
      */
-    Sighting(@NotNull EntityPool<Unit> units, long unitReference, int unitIndex, @NotNull UnitType type) {
+    Sighting(@NotNull EntityPool<Unit> units, @NotNull TypeTable<UnitType> unitTypes, long unitReference, int unitIndex, @NotNull UnitType type,
+             @NotNull Direction heading) {
         this.units         = units;
+        this.unitTypes     = unitTypes;
         this.unitReference = unitReference;
         this.unitIndex     = unitIndex;
 
         this.type  = type;
         this.owner = null;
+
+        this.visualType    = null;
+        this.animationKind = null;
+        this.visualFrame   = 0;
+        this.heading       = heading;
 
         this.x      = 0;
         this.y      = 0;
@@ -77,6 +100,53 @@ public final class Sighting {
      */
     public @Nullable Player getOwner() {
         return this.owner;
+    }
+
+    /**
+     * Checks whether the unit's type when seen has a tag ({@link UnitProperties#TAGS}).
+     *
+     * @param tag the tag
+     * @return {@code true} if the type has the tag, {@code false} otherwise
+     */
+    public boolean hasTag(@NotNull UnitTag tag) {
+        return this.unitTypes.has(UnitProperties.TAGS, this.type, tag);
+    }
+
+    /**
+     * Finds the movement layer of the unit's type when seen ({@link UnitProperties#MOVEMENT_LAYER}).
+     *
+     * @return the movement layer, or {@code null} if the type names none
+     */
+    public @Nullable MovementLayer findMovementLayer() {
+        return this.unitTypes.get(UnitProperties.MOVEMENT_LAYER, this.type);
+    }
+
+    /**
+     * @return the visual type the unit showed when seen, or {@code null} for none
+     */
+    public @Nullable VisualType getVisualType() {
+        return this.visualType;
+    }
+
+    /**
+     * @return the kind of the animation the unit played when seen, or {@code null} for none
+     */
+    public @Nullable AnimationKind getAnimationKind() {
+        return this.animationKind;
+    }
+
+    /**
+     * @return the frame the unit's visual showed when seen; the facing row comes from the heading
+     */
+    public int getVisualFrame() {
+        return this.visualFrame;
+    }
+
+    /**
+     * @return the direction the unit faced when seen
+     */
+    public @NotNull Direction getHeading() {
+        return this.heading;
     }
 
     /**
@@ -181,6 +251,21 @@ public final class Sighting {
         this.type     = type;
         this.owner    = owner;
         this.seenTime = seenTime;
+    }
+
+    /**
+     * Sets how the sight shows the unit's visual.
+     *
+     * @param visualType    the visual type, or {@code null} for none
+     * @param animationKind the kind of the animation the unit plays, or {@code null} for none
+     * @param visualFrame   the frame the visual shows
+     * @param heading       the direction the unit faces
+     */
+    void pose(@Nullable VisualType visualType, @Nullable AnimationKind animationKind, int visualFrame, @NotNull Direction heading) {
+        this.visualType    = visualType;
+        this.animationKind = animationKind;
+        this.visualFrame   = visualFrame;
+        this.heading       = heading;
     }
 
     /**

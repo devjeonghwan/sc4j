@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
+import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -128,7 +129,7 @@ final class HeadlessPlatformTest {
             ByteBuffer pixels = ByteBuffer.allocate(WIDTH * HEIGHT * RGBA_BYTES);
 
             try (DeviceCanvas canvas = device.createCanvas();
-                 Texture texture = device.createTexture(WIDTH, HEIGHT, TextureFormat.RGBA8, TextureSampling.NEAREST);
+                 Texture texture = device.createTexture(WIDTH, HEIGHT, TexelFormat.RGBA8, TextureSampling.NEAREST);
                  RenderTarget target = device.createRenderTarget()) {
                 target.setColorTarget(0, texture);
                 canvas.begin(target, WIDTH, HEIGHT);
@@ -148,7 +149,7 @@ final class HeadlessPlatformTest {
                 Assertions.assertEquals(WIDTH, target.getWidth());
                 Assertions.assertTrue(device.getWindowTarget().isWindow());
                 Assertions.assertNull(device.createSharedContext());
-                Assertions.assertFalse(device.getCapabilities().isSupported(TextureFormat.BC1));
+                Assertions.assertFalse(device.getCapabilities().isNative(TexelFormat.BC1));
             }
         }
     }

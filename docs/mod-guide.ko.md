@@ -342,11 +342,20 @@ registration.registerResourceProvider(assets);
 
 - 자기 형식을 가진 모드는 타입과 `ResourceLoader`를 선언해 팩에 더하고(`pack.addType(PORTRAIT_ANIMATION, "portraitAnimations", PortraitLoader::read)`), 엔진 타입처럼 읽습니다.
 - 자기 저장소를 가진 모드는 자기 파일(`ResourceFiles`) 위에 같은 로더로 `ResourceProvider`를 구현합니다.
+- `load`와 `contains`는 여러 스레드에서 동시에 돌므로(예를 들어 업로드 준비에서) 공급자는 스레드 안전해야 합니다. 어떻게 막을지는 공급자가 고릅니다. 예를 들어 아카이브 하나를 한 번에 한 스레드만 읽게 할 수 있습니다.
+- 모드는 팩을 연 직후 자기 타입과 역할을 더합니다. 첫 읽기 뒤에는 `addType`과 `addLayerRole`이 실패합니다.
+- `ResourceFiles.open(path)`는 파일을 어느 위치에서든 읽도록 엽니다: `ResourceInput.getSize()`와 `openChannel(offset)`, 부를 때마다 채널 하나, 어느 스레드에서든. 기본 구현은 파일 전체를 읽습니다(`read`). 위치를 잡을 수 있는 파일은 이를 덮어씁니다.
+- 팩 소스는 폴더 파일과 압축하지 않고 저장한 zip, jar 항목에서 위치를 잡습니다. 압축된 항목은 처음부터 차례로 읽으므로, 큰 파일의 일부 읽기는 jar가 그 파일을 압축하지 않고 저장(STORED)할 때만 빠릅니다. 파일마다 저장 방식은 모드의 빌드가 고릅니다.
 - 대화상자 정의처럼 엔진이 읽지 않는 파일은 클라이언트가 직접 읽는 원본 파일(`ResourceTypes.FILE`)입니다.
 - `RawFile`은 내용을 사본(`getContents()`)이나 복사 없는 읽기 전용 뷰(`getContentBuffer()`, `openStream()`)로 줍니다.
 - JSON 파일은 뷰에서 파싱하며(`JsonReader.parse(file.getContentBuffer())`, `JsonObjectReader.parse(buffer, location)`, 엔진의 `JsonDialogFormat`처럼), 버퍼의 위치는 그대로 둡니다.
 - 파일을 자기 배열로 읽은 제공자는 `RawFile.ofOwnedContents(location, bytes)`로 넘깁니다.
 - 선택 리소스는 `provider.contains(type, key)`로 확인합니다. 기본 구현은 리소스를 읽고 `ResourceNotFoundException`이면 `false`를 답하며, 다른 읽기 실패는 그대로 던집니다. `PackAssets`는 읽지 않고 자기 매니페스트로 답합니다.
+- 스프라이트 시트는 레이아웃과 레이어입니다: `SpriteLayout`은 프레임 상자, 앵커, 프레임(`SpriteFrame`, 상자 기준 사각형과 아틀라스 안 자리)을 가지고, 각 `SheetLayer`는 역할(`LayerRole`)과 그 텍셀(`LayerStorage`)입니다.
+- 엔진 역할은 `LayerRoles.COLOR`, `TEAM_MASK`, `SHADOW`입니다. 모드는 자기 역할을 선언하고(`new LayerRole("glow", RoleKind.SCALAR)`) 첫 읽기 전에 팩에 더합니다(`pack.addLayerRole(GLOW)`).
+- 텍셀은 압축하지 않은 것(`PixelStorage`: 팔레트 인덱스, 8비트 값, RGBA 색)이나 블록 압축(`BlockStorage`)입니다. 레벨마다 `ByteContent`이며, 메모리에 있거나 쓸 때마다 읽는 파일 범위입니다.
+- 통 그림에서 프레임을 자르는 로더는 `SpriteSheetBuilder`로 시트를 만듭니다: 요청하면 프레임을 보이는 상자로 자르고, 같은 프레임은 한 번만 저장하고, `AtlasPacker`로 배치합니다.
+- 모드의 프레임별 값은 레이아웃의 `FrameProperty` 값입니다(`SpriteLayout.Builder.setValue`, `layout.getValues(property)`).
 
 ### 2.2 규칙과 시스템 추가
 
@@ -585,11 +594,16 @@ registration.getGameDefinition()
 
 - 애니메이션이 있는 종류의 모든 개체는 시각 구성 요소(`VisualState`, 애니메이션 시스템이 선언하는 열)를 가집니다: 보여 주는 시각 타입, 프레임, 실행 중인 애니메이션. 풀과 함께 해시와 스냅샷에 들어갑니다.
 - 엔진 기본 `StandardAnimationSystem`은 `new StandardAnimationSystem.Builder().addBinding(new UnitVisualBinding()).addBinding(new ProjectileVisualBinding()).setServices(services).build()`로 만들고 자기 틱 단계로 돕니다(`addTickPhase(AnimationSystem.KEY)`, 보통 마지막).
-- `VisualBinding`은 종류 하나를 가리키며, 개체가 어느 시각을 보이고 어느 애니메이션을 재생하는지 시스템에 알려 줍니다.
+- `VisualBinding`은 종류 하나를 가리키며, 개체와 틱마다 `VisualSelection` 하나를 채웁니다(`bind(entity, selection)`): 보이는 시각, 재생하는 애니메이션, 그 애니메이션을 다시 시작할지(`setRestarted(true)`).
   - 유닛은 타입의 `visual`을 보이고, 죽는 동안 `death`, 건설 중 `construct`, 명령 표적이 사거리 안일 때 `attack`, 움직이는 동안 `walk`, 그 밖에는 `idle`을 재생합니다.
+  - `new UnitVisualBinding(attackTime)`은 유닛의 무기 발사마다 그 틱 수 동안만 `attack`을, 발사 사이에는 `idle`을 재생합니다. 기본값(`UnitVisualBinding.NO_ATTACK_TIME`)은 표적이 사거리 안인 동안 재생합니다.
+  - `UnitVisualBinding`은 게임이 확장하는 클래스입니다: `getAttackTime(unit)`(예: 유닛 타입마다 시간 하나), `findVisualType(unit)`, `selectAnimation(unit)`을 재정의해 규칙 하나를 바꾸고 나머지는 둡니다.
   - 투사체는 이동 프로필의 `visual`을 보입니다.
+  - 자기 값을 두는 바인딩은 그 열을 선언합니다(`VisualBinding.declareColumns(registrar)`).
 - 바인딩은 종류마다 슬롯을 할당할 때 시각 열을 초기화할지, 게임이 슬롯을 초기화할 때까지 값을 둘지 정하고(`VisualBinding.getColumnReset()`), 시각 타입이 바뀔 때 애니메이션을 유지할지 정합니다(`isAnimationKeptOnVisualChange()`).
-- 클라이언트는 개체마다 `UnitView.getVisualType()`/`getVisualFrame()`에서 그립니다(`VisualSprites.load(resources, definition)` 위의 `UnitSpriteLayer`). 클라이언트가 고르는 것은 방향 행뿐입니다.
+- 클라이언트는 개체마다 `UnitView.getVisualType()`/`getAnimationKind()`/`getVisualFrame()`에서 그립니다(`VisualSprites.open(resources, definition, pool, MaterialSelector.STANDARD)` 위의 `UnitSpriteLayer`). 클라이언트가 고르는 것은 방향 행뿐입니다.
+  - 세트의 애니메이션은 자기 스프라이트 시트와 방향 행을 가질 수 있습니다(`AnimationSet.Builder.setAnimation(kind, program, start, sheet, facings)`, `AnimationClip`). `VisualSprites.findSprite(visual, kind)`는 그 시트의 스프라이트를, 없으면 시각의 스프라이트를 줍니다.
+  - 게임은 `UnitSpriteLayer.selectFrame(unitView, sprite, projection)`을 재정의해 보이는 프레임을 직접 고릅니다. 예: 애니메이션 한 번 흐름의 프레임과 시작 틱(`AnimationClip.findTimeline()`, `ClipTimeline`)에서 진행도로 고르기. 기억된 유닛의 프레임은 `selectSightingFrame(sighting, sprite, projection)`을 재정의해 고릅니다.
 - 스프라이트의 기준점은 개체의 투영된 월드 위치에 놓입니다. 기준점과 프레임 오프셋은 그림의 픽셀입니다.
 
 해석기:
@@ -857,7 +871,7 @@ sink.submit(player, train, train.create(game, building, type));
 - 맵 모델을 만들면 지형이 봉인됩니다. 게임은 실행 중에 자기 사본을 바꾸고(`Game.getTerrain()`, `GameTerrain.setBuildable`/`setPassable`/`setElevation`, 해시와 스냅샷에 들어감), 모든 시스템이 그 사본을 읽습니다.
 - 맵은 중립 슬롯을 정하며(`MapModel.Builder.addNeutralSlot`, `getNeutralSlots()`), 설정은 거기에 중립 플레이어를 둡니다.
 - 계층에는 키(`TerrainLayerKey`: 격자와 최댓값)가 있습니다. 엔진 계층은 `BUILDABILITY`, `ELEVATION`, `TILE`과 이동 계층마다의 통과 여부입니다.
-  - `TILE`은 셀이 보여 주는 타일이므로 게임이 맵의 모습을 바꿉니다. 엔진 맵 형식은 행의 타일 코드로 채웁니다.
+  - `TILE`은 맵 형식이 채운 값을 가집니다: 엔진 맵에서는 행의 타일 코드, 또는 게임의 최종 타일.
   - 모드는 자기 계층을 더합니다(`GameDefinition.Builder.addTerrainLayer`, 크립 등).
 - 게임은 셀, 사각형, 셀 집합, 계층 전체를 바꿉니다(`set`, `fill`, `setCells`, `fillLayer`).
 - `TerrainChangeListener`(게임의 시스템, 또는 표시용 `addListener`)는 바뀐 것을 계층과 셀 사각형과 함께 듣습니다. 표준 길 찾기(걷기 여유 공간)와 시야는 들은 사각형만 다시 계산합니다.
@@ -867,7 +881,12 @@ sink.submit(player, train, train.create(game, building, type));
   - 게임은 자기 코드가 쓴 것을 알려(`GameTerrain.reportChange(key, firstColumn, firstRow, lastColumn, lastRow)`) 리스너, 해시, 스냅샷이 다루게 합니다.
   - 그 자체로 게임 상태인 저장소(`isGameState()`)는 지형의 해시와 스냅샷에서 빠집니다.
 - 엔진 계층은 모든 맵에서 키가 같으므로, 게임은 이를 자기 저장소에도 둡니다: `TerrainLayerKey.ELEVATION`과 이동 계층의 통과 여부 `TerrainLayerKey.ofPassability(layer)`(이동 계층 콘텐츠 id마다 키 하나, 지형이 그 이동 계층을 가진 모든 맵에서).
-- 클라이언트는 게임의 지형을 그립니다(`GameView.getTerrain()`): `TilesetLayer`는 `TILE` 코드의 그림을, `TerrainLayer`는 높이와 지상 통과 여부의 색을 그립니다(`TerrainColors.getColorLayers`).
+- 클라이언트는 게임의 지형을 그립니다(`GameView.getTerrain()`): `TilesetLayer`는 타일 계층의 최종 타일을, `TerrainLayer`는 높이와 지상 통과 여부의 색을 그립니다(`TerrainColors.getColorLayers`).
+  - 최종 타일은 타일셋(`TileGraphics`)에서 셀 그림의 번호이고 변형과 경계 타일을 포함합니다. 맵이나 게임이 놓고, `TilesetLayer(canvas, view, graphics, tiles, pool)`은 계층 `tiles`의 타일을 그대로 그립니다. 마지막 그림을 넘는 타일은 그리지 않습니다.
+  - `TILE`은 게임의 맵 읽기가 최종 타일을 써 넣을 때만 최종 타일을 가집니다. 엔진 맵 형식은 범례 코드로 채우므로, 그 형식을 쓰는 게임은 맵 섹션(`JsonMapSections`)이나 `BoundaryTileSelector.selectTiles`로 채운 자기 타일 계층을 넘깁니다.
+  - `BoundaryTileSelector`는 셀 꼭짓점의 땅으로 최종 타일을 고릅니다. `StandardBoundaryTileSelector`는 `TilesetLegend`에 대한 꼭짓점 규칙입니다(범례 순서, 가장 낮은 땅이 먼저). 편집기, 맵 생성기, 땅을 바꾸는 게임이 부르고 타일을 씁니다(`GameTerrain.set`).
+  - 그림의 모양은 셀이 화면에 보이는 모양입니다: 마름모 셀이나 `IsometricProjection`의 사각 셀은 `TileShape.DIAMOND`, 그 밖에는 `TileShape.SQUARE`.
+  - 게임은 `TerrainColors.getColor`와 `getColorLayers`를 덮어써 지형을 자기 방식으로 칠하고 `GameScreen.Builder.setTerrainColors`로 정합니다.
 - 둘 다 첫 읽기부터 지형을 듣는 `TerrainTileCache`로 그리며, 들은 사각형의 타일을 다시 계산하므로(걷기 셀 사각형은 그 셀을 가진 타일을 표시함) 게임 중의 변경이 다음 프레임에 보입니다.
 
 #### 2.4.3 맵 형식
@@ -1160,8 +1179,13 @@ HUD 위젯:
 - `world.layer`: 카메라의 변환으로 그리는 `WorldLayer`들의 `WorldView`. 그림 없는 `TerrainLayer`, `UnitLayer`, `ProjectileLayer`, 팩의 그림을 쓰는 `TilesetLayer`와 `UnitSpriteLayer`(배율이 큰 화면에서는 세밀 버전 `<id>-2x`부터 `<id>-4x`, `DetailUtils`).
 - 지형 레이어는 첫 그리기부터 닫힐 때까지 게임의 지형을 듣습니다(`TerrainTileCache`, 모드 자신의 지형 레이어도 같은 방법으로 씀). 게임 화면은 지형 레이어가 없는 자기 월드 뷰에만 색 레이어를 만듭니다.
 - 인터페이스 틱에 단계를 밟는 색 순환이나 프레임 시간에 사라지는 표시처럼 시간이 있는 시각을 가진 레이어는 `update(milliseconds, interfaceTicks)`를 재정의합니다(기본 구현은 아무것도 갱신하지 않음). `WorldView.update`가 레이어를 순서대로 돌리고 게임 화면이 부분 단계에서 이를 부르므로, 레이어에 따로 루프가 필요 없습니다.
-- `world.sprite`(`VisualSprite`, `VisualSprites`, `ImpactSprite`)와 `world.pick`(`WorldPicker`, `SelectionBox`).
-- 팀 색은 모든 그리기에서 한 규칙 `TeamColorTextures`를 따릅니다: 마스크를 그리는 캔버스(`Canvas.supportsTeamColorMask()`, `drawTexture(texture, mask, teamColor, ...)`)에서는 마스크로, 아니면 색마다 한 번 합성합니다.
+- `world.sprite`(`VisualSprite`, `VisualSprites`, `ImpactSprite`, `SpriteDrawer`)와 `world.pick`(`WorldPicker`, `SelectionBox`).
+- 스프라이트는 머티리얼(`render.material`)로 그립니다: `StandardMaterials.COLOR`, `teamColor(TeamColorRule.LERP)`(또는 `MULTIPLY`, `ADD`), `shadowed(body)`(시트의 그림자 레이어), `silhouetteShadowed(body)`(몸체 윤곽을 그림자 색으로).
+- `MaterialSelector.STANDARD`는 시트의 레이어로 머티리얼을 고릅니다. 캔버스가 그리지 않는 머티리얼(`Canvas.supportsMaterial`)이나 필요한 레이어가 없는 머티리얼은 대체 머티리얼로 그립니다.
+- 필수가 아닌 `MaterialSlot(role, required, defaultArgb)`은 그 레이어가 없는 시트도 머티리얼로 그리게 합니다. 이때 패스는 레이어 대신 `defaultArgb`를 읽습니다.
+- `SpriteDrawer(canvas, stages)`는 풀의 시트를 월드 위치에 그립니다: 모든 `DrawStage.SHADOW` 패스를 모든 `DrawStage.BODY` 패스보다 먼저 그리고(`flushStages()`), `attach(pool)`은 풀이 커밋하기 전에 비웁니다.
+- 시트가 아직 상주하지 않거나, 색 레이어가 인덱스인데 팔레트가 없으면 `draw`는 `false`를 돌려주고, 엔진 레이어는 유닛의 도형을 그립니다.
+- `VisualSprites`는 자기 시트의 풀 항목을 가집니다. 소유자는 스프라이트를 더 그리지 않을 때, 그것을 그리는 레이어 뒤에 닫습니다(`close()`).
 
 게임 뷰:
 
@@ -1197,13 +1221,15 @@ HUD 위젯:
 - `setTerrainColors`, `setTerrainLayer`, `setUnitLayer`, `setDamagedUnitBarsShown`.
 - `setCamera(camera)`: 게임이 세션과 함께 만든 카메라. 화면은 이를 움직이고 배치하지만 소유하지 않으며, 닫힐 때 그대로 둡니다.
 - `setPointer(pointer)`: 게임 자신의 `ScreenPointer`(포인터가 없는 동안 음수 열). 가장자리 스크롤, 엔진 커서 결정기, 배치 영역이 그 위치를 따릅니다. 예를 들어 게임 자신의 포커스와 창 규칙에 따른 시스템 커서나 고정 포인터입니다. 기본값은 입력 경로의 마지막 이동 위치입니다(`screen.getPointer()`).
-- `setSightingMemory(builder)`: 시점 플레이어가 본 유닛의 기억(`SightingMemory`, 아래). 없으면 화면은 기억을 두지 않습니다.
+- `setSightingMemory(builder)`: 시점 플레이어가 본 유닛의 기억(`SightingMemory`, 아래). 없으면 화면은 기억을 두지 않고, `VisibilitySystem`이 없는 게임도 두지 않습니다.
 
 시점 플레이어:
 
 - 화면은 갱신마다 뷰의 시점 플레이어를 읽습니다. `screen.setPlayerNames(player -> name)`은 자원 막대가 그 플레이어에 보여 줄 이름을 줍니다. 기본 이름은 비어 있습니다.
-- 목격 기억이 정해지면 화면은 시점 플레이어의 `SightingMemory` 하나를 두고(`screen.findSightingMemory()`) 게임 틱마다 그 뒤에 갱신합니다. 시점 플레이어가 바뀌면 새 기억을 시작하고, 모든 유닛을 보는 시점은 기억을 두지 않습니다. 시야 밖의 기억된 유닛에 내린 커맨드는 그 유닛을 본 위치를 표적으로 삼습니다. 기억은 게임의 로컬 스냅샷 부분입니다(`game.getLocalParts()`): 복원은 그 틱의 기억을 되돌리고, 스냅샷에 시점 플레이어의 기억이 없으면 복원된 시야부터 다시 시작합니다.
-- `SightingMemory`(패키지 `visibility`)는 한 플레이어의 시뮬레이션 평범한 객체이며 `new SightingMemory.Builder().build(game, player)`로 만듭니다. `update(visibility)`는 플레이어가 보는 유닛을 더하거나 새로 고치고, 본 위치가 다시 시야에 든 기억이나 시간이 다한 기억을 지웁니다. `setUnitFilter(filter)`는 기억할 유닛을(기본은 `UnitTag.STRUCTURE` 타입의 유닛), `setDuration(ticks)`는 얼마나 기억할지를(기본은 끝없이) 정합니다. 기억은 `LocalSnapshotContributor`라서 부착 때 등록한 시스템이나 `game.getLocalParts()`에 더한 클라이언트 부분은 이를 스냅샷의 로컬 구역에 둡니다. 시뮬레이션은 이를 읽지 않습니다.
+- 목격 기억이 정해지면 화면은 시점 플레이어의 `SightingMemory` 하나를 두고(`screen.findSightingMemory()`) 게임 틱마다 그 뒤에 갱신합니다. 시점 플레이어가 바뀌면 새 기억을 시작하고, 모든 유닛을 보는 시점은 기억을 두지 않습니다. 시야 밖의 기억된 유닛에 내린 커맨드는 그 유닛을 본 위치를 표적으로 삼습니다.
+- 화면은 기억을 월드 뷰에 줍니다(`WorldLayer.setSightingMemory(memory)`, 아무것도 하지 않는 기본 메서드). 엔진 유닛 레이어(`UnitLayer`, `UnitSpriteLayer`)는 유닛이 게임을 떠났거나 시야 밖인 기억을 유닛 아래에 그립니다: 타입의 모양, 또는 본 때 재생하던 클립의 스프라이트를 그때의 프레임과 방향으로, 본 위치에 주인의 색으로. 그 위의 안개 레이어가 이를 어둡게 합니다.
+- 기억은 게임의 로컬 스냅샷 부분입니다(`game.getLocalParts()`): 복원은 그 틱의 기억을 되돌리고, 스냅샷에 시점 플레이어의 기억이 없으면 복원된 시야부터 다시 시작합니다.
+- `SightingMemory`(패키지 `visibility`)는 한 플레이어의 시뮬레이션 평범한 객체이며 `new SightingMemory.Builder().build(game, player)`로 만듭니다. `update(visibility)`는 플레이어가 보는 유닛을 더하거나 새로 고치고, 본 위치가 다시 시야에 든 기억이나 시간이 다한 기억을 지웁니다. `setUnitFilter(filter)`는 기억할 유닛을(기본은 `UnitTag.STRUCTURE` 타입의 유닛), `setDuration(ticks)`는 얼마나 기억할지를(기본은 끝없이) 정합니다. `Sighting`은 본 때의 타입, 주인, 위치, 경계와 모습(비주얼 타입, 애니메이션 종류, 비주얼 프레임, 방향)을 가집니다(`hasTag(tag)`와 `findMovementLayer()`는 타입을 읽습니다). 기억은 `LocalSnapshotContributor`라서 부착 때 등록한 시스템이나 `game.getLocalParts()`에 더한 클라이언트 부분은 이를 스냅샷의 로컬 구역에 둡니다. 시뮬레이션은 이를 읽지 않습니다.
 
 부분:
 
@@ -1248,9 +1274,27 @@ HUD 위젯:
 - 애플리케이션이 플랫폼을 고릅니다: 데스크톱에서는 `FfmpegVideoDecoder`와 함께 `LwjglPlatform`(OpenGL 컨텍스트 버전은 생성자 옵션, 기본값 3.3), 테스트와 도구에서는 `HeadlessPlatform`.
 - 런타임은 `ModHostOptions.setClientPlatform`으로 플랫폼을 정하며, 플랫폼 없는 창 실행은 실패합니다.
 - `Canvas`는 인터페이스를 그립니다: 텍스처, `GlyphAtlas`의 `drawDistanceField` 글리프, 도형. 창이나 `RenderTarget`에 그립니다(`begin(target, width, height)`).
-- 렌더러 자신의 그리기는 `GraphicsDevice`를 씁니다: `createTexture`(`TextureFormat`, `TextureSampling`), `createTextureArray`, `createTextureBuffer`, `createRenderTarget`(인덱스별 색 대상), `createShaderProgram`(`GraphicsCapabilities.getShaderLanguages()`의 언어로 쓴 `ShaderSource`, 예를 들어 `ShaderLanguage.GLSL_330`. 타입이 있는 유니폼 `getIntUniform`, `getFloatUniform`, `getVector2Uniform`, `getVector4Uniform`), `createVertexBuffer`(`VertexLayout`).
+- 렌더러 자신의 그리기는 `GraphicsDevice`를 씁니다: `createTexture`(`TexelFormat`, `TextureSampling`), `createTextureArray`, `createTextureBuffer`, `createRenderTarget`(인덱스별 색 대상), `createShaderProgram`(`GraphicsCapabilities.getShaderLanguages()`의 언어로 쓴 `ShaderSource`, 예를 들어 `ShaderLanguage.GLSL_330`. 타입이 있는 유니폼 `getIntUniform`, `getFloatUniform`, `getVector2Uniform`, `getVector4Uniform`), `createVertexBuffer`(`VertexLayout`).
 - 그다음 `beginPass(target)`: 뷰포트, 시저, `BlendMode`, `ColorMask`, `clear`, `setProgram`, `setTexture`, `draw`, `copyToTexture`, `end`.
+- `createLayout(TextureSpec)`은 장치가 스펙(크기, `TexelFormat`, 레벨, 레이어, `Swizzle`)을 어떻게 저장할지 정합니다: 장치가 그대로 받는 형식(`GraphicsCapabilities.isNative`)은 그대로, 아니면 블록 형식을 풀어서 저장합니다(`BC1`, `BC2`, `BC3`, `BC7`은 `RGBA8`, `BC4`는 `R8`, `BC5`는 `RG8`). `createTexture(layout, sampling)`과 `createTextureArray(layout, sampling)`은 레이아웃을 받습니다.
+- `writeLevel`과 `writeLayerLevel`은 저장 형식의 텍셀을 받으며(`TextureLayout.convert`가 만들어 줍니다), `write`와 `writeLayer`는 요청 형식을 받아 변환합니다. 장치는 레벨을 만들지 않습니다: 각 레벨은 주어진 대로 쓰이며, `TextureSampling.withMipFilter`가 레벨 사이를 샘플링합니다.
+- `insertFence()`는 앞선 명령이 끝나면 신호되는 `GpuFence`를 주고, `getMemory()`는 장치나 그 공유 컨텍스트로 만든 텍스처, 텍스처 배열, 버퍼의 바이트를 주며, 둘 모두에서 같습니다.
 - 로더 스레드는 `createSharedContext()`로 올립니다. OpenGL 호출은 필요 없습니다.
+- `SceneClient.getUploads()`는 클라이언트의 `UploadService`를 줍니다. 업로드는 두 단계입니다: `GpuPreparation`이 백그라운드에서 데이터를 읽고 스테이징하며(`prepare(PrepareContext)`, GPU 없음), 그것이 돌려준 `GpuPrepared`가 GPU 객체를 만듭니다(`commit(device)`).
+- `submit(preparation, UploadPriority.NEEDED)`는 `PendingUpload`(`getState`, `findResult`, `await`, `raise`, `cancel`)를 줍니다. 공유 컨텍스트의 커밋 스레드가 커밋하고 펜스를 겁니다. 커밋 스레드가 없으면 클라이언트가 각 프레임 시작에 `UploadSettings.getFrameCommitBudget()` 안에서 커밋합니다.
+- `commitNow(upload, beforeCommit)`는 업로드 하나를 렌더 스레드에서 곧바로 커밋합니다. `beforeCommit`이 먼저 호출자의 그리기를 비웁니다.
+- `commitIfPrepared(upload, beforeCommit)`는 기다리지 않고, 준비가 끝났을 때만 같은 일을 합니다.
+- 엔진의 준비는 `SheetPreparation(sheet, roles, SheetTextureOptions)`(역할마다 텍스처 하나인 `SheetTextures`), `TileArrayPreparation`(`TileTextures`, 장치가 레이어를 적게 담으면 여러 배열로 나눔), `FontAtlasPreparation`과 `PicturePreparation`(`UploadedTexture`)입니다. 모드는 같은 방식으로 자기 `GpuPreparation`을 씁니다.
+- `new Residency(uploads)`는 리소스를 풀에 상주시킵니다: `createPool(name, policy)`에 `ResidencyPolicies.residentAtOpen()`이나 `budgeted(byteLimit, currentFrameProtected)`, 또는 모드의 `ResidencyPolicy`를 줍니다.
+- `pool.trackSheet(sheetSource, options)`는 `ResidentSheet` 핸들을 줍니다. `SheetSource`는 준비 안에서 시트를 읽고, `SheetSource.of(sheet)`는 읽어 둔 시트를 감쌉니다. 다른 리소스는 `pool.track(gpuSource)`가 `ResidentResource`를 줍니다.
+- `handle.acquire(roles)`는 빠진 것을 올리며 `SheetTextures`를 줍니다. `MissAction.WAIT`은 기다리고, `MissAction.DEFER`는 커밋될 때까지 `null`을 줍니다. 어느 쪽이든 준비가 끝난 업로드는 acquire 안에서 커밋됩니다. 풀의 기본값은 `setMissAction`이며, `acquire(roles, action)`이 이를 덮어씁니다.
+- `pool.setBeforeCommit(flush)`는 풀이 커밋하거나 내보내기 전에 그리기를 비웁니다. `residency.beginFrame()`과 `endFrame()`이 그리기를 감싸고, `pool.awaitResident()`와 `getProgress()`는 로딩 화면에 씁니다.
+- `Canvas.drawSprite(SpriteDraw)`는 `SheetTextures`의 프레임을 머티리얼로 그립니다: 원본 영역, 대상 크기, 회전, 뒤집기, 틴트, 팀 색, 인덱스 색 레이어의 `PaletteTexture`, 그림자 색과 오프셋.
+- 기본 `drawSprite`는 색 레이어를 `drawTexture`로 그리고, OpenGL과 소프트웨어 캔버스는 모든 `StandardPass`를 그립니다. 자체 렌더러는 `SpritePlacement`로 같은 방식으로 사각형을 놓습니다.
+- `PictureRenderer(canvas, resources, pool)`는 그림을 풀에 있는 시트의 스프라이트로 그리고, `getTexture(picture, teamColor)`는 팀 색의 그림 텍스처를 줍니다.
+- `Canvas.drawTextureLayer(array, layer, ...)`는 `TextureArray`의 한 층을 그립니다. OpenGL과 소프트웨어 캔버스가 그리고, 기본 구현은 예외를 던집니다. `TilesetLayer(canvas, view, graphics, tiles, pool)`은 타일마다 풀에 있는 `TileTextures`의 한 층을 그립니다.
+- `TextureAtlas(device, pageSpec, sampling, spacing)`는 차는 대로 만드는 페이지 텍스처에 사각형을 놓습니다(`allocate`). 놓은 자리를 풀면(`release`) 같은 크기의 다음 사각형이 그 자리를 다시 씁니다. `GlyphAtlas`가 이렇게 글리프를 놓습니다.
+- `BitmapFont(device, face, ...)`와 `BitmapFont.load(device, provider, key, colors)`는 면마다 `FontAtlasPreparation.upload(device, face, sampling)`으로 올립니다. 이 메서드는 지금 스레드에서 준비와 커밋을 한 번에 합니다. `FontAtlasPreparation`은 덮임을 담은 `R8` 텍스처 하나를 스위즐 `(ONE, ONE, ONE, RED)`로 만듭니다. 흰색에 덮임이 알파이고, `INDEXED_8` 픽셀은 `0`이 아니면 다 덮입니다.
 - `HostWindow.setVsync(VsyncMode)`, `setWindowedSize`, `present()`: 셸이 `ClientDisplay`를 거쳐 부릅니다.
 - 오디오 스트림은 `StreamVoice`에서 재생되며, `MusicPlayer.fadeOut`은 `update`에서 돕니다.
 - `MusicPlayer.setVolumeSource(volume)`는 플레이어가 `VolumeSource`(예를 들어 실행 옵션의 `SettingVolume`)를 따르게 하며, 더킹과 페이드가 곱해집니다. 소리 없는 음량은 곡을 멈추며, 모드는 플레이어 뒤에 더한 리스너로 음량이 오르는 것을 듣고 곡을 다시 시작합니다.
@@ -1281,7 +1325,7 @@ HUD 위젯:
 자체 클라이언트:
 
 - 자기 씬을 가진 모드는 자기 모습으로 `StandardClient`를 만들고, 자기 메인 메뉴를 정하고(`setMenu`), 자기 씬에서 `StandardOptionsPopup.open`, `GameFileListScene.createReplayList`, `StandardReplayScene` 같은 엔진 씬을 엽니다.
-- `SessionScene`(게임, 네트워크, 리플레이 씬의 바탕)은 모습의 월드와 스크롤 속도 설정으로 화면을 만듭니다. 하위 클래스는 빌드 전에 도는 `configureScreen(builder)`를 덮어써 화면의 부분을 바꿉니다.
+- `SessionScene`(게임, 네트워크, 리플레이 씬의 바탕)은 모습의 월드와 스크롤 속도 설정으로 화면을 만듭니다. 하위 클래스는 빌드 전에 도는 `configureScreen(builder)`를 덮어써 화면의 부분을 바꿉니다. 화면은 기본으로 건물의 목격 기억을 두며, 거기서 `builder.setSightingMemory(null)`로 끕니다.
 - `LocalGameScene`은 로컬 게임 씬의 공통 부분입니다: 설정에서 만든 새 게임이나 저장에서 불러온 게임, 게임 속도의 페이싱, 리플레이 기록, 게임 메뉴의 일시정지. 하위 클래스는 세션을 만들고(`createSession(context, game)`, 로컬 플레이어가 있거나 없음) 결정된 게임 다음에 보일 것을 보여 줍니다(`onDecided(game, replay)`).
 - `ClientLook.createWorld`는 게임 화면에 모드 자신의 월드를 주고, `drawLoadingPicture`, `drawOutcomePicture`, `playMusic`은 엔진 씬에 그림과 음악을 줍니다.
 
@@ -2306,8 +2350,10 @@ registration.registerTool("maps", (run, arguments) -> {
 - 리소스 형식(`pack.json`, 스프라이트 시트, 타일셋, 글꼴, 그림, 파일)은 패키지 `org.fogofwarlabs.sc4j.engine.resource.pack`의 Javadoc입니다([package-info](../sc4j-engine-asset/src/main/java/org/fogofwarlabs/sc4j/engine/resource/pack/package-info.java)).
 - 콘텐츠와 애니메이션 형식은 패키지 `org.fogofwarlabs.sc4j.engine.pack`의 것입니다([package-info](../sc4j-engine-sim/src/main/java/org/fogofwarlabs/sc4j/engine/pack/package-info.java)).
 - 클라이언트는 모든 그림, 소리, 글꼴, 파일을 등록된 `ResourceProvider`로 읽습니다: `provider.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("soldier"))`.
-- `ResourceType<T>`는 리소스의 모델 클래스를 가진 열린 키이며, 엔진 타입(`ResourceTypes`: 스프라이트 시트, 텍스처 시트, 팔레트, 타일 그래픽, 타일셋 범례, 그림, 소리, 문자열 표, 글꼴, 원본 파일)은 `sc4j-engine-asset`의 모델을 읽습니다.
+- `ResourceType<T>`는 리소스의 모델 클래스를 가진 열린 키이며, 엔진 타입(`ResourceTypes`: 스프라이트 시트, 팔레트, 타일 그래픽, 타일셋 범례, 그림, 소리, 문자열 표, 글꼴, 원본 파일)은 `sc4j-engine-asset`의 모델을 읽습니다.
 - `pack.json`에서 타입마다 리소스 id에서 팩 경로로의 절 하나(`spriteSheets`, `tilesets`, `pictures`, `sounds`, `fonts`, `files`, ...)를 읽습니다.
+- 스프라이트 시트, 타일셋, 글꼴, 그림의 모든 그림은 PNG 파일이며, 다른 형식은 거절합니다.
+- 스프라이트 시트 정의는 레이어를 역할로 나열합니다(`"layers": [{"role": "color", "image": "soldier.png"}, {"role": "team_mask", "image": "soldier_team.png"}]`). 스칼라 역할은 채널 하나를 읽고(`"channel"`, 기본 빨강. 팔레트 PNG는 팔레트 색과 투명도로 읽습니다), `"trimmed": true`는 모든 프레임을 보이는 픽셀로 자릅니다. 잘린 시트는 디테일 버전을 가질 수 없습니다.
 
 #### 3.3.2 콘텐츠 파일
 
@@ -2319,6 +2365,7 @@ registration.registerTool("maps", (run, arguments) -> {
 #### 3.3.3 애니메이션
 
 - 애니메이션 세트는 `animationSets`에 선언하고 팩의 스프라이트 시트에서 애니메이션을 가져옵니다(`"guard": {"spriteSheet": "soldier"}`, 기본은 자기 이름의 시트).
+  - 애니메이션마다 자기 시트가 있는 세트는 그 시트들을 나열합니다(`"guard": {"spriteSheets": ["guard-walk", "guard-attack"]}`): 각 애니메이션은 자기가 적힌 시트에서 그려지고, 시트의 `rows`가 방향 행이며, 종류 하나는 시트 하나에만 적습니다.
 - `idle`, `walk`, `attack`, `construct`, `death`라는 이름의 애니메이션은 같은 이름의 엔진 종류의 애니메이션입니다. `animationKinds`는 팩이 더하는 종류를 나열합니다(`["collapse"]`).
 - 시각 타입(`visuals`)은 스프라이트 시트(`spriteSheet`, 기본은 자기 이름), 시트의 방향 행(`facings`, 기본값 `1`), 세트(`"animationSet": "soldier"`)를 정합니다.
 - 유닛 타입은 시각을 정하며(`"visual": "soldier"`), 투사체의 이동 프로필도 같습니다.

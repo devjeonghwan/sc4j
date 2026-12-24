@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.client.world.layer;
 
+import org.fogofwarlabs.sc4j.engine.client.render.CanvasPoolScenario;
+import org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice;
+import org.fogofwarlabs.sc4j.engine.client.render.material.MaterialSelector;
 import org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprites;
 import org.fogofwarlabs.sc4j.engine.event.EventBus;
 import org.fogofwarlabs.sc4j.engine.event.StandardPresentationEventBus;
@@ -35,17 +38,20 @@ final class ProjectileSpriteLayerTest {
         ShapeWorldScenario world = new ShapeWorldScenario();
         StandardPresentationEventBus bus = new StandardPresentationEventBus();
         EventBus events = world.getGame().getEvents();
-        VisualSprites sprites = VisualSprites.load(NO_RESOURCES, world.getGame().getContentDefinition());
 
         bus.attach(new Simulation(world.getGame()));
 
-        ProjectileSpriteLayer layer = new ProjectileSpriteLayer(world.getCanvas(), world.getView(), bus, sprites, visual -> null);
+        try (CanvasPoolScenario residency = new CanvasPoolScenario(new ImageGraphicsDevice(1, 1));
+             VisualSprites sprites = VisualSprites.open(NO_RESOURCES, world.getGame().getContentDefinition(), residency.getPool(),
+                                                        MaterialSelector.STANDARD)) {
+            ProjectileSpriteLayer layer = new ProjectileSpriteLayer(world.getCanvas(), world.getView(), bus, sprites, visual -> null);
 
-        Assertions.assertTrue(events.getChannel(ProjectileLaunchedEvent.TYPE).isListened(), "launches add the flights");
-        Assertions.assertTrue(events.getChannel(ProjectileEndedEvent.TYPE).isListened(), "ends start the impacts");
-        Assertions.assertEquals(0, layer.getImpactCount());
+            Assertions.assertTrue(events.getChannel(ProjectileLaunchedEvent.TYPE).isListened(), "launches add the flights");
+            Assertions.assertTrue(events.getChannel(ProjectileEndedEvent.TYPE).isListened(), "ends start the impacts");
+            Assertions.assertEquals(0, layer.getImpactCount());
 
-        layer.close();
+            layer.close();
+        }
 
         Assertions.assertFalse(events.getChannel(ProjectileLaunchedEvent.TYPE).isListened());
         Assertions.assertFalse(events.getChannel(ProjectileEndedEvent.TYPE).isListened());

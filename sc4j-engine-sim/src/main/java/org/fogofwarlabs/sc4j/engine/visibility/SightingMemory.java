@@ -1,13 +1,21 @@
 package org.fogofwarlabs.sc4j.engine.visibility;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem;
+import org.fogofwarlabs.sc4j.engine.animation.system.VisualState;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.table.TypeTable;
+import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.movement.Direction;
+import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
+import org.fogofwarlabs.sc4j.engine.movement.MotionState;
+import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitFilter;
@@ -25,7 +33,7 @@ import java.util.List;
 
 /**
  * Holds what one player last saw of the units of other players: one {@link Sighting} per remembered unit, in the order the player first saw
- * them.
+ * them. A sighting keeps the unit's look from the game's animation and movement systems; without them it shows no visual and faces up.
  * <p>
  * {@link #update} adds the units the player sees that the memory remembers, or refreshes their sightings. It drops each other sighting whose
  * position the player sees again, since the unit is no longer seen there, and each other sighting older than the duration. The {@link Builder}
@@ -42,10 +50,14 @@ public class SightingMemory implements LocalSnapshotContributor {
     public static final int UNLIMITED_DURATION = Integer.MAX_VALUE;
 
     /**
-     * The fewest bytes one sighting takes in a state snapshot: the unit reference, then the unit index, type, owner, position, bounds and game
-     * time.
+     * The fewest bytes one sighting takes in a state snapshot: the unit reference, then the unit index, type, owner, position, bounds, visual
+     * type, animation kind, visual frame, heading step and game time.
      */
-    private static final int SIGHTING_SNAPSHOT_SIZE = Long.BYTES + 10 * Integer.BYTES;
+    private static final int SIGHTING_SNAPSHOT_SIZE = Long.BYTES + 14 * Integer.BYTES;
+    /**
+     * The directions of a unit in a game without motion state.
+     */
+    private static final @NotNull DirectionResolution UNMOVED_DIRECTIONS = new DirectionResolution(4);
 
     /**
      * Builds {@link SightingMemory} instances.
@@ -104,9 +116,7 @@ public class SightingMemory implements LocalSnapshotContributor {
         }
     }
 
-    private static @NotNull UnitFilter createStructureFilter(@NotNull Game game) {
-        TypeTable<UnitType> table = game.getContent().getTable(UnitType.KIND);
-
+    private static @NotNull UnitFilter createStructureFilter(@NotNull TypeTable<UnitType> table) {
         return unit -> {
             UnitType type = unit.getType();
 
@@ -122,7 +132,11 @@ public class SightingMemory implements LocalSnapshotContributor {
     private final int duration;
 
     private final @NotNull EntityPool<Unit> units;
+    private final @NotNull TypeTable<UnitType> unitTypes;
     private final @NotNull UnitBounds bounds;
+    private final @Nullable VisualState visuals;
+    private final @Nullable MotionState motion;
+    private final @NotNull DirectionResolution directions;
 
     private final @NotNull List<@NotNull Sighting> sightings;
     private final @NotNull List<@NotNull Sighting> sightingList;
@@ -139,15 +153,23 @@ public class SightingMemory implements LocalSnapshotContributor {
     protected SightingMemory(@NotNull Builder builder, @NotNull Game game, @NotNull Player player) {
         UnitFilter filter = builder.unitFilter;
         EntityPool<Unit> pool = game.getPool(Unit.KIND);
+        TypeTable<UnitType> table = game.getContent().getTable(UnitType.KIND);
+        AnimationSystem animation = game.findSystem(AnimationSystem.KEY);
+        MovementSystem movement = game.findSystem(MovementSystem.KEY);
+        MotionState motionState = movement != null ? movement.getMotionState() : null;
 
         this.game   = game;
         this.player = player;
 
-        this.unitFilter = filter != null ? filter : createStructureFilter(game);
+        this.unitFilter = filter != null ? filter : createStructureFilter(table);
         this.duration   = builder.duration;
 
-        this.units  = pool;
-        this.bounds = game.getUnitBounds();
+        this.units      = pool;
+        this.unitTypes  = table;
+        this.bounds     = game.getUnitBounds();
+        this.visuals    = animation != null ? animation.findVisuals(Unit.KIND) : null;
+        this.motion     = motionState;
+        this.directions = motionState != null ? motionState.getDirectionResolution() : UNMOVED_DIRECTIONS;
 
         this.sightings    = new ArrayList<>();
         this.sightingList = Collections.unmodifiableList(this.sightings);
@@ -277,6 +299,10 @@ public class SightingMemory implements LocalSnapshotContributor {
             writer.writeInt(sighting.getTop());
             writer.writeInt(sighting.getRight());
             writer.writeInt(sighting.getBottom());
+            writer.writeType(sighting.getVisualType());
+            writer.writeType(sighting.getAnimationKind());
+            writer.writeInt(sighting.getVisualFrame());
+            writer.writeInt(sighting.getHeading().getStep());
             writer.writeInt(sighting.getSeenTime());
         }
     }
@@ -289,6 +315,7 @@ public class SightingMemory implements LocalSnapshotContributor {
      */
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+        int stepCount = this.directions.getStepCount();
         int count = reader.readCount(SIGHTING_SNAPSHOT_SIZE);
 
         this.clear();
@@ -303,9 +330,20 @@ public class SightingMemory implements LocalSnapshotContributor {
                 throw Exceptions.newIOException("The state snapshot holds a sighting without type or with the unit index {0}.", unitIndex);
             }
 
-            Sighting sighting = new Sighting(this.units, unitReference, unitIndex, type);
+            Sighting sighting = new Sighting(this.units, this.unitTypes, unitReference, unitIndex, type, this.directions.get(0));
 
             sighting.place(reader.readInt(), reader.readInt(), reader.readInt(), reader.readInt(), reader.readInt(), reader.readInt());
+
+            VisualType visualType = reader.readType(VisualType.KIND);
+            AnimationKind animationKind = reader.readType(AnimationKind.KIND);
+            int visualFrame = reader.readInt();
+            int headingStep = reader.readInt();
+
+            if (headingStep < 0 || headingStep >= stepCount) {
+                throw Exceptions.newIOException("The state snapshot holds a sighting heading step {0} of {1}.", headingStep, stepCount);
+            }
+
+            sighting.pose(visualType, animationKind, visualFrame, this.directions.get(headingStep));
             sighting.show(type, owner, reader.readInt());
 
             this.sightings.add(sighting);
@@ -333,8 +371,11 @@ public class SightingMemory implements LocalSnapshotContributor {
      */
     private void see(@NotNull Unit unit, int time) {
         UnitType type = unit.getType();
+        VisualState visualState = this.visuals;
+        MotionState motionState = this.motion;
         int index = unit.getIndex();
         long reference = this.units.encodeRef(unit);
+        Direction heading = motionState != null ? motionState.getHeading(unit) : this.directions.get(0);
 
         if (type == null) {
             return;
@@ -345,13 +386,20 @@ public class SightingMemory implements LocalSnapshotContributor {
         Sighting sighting = this.unitSightings[index];
 
         if (sighting == null || sighting.getUnitReference() != reference) {
-            sighting = new Sighting(this.units, reference, index, type);
+            sighting = new Sighting(this.units, this.unitTypes, reference, index, type, heading);
 
             this.sightings.add(sighting);
             this.unitSightings[index] = sighting;
         }
 
         sighting.show(type, unit.getOwner(), time);
+
+        if (visualState != null) {
+            sighting.pose(visualState.getVisualType(unit), visualState.getAnimationKind(unit), visualState.getFrame(unit), heading);
+        } else {
+            sighting.pose(null, null, 0, heading);
+        }
+
         sighting.place(unit.getPositionX(), unit.getPositionY(),
                        this.bounds.getLeft(unit), this.bounds.getTop(unit), this.bounds.getRight(unit), this.bounds.getBottom(unit));
         sighting.setSeen(true);

@@ -40,6 +40,7 @@ import org.fogofwarlabs.sc4j.engine.profile.SessionProfileSource;
 import org.fogofwarlabs.sc4j.engine.profile.TimelineProfileSource;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
+import org.fogofwarlabs.sc4j.engine.visibility.SightingMemory;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -365,7 +366,8 @@ public abstract class SessionScene implements ClientScene {
                 .setUnitLayer(shownWorld.getUnitLayer())
                 .setCameraDriver(context -> new StandardCameraDriver(context.getCamera(), scrollRate,
                                                                      StandardCameraDriver.createDefaultBindings()))
-                .setDamagedUnitBarsShown(shownWorld.isDamagedUnitBarsShown());
+                .setDamagedUnitBarsShown(shownWorld.isDamagedUnitBarsShown())
+                .setSightingMemory(new SightingMemory.Builder());
 
         this.configureScreen(builder);
 
@@ -440,9 +442,11 @@ public abstract class SessionScene implements ClientScene {
 
     /**
      * Configures the builder of each screen the scene opens, after the scene set the look's terrain colours, terrain and unit layers, the camera
-     * driver at the scroll speed of the run's engine settings and the unit bars, and before the screen is built. The default changes nothing.
+     * driver at the scroll speed of the run's engine settings, the unit bars and the sighting memory of the structures the viewed player saw
+     * ({@link GameScreen.Builder#setSightingMemory}), and before the screen is built. The default changes nothing.
      * <p>
-     * A scene replaces or adds screen parts here ({@link GameScreen.Builder}); a camera driver it sets does not follow the scroll speed setting.
+     * A scene replaces or adds screen parts here ({@link GameScreen.Builder}); a camera driver it sets does not follow the scroll speed setting,
+     * and setting no sighting memory turns the memory off.
      *
      * @param builder the builder of the screen
      */

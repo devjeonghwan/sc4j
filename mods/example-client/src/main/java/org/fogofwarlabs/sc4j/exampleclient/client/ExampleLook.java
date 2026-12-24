@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.app.scene.ClientLook;
 import org.fogofwarlabs.sc4j.engine.app.scene.GameWorld;
 import org.fogofwarlabs.sc4j.engine.app.scene.StandardLook;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.jetbrains.annotations.NotNull;
@@ -20,14 +21,14 @@ public final class ExampleLook implements ClientLook {
 
     /**
      * Creates an {@link ExampleLook} instance: rasterizes its font for the engine texts and the given texts of a locale and uploads it to the
-     * canvas.
+     * device.
      *
-     * @param canvas the canvas the scenes draw on
+     * @param device the device of the canvas the scenes draw on
      * @param locale the run's locale
      * @param texts  the example's texts whose characters the font holds too
      */
-    public ExampleLook(@NotNull Canvas canvas, @NotNull Locale locale, @NotNull Collection<@NotNull String> texts) {
-        this.standard = new StandardLook.Builder(canvas, locale).setTexts(texts).build();
+    public ExampleLook(@NotNull GraphicsDevice device, @NotNull Locale locale, @NotNull Collection<@NotNull String> texts) {
+        this.standard = new StandardLook.Builder(device, locale).setTexts(texts).build();
     }
 
     /**

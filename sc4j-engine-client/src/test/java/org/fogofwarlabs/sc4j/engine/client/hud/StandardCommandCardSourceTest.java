@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.Hotkey;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
+import org.fogofwarlabs.sc4j.engine.client.render.CanvasPoolScenario;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Icon;
@@ -27,7 +28,7 @@ import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.*;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.MissingUnitResult;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
@@ -311,7 +312,7 @@ final class StandardCommandCardSourceTest {
         SkirmishScenario content = skirmish.getScenario();
         Game game = skirmish.getSession().getGame();
         Player player = skirmish.getSession().getLocalPlayer();
-        Picture picture = new Picture(1, 1, PixelLayer.ofRgba(new int[]{OPAQUE_YELLOW}));
+        Picture picture = new Picture(PixelStorage.ofRgba(1, 1, new int[]{OPAQUE_YELLOW}));
         List<OrderButton> orderButtons = List.of(new OrderButton(content.getMove(), MOVE_LABEL, Hotkey.of(Key.M), true),
                                                  new OrderButton(content.getPatrol(), PATROL_LABEL, Hotkey.of(Key.P), true));
         StandardCommandCardSource source = createBuilder(game).setOrderButtons(orderButtons).build();
@@ -326,8 +327,11 @@ final class StandardCommandCardSourceTest {
 
         Files.writeString(folder.resolve("pack.json"), "{\"format\": 1, \"namespace\": \"test\"}", StandardCharsets.UTF_8);
 
+        ImageCanvas canvas = new ImageCanvas(1, 1);
+
         try (PackAssets pack = PackAssets.open(folder);
-             PictureRenderer renderer = new PictureRenderer(new ImageCanvas(1, 1), pack)) {
+             CanvasPoolScenario residency = new CanvasPoolScenario(canvas.getDevice());
+             PictureRenderer renderer = new PictureRenderer(canvas, pack, residency.getPool())) {
             IconCatalog icons = new IconCatalog(renderer);
 
             icons.put(HudIcons.ORDER, content.getMove(), picture);

@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.client.world.sprite;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.engine.animation.AnimationClip;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationInstruction;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationProgram;
 import org.fogofwarlabs.sc4j.engine.animation.AnimationSet;
@@ -9,6 +12,11 @@ import org.fogofwarlabs.sc4j.engine.animation.instruction.Wait;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.WaitRandom;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailSet;
 import org.fogofwarlabs.sc4j.engine.client.display.DetailUtils;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureSampling;
+import org.fogofwarlabs.sc4j.engine.client.render.material.MaterialSelector;
+import org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPool;
+import org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentSheet;
+import org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextureOptions;
 import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
 import org.fogofwarlabs.sc4j.engine.content.definition.VisualProperties;
@@ -16,6 +24,7 @@ import org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition;
 import org.fogofwarlabs.sc4j.engine.content.type.AnimationKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.content.type.VisualType;
+import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet;
@@ -23,58 +32,152 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
- * Holds the {@link VisualSprite} of every visual type of a content whose sprite sheet the resources have. The sheet is the one the visual type
- * names ({@link VisualProperties#SPRITE_SHEET}, by default the visual's own name) with its detail sheets ({@link DetailUtils#loadSpriteSheets}),
- * the rows are its facings ({@link VisualProperties#FACINGS}), and the standing frame is the first frame the {@link AnimationKind#IDLE} animation
- * shows before it first pauses, {@code 0} without one.
+ * Holds the {@link VisualSprite}s of the visual types of a content whose sprite sheets the resources have. A visual's sheet is the one the
+ * visual type names ({@link VisualProperties#SPRITE_SHEET}, by default the visual's own name) with its detail sheets
+ * ({@link DetailUtils#loadSpriteSheets}), the rows are its facings ({@link VisualProperties#FACINGS}); a clip of the visual's set with its own
+ * sheet ({@link AnimationClip#getSheet()}) has a sprite of that sheet with the clip's facings. The standing frame of a sprite is the first frame
+ * its clip shows before it first pauses, the {@link AnimationKind#IDLE} clip for the visual's sheet, {@code 0} without one.
+ * <p>
+ * Each sheet and its detail sheets are tracked once in a residency pool ({@link ResidencyPool#trackSheet}), sampled as
+ * {@link TextureSampling#PICTURE}, and their textures are uploaded when they are first drawn; each sprite's material is picked by a selector.
+ * The owner closes the sprites when they are no longer drawn ({@link #close()}), which closes their pool entries.
  */
-public final class VisualSprites {
+public final class VisualSprites implements AutoCloseable {
+    private static final @NotNull SheetTextureOptions OPTIONS = SheetTextureOptions.of(TextureSampling.PICTURE);
+
     /**
-     * Loads the sprites of the visual types of a content.
+     * Opens the sprites of the visual types of a content: loads their sheets and the sheets of their clips and tracks them in a pool. If a sheet
+     * fails, the pool entries of the sheets tracked so far are closed.
      *
      * @param resources  the resources with the sprite sheets
      * @param definition the content definition of the games, with the visual types and the unit types that name them
+     * @param pool       the pool the sheets are tracked in
+     * @param selector   picks the material of each sheet, such as {@link MaterialSelector#STANDARD}
      * @return the created {@link VisualSprites} instance
      * @throws IOException              if a sheet or a detail sheet cannot be read
-     * @throws IllegalArgumentException if a sheet has no grid of the visual's facings
+     * @throws IllegalArgumentException if a sheet has no grid of the visual's or the clip's facings
+     * @throws IllegalStateException    if the pool is closed or a tracked sheet is not loaded
      */
-    public static @NotNull VisualSprites load(@NotNull ResourceProvider resources, @NotNull ContentDefinition definition) throws IOException {
-        Map<VisualType, VisualSprite> sprites = new IdentityHashMap<>();
+    public static @NotNull VisualSprites open(@NotNull ResourceProvider resources, @NotNull ContentDefinition definition, @NotNull ResidencyPool pool,
+                                              @NotNull MaterialSelector selector) throws IOException {
+        Map<ResourceKey, DetailSet<ResidentSheet>> tracked = new LinkedHashMap<>();
+        Map<VisualType, AnimationSet> sets = new IdentityHashMap<>();
+        Map<VisualType, VisualSprite> sheetSprites = new IdentityHashMap<>();
+        Map<VisualType, VisualSprite> standingSprites = new IdentityHashMap<>();
+        Map<AnimationClip, VisualSprite> clipSprites = new IdentityHashMap<>();
 
-        for (VisualType type : definition.getTypes(VisualType.KIND).getTypes()) {
-            TypeDefinition<VisualType> visual = definition.getDefinition(type);
-            String sheetName = visual.get(VisualProperties.SPRITE_SHEET);
-            Integer facings = visual.get(VisualProperties.FACINGS);
-            DetailSet<SpriteSheet> sheets;
+        try {
+            for (VisualType type : definition.getTypes(VisualType.KIND).getTypes()) {
+                TypeDefinition<VisualType> visual = definition.getDefinition(type);
+                String sheetName = visual.get(VisualProperties.SPRITE_SHEET);
+                Integer facings = visual.get(VisualProperties.FACINGS);
+                AnimationSet set = visual.get(VisualProperties.ANIMATION_SET);
+                AnimationClip idle = set != null ? set.findClip(AnimationKind.IDLE) : null;
+                ResourceKey sheetKey = VisualProperties.getSpriteSheetKey(type, sheetName != null ? sheetName : "");
+                VisualSprite sheetSprite = openSprite(resources, pool, selector, tracked, sheetKey, facings != null ? facings : 1,
+                                                      idle != null && idle.getSheet() == null ? idle : null);
 
-            try {
-                sheets = DetailUtils.loadSpriteSheets(resources, VisualProperties.getSpriteSheetKey(type, sheetName != null ? sheetName : ""));
-            } catch (ResourceNotFoundException exception) {
-                continue;
+                if (set != null) {
+                    sets.put(type, set);
+
+                    for (int animation = 0; animation < set.getAnimationCount(); animation++) {
+                        AnimationClip clip = set.getClip(animation);
+                        ResourceKey clipSheet = clip.getSheet();
+
+                        if (clipSheet != null && !clipSprites.containsKey(clip)) {
+                            VisualSprite clipSprite = openSprite(resources, pool, selector, tracked, clipSheet, clip.getFacings(), clip);
+
+                            if (clipSprite != null) {
+                                clipSprites.put(clip, clipSprite);
+                            }
+                        }
+                    }
+                }
+
+                if (sheetSprite != null) {
+                    sheetSprites.put(type, sheetSprite);
+                }
+
+                VisualSprite standingSprite = idle != null && idle.getSheet() != null ? clipSprites.get(idle) : sheetSprite;
+
+                if (standingSprite != null) {
+                    standingSprites.put(type, standingSprite);
+                }
             }
+        } catch (IOException | RuntimeException exception) {
+            closeSheets(tracked);
 
-            int rows = facings != null ? facings : 1;
-            int columns = sheets.getResource().getFrameCount() / Math.max(rows, 1);
-            int standingFrame = findStandingFrame(visual.get(VisualProperties.ANIMATION_SET));
-
-            sprites.put(type, new VisualSprite(sheets, rows, standingFrame < columns ? standingFrame : 0));
+            throw exception;
         }
 
-        return new VisualSprites(definition, sprites);
+        return new VisualSprites(definition, pool, tracked, sets, sheetSprites, standingSprites, clipSprites);
     }
 
-    private static int findStandingFrame(@Nullable AnimationSet set) {
-        AnimationProgram program = set != null ? set.getProgram(AnimationKind.IDLE) : null;
+    /**
+     * Tracks a sheet and its detail sheets in a pool.
+     *
+     * @param pool   the pool
+     * @param sheets the sheet with its detail sheets
+     * @return the resident sheet with its resident detail sheets, at the same multiples
+     * @throws IllegalStateException if the pool is closed
+     */
+    public static @NotNull DetailSet<ResidentSheet> trackSheets(@NotNull ResidencyPool pool, @NotNull DetailSet<SpriteSheet> sheets) {
+        List<ResidentSheet> details = new ArrayList<>();
+        int[] multiples = new int[sheets.getDetailCount()];
 
-        if (set == null || program == null) {
+        for (int index = 0; index < multiples.length; index++) {
+            details.add(pool.trackSheet(sheets.getDetail(index), OPTIONS));
+            multiples[index] = sheets.getMultiple(index);
+        }
+
+        return new DetailSet<>(pool.trackSheet(sheets.getResource(), OPTIONS), details, multiples);
+    }
+
+    /**
+     * Opens the sprite of one sheet with the standing frame of a clip, tracking the sheet once; {@code null} if the resources have no such sheet.
+     */
+    private static @Nullable VisualSprite openSprite(@NotNull ResourceProvider resources, @NotNull ResidencyPool pool,
+                                                     @NotNull MaterialSelector selector,
+                                                     @NotNull Map<@NotNull ResourceKey, @NotNull DetailSet<ResidentSheet>> tracked,
+                                                     @NotNull ResourceKey key, int facings, @Nullable AnimationClip clip) throws IOException {
+        DetailSet<ResidentSheet> sheets = tracked.get(key);
+
+        if (sheets == null) {
+            try {
+                sheets = trackSheets(pool, DetailUtils.loadSpriteSheets(resources, key));
+            } catch (ResourceNotFoundException exception) {
+                return null;
+            }
+
+            tracked.put(key, sheets);
+        }
+
+        SpriteSheet sheet = sheets.getResource().findSheet();
+
+        if (sheet == null) {
+            throw Exceptions.newIllegalStateException("The sprite sheet {0} is not loaded.", key);
+        }
+
+        int columns = sheet.getLayout().getFrameCount() / Math.max(facings, 1);
+        int standingFrame = findStandingFrame(clip);
+
+        return new VisualSprite(sheets, selector.select(sheet), facings, standingFrame < columns ? standingFrame : 0);
+    }
+
+    private static int findStandingFrame(@Nullable AnimationClip clip) {
+        if (clip == null) {
             return 0;
         }
 
-        int position = set.getStartPosition(AnimationKind.IDLE);
+        AnimationProgram program = clip.getProgram();
+        int position = clip.getStartPosition();
 
         for (int step = 0; step < program.getLength() && position < program.getLength(); step++) {
             AnimationInstruction instruction = program.get(position);
@@ -93,27 +196,90 @@ public final class VisualSprites {
         return 0;
     }
 
+    /**
+     * Closes the pool entries of tracked sheets and their detail sheets and forgets them.
+     */
+    private static void closeSheets(@NotNull Map<@NotNull ResourceKey, @NotNull DetailSet<ResidentSheet>> tracked) {
+        for (DetailSet<ResidentSheet> sheets : tracked.values()) {
+            IgnoreException.execute(
+                    sheets.getResource()::close
+            );
+
+            for (int index = 0; index < sheets.getDetailCount(); index++) {
+                IgnoreException.execute(
+                        sheets.getDetail(index)::close
+                );
+            }
+        }
+
+        tracked.clear();
+    }
+
 
     private final @NotNull ContentDefinition definition;
-    private final @NotNull Map<@NotNull VisualType, @NotNull VisualSprite> sprites;
+    private final @NotNull ResidencyPool pool;
+    private final @NotNull Map<@NotNull ResourceKey, @NotNull DetailSet<ResidentSheet>> tracked;
 
-    private VisualSprites(@NotNull ContentDefinition definition, @NotNull Map<@NotNull VisualType, @NotNull VisualSprite> sprites) {
+    private final @NotNull Map<@NotNull VisualType, @NotNull AnimationSet> sets;
+    private final @NotNull Map<@NotNull VisualType, @NotNull VisualSprite> sheetSprites;
+    private final @NotNull Map<@NotNull VisualType, @NotNull VisualSprite> standingSprites;
+    private final @NotNull Map<@NotNull AnimationClip, @NotNull VisualSprite> clipSprites;
+
+    private VisualSprites(@NotNull ContentDefinition definition, @NotNull ResidencyPool pool,
+                          @NotNull Map<@NotNull ResourceKey, @NotNull DetailSet<ResidentSheet>> tracked,
+                          @NotNull Map<@NotNull VisualType, @NotNull AnimationSet> sets,
+                          @NotNull Map<@NotNull VisualType, @NotNull VisualSprite> sheetSprites,
+                          @NotNull Map<@NotNull VisualType, @NotNull VisualSprite> standingSprites,
+                          @NotNull Map<@NotNull AnimationClip, @NotNull VisualSprite> clipSprites) {
         this.definition = definition;
-        this.sprites    = sprites;
+        this.pool       = pool;
+        this.tracked    = tracked;
+
+        this.sets            = sets;
+        this.sheetSprites    = sheetSprites;
+        this.standingSprites = standingSprites;
+        this.clipSprites     = clipSprites;
     }
 
     /**
-     * Finds the sprite of a visual type.
+     * @return the pool the sheets are tracked in
+     */
+    public @NotNull ResidencyPool getPool() {
+        return this.pool;
+    }
+
+    /**
+     * Finds the sprite a visual type shows when it stands: the sprite of its {@link AnimationKind#IDLE} clip if that clip has its own sheet,
+     * else the sprite of the visual's sheet.
      *
      * @param type the visual type
-     * @return the sprite, or {@code null} for a type without a sheet
+     * @return the sprite, or {@code null} for a type without such a sheet
      */
     public @Nullable VisualSprite findSprite(@NotNull VisualType type) {
-        return this.sprites.get(type);
+        return this.standingSprites.get(type);
     }
 
     /**
-     * Finds the sprite of the visual a unit type names ({@link UnitProperties#VISUAL}).
+     * Finds the sprite a visual type shows while it plays an animation: the sprite of the kind's clip if that clip has its own sheet, the sprite
+     * of the visual's sheet for a clip without, and the standing sprite ({@link #findSprite(VisualType)}) for a kind the visual's set lacks.
+     *
+     * @param type the visual type
+     * @param kind the animation kind the entity plays, or {@code null} for none
+     * @return the sprite, or {@code null} for a type without such a sheet
+     */
+    public @Nullable VisualSprite findSprite(@NotNull VisualType type, @Nullable AnimationKind kind) {
+        AnimationSet set = this.sets.get(type);
+        AnimationClip clip = set != null && kind != null ? set.findClip(kind) : null;
+
+        if (clip == null) {
+            return this.standingSprites.get(type);
+        }
+
+        return clip.getSheet() != null ? this.clipSprites.get(clip) : this.sheetSprites.get(type);
+    }
+
+    /**
+     * Finds the standing sprite of the visual a unit type names ({@link UnitProperties#VISUAL}, {@link #findSprite(VisualType)}).
      *
      * @param type the unit type
      * @return the sprite, or {@code null} for a type without visual or a visual without a sheet
@@ -121,6 +287,20 @@ public final class VisualSprites {
     public @Nullable VisualSprite findUnitSprite(@NotNull UnitType type) {
         VisualType visual = this.definition.getDefinition(type).get(UnitProperties.VISUAL);
 
-        return visual != null ? this.sprites.get(visual) : null;
+        return visual != null ? this.standingSprites.get(visual) : null;
+    }
+
+    /**
+     * Disposes resources: closes the pool entries of the sheets and their detail sheets, which releases their textures, and forgets the sprites.
+     * Closing again does nothing.
+     */
+    @Override
+    public void close() {
+        closeSheets(this.tracked);
+
+        this.sets.clear();
+        this.sheetSprites.clear();
+        this.standingSprites.clear();
+        this.clipSprites.clear();
     }
 }

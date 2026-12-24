@@ -40,7 +40,7 @@ public final class TerrainLayerKey {
      */
     public static final @NotNull TerrainLayerKey ELEVATION = new TerrainLayerKey("sc4j.elevation", Grid.WALK_CELLS, TerrainLayer.MAXIMUM_VALUE);
     /**
-     * The layer over the tiles that holds the tile code each cell shows, initialized from the map's tiles.
+     * The layer over the tiles that holds what the map format fills: the tile code of each cell on an engine JSON map, or a game's final tiles.
      */
     public static final @NotNull TerrainLayerKey TILE = new TerrainLayerKey("sc4j.tile", Grid.TILES, LARGEST_MAXIMUM_VALUE);
 

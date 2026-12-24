@@ -50,7 +50,7 @@ final class StandardLookTest {
     @Test
     void build_should_create_a_look_with_the_set_names_hotkeys_and_team_colors() {
         try (ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
-             StandardLook look = new StandardLook.Builder(canvas, Locale.ENGLISH).setNames(type -> "Worker")
+             StandardLook look = new StandardLook.Builder(canvas.getDevice(), Locale.ENGLISH).setNames(type -> "Worker")
                                                                                  .setHotkeys(StandardLookTest::createHotkeys)
                                                                                  .setTeamColors(TEAM_COLORS)
                                                                                  .build()) {
@@ -64,7 +64,7 @@ final class StandardLookTest {
     @Test
     void a_look_without_settings_has_the_default_names_hotkeys_and_team_colors() {
         try (ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
-             StandardLook look = new StandardLook(canvas, Locale.ENGLISH)) {
+             StandardLook look = new StandardLook(canvas.getDevice(), Locale.ENGLISH)) {
             Assertions.assertEquals("worker", look.getNames().getName(WORKER));
             Assertions.assertNull(look.createHotkeys().findHotkey(WORKER));
             Assertions.assertEquals(Hotkey.of(Key.R), look.createHotkeys().getRallyHotkey());
@@ -75,7 +75,7 @@ final class StandardLookTest {
     @Test
     void set_team_colors_should_refuse_an_empty_list() {
         try (ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT)) {
-            StandardLook.Builder builder = new StandardLook.Builder(canvas, Locale.ENGLISH);
+            StandardLook.Builder builder = new StandardLook.Builder(canvas.getDevice(), Locale.ENGLISH);
 
             Assertions.assertThrows(IllegalArgumentException.class, () -> builder.setTeamColors(List.of()));
         }
@@ -95,7 +95,7 @@ final class StandardLookTest {
         for (Locale locale : FONT_LOCALES) {
             FontFace face = StandardLook.createFontFace(locale);
             List<FontGlyph> glyphs = face.getGlyphs().stream().filter(glyph -> glyph.getWidth() > 0 && glyph.getHeight() > 0).toList();
-            boolean[] stored = new boolean[face.getPixels().getLength()];
+            boolean[] stored = new boolean[face.getImageWidth() * face.getImageHeight()];
 
             for (FontGlyph glyph : glyphs) {
                 for (FontGlyph other : glyphs) {
@@ -114,7 +114,7 @@ final class StandardLookTest {
             for (int offset = 0; offset < stored.length; offset++) {
                 int pixel = offset;
 
-                Assertions.assertTrue(stored[offset] || face.getPixels().getValue(offset) == 0,
+                Assertions.assertTrue(stored[offset] || face.getPixels().getValue(pixel % face.getImageWidth(), pixel / face.getImageWidth()) == 0,
                                       () -> String.format("%s: pixel %d, %d of the glyph image is in no glyph", locale, pixel % face.getImageWidth(),
                                                           pixel / face.getImageWidth()));
             }
@@ -124,7 +124,7 @@ final class StandardLookTest {
     @Test
     void build_should_create_a_font_that_holds_the_characters_of_the_set_texts() {
         try (ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
-             StandardLook look = new StandardLook.Builder(canvas, Locale.ENGLISH).setTexts(List.of(EXTRA_TEXT)).build()) {
+             StandardLook look = new StandardLook.Builder(canvas.getDevice(), Locale.ENGLISH).setTexts(List.of(EXTRA_TEXT)).build()) {
             BitmapFont font = Assertions.assertInstanceOf(BitmapFont.class, look.getFont());
 
             Assertions.assertNotNull(font.getFace().findGlyph(EXTRA_CHARACTER));
@@ -134,7 +134,7 @@ final class StandardLookTest {
     @Test
     void the_font_of_a_look_draws_pixel_snapped_by_default() {
         try (ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
-             StandardLook look = new StandardLook(canvas, Locale.ENGLISH)) {
+             StandardLook look = new StandardLook(canvas.getDevice(), Locale.ENGLISH)) {
             Assertions.assertTrue(look.getFont().getDefaultStyle().isPixelSnapped());
         }
     }

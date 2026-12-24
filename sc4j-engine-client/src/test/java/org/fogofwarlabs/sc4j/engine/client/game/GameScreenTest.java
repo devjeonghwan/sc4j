@@ -47,7 +47,7 @@ import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.order.QueuedOrder;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.*;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
@@ -741,7 +741,7 @@ final class GameScreenTest {
             glyphs.add(new FontGlyph(character, GLYPH_ADVANCE, 0, 0, GLYPH_SIZE, GLYPH_SIZE, 0, 0));
         }
 
-        return new FontFace(LINE_HEIGHT, GLYPH_SIZE, PixelLayer.ofAlpha(alphas), glyphs);
+        return new FontFace(LINE_HEIGHT, PixelStorage.ofAlpha(GLYPH_SIZE, alphas.length / GLYPH_SIZE, alphas), glyphs);
     }
 
     private static void hidePart(@Nullable HudPart part) {
@@ -886,7 +886,7 @@ final class GameScreenTest {
         OrderAction move = new OrderAction(session.getGame(), new IssueOrderCommandType(COMMAND_ID), skirmish.getScenario().getMove(), true);
 
         try (ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
-             BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+             BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font)) {
             ConsoleCommandRegistry registry = new ConsoleCommandRegistry(Integer.MAX_VALUE);
 
@@ -962,7 +962,7 @@ final class GameScreenTest {
 
         skirmish.runTicks(TICKS);
 
-        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), font)) {
             screen.draw(UiSurface.of(WIDTH * DISPLAY_SCALE, HEIGHT * DISPLAY_SCALE, DisplayScale.of(DISPLAY_SCALE, 1)));
 
@@ -986,7 +986,7 @@ final class GameScreenTest {
 
         skirmish.runTicks(TICKS);
 
-        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), font)) {
             HudLayer hud = screen.getHud();
 
@@ -1021,7 +1021,7 @@ final class GameScreenTest {
         ImageCanvas canvas = new ImageCanvas(width, height);
         CountingPanel panel = new CountingPanel();
 
-        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), font)) {
             HudLayer hud = screen.getHud();
             Widget region = hud.getQueueRegion();
@@ -1098,7 +1098,7 @@ final class GameScreenTest {
 
         skirmish.runTicks(TICKS);
 
-        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font)) {
             screen.addListener(listener);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
@@ -1142,7 +1142,7 @@ final class GameScreenTest {
 
         Assertions.assertNotNull(keep);
 
-        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font)) {
             float buttonY = HEIGHT - StandardHudLayout.PANEL_HEIGHT + COMMAND_BUTTON_TOP_OFFSET;
 
@@ -1188,7 +1188,7 @@ final class GameScreenTest {
         game.getSystem(EconomySystem.KEY).setAmount(player, skirmish.getScenario().getGold(), GOLD);
         session.runTick();
 
-        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = SkirmishSessionScenario.createScreen(session, view, canvas, new UiLayerStack(), font)) {
             Camera camera = screen.getCamera();
 
@@ -1233,7 +1233,7 @@ final class GameScreenTest {
         // A frame lets the player see the new units.
         session.runTick();
 
-        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font)) {
             PlacementLayer placement = screen.getPlacement();
 
@@ -1297,7 +1297,7 @@ final class GameScreenTest {
         String queuedGhost = keepType.getId().getName() + " " + queued.getTargetX() + " " + queued.getTargetY() + " "
                              + Integer.toHexString(PlacementLayer.GHOST_COLOR);
 
-        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font)) {
             PlacementLayer placement = screen.getPlacement();
 
@@ -1348,7 +1348,7 @@ final class GameScreenTest {
         // A frame lets the player see the new unit.
         session.runTick();
 
-        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = SkirmishSessionScenario.createScreen(session, view, canvas, new UiLayerStack(), font)) {
             PlacementLayer placement = screen.getPlacement();
             Camera camera = screen.getCamera();
@@ -1378,7 +1378,7 @@ final class GameScreenTest {
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
         UiLayerStack stack = new UiLayerStack();
 
-        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), canvas, stack, font)) {
             Minimap minimap = Assertions.assertInstanceOf(Minimap.class, screen.getHud().getMinimapDisplay());
             Camera camera = screen.getCamera();
@@ -1423,7 +1423,7 @@ final class GameScreenTest {
 
         Assertions.assertNotNull(scout);
 
-        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font)) {
             draw(screen);
 
@@ -1451,7 +1451,7 @@ final class GameScreenTest {
 
         skirmish.runTicks(TICKS);
 
-        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font)) {
             Unit scout = skirmish.getView().findUnitAt(SCOUT_X, SCOUT_Y);
 
@@ -1485,7 +1485,7 @@ final class GameScreenTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
-        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), font)) {
             CursorContext gather = CursorContext.of("gather", CursorContext.TARGET);
             CursorResolver standard = screen.getCursorResolver();
@@ -1510,7 +1510,7 @@ final class GameScreenTest {
 
         skirmish.runTicks(TICKS);
 
-        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = createScreenOfGameParts(skirmish, canvas, font)) {
             GameCameraDriver driver = Assertions.assertInstanceOf(GameCameraDriver.class, screen.getCameraDriver());
             GameSelection selection = Assertions.assertInstanceOf(GameSelection.class, screen.getScreenSelection());
@@ -1591,7 +1591,7 @@ final class GameScreenTest {
         bindings.bind(Key.K, 0, new TrainAction(game, new TrainUnitCommandType(TRAIN_ID), skirmish.getScenario().getKeeper()), false);
         game.getSystem(EconomySystem.KEY).setAmount(player, skirmish.getScenario().getGold(), 0);
 
-        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = createScreenOfGameRoute(skirmish, canvas, font, bindings, layer, routed)) {
             GameHud hud = Assertions.assertInstanceOf(GameHud.class, screen.getHud());
 
@@ -1626,7 +1626,7 @@ final class GameScreenTest {
         CountingLayer added = new CountingLayer();
         List<PlacementLayer> placements = new ArrayList<>();
 
-        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = new GameScreen.Builder(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), font,
                                                         new SquareProjection(), type -> type.getId().getName(), Locale.ENGLISH)
                      .setPlacement(context -> {
@@ -1682,7 +1682,7 @@ final class GameScreenTest {
         selection.select(keep);
         game.getSystem(EconomySystem.KEY).setAmount(player, skirmish.getScenario().getGold(), 0);
 
-        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES)) {
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES)) {
             try (GameScreen screen = new GameScreen.Builder(session, skirmish.getView(), canvas, new UiLayerStack(), font, new SquareProjection(),
                                                             type -> type.getId().getName(), Locale.ENGLISH)
                     .setIssuer(context -> issuer)
@@ -1715,7 +1715,7 @@ final class GameScreenTest {
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
         Camera camera = new Camera(new SquareProjection(), view.getMapWidth(), view.getMapHeight());
 
-        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES)) {
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES)) {
             try (GameScreen screen = createScreenOnCamera(skirmish, canvas, font, camera)) {
                 screen.layOut(WIDTH, HEIGHT);
                 camera.moveTo(camera.getMaximumX(), camera.getMaximumY());
@@ -1754,7 +1754,7 @@ final class GameScreenTest {
 
         Assertions.assertNotNull(scout);
 
-        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font)) {
             draw(screen);
             screen.setCursor(cursor);
@@ -1786,7 +1786,7 @@ final class GameScreenTest {
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
         CountingLayer layer = new CountingLayer();
 
-        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = createScreenOfGameRoute(skirmish, canvas, font, new KeyBindingTable<>(), layer, new AtomicInteger())) {
             screen.updateParts(KEY_SCROLL_MILLISECONDS, GAME_INTERFACE_TICKS);
 
@@ -1819,7 +1819,7 @@ final class GameScreenTest {
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
         GamePointer pointer = new GamePointer(WIDTH - 1, GROUND_Y);
 
-        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen standard = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), font);
              GameScreen screen = createScreenOnPointer(skirmish, canvas, font, pointer)) {
             Camera camera = screen.getCamera();
@@ -1866,7 +1866,7 @@ final class GameScreenTest {
         GameMinimap minimap = new GameMinimap();
         Widget area = minimap.getWidget();
 
-        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), canvas, new UiLayerStack(), font)) {
             Camera camera = screen.getCamera();
 
@@ -1902,7 +1902,7 @@ final class GameScreenTest {
 
         skirmish.runTicks(TICKS);
 
-        try (BitmapFont font = new BitmapFont(canvas, createFace(), NO_COLOR_CODES);
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
              GameScreen screen = createScreenOfGameParts(skirmish, canvas, font)) {
             GameCameraDriver driver = Assertions.assertInstanceOf(GameCameraDriver.class, screen.getCameraDriver());
             GameNotices notices = Assertions.assertInstanceOf(GameNotices.class, screen.getNotices());

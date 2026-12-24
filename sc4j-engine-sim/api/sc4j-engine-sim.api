@@ -201,6 +201,15 @@ public interface org.fogofwarlabs.sc4j.engine.animation.Animated {
   public abstract void showFrame(int);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.animation.AnimationClip {
+  public int getFacings();
+  public int getStartPosition();
+  public org.fogofwarlabs.sc4j.engine.animation.AnimationProgram getProgram();
+  public org.fogofwarlabs.sc4j.engine.animation.ClipTimeline findTimeline();
+  public org.fogofwarlabs.sc4j.engine.content.type.AnimationKind getKind();
+  public org.fogofwarlabs.sc4j.engine.resource.ResourceKey getSheet();
+}
+
 public interface org.fogofwarlabs.sc4j.engine.animation.AnimationContext {
   public abstract <S extends org.fogofwarlabs.sc4j.engine.animation.AnimationService> S find(java.lang.Class<S>);
   public abstract <S extends org.fogofwarlabs.sc4j.engine.animation.AnimationService> S require(java.lang.Class<S>);
@@ -243,6 +252,7 @@ public final class org.fogofwarlabs.sc4j.engine.animation.AnimationProgram exten
   public org.fogofwarlabs.sc4j.engine.animation.AnimationLabel findLabel(java.lang.String);
   public org.fogofwarlabs.sc4j.engine.animation.AnimationProgram(org.fogofwarlabs.sc4j.engine.content.type.ContentId, java.util.List<org.fogofwarlabs.sc4j.engine.animation.AnimationInstruction>, java.util.List<org.fogofwarlabs.sc4j.engine.animation.AnimationLabel>);
   public org.fogofwarlabs.sc4j.engine.animation.AnimationProgram(org.fogofwarlabs.sc4j.engine.content.type.ContentId, java.util.List<org.fogofwarlabs.sc4j.engine.animation.AnimationInstruction>, java.util.List<org.fogofwarlabs.sc4j.engine.animation.AnimationLabel>, int[]);
+  public org.fogofwarlabs.sc4j.engine.animation.ClipTimeline findTimeline(int);
   public org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.animation.AnimationProgram> getKind();
   public static final org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.animation.AnimationProgram> KIND;
 }
@@ -267,6 +277,8 @@ public final class org.fogofwarlabs.sc4j.engine.animation.AnimationSet extends o
   public boolean contains(org.fogofwarlabs.sc4j.engine.content.type.AnimationKind);
   public int getAnimationCount();
   public int getStartPosition(org.fogofwarlabs.sc4j.engine.content.type.AnimationKind);
+  public org.fogofwarlabs.sc4j.engine.animation.AnimationClip findClip(org.fogofwarlabs.sc4j.engine.content.type.AnimationKind);
+  public org.fogofwarlabs.sc4j.engine.animation.AnimationClip getClip(int);
   public org.fogofwarlabs.sc4j.engine.animation.AnimationProgram getProgram(org.fogofwarlabs.sc4j.engine.content.type.AnimationKind);
   public org.fogofwarlabs.sc4j.engine.content.type.AnimationKind getKind(int);
   public org.fogofwarlabs.sc4j.engine.content.type.ContentKind<org.fogofwarlabs.sc4j.engine.animation.AnimationSet> getKind();
@@ -277,6 +289,7 @@ public final class org.fogofwarlabs.sc4j.engine.animation.AnimationSet extends o
 public final class org.fogofwarlabs.sc4j.engine.animation.AnimationSet$Builder {
   public org.fogofwarlabs.sc4j.engine.animation.AnimationSet build();
   public org.fogofwarlabs.sc4j.engine.animation.AnimationSet$Builder setAnimation(org.fogofwarlabs.sc4j.engine.content.type.AnimationKind, org.fogofwarlabs.sc4j.engine.animation.AnimationProgram, int);
+  public org.fogofwarlabs.sc4j.engine.animation.AnimationSet$Builder setAnimation(org.fogofwarlabs.sc4j.engine.content.type.AnimationKind, org.fogofwarlabs.sc4j.engine.animation.AnimationProgram, int, org.fogofwarlabs.sc4j.engine.resource.ResourceKey, int);
   public org.fogofwarlabs.sc4j.engine.animation.AnimationSet$Builder(org.fogofwarlabs.sc4j.engine.content.type.ContentId);
 }
 
@@ -299,6 +312,14 @@ public interface org.fogofwarlabs.sc4j.engine.animation.CallStack {
   public abstract int pop();
   public abstract void clear();
   public abstract void push(int);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.animation.ClipTimeline {
+  public int getFrame(int);
+  public int getFrameCount();
+  public int getLength();
+  public int getStartTick(int);
+  public int selectFrame(int);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.animation.InstructionBudget {
@@ -507,12 +528,11 @@ public final class org.fogofwarlabs.sc4j.engine.animation.system.InstructionBudg
 
 public final class org.fogofwarlabs.sc4j.engine.animation.system.ProjectileVisualBinding implements org.fogofwarlabs.sc4j.engine.animation.system.VisualBinding<org.fogofwarlabs.sc4j.engine.entity.Projectile> {
   public org.fogofwarlabs.sc4j.engine.animation.system.ProjectileVisualBinding();
-  public org.fogofwarlabs.sc4j.engine.content.type.AnimationKind selectAnimation(org.fogofwarlabs.sc4j.engine.entity.Entity);
-  public org.fogofwarlabs.sc4j.engine.content.type.AnimationKind selectAnimation(org.fogofwarlabs.sc4j.engine.entity.Projectile);
-  public org.fogofwarlabs.sc4j.engine.content.type.VisualType findVisualType(org.fogofwarlabs.sc4j.engine.entity.Entity);
   public org.fogofwarlabs.sc4j.engine.content.type.VisualType findVisualType(org.fogofwarlabs.sc4j.engine.entity.Projectile);
   public org.fogofwarlabs.sc4j.engine.entity.EntityKind<org.fogofwarlabs.sc4j.engine.entity.Projectile> getKind();
   public void attach(org.fogofwarlabs.sc4j.engine.game.Game);
+  public void bind(org.fogofwarlabs.sc4j.engine.entity.Entity, org.fogofwarlabs.sc4j.engine.animation.system.VisualSelection);
+  public void bind(org.fogofwarlabs.sc4j.engine.entity.Projectile, org.fogofwarlabs.sc4j.engine.animation.system.VisualSelection);
 }
 
 public class org.fogofwarlabs.sc4j.engine.animation.system.StandardAnimationSystem implements org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
@@ -541,23 +561,27 @@ public final class org.fogofwarlabs.sc4j.engine.animation.system.StandardAnimati
   public org.fogofwarlabs.sc4j.engine.animation.system.StandardAnimationSystem$Builder();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.animation.system.UnitVisualBinding implements org.fogofwarlabs.sc4j.engine.animation.system.VisualBinding<org.fogofwarlabs.sc4j.engine.entity.Unit> {
+public class org.fogofwarlabs.sc4j.engine.animation.system.UnitVisualBinding implements org.fogofwarlabs.sc4j.engine.animation.system.VisualBinding<org.fogofwarlabs.sc4j.engine.entity.Unit> {
+  public int getAttackTime(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.animation.system.UnitVisualBinding();
-  public org.fogofwarlabs.sc4j.engine.content.type.AnimationKind selectAnimation(org.fogofwarlabs.sc4j.engine.entity.Entity);
+  public org.fogofwarlabs.sc4j.engine.animation.system.UnitVisualBinding(int);
   public org.fogofwarlabs.sc4j.engine.content.type.AnimationKind selectAnimation(org.fogofwarlabs.sc4j.engine.entity.Unit);
-  public org.fogofwarlabs.sc4j.engine.content.type.VisualType findVisualType(org.fogofwarlabs.sc4j.engine.entity.Entity);
   public org.fogofwarlabs.sc4j.engine.content.type.VisualType findVisualType(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public org.fogofwarlabs.sc4j.engine.entity.EntityKind<org.fogofwarlabs.sc4j.engine.entity.Unit> getKind();
+  public static final int NO_ATTACK_TIME = 0;
   public void attach(org.fogofwarlabs.sc4j.engine.game.Game);
+  public void bind(org.fogofwarlabs.sc4j.engine.entity.Entity, org.fogofwarlabs.sc4j.engine.animation.system.VisualSelection);
+  public void bind(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.animation.system.VisualSelection);
+  public void declareColumns(org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.animation.system.VisualBinding<E extends org.fogofwarlabs.sc4j.engine.entity.Entity> {
-  public abstract org.fogofwarlabs.sc4j.engine.content.type.AnimationKind selectAnimation(E);
-  public abstract org.fogofwarlabs.sc4j.engine.content.type.VisualType findVisualType(E);
   public abstract org.fogofwarlabs.sc4j.engine.entity.EntityKind<E> getKind();
+  public abstract void bind(E, org.fogofwarlabs.sc4j.engine.animation.system.VisualSelection);
   public default boolean isAnimationKeptOnVisualChange();
   public default org.fogofwarlabs.sc4j.engine.column.ColumnReset getColumnReset();
   public default void attach(org.fogofwarlabs.sc4j.engine.game.Game);
+  public default void declareColumns(org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.animation.system.VisualColumns {
@@ -566,6 +590,17 @@ public final class org.fogofwarlabs.sc4j.engine.animation.system.VisualColumns {
   public org.fogofwarlabs.sc4j.engine.animation.system.VisualColumns(int, org.fogofwarlabs.sc4j.engine.column.ColumnReset);
   public org.fogofwarlabs.sc4j.engine.column.ColumnReset getReset();
   public void declare(org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar, org.fogofwarlabs.sc4j.engine.entity.EntityKind<?>);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.animation.system.VisualSelection {
+  public boolean isRestarted();
+  public org.fogofwarlabs.sc4j.engine.animation.system.VisualSelection();
+  public org.fogofwarlabs.sc4j.engine.content.type.AnimationKind getAnimationKind();
+  public org.fogofwarlabs.sc4j.engine.content.type.VisualType getVisualType();
+  public void reset();
+  public void setAnimationKind(org.fogofwarlabs.sc4j.engine.content.type.AnimationKind);
+  public void setRestarted(boolean);
+  public void setVisualType(org.fogofwarlabs.sc4j.engine.content.type.VisualType);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.animation.system.VisualState {
@@ -7397,15 +7432,21 @@ public final class org.fogofwarlabs.sc4j.engine.visibility.OmniscientVisibility 
 
 public final class org.fogofwarlabs.sc4j.engine.visibility.Sighting {
   public boolean contains(int, int);
+  public boolean hasTag(org.fogofwarlabs.sc4j.engine.content.type.UnitTag);
   public int getBottom();
   public int getLeft();
   public int getRight();
   public int getSeenTime();
   public int getTop();
+  public int getVisualFrame();
   public int getX();
   public int getY();
+  public org.fogofwarlabs.sc4j.engine.content.type.AnimationKind getAnimationKind();
+  public org.fogofwarlabs.sc4j.engine.content.type.MovementLayer findMovementLayer();
   public org.fogofwarlabs.sc4j.engine.content.type.UnitType getType();
+  public org.fogofwarlabs.sc4j.engine.content.type.VisualType getVisualType();
   public org.fogofwarlabs.sc4j.engine.entity.Unit findUnit();
+  public org.fogofwarlabs.sc4j.engine.movement.Direction getHeading();
   public org.fogofwarlabs.sc4j.engine.player.Player getOwner();
 }
 

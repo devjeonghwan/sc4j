@@ -2301,7 +2301,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.render.Canvas {
   public abstract void end();
   public abstract void fillRectangle(float, float, float, float, int);
   public abstract void setClip(int, int, int, int);
-  public default boolean supportsTeamColorMask();
+  public default boolean supportsMaterial(org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial);
   public default float getPixelScale();
   public default float getPixelScaleY();
   public default void begin(int, int, int, int, int, int);
@@ -2310,7 +2310,9 @@ public interface org.fogofwarlabs.sc4j.engine.client.render.Canvas {
   public default void begin(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget, int, int, int, int, int, int);
   public default void drawDistanceField(org.fogofwarlabs.sc4j.engine.client.render.Texture, float, float, float, float, float, float, float, float, int, float, float);
   public default void drawQuadrilateral(float[], float, int);
-  public default void drawTexture(org.fogofwarlabs.sc4j.engine.client.render.Texture, org.fogofwarlabs.sc4j.engine.client.render.Texture, int, float, float, float, float, float, float, float, float, int);
+  public default void drawSprite(org.fogofwarlabs.sc4j.engine.client.render.sprite.SpriteDraw);
+  public default void drawTextureLayer(org.fogofwarlabs.sc4j.engine.client.render.TextureArray, int, float, float, float, float, float, float, float, float, int);
+  public default void drawTextureLayer(org.fogofwarlabs.sc4j.engine.client.render.TextureArray, int, float, float, float, float, int);
   public default void fillQuadrilateral(float[], int);
   public default void setBlendMode(org.fogofwarlabs.sc4j.engine.client.render.BlendMode);
   public static final int DISTANCE_FIELD_EDGE = 180;
@@ -2333,6 +2335,11 @@ public interface org.fogofwarlabs.sc4j.engine.client.render.FloatUniform {
   public abstract void set(float);
 }
 
+public interface org.fogofwarlabs.sc4j.engine.client.render.GpuFence extends java.lang.AutoCloseable {
+  public abstract boolean isSignaled();
+  public abstract void close();
+}
+
 public interface org.fogofwarlabs.sc4j.engine.client.render.GpuTimestamps extends java.lang.AutoCloseable {
   public abstract boolean isAvailable(int);
   public abstract int getCount();
@@ -2342,7 +2349,9 @@ public interface org.fogofwarlabs.sc4j.engine.client.render.GpuTimestamps extend
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabilities {
-  public boolean isSupported(org.fogofwarlabs.sc4j.engine.client.render.TextureFormat);
+  public boolean canRunShaders();
+  public boolean isNative(org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat);
+  public int getMaximumArrayLayers();
   public int getMaximumColorTargets();
   public int getMaximumTextureSize();
   public int getMaximumViewportHeight();
@@ -2350,38 +2359,60 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabiliti
   public java.lang.String getDescription();
   public java.util.Set<org.fogofwarlabs.sc4j.engine.client.render.ShaderLanguage> getShaderLanguages();
   public long getVideoMemory();
-  public org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabilities(java.lang.String, int, int, int, int, long, java.util.Set<org.fogofwarlabs.sc4j.engine.client.render.TextureFormat>, java.util.Set<org.fogofwarlabs.sc4j.engine.client.render.ShaderLanguage>);
+  public org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabilities(java.lang.String, int, int, int, int, int, long, java.util.Set<org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat>, java.util.Set<org.fogofwarlabs.sc4j.engine.client.render.ShaderLanguage>, boolean);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice {
   public abstract org.fogofwarlabs.sc4j.engine.client.render.DeviceCanvas createCanvas();
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.GpuFence insertFence();
   public abstract org.fogofwarlabs.sc4j.engine.client.render.GpuTimestamps createTimestamps(int);
   public abstract org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabilities getCapabilities();
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.GraphicsMemory getMemory();
   public abstract org.fogofwarlabs.sc4j.engine.client.render.RenderPass beginPass(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget);
   public abstract org.fogofwarlabs.sc4j.engine.client.render.RenderTarget createRenderTarget();
   public abstract org.fogofwarlabs.sc4j.engine.client.render.RenderTarget getWindowTarget();
   public abstract org.fogofwarlabs.sc4j.engine.client.render.ShaderProgram createShaderProgram(java.lang.String, org.fogofwarlabs.sc4j.engine.client.render.ShaderSource);
   public abstract org.fogofwarlabs.sc4j.engine.client.render.SharedGraphicsContext createSharedContext();
-  public abstract org.fogofwarlabs.sc4j.engine.client.render.Texture createTexture(int, int, org.fogofwarlabs.sc4j.engine.client.render.TextureFormat, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
-  public abstract org.fogofwarlabs.sc4j.engine.client.render.TextureArray createTextureArray(int, int, int, org.fogofwarlabs.sc4j.engine.client.render.TextureFormat, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
-  public abstract org.fogofwarlabs.sc4j.engine.client.render.TextureBuffer createTextureBuffer(org.fogofwarlabs.sc4j.engine.client.render.TextureFormat);
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.Texture createTexture(org.fogofwarlabs.sc4j.engine.client.render.TextureLayout, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.TextureArray createTextureArray(org.fogofwarlabs.sc4j.engine.client.render.TextureLayout, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.TextureBuffer createTextureBuffer(org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat);
   public abstract org.fogofwarlabs.sc4j.engine.client.render.VertexBuffer createVertexBuffer(org.fogofwarlabs.sc4j.engine.client.render.VertexLayout, org.fogofwarlabs.sc4j.engine.client.render.VertexBufferUsage);
   public abstract void flush();
+  public default org.fogofwarlabs.sc4j.engine.client.render.Texture createTexture(int, int, org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
+  public default org.fogofwarlabs.sc4j.engine.client.render.TextureArray createTextureArray(int, int, int, org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
+  public default org.fogofwarlabs.sc4j.engine.client.render.TextureLayout createLayout(org.fogofwarlabs.sc4j.engine.client.render.TextureSpec);
   public static final int MAXIMUM_COLOR_TARGETS = 8;
   public static final int MAXIMUM_TEXTURE_UNITS = 16;
   public static final int QUAD_VERTICES = 6;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.GraphicsMemory {
+  public java.lang.String toString();
+  public long getArrayBytes();
+  public long getBufferBytes();
+  public long getTextureBytes();
+  public org.fogofwarlabs.sc4j.engine.client.render.GraphicsMemory(long, long, long);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.render.IntUniform {
   public abstract void set(int);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.client.render.MipFilter extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.render.MipFilter> {
+  public static final org.fogofwarlabs.sc4j.engine.client.render.MipFilter LINEAR;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.MipFilter NEAREST;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.MipFilter NONE;
+  public static org.fogofwarlabs.sc4j.engine.client.render.MipFilter valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.client.render.MipFilter[] values();
+}
+
 public final class org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer implements java.lang.AutoCloseable {
   public int findDrawnMultiple(org.fogofwarlabs.sc4j.engine.resource.graphics.Picture, float);
   public org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.Picture> getDetails(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.client.render.Canvas getCanvas();
-  public org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.resource.ResourceProvider);
+  public org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.resource.ResourceProvider, org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPool);
   public org.fogofwarlabs.sc4j.engine.client.render.Texture getTexture(org.fogofwarlabs.sc4j.engine.resource.graphics.Picture, int);
+  public org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPool getPool();
   public org.fogofwarlabs.sc4j.engine.resource.graphics.Picture findPicture(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.resource.graphics.Picture getPicture(org.fogofwarlabs.sc4j.engine.resource.ResourceKey) throws java.io.IOException;
   public static final int NO_TEAM_COLOR = 0;
@@ -2441,7 +2472,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.render.RenderTarget extends
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.render.SampledTexture extends java.lang.AutoCloseable {
-  public abstract org.fogofwarlabs.sc4j.engine.client.render.TextureFormat getFormat();
+  public abstract org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat getFormat();
   public abstract void close();
 }
 
@@ -2486,37 +2517,38 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.SliceFill extends 
   public static org.fogofwarlabs.sc4j.engine.client.render.SliceFill[] values();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.render.TeamColorTextures implements java.lang.AutoCloseable {
-  public org.fogofwarlabs.sc4j.engine.client.render.TeamColorTextures(org.fogofwarlabs.sc4j.engine.client.render.Canvas);
-  public org.fogofwarlabs.sc4j.engine.client.render.Texture getTexture(org.fogofwarlabs.sc4j.engine.resource.graphics.Picture, int);
-  public org.fogofwarlabs.sc4j.engine.client.render.Texture getTexture(org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet, int, int);
-  public static final int NO_TEAM_COLOR = 0;
-  public static int mix(int, int, int);
-  public static int[] compose(org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer, org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer, org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer, int, int, int);
-  public void close();
-  public void draw(org.fogofwarlabs.sc4j.engine.resource.graphics.Picture, int, float, float, float, float, float, float, float, float, int);
-  public void draw(org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet, int, int, float, float, float, float, int);
+public class org.fogofwarlabs.sc4j.engine.client.render.StandardTextureLayout implements org.fogofwarlabs.sc4j.engine.client.render.TextureLayout {
+  public java.lang.String toString();
+  public java.lang.foreign.MemorySegment convertRectangle(int, int, java.lang.foreign.MemorySegment, java.lang.foreign.Arena);
+  public org.fogofwarlabs.sc4j.engine.client.render.StandardTextureLayout(org.fogofwarlabs.sc4j.engine.client.render.TextureSpec, org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat);
+  public org.fogofwarlabs.sc4j.engine.client.render.TextureSpec getSpec();
+  public org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat getStoredFormat();
+  public static org.fogofwarlabs.sc4j.engine.client.render.StandardTextureLayout of(org.fogofwarlabs.sc4j.engine.client.render.TextureSpec, org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabilities);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.render.Texture extends org.fogofwarlabs.sc4j.engine.client.render.SampledTexture {
   public abstract int getHeight();
   public abstract int getWidth();
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.TextureLayout getLayout();
   public abstract org.fogofwarlabs.sc4j.engine.client.render.TextureSampling getSampling();
   public abstract void close();
   public abstract void setSampling(org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
-  public abstract void write(int, int, int, int, java.nio.ByteBuffer);
-  public abstract void writeRows(int, int, int[]);
-  public default void writePixels(int[]);
+  public abstract void writeArgbRows(int, int, int[]);
+  public abstract void writeLevel(int, int, int, int, int, java.lang.foreign.MemorySegment);
+  public default void write(int, int, int, int, java.nio.ByteBuffer);
+  public default void writeArgb(int[]);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.render.TextureArray extends org.fogofwarlabs.sc4j.engine.client.render.SampledTexture {
   public abstract int getHeight();
   public abstract int getLayerCount();
   public abstract int getWidth();
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.TextureLayout getLayout();
   public abstract org.fogofwarlabs.sc4j.engine.client.render.TextureSampling getSampling();
   public abstract void close();
   public abstract void setSampling(org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
-  public abstract void writeLayer(int, java.nio.ByteBuffer);
+  public abstract void writeLayerLevel(int, int, java.lang.foreign.MemorySegment);
+  public default void writeLayer(int, java.nio.ByteBuffer);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.render.TextureBuffer extends org.fogofwarlabs.sc4j.engine.client.render.SampledTexture {
@@ -2532,33 +2564,48 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.TextureFilter exte
   public static org.fogofwarlabs.sc4j.engine.client.render.TextureFilter[] values();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.render.TextureFormat extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.render.TextureFormat> {
-  public boolean isCompressed();
-  public int getDataSize(int, int);
-  public int getUnitBytes();
-  public static final int BLOCK_SIZE = 4;
-  public static final org.fogofwarlabs.sc4j.engine.client.render.TextureFormat BC1;
-  public static final org.fogofwarlabs.sc4j.engine.client.render.TextureFormat BC2;
-  public static final org.fogofwarlabs.sc4j.engine.client.render.TextureFormat BC3;
-  public static final org.fogofwarlabs.sc4j.engine.client.render.TextureFormat R8;
-  public static final org.fogofwarlabs.sc4j.engine.client.render.TextureFormat RG8;
-  public static final org.fogofwarlabs.sc4j.engine.client.render.TextureFormat RGBA32F;
-  public static final org.fogofwarlabs.sc4j.engine.client.render.TextureFormat RGBA8;
-  public static org.fogofwarlabs.sc4j.engine.client.render.TextureFormat valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.client.render.TextureFormat[] values();
+public interface org.fogofwarlabs.sc4j.engine.client.render.TextureLayout {
+  public abstract java.lang.foreign.MemorySegment convertRectangle(int, int, java.lang.foreign.MemorySegment, java.lang.foreign.Arena);
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.TextureSpec getSpec();
+  public abstract org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat getStoredFormat();
+  public default boolean isConverted();
+  public default java.lang.foreign.MemorySegment convert(int, java.lang.foreign.MemorySegment, java.lang.foreign.Arena);
+  public default long getStoredSize();
+  public default long getStoredSize(int);
+  public default org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat getRequestedFormat();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.render.TextureSampling {
   public boolean equals(java.lang.Object);
   public int hashCode();
   public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.engine.client.render.MipFilter getMipFilter();
   public org.fogofwarlabs.sc4j.engine.client.render.TextureFilter getMagnification();
   public org.fogofwarlabs.sc4j.engine.client.render.TextureFilter getMinification();
+  public org.fogofwarlabs.sc4j.engine.client.render.TextureSampling withMipFilter(org.fogofwarlabs.sc4j.engine.client.render.MipFilter);
   public org.fogofwarlabs.sc4j.engine.client.render.TextureWrap getWrap();
   public static final org.fogofwarlabs.sc4j.engine.client.render.TextureSampling LINEAR;
   public static final org.fogofwarlabs.sc4j.engine.client.render.TextureSampling NEAREST;
   public static final org.fogofwarlabs.sc4j.engine.client.render.TextureSampling PICTURE;
   public static org.fogofwarlabs.sc4j.engine.client.render.TextureSampling of(org.fogofwarlabs.sc4j.engine.client.render.TextureFilter, org.fogofwarlabs.sc4j.engine.client.render.TextureFilter, org.fogofwarlabs.sc4j.engine.client.render.TextureWrap);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.TextureSpec {
+  public boolean equals(java.lang.Object);
+  public int getHeight();
+  public int getLayerCount();
+  public int getLevelCount();
+  public int getLevelHeight(int);
+  public int getLevelWidth(int);
+  public int getWidth();
+  public int hashCode();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.engine.client.render.TextureSpec withLayers(int);
+  public org.fogofwarlabs.sc4j.engine.client.render.TextureSpec withLevels(int);
+  public org.fogofwarlabs.sc4j.engine.client.render.TextureSpec withSwizzle(org.fogofwarlabs.sc4j.engine.resource.graphics.Swizzle);
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.Swizzle getSwizzle();
+  public org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat getFormat();
+  public static org.fogofwarlabs.sc4j.engine.client.render.TextureSpec of(int, int, org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.render.TextureWrap extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.render.TextureWrap> {
@@ -2607,7 +2654,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.VertexLayout {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas implements org.fogofwarlabs.sc4j.engine.client.render.DeviceCanvas {
-  public boolean supportsTeamColorMask();
+  public boolean supportsMaterial(org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial);
   public float getPixelScale();
   public float getPixelScaleY();
   public int getHeight();
@@ -2625,9 +2672,10 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas 
   public void drawDistanceField(org.fogofwarlabs.sc4j.engine.client.render.Texture, float, float, float, float, float, float, float, float, int, float, float);
   public void drawLine(float, float, float, float, float, int);
   public void drawRectangle(float, float, float, float, float, int);
+  public void drawSprite(org.fogofwarlabs.sc4j.engine.client.render.sprite.SpriteDraw);
   public void drawTexture(org.fogofwarlabs.sc4j.engine.client.render.Texture, float, float, float, float, float, float, float, float, int);
   public void drawTexture(org.fogofwarlabs.sc4j.engine.client.render.Texture, float, float, float, float, int);
-  public void drawTexture(org.fogofwarlabs.sc4j.engine.client.render.Texture, org.fogofwarlabs.sc4j.engine.client.render.Texture, int, float, float, float, float, float, float, float, float, int);
+  public void drawTextureLayer(org.fogofwarlabs.sc4j.engine.client.render.TextureArray, int, float, float, float, float, float, float, float, float, int);
   public void end();
   public void fillQuadrilateral(float[], int);
   public void fillRectangle(float, float, float, float, int);
@@ -2638,21 +2686,448 @@ public final class org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas 
 public final class org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice implements org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice {
   public java.awt.image.BufferedImage getWindowImage();
   public org.fogofwarlabs.sc4j.engine.client.render.DeviceCanvas createCanvas();
+  public org.fogofwarlabs.sc4j.engine.client.render.GpuFence insertFence();
   public org.fogofwarlabs.sc4j.engine.client.render.GpuTimestamps createTimestamps(int);
   public org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabilities getCapabilities();
+  public org.fogofwarlabs.sc4j.engine.client.render.GraphicsMemory getMemory();
   public org.fogofwarlabs.sc4j.engine.client.render.RenderPass beginPass(org.fogofwarlabs.sc4j.engine.client.render.RenderTarget);
   public org.fogofwarlabs.sc4j.engine.client.render.RenderTarget createRenderTarget();
   public org.fogofwarlabs.sc4j.engine.client.render.RenderTarget getWindowTarget();
   public org.fogofwarlabs.sc4j.engine.client.render.ShaderProgram createShaderProgram(java.lang.String, org.fogofwarlabs.sc4j.engine.client.render.ShaderSource);
   public org.fogofwarlabs.sc4j.engine.client.render.SharedGraphicsContext createSharedContext();
-  public org.fogofwarlabs.sc4j.engine.client.render.Texture createTexture(int, int, org.fogofwarlabs.sc4j.engine.client.render.TextureFormat, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
-  public org.fogofwarlabs.sc4j.engine.client.render.TextureArray createTextureArray(int, int, int, org.fogofwarlabs.sc4j.engine.client.render.TextureFormat, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
-  public org.fogofwarlabs.sc4j.engine.client.render.TextureBuffer createTextureBuffer(org.fogofwarlabs.sc4j.engine.client.render.TextureFormat);
+  public org.fogofwarlabs.sc4j.engine.client.render.Texture createTexture(int, int, org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
+  public org.fogofwarlabs.sc4j.engine.client.render.Texture createTexture(org.fogofwarlabs.sc4j.engine.client.render.TextureLayout, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
+  public org.fogofwarlabs.sc4j.engine.client.render.TextureArray createTextureArray(org.fogofwarlabs.sc4j.engine.client.render.TextureLayout, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
+  public org.fogofwarlabs.sc4j.engine.client.render.TextureBuffer createTextureBuffer(org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat);
   public org.fogofwarlabs.sc4j.engine.client.render.VertexBuffer createVertexBuffer(org.fogofwarlabs.sc4j.engine.client.render.VertexLayout, org.fogofwarlabs.sc4j.engine.client.render.VertexBufferUsage);
   public org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas createCanvas();
   public org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice(int, int);
-  public org.fogofwarlabs.sc4j.engine.client.render.image.ImageTexture createTexture(int, int, org.fogofwarlabs.sc4j.engine.client.render.TextureFormat, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
+  public org.fogofwarlabs.sc4j.engine.client.render.image.ImageTexture createTexture(int, int, org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
+  public org.fogofwarlabs.sc4j.engine.client.render.image.ImageTexture createTexture(org.fogofwarlabs.sc4j.engine.client.render.TextureLayout, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
   public void flush();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.material.DrawStage {
+  public java.lang.String getName();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.engine.client.render.material.DrawStage(java.lang.String);
+  public static final org.fogofwarlabs.sc4j.engine.client.render.material.DrawStage BODY;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.material.DrawStage SHADOW;
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.render.material.MaterialPass {
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.BlendMode getBlendMode();
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.material.DrawStage getStage();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.render.material.MaterialSelector {
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial select(org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet);
+  public static final org.fogofwarlabs.sc4j.engine.client.render.material.MaterialSelector STANDARD;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.material.MaterialSlot {
+  public boolean isRequired();
+  public int getDefaultArgb();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.engine.client.render.material.MaterialSlot(org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRole, boolean, int);
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRole getRole();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial {
+  public abstract java.lang.String getName();
+  public abstract java.util.List<org.fogofwarlabs.sc4j.engine.client.render.material.MaterialPass> getPasses();
+  public abstract java.util.List<org.fogofwarlabs.sc4j.engine.client.render.material.MaterialSlot> getSlots();
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial getFallback();
+  public abstract org.fogofwarlabs.sc4j.engine.resource.graphics.RoleSet getRoles();
+  public default org.fogofwarlabs.sc4j.engine.client.render.material.MaterialSlot findSlot(org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRole);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.material.StandardMaterials {
+  public static boolean hasRequiredRoles(org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial, org.fogofwarlabs.sc4j.engine.resource.graphics.RoleSet);
+  public static final org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial COLOR;
+  public static org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial findDrawn(org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial, org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.resource.graphics.RoleSet);
+  public static org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial shadowed(org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial);
+  public static org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial silhouetteShadowed(org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial);
+  public static org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial teamColor(org.fogofwarlabs.sc4j.engine.client.render.material.TeamColorRule);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.material.StandardPass implements org.fogofwarlabs.sc4j.engine.client.render.material.MaterialPass {
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.engine.client.render.BlendMode getBlendMode();
+  public org.fogofwarlabs.sc4j.engine.client.render.material.DrawStage getStage();
+  public org.fogofwarlabs.sc4j.engine.client.render.material.StandardPass$Kind getKind();
+  public org.fogofwarlabs.sc4j.engine.client.render.material.TeamColorRule findTeamColorRule();
+  public static org.fogofwarlabs.sc4j.engine.client.render.material.StandardPass color();
+  public static org.fogofwarlabs.sc4j.engine.client.render.material.StandardPass shadow();
+  public static org.fogofwarlabs.sc4j.engine.client.render.material.StandardPass silhouette();
+  public static org.fogofwarlabs.sc4j.engine.client.render.material.StandardPass teamColor(org.fogofwarlabs.sc4j.engine.client.render.material.TeamColorRule);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.material.StandardPass$Kind extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.render.material.StandardPass$Kind> {
+  public static final org.fogofwarlabs.sc4j.engine.client.render.material.StandardPass$Kind COLOR;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.material.StandardPass$Kind SHADOW;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.material.StandardPass$Kind SILHOUETTE;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.material.StandardPass$Kind TEAM_COLOR;
+  public static org.fogofwarlabs.sc4j.engine.client.render.material.StandardPass$Kind valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.client.render.material.StandardPass$Kind[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.material.TeamColorRule extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.render.material.TeamColorRule> {
+  public float mixChannel(float, float, float, float);
+  public int composeArgb(int, int, int);
+  public static final org.fogofwarlabs.sc4j.engine.client.render.material.TeamColorRule ADD;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.material.TeamColorRule LERP;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.material.TeamColorRule MULTIPLY;
+  public static org.fogofwarlabs.sc4j.engine.client.render.material.TeamColorRule valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.client.render.material.TeamColorRule[] values();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.render.residency.GpuSource<T extends org.fogofwarlabs.sc4j.engine.client.render.upload.GpuResource> {
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.upload.GpuPreparation<T> createPreparation();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.residency.MissAction extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.render.residency.MissAction> {
+  public static final org.fogofwarlabs.sc4j.engine.client.render.residency.MissAction DEFER;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.residency.MissAction WAIT;
+  public static org.fogofwarlabs.sc4j.engine.client.render.residency.MissAction valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.client.render.residency.MissAction[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.residency.Residency implements java.lang.AutoCloseable {
+  public float getProgress();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPool> getPools();
+  public long getFrame();
+  public long getResidentBytes();
+  public org.fogofwarlabs.sc4j.engine.client.render.residency.Residency(org.fogofwarlabs.sc4j.engine.client.render.upload.UploadService);
+  public org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPool createPool(java.lang.String, org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPolicy);
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.UploadService getUploads();
+  public void beginFrame();
+  public void close();
+  public void endFrame();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyControl {
+  public abstract long getFrame();
+  public abstract long getPendingBytes();
+  public abstract long getResidentBytes();
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabilities getCapabilities();
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentEntry findLeastRecentlyUsed(boolean);
+  public abstract void evict(org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentEntry);
+  public abstract void request(org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentEntry, org.fogofwarlabs.sc4j.engine.client.render.upload.UploadPriority);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPolicies {
+  public static org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPolicy budgeted(long, boolean);
+  public static org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPolicy residentAtOpen();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPolicy {
+  public abstract void makeRoom(org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyControl, long);
+  public abstract void onFrameEnd(org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyControl);
+  public abstract void onTracked(org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyControl, org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentEntry);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPool implements java.lang.AutoCloseable {
+  public <T extends org.fogofwarlabs.sc4j.engine.client.render.upload.GpuResource> org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentResource<T> track(org.fogofwarlabs.sc4j.engine.client.render.residency.GpuSource<T>);
+  public float getProgress();
+  public int getPendingCount();
+  public java.io.IOException findFailure(org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentEntry);
+  public java.lang.String getName();
+  public java.util.Set<org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentEntry> getEntries();
+  public long getResidentBytes();
+  public org.fogofwarlabs.sc4j.engine.client.render.residency.MissAction getMissAction();
+  public org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPolicy getPolicy();
+  public org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentSheet trackSheet(org.fogofwarlabs.sc4j.engine.client.render.residency.SheetSource, org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextureOptions);
+  public org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentSheet trackSheet(org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet, org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextureOptions);
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.RoleSet findDefaultRoles();
+  public static final int MAXIMUM_FAILURES = 64;
+  public void awaitResident() throws java.io.IOException;
+  public void close();
+  public void setBeforeCommit(java.lang.Runnable);
+  public void setDefaultRoles(org.fogofwarlabs.sc4j.engine.resource.graphics.RoleSet);
+  public void setMissAction(org.fogofwarlabs.sc4j.engine.client.render.residency.MissAction);
+}
+
+public abstract class org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentEntry {
+  public final boolean isConverted();
+  public final boolean isResident();
+  public final long getEstimatedDeviceBytes();
+  public final long getLastUsedFrame();
+  public final long getResidentBytes();
+  public void close();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentResource<T extends org.fogofwarlabs.sc4j.engine.client.render.upload.GpuResource> extends org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentEntry {
+  public T acquire();
+  public T acquire(org.fogofwarlabs.sc4j.engine.client.render.residency.MissAction);
+  public org.fogofwarlabs.sc4j.engine.client.render.residency.GpuSource<T> getSource();
+  public void request(org.fogofwarlabs.sc4j.engine.client.render.upload.UploadPriority);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentSheet extends org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentEntry {
+  public org.fogofwarlabs.sc4j.engine.client.render.residency.SheetSource getSource();
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextureOptions getOptions();
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextures acquire(org.fogofwarlabs.sc4j.engine.resource.graphics.RoleSet);
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextures acquire(org.fogofwarlabs.sc4j.engine.resource.graphics.RoleSet, org.fogofwarlabs.sc4j.engine.client.render.residency.MissAction);
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout findLayout();
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet findSheet();
+  public void releaseRoles(org.fogofwarlabs.sc4j.engine.resource.graphics.RoleSet);
+  public void request(org.fogofwarlabs.sc4j.engine.resource.graphics.RoleSet, org.fogofwarlabs.sc4j.engine.client.render.upload.UploadPriority);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.render.residency.SheetSource {
+  public abstract org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet loadSheet(org.fogofwarlabs.sc4j.engine.resource.texel.ContentReadContext) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.engine.client.render.residency.SheetSource of(org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.sprite.PaletteTexture implements org.fogofwarlabs.sc4j.engine.client.render.upload.GpuResource {
+  public long getDeviceBytes();
+  public org.fogofwarlabs.sc4j.engine.client.render.Texture getTexture();
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.Palette getPalette();
+  public static org.fogofwarlabs.sc4j.engine.client.render.residency.GpuSource<org.fogofwarlabs.sc4j.engine.client.render.sprite.PaletteTexture> source(org.fogofwarlabs.sc4j.engine.resource.graphics.Palette);
+  public void close();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.sprite.SpriteDraw {
+  public boolean hasDestinationSize();
+  public boolean hasSourceRegion();
+  public boolean isFlipped();
+  public float getDestinationHeight();
+  public float getDestinationWidth();
+  public float getPixelsPerUnit();
+  public float getRotation();
+  public float getShadowOffsetX();
+  public float getShadowOffsetY();
+  public float getSourceHeight();
+  public float getSourceWidth();
+  public float getSourceX();
+  public float getSourceY();
+  public float getX();
+  public float getY();
+  public int getFrame();
+  public int getShadowColor();
+  public int getTeamColor();
+  public int getTint();
+  public org.fogofwarlabs.sc4j.engine.client.render.material.DrawStage findStage();
+  public org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial getMaterial();
+  public org.fogofwarlabs.sc4j.engine.client.render.sprite.PaletteTexture findPalette();
+  public org.fogofwarlabs.sc4j.engine.client.render.sprite.SpriteDraw();
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextures getTextures();
+  public static final int DEFAULT_SHADOW_COLOR = 255;
+  public static final int NO_TEAM_COLOR = 255;
+  public static final int OPAQUE_WHITE = -1;
+  public void reset();
+  public void set(org.fogofwarlabs.sc4j.engine.client.render.sprite.SpriteDraw);
+  public void setDestinationSize(float, float);
+  public void setFlipped(boolean);
+  public void setFrame(int);
+  public void setMaterial(org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial);
+  public void setPalette(org.fogofwarlabs.sc4j.engine.client.render.sprite.PaletteTexture);
+  public void setPixelsPerUnit(float);
+  public void setPosition(float, float);
+  public void setRotation(float);
+  public void setShadow(int, float, float);
+  public void setSourceRegion(float, float, float, float);
+  public void setStage(org.fogofwarlabs.sc4j.engine.client.render.material.DrawStage);
+  public void setTeamColor(int);
+  public void setTextures(org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextures);
+  public void setTint(int);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.sprite.SpritePlacement {
+  public static final int COORDINATE_VALUES = 4;
+  public static void place(org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout, int, org.fogofwarlabs.sc4j.engine.client.render.sprite.SpriteDraw, float[]);
+  public static void placeTexture(org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout, int, org.fogofwarlabs.sc4j.engine.client.render.sprite.SpriteDraw, float[]);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.sprite.TextureAtlas implements java.lang.AutoCloseable {
+  public int getSpacing();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.client.render.Texture> getPages();
+  public org.fogofwarlabs.sc4j.engine.client.render.TextureSampling getSampling();
+  public org.fogofwarlabs.sc4j.engine.client.render.TextureSpec getPageSpec();
+  public org.fogofwarlabs.sc4j.engine.client.render.sprite.TextureAtlas$Place allocate(int, int);
+  public org.fogofwarlabs.sc4j.engine.client.render.sprite.TextureAtlas(org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice, org.fogofwarlabs.sc4j.engine.client.render.TextureSpec, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling, int);
+  public void close();
+  public void release(org.fogofwarlabs.sc4j.engine.client.render.sprite.TextureAtlas$Place);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.sprite.TextureAtlas$Place {
+  public boolean isReleased();
+  public int getHeight();
+  public int getWidth();
+  public int getX();
+  public int getY();
+  public org.fogofwarlabs.sc4j.engine.client.render.Texture getPage();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.upload.FontAtlasPreparation implements org.fogofwarlabs.sc4j.engine.client.render.upload.GpuPreparation<org.fogofwarlabs.sc4j.engine.client.render.upload.UploadedTexture> {
+  public long getEstimatedBytes();
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.FontAtlasPreparation(org.fogofwarlabs.sc4j.engine.resource.text.FontFace, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.GpuPrepared<org.fogofwarlabs.sc4j.engine.client.render.upload.UploadedTexture> prepare(org.fogofwarlabs.sc4j.engine.client.render.upload.PrepareContext) throws java.io.IOException;
+  public static final org.fogofwarlabs.sc4j.engine.resource.graphics.Swizzle COVERAGE_SWIZZLE;
+  public static org.fogofwarlabs.sc4j.engine.client.render.upload.UploadedTexture upload(org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice, org.fogofwarlabs.sc4j.engine.resource.text.FontFace, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling) throws java.io.IOException;
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.render.upload.GpuPreparation<T extends org.fogofwarlabs.sc4j.engine.client.render.upload.GpuResource> {
+  public abstract long getEstimatedBytes();
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.upload.GpuPrepared<T> prepare(org.fogofwarlabs.sc4j.engine.client.render.upload.PrepareContext) throws java.io.IOException;
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.render.upload.GpuPrepared<T extends org.fogofwarlabs.sc4j.engine.client.render.upload.GpuResource> extends java.lang.AutoCloseable {
+  public abstract T commit(org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice);
+  public abstract long getStagedBytes();
+  public abstract void close();
+  public default long getDeviceBytes();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.render.upload.GpuResource extends java.lang.AutoCloseable {
+  public abstract long getDeviceBytes();
+  public abstract void close();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.upload.PendingUpload<T extends org.fogofwarlabs.sc4j.engine.client.render.upload.GpuResource> {
+  public T await() throws java.io.IOException;
+  public T findResult();
+  public java.io.IOException findFailure();
+  public long getDeviceBytes();
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.UploadPriority getPriority();
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.UploadState getState();
+  public void cancel();
+  public void raise(org.fogofwarlabs.sc4j.engine.client.render.upload.UploadPriority);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.upload.PicturePreparation implements org.fogofwarlabs.sc4j.engine.client.render.upload.GpuPreparation<org.fogofwarlabs.sc4j.engine.client.render.upload.UploadedTexture> {
+  public long getEstimatedBytes();
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.GpuPrepared<org.fogofwarlabs.sc4j.engine.client.render.upload.UploadedTexture> prepare(org.fogofwarlabs.sc4j.engine.client.render.upload.PrepareContext) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.PicturePreparation(org.fogofwarlabs.sc4j.engine.resource.graphics.Picture, int, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.client.render.upload.PrepareContext extends org.fogofwarlabs.sc4j.engine.resource.texel.ContentReadContext {
+  public abstract java.lang.foreign.MemorySegment allocateStaging(long);
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.GraphicsCapabilities getCapabilities();
+  public abstract org.fogofwarlabs.sc4j.engine.client.render.TextureLayout createLayout(org.fogofwarlabs.sc4j.engine.client.render.TextureSpec);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.upload.SheetPreparation implements org.fogofwarlabs.sc4j.engine.client.render.upload.GpuPreparation<org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextures> {
+  public long getEstimatedBytes();
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.GpuPrepared<org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextures> prepare(org.fogofwarlabs.sc4j.engine.client.render.upload.PrepareContext) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.SheetPreparation(org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet, org.fogofwarlabs.sc4j.engine.resource.graphics.RoleSet, org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextureOptions);
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextureOptions getOptions();
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.RoleSet getRoles();
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet getSheet();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextureOptions {
+  public boolean equals(java.lang.Object);
+  public int getLevelCount(org.fogofwarlabs.sc4j.engine.resource.graphics.LayerStorage);
+  public int getMaximumLevels();
+  public int hashCode();
+  public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.engine.client.render.TextureSampling getSampling();
+  public org.fogofwarlabs.sc4j.engine.client.render.TextureSpec createSpec(org.fogofwarlabs.sc4j.engine.resource.graphics.SheetLayer);
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextureOptions withMaximumLevels(int);
+  public static org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextureOptions of(org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextures implements org.fogofwarlabs.sc4j.engine.client.render.upload.GpuResource {
+  public java.util.Map<org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRole, org.fogofwarlabs.sc4j.engine.client.render.SampledTexture> getTextures();
+  public long getDeviceBytes();
+  public org.fogofwarlabs.sc4j.engine.client.render.SampledTexture findTexture(org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRole);
+  public org.fogofwarlabs.sc4j.engine.client.render.SampledTexture getTexture(org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRole);
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.SheetTextures(org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout, java.util.Map<org.fogofwarlabs.sc4j.engine.resource.graphics.LayerRole, ? extends org.fogofwarlabs.sc4j.engine.client.render.SampledTexture>);
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.RoleSet getRoles();
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteLayout getLayout();
+  public void close();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.upload.TileArrayPreparation implements org.fogofwarlabs.sc4j.engine.client.render.upload.GpuPreparation<org.fogofwarlabs.sc4j.engine.client.render.upload.TileTextures> {
+  public long getEstimatedBytes();
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.GpuPrepared<org.fogofwarlabs.sc4j.engine.client.render.upload.TileTextures> prepare(org.fogofwarlabs.sc4j.engine.client.render.upload.PrepareContext) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.TileArrayPreparation(org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.upload.TileTextures implements org.fogofwarlabs.sc4j.engine.client.render.upload.GpuResource {
+  public int getLayersPerArray();
+  public int getTileCount();
+  public int getTileLayer(int);
+  public java.util.List<org.fogofwarlabs.sc4j.engine.client.render.TextureArray> getArrays();
+  public long getDeviceBytes();
+  public org.fogofwarlabs.sc4j.engine.client.render.TextureArray getTileArray(int);
+  public void close();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.upload.UploadPriority extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.render.upload.UploadPriority> {
+  public static final org.fogofwarlabs.sc4j.engine.client.render.upload.UploadPriority NEEDED;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.upload.UploadPriority PRELOAD;
+  public static org.fogofwarlabs.sc4j.engine.client.render.upload.UploadPriority valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.client.render.upload.UploadPriority[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.upload.UploadService implements java.lang.AutoCloseable {
+  public <T extends org.fogofwarlabs.sc4j.engine.client.render.upload.GpuResource> org.fogofwarlabs.sc4j.engine.client.render.upload.PendingUpload<T> submit(org.fogofwarlabs.sc4j.engine.client.render.upload.GpuPreparation<T>, org.fogofwarlabs.sc4j.engine.client.render.upload.UploadPriority);
+  public boolean commitIfPrepared(org.fogofwarlabs.sc4j.engine.client.render.upload.PendingUpload<?>, java.lang.Runnable);
+  public boolean commitOnRenderThread(long);
+  public boolean hasCommitBudget();
+  public boolean hasCommitThread();
+  public boolean isIdle();
+  public int getPrepareParallelism();
+  public org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice getDevice();
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.UploadSettings getSettings();
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.UploadStatistics getStatistics();
+  public static org.fogofwarlabs.sc4j.engine.client.render.upload.UploadService open(org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice, org.fogofwarlabs.sc4j.base.work.WorkScope, org.fogofwarlabs.sc4j.engine.client.render.upload.UploadSettings);
+  public void close();
+  public void commitNow(org.fogofwarlabs.sc4j.engine.client.render.upload.PendingUpload<?>, java.lang.Runnable);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.upload.UploadSettings {
+  public boolean isSharedContextUsed();
+  public int getPrepareParallelism();
+  public java.time.Duration getFrameCommitBudget();
+  public long getStagedByteLimit();
+  public static final java.time.Duration DEFAULT_FRAME_COMMIT_BUDGET;
+  public static final long DEFAULT_STAGED_BYTE_LIMIT = 536870912l;
+  public static org.fogofwarlabs.sc4j.engine.client.render.upload.UploadSettings createDefault();
+  public static org.fogofwarlabs.sc4j.engine.client.render.upload.UploadSettings$Builder builder();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.upload.UploadSettings$Builder {
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.UploadSettings build();
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.UploadSettings$Builder setFrameCommitBudget(java.time.Duration);
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.UploadSettings$Builder setPrepareParallelism(int);
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.UploadSettings$Builder setSharedContextUsed(boolean);
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.UploadSettings$Builder setStagedByteLimit(long);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.upload.UploadState extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.render.upload.UploadState> {
+  public boolean isFinished();
+  public static final org.fogofwarlabs.sc4j.engine.client.render.upload.UploadState CANCELLED;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.upload.UploadState COMMITTED;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.upload.UploadState FAILED;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.upload.UploadState PREPARED;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.upload.UploadState PREPARING;
+  public static final org.fogofwarlabs.sc4j.engine.client.render.upload.UploadState QUEUED;
+  public static org.fogofwarlabs.sc4j.engine.client.render.upload.UploadState valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.client.render.upload.UploadState[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.upload.UploadStatistics {
+  public int getPreparedCount();
+  public int getPreparingCount();
+  public int getQueuedCount();
+  public java.lang.String toString();
+  public long getCommitNanoseconds();
+  public long getCommittedCount();
+  public long getFailedCount();
+  public long getFrameCommitNanoseconds();
+  public long getStagedBytes();
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.UploadStatistics(int, int, int, long, long, long, long, long);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.render.upload.UploadedTexture implements org.fogofwarlabs.sc4j.engine.client.render.upload.GpuResource {
+  public long getDeviceBytes();
+  public org.fogofwarlabs.sc4j.engine.client.render.Texture getTexture();
+  public org.fogofwarlabs.sc4j.engine.client.render.upload.UploadedTexture(org.fogofwarlabs.sc4j.engine.client.render.Texture);
+  public void close();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.scene.FadeTransition implements org.fogofwarlabs.sc4j.engine.client.scene.SceneTransition<org.fogofwarlabs.sc4j.engine.client.render.Canvas> {
@@ -2731,13 +3206,13 @@ public final class org.fogofwarlabs.sc4j.engine.client.text.BitmapFont implement
   public int getKerning();
   public int getLineHeight();
   public int[] getDetailMultiples();
-  public org.fogofwarlabs.sc4j.engine.client.text.BitmapFont(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.resource.text.FontFace, int, org.fogofwarlabs.sc4j.engine.client.text.TextStyle);
-  public org.fogofwarlabs.sc4j.engine.client.text.BitmapFont(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.resource.text.FontFace, java.util.List<org.fogofwarlabs.sc4j.engine.resource.text.FontFace>, int, org.fogofwarlabs.sc4j.engine.client.text.TextStyle);
-  public org.fogofwarlabs.sc4j.engine.client.text.BitmapFont(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.resource.text.FontFace, org.fogofwarlabs.sc4j.engine.client.text.TextColorHook);
+  public org.fogofwarlabs.sc4j.engine.client.text.BitmapFont(org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice, org.fogofwarlabs.sc4j.engine.resource.text.FontFace, int, org.fogofwarlabs.sc4j.engine.client.text.TextStyle);
+  public org.fogofwarlabs.sc4j.engine.client.text.BitmapFont(org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice, org.fogofwarlabs.sc4j.engine.resource.text.FontFace, java.util.List<org.fogofwarlabs.sc4j.engine.resource.text.FontFace>, int, org.fogofwarlabs.sc4j.engine.client.text.TextStyle);
+  public org.fogofwarlabs.sc4j.engine.client.text.BitmapFont(org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice, org.fogofwarlabs.sc4j.engine.resource.text.FontFace, org.fogofwarlabs.sc4j.engine.client.text.TextColorHook);
   public org.fogofwarlabs.sc4j.engine.client.text.TextStyle getDefaultStyle();
   public org.fogofwarlabs.sc4j.engine.resource.text.FontFace getFace();
   public static final int NO_KERNING = 0;
-  public static org.fogofwarlabs.sc4j.engine.client.text.BitmapFont load(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.resource.ResourceProvider, org.fogofwarlabs.sc4j.engine.resource.ResourceKey, org.fogofwarlabs.sc4j.engine.client.text.TextColorHook) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.engine.client.text.BitmapFont load(org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice, org.fogofwarlabs.sc4j.engine.resource.ResourceProvider, org.fogofwarlabs.sc4j.engine.resource.ResourceKey, org.fogofwarlabs.sc4j.engine.client.text.TextColorHook) throws java.io.IOException;
   public void close();
 }
 
@@ -4117,6 +4592,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.view.UnitView {
   public default <T extends org.fogofwarlabs.sc4j.engine.client.view.UnitFacet> T find(org.fogofwarlabs.sc4j.engine.client.view.ViewFacet<T>);
   public default boolean hasTag(org.fogofwarlabs.sc4j.engine.content.type.UnitTag);
   public default java.util.List<org.fogofwarlabs.sc4j.engine.order.QueuedOrder> getQueuedOrders();
+  public default org.fogofwarlabs.sc4j.engine.content.type.AnimationKind getAnimationKind();
   public default org.fogofwarlabs.sc4j.engine.content.type.MovementLayer findMovementLayer();
 }
 
@@ -4209,7 +4685,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.StatusBar {
   public void drawUnitBars(org.fogofwarlabs.sc4j.engine.client.render.Canvas, float[], org.fogofwarlabs.sc4j.engine.client.view.CombatView);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors {
+public class org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors {
   public int getColor(org.fogofwarlabs.sc4j.engine.terrain.GameTerrain, int, int);
   public int getDrawColor(org.fogofwarlabs.sc4j.engine.terrain.GameTerrain, int, int);
   public int getImageHeight(org.fogofwarlabs.sc4j.engine.terrain.GameTerrain, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection);
@@ -4242,7 +4718,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainTileCach
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.world.layer.TilesetLayer implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer,java.lang.AutoCloseable {
-  public org.fogofwarlabs.sc4j.engine.client.world.layer.TilesetLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics>, org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend);
+  public org.fogofwarlabs.sc4j.engine.client.world.layer.TilesetLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics>, org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey, org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPool);
   public static final int NO_TILE = -1;
   public void close();
   public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);
@@ -4252,14 +4728,18 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.UnitLayer imp
   public org.fogofwarlabs.sc4j.engine.client.world.layer.UnitLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView);
   public static org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView createStandardView(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView);
   public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);
+  public void setSightingMemory(org.fogofwarlabs.sc4j.engine.visibility.SightingMemory);
   public void setTheme(org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.world.layer.UnitSpriteLayer implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer,org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementGhost,java.lang.AutoCloseable {
+public class org.fogofwarlabs.sc4j.engine.client.world.layer.UnitSpriteLayer implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer,org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementGhost,java.lang.AutoCloseable {
+  public int selectFrame(org.fogofwarlabs.sc4j.engine.client.view.UnitView, org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprite, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection);
+  public int selectSightingFrame(org.fogofwarlabs.sc4j.engine.visibility.Sighting, org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprite, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection);
   public org.fogofwarlabs.sc4j.engine.client.world.layer.UnitSpriteLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprites);
   public void close();
   public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);
   public void drawGhost(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int, int);
+  public void setSightingMemory(org.fogofwarlabs.sc4j.engine.visibility.SightingMemory);
   public void setTheme(org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme);
 }
 
@@ -4275,6 +4755,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.VisibleCellRa
 
 public interface org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer {
   public abstract void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform) throws java.io.IOException;
+  public default void setSightingMemory(org.fogofwarlabs.sc4j.engine.visibility.SightingMemory);
   public default void setTheme(org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme);
   public default void update(long, int);
 }
@@ -4295,6 +4776,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView imp
   public java.util.List<org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer> getLayers();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView(java.util.List<org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer>);
   public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform) throws java.io.IOException;
+  public void setSightingMemory(org.fogofwarlabs.sc4j.engine.visibility.SightingMemory);
   public void setTheme(org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme);
   public void update(long, int);
 }
@@ -4342,13 +4824,26 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.pick.WorldPicker im
 public final class org.fogofwarlabs.sc4j.engine.client.world.sprite.ImpactSprite {
   public int getStepTicks();
   public int selectFrame(int);
-  public org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet> getSheets();
-  public org.fogofwarlabs.sc4j.engine.client.world.sprite.ImpactSprite(org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet>, int);
+  public org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentSheet> getSheets();
+  public org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial getMaterial();
+  public org.fogofwarlabs.sc4j.engine.client.world.sprite.ImpactSprite(org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentSheet>, org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial, int);
   public org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet getSheet();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.world.sprite.SpriteDrawer {
+  public boolean draw(org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentSheet>, int, org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial, float, float, org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform, org.fogofwarlabs.sc4j.engine.client.render.sprite.SpriteDraw);
+  public java.util.List<org.fogofwarlabs.sc4j.engine.client.render.material.DrawStage> getStages();
+  public org.fogofwarlabs.sc4j.engine.client.render.Canvas getCanvas();
+  public org.fogofwarlabs.sc4j.engine.client.world.sprite.SpriteDrawer(org.fogofwarlabs.sc4j.engine.client.render.Canvas);
+  public org.fogofwarlabs.sc4j.engine.client.world.sprite.SpriteDrawer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, java.util.List<org.fogofwarlabs.sc4j.engine.client.render.material.DrawStage>);
+  public static final java.util.List<org.fogofwarlabs.sc4j.engine.client.render.material.DrawStage> DEFAULT_STAGES;
+  public void attach(org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPool);
+  public void flushStages();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitDrawOrder {
   public java.util.List<org.fogofwarlabs.sc4j.engine.entity.Unit> sort(org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection);
+  public java.util.List<org.fogofwarlabs.sc4j.engine.visibility.Sighting> sort(org.fogofwarlabs.sc4j.engine.visibility.SightingMemory, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection);
   public org.fogofwarlabs.sc4j.engine.client.world.sprite.UnitDrawOrder();
 }
 
@@ -4357,13 +4852,18 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprite
   public int getRowCount();
   public int selectFrame(int, org.fogofwarlabs.sc4j.engine.movement.Direction);
   public int selectStandingFrame();
-  public org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet> getSheets();
-  public org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprite(org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet>, int, int);
+  public org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentSheet> getSheets();
+  public org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial getMaterial();
+  public org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprite(org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentSheet>, org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial, int, int);
   public org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet getSheet();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprites {
+public final class org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprites implements java.lang.AutoCloseable {
+  public org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPool getPool();
   public org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprite findSprite(org.fogofwarlabs.sc4j.engine.content.type.VisualType);
+  public org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprite findSprite(org.fogofwarlabs.sc4j.engine.content.type.VisualType, org.fogofwarlabs.sc4j.engine.content.type.AnimationKind);
   public org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprite findUnitSprite(org.fogofwarlabs.sc4j.engine.content.type.UnitType);
-  public static org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprites load(org.fogofwarlabs.sc4j.engine.resource.ResourceProvider, org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition) throws java.io.IOException;
+  public static org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.client.render.residency.ResidentSheet> trackSheets(org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPool, org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet>);
+  public static org.fogofwarlabs.sc4j.engine.client.world.sprite.VisualSprites open(org.fogofwarlabs.sc4j.engine.resource.ResourceProvider, org.fogofwarlabs.sc4j.engine.content.registry.ContentDefinition, org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPool, org.fogofwarlabs.sc4j.engine.client.render.material.MaterialSelector) throws java.io.IOException;
+  public void close();
 }

@@ -79,7 +79,8 @@ import java.util.function.Function;
  * A network session shows the waiting dialog on the client's layer stack while it waits for participants. A replay session has no local
  * player: the screen issues nothing. The HUD's resources and overview show the view's viewed player ({@link GameView#findViewedPlayer()}) by
  * the screen's player names ({@link #setPlayerNames}). With the settings of a sighting memory ({@link Builder#setSightingMemory}) the screen
- * keeps what the viewed player last saw ({@link #findSightingMemory()}), and a target picked on a remembered unit is its seen position.
+ * keeps what the viewed player last saw ({@link #findSightingMemory()}) and sets it on the world view ({@link WorldLayer#setSightingMemory}),
+ * whose unit layers draw it under the fog, and a target picked on a remembered unit is its seen position.
  * <p>
  * Sizes, positions and pointer events are in the logical units of the canvas ({@link UiSurface}).
  */
@@ -629,11 +630,12 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
          * Sets the settings of the memory the screen keeps of what the viewed player last saw ({@link GameView#findViewedPlayer()}).
          * <p>
          * The screen builds a memory of the viewed player from the settings, updates it after each tick of the session's game and builds a new
-         * one when the viewed player changes. A view without viewed player shows everything and has no memory. The memory is a local snapshot
-         * part of the game ({@link Game#getLocalParts()}): a restore brings back the memory of the restored tick, or starts it again from the
-         * restored sight when the snapshot holds no memory of the viewed player.
+         * one when the viewed player changes. It sets the memory on the world view ({@link WorldLayer#setSightingMemory}), whose engine unit
+         * layers draw the sightings. A view without viewed player shows everything and has no memory, and so does a game without
+         * {@link VisibilitySystem}. The memory is a local snapshot part of the game ({@link Game#getLocalParts()}): a restore brings back the
+         * memory of the restored tick, or starts it again from the restored sight when the snapshot holds no memory of the viewed player.
          *
-         * @param sightingMemory the settings, or {@code null} for no memory
+         * @param sightingMemory the settings, or {@code null} for no memory, the default
          * @return this instance for chaining
          */
         public @NotNull Builder setSightingMemory(SightingMemory.@Nullable Builder sightingMemory) {
@@ -949,6 +951,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         PartFactory<WorldView> worldViewFactory = builder.worldViewFactory;
         Camera givenCamera = builder.camera;
         ScreenPointer givenPointer = builder.pointer;
+        VisibilitySystem sightingSystem = builder.sightingMemory != null ? shownSession.getGame().findSystem(VisibilitySystem.KEY) : null;
         TerrainLayer standardTerrain = null;
 
         if (worldViewFactory == null) {
@@ -1021,9 +1024,9 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         this.viewedResources = null;
         this.viewedSelection = null;
 
-        this.sightingSettings   = builder.sightingMemory;
-        this.sightingVisibility = builder.sightingMemory != null ? shownSession.getGame().getSystem(VisibilitySystem.KEY) : null;
-        this.sightingKeeper     = builder.sightingMemory != null ? new SightingKeeper() : null;
+        this.sightingSettings   = sightingSystem != null ? builder.sightingMemory : null;
+        this.sightingVisibility = sightingSystem;
+        this.sightingKeeper     = sightingSystem != null ? new SightingKeeper() : null;
         this.sightingMemory     = null;
 
         this.commandCardSource = null;
@@ -1708,7 +1711,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * Builds a new sighting memory when the view's viewed player changed since the last one was built, and updates it from the current sight.
+     * Builds a new sighting memory when the view's viewed player changed since the last one was built, sets it (or none) on the world view
+     * ({@link WorldLayer#setSightingMemory}) and updates it from the current sight.
      */
     private void followViewedPlayer() {
         SightingMemory.Builder settings = this.sightingSettings;
@@ -1724,6 +1728,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         SightingMemory followed = viewed != null ? settings.build(game, viewed) : null;
 
         this.sightingMemory = followed;
+        this.worldView.setSightingMemory(followed);
 
         if (followed != null) {
             followed.update(visibility);
@@ -1904,8 +1909,9 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Disposes resources.
      * <p>
-     * Removes the production wait listener, the issuer's refusal listener, the sighting memory's tick listener and local snapshot part and the
-     * waiting dialog, and closes the HUD and the colour terrain layer the screen created. A camera and world layers given by the mod stay open.
+     * Removes the production wait listener, the issuer's refusal listener, the sighting memory's tick listener and local snapshot part, the
+     * world view's sighting memory and the waiting dialog, and closes the HUD and the colour terrain layer the screen created. A camera and world
+     * layers given by the mod stay open.
      */
     @Override
     public void close() {
@@ -1920,6 +1926,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
                     if (keeper != null) {
                         this.simulation.removeTickListener(keeper);
                         this.simulation.getGame().getLocalParts().remove(keeper);
+                        this.worldView.setSightingMemory(null);
                     }
                 },
                 () -> {

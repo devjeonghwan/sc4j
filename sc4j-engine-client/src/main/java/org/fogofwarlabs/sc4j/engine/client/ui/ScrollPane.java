@@ -6,6 +6,9 @@ import org.fogofwarlabs.sc4j.engine.client.render.BlendMode;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
+import org.fogofwarlabs.sc4j.engine.client.render.TextureArray;
+import org.fogofwarlabs.sc4j.engine.client.render.material.SpriteMaterial;
+import org.fogofwarlabs.sc4j.engine.client.render.sprite.SpriteDraw;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
@@ -129,8 +132,8 @@ public class ScrollPane extends Container {
         }
 
         @Override
-        public boolean supportsTeamColorMask() {
-            return this.getTarget().supportsTeamColorMask();
+        public boolean supportsMaterial(@NotNull SpriteMaterial material) {
+            return this.getTarget().supportsMaterial(material);
         }
 
         @Override
@@ -172,11 +175,15 @@ public class ScrollPane extends Container {
         }
 
         @Override
-        public void drawTexture(@NotNull Texture texture, @NotNull Texture mask, int teamColor,
-                                float x, float y, float width, float height,
-                                float left, float top, float right, float bottom,
-                                int color) {
-            this.getTarget().drawTexture(texture, mask, teamColor, x, y, width, height, left, top, right, bottom, color);
+        public void drawTextureLayer(@NotNull TextureArray array, int layer, float x, float y, float width, float height,
+                                     float left, float top, float right, float bottom,
+                                     int color) {
+            this.getTarget().drawTextureLayer(array, layer, x, y, width, height, left, top, right, bottom, color);
+        }
+
+        @Override
+        public void drawSprite(@NotNull SpriteDraw draw) {
+            this.getTarget().drawSprite(draw);
         }
 
         @Override

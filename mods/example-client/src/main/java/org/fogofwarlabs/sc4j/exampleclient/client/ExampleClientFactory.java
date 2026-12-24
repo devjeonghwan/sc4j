@@ -39,7 +39,7 @@ public final class ExampleClientFactory implements ClientFactory {
 
         texts.add(TitleScene.findTitle(run));
 
-        StandardClient standard = new StandardClient(client, run.requireGames(), new ExampleLook(client.getCanvas(), locale, texts));
+        StandardClient standard = new StandardClient(client, run.requireGames(), new ExampleLook(client.getGraphicsDevice(), locale, texts));
         TitleScene title = new TitleScene(standard);
         ReplayRequest replay = client.getLaunchRequest().getReplay();
 

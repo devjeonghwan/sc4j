@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
+import org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
@@ -24,6 +25,7 @@ import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.fogofwarlabs.sc4j.engine.visibility.Sighting;
 import org.fogofwarlabs.sc4j.engine.visibility.SightingMemory;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -32,7 +34,7 @@ import java.util.Locale;
 
 /**
  * Tests that the game screen shows the sight of the view's viewed player apart from the local player, and keeps the viewed player's memory of
- * the units it saw.
+ * the units it saw and sets it on the world view's layers.
  */
 final class ViewedPlayerTest {
     private static final int WIDTH = 800;
@@ -97,9 +99,27 @@ final class ViewedPlayerTest {
         }
     }
 
-    private static @NotNull GameScreen createScreen(@NotNull SkirmishSessionScenario skirmish, SightingMemory.@NotNull Builder memory) {
+    /**
+     * A unit layer that draws nothing and holds the sighting memory set on it.
+     */
+    private static final class MemoryLayer implements WorldLayer {
+        private @Nullable SightingMemory memory;
+
+        @Override
+        public void setSightingMemory(@Nullable SightingMemory memory) {
+            this.memory = memory;
+        }
+
+        @Override
+        public void draw(@NotNull ViewTransform viewport) {
+        }
+    }
+
+    private static @NotNull GameScreen createScreen(@NotNull SkirmishSessionScenario skirmish, SightingMemory.@NotNull Builder memory,
+                                                    @NotNull WorldLayer unitLayer) {
         return new GameScreen.Builder(skirmish.getSession(), skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT), new UiLayerStack(), new EmptyFont(),
                                       new SquareProjection(), type -> type.getId().getName(), Locale.ENGLISH)
+                .setUnitLayer(unitLayer)
                 .setSightingMemory(memory)
                 .build();
     }
@@ -170,13 +190,16 @@ final class ViewedPlayerTest {
         int seenX = barracks.getPositionX();
         int seenY = barracks.getPositionY();
 
-        try (GameScreen screen = createScreen(skirmish, new SightingMemory.Builder())) {
+        MemoryLayer unitLayer = new MemoryLayer();
+
+        try (GameScreen screen = createScreen(skirmish, new SightingMemory.Builder(), unitLayer)) {
             skirmish.runTicks(TICKS);
 
             SightingMemory memory = screen.findSightingMemory();
 
             Assertions.assertNotNull(memory);
             Assertions.assertSame(local, memory.getPlayer(), "the screen keeps the memory of the viewed player");
+            Assertions.assertSame(memory, unitLayer.memory, "the world view's layers draw the memory");
             Assertions.assertNotNull(memory.findSighting(barracks), "the memory holds the structure in sight");
 
             game.getUnitLifecycle().remove(lookout, RemovalCause.REMOVED, 0);
@@ -208,11 +231,13 @@ final class ViewedPlayerTest {
             Assertions.assertNotNull(followed);
             Assertions.assertSame(raider, followed.getPlayer(), "a new viewed player starts a memory of its own");
             Assertions.assertNull(followed.findSighting(barracks), "the viewed player's own structure is not remembered");
+            Assertions.assertSame(followed, unitLayer.memory, "the layers draw the memory of the new viewed player");
 
             view.setViewedPlayer(null);
             screen.update(UPDATE_MILLISECONDS);
 
             Assertions.assertNull(screen.findSightingMemory(), "a view of everything keeps no memory");
+            Assertions.assertNull(unitLayer.memory);
         }
     }
 
@@ -233,7 +258,7 @@ final class ViewedPlayerTest {
         skirmish.runTicks(TICKS);
         unseen.capture(game, false);
 
-        try (GameScreen screen = createScreen(skirmish, new SightingMemory.Builder())) {
+        try (GameScreen screen = createScreen(skirmish, new SightingMemory.Builder(), new MemoryLayer())) {
             Unit lookout = spawn(game, local, skirmish.getScenario(), false, barracks.getPositionX(), barracks.getPositionY() - LOOKOUT_DISTANCE);
 
             skirmish.runTicks(TICKS);

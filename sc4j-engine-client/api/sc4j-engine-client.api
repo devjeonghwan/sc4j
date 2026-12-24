@@ -1549,10 +1549,12 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.HudText extends java.
   public static final org.fogofwarlabs.sc4j.engine.client.hud.HudText COST_SEPARATOR;
   public static final org.fogofwarlabs.sc4j.engine.client.hud.HudText MESSAGE;
   public static final org.fogofwarlabs.sc4j.engine.client.hud.HudText REFUSAL_BUSY;
+  public static final org.fogofwarlabs.sc4j.engine.client.hud.HudText REFUSAL_COOLING_DOWN;
   public static final org.fogofwarlabs.sc4j.engine.client.hud.HudText REFUSAL_INVALID_SITE;
   public static final org.fogofwarlabs.sc4j.engine.client.hud.HudText REFUSAL_NEEDS;
   public static final org.fogofwarlabs.sc4j.engine.client.hud.HudText REFUSAL_NOT_AVAILABLE;
   public static final org.fogofwarlabs.sc4j.engine.client.hud.HudText REFUSAL_NOT_ENOUGH;
+  public static final org.fogofwarlabs.sc4j.engine.client.hud.HudText REFUSAL_NOT_ENOUGH_ENERGY;
   public static final org.fogofwarlabs.sc4j.engine.client.hud.HudText REFUSAL_NO_ROOM;
   public static final org.fogofwarlabs.sc4j.engine.client.hud.HudText REFUSAL_QUEUE_FULL;
   public static final org.fogofwarlabs.sc4j.engine.client.hud.HudText REPLAY_END;
@@ -4964,6 +4966,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainTileCach
 
 public final class org.fogofwarlabs.sc4j.engine.client.world.layer.TilesetLayer implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer,java.lang.AutoCloseable {
   public org.fogofwarlabs.sc4j.engine.client.world.layer.TilesetLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics>, org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey, org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPool);
+  public org.fogofwarlabs.sc4j.engine.client.world.layer.TilesetLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.display.DetailSet<org.fogofwarlabs.sc4j.engine.resource.graphics.TileGraphics>, org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey, org.fogofwarlabs.sc4j.engine.client.render.residency.ResidencyPool, org.fogofwarlabs.sc4j.engine.client.render.TextureSampling);
   public static final int NO_TILE = -1;
   public void close();
   public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);

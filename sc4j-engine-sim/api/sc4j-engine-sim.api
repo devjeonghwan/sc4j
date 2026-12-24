@@ -5045,8 +5045,11 @@ public class org.fogofwarlabs.sc4j.engine.production.StandardResearchSystem impl
 
 public class org.fogofwarlabs.sc4j.engine.production.StandardTransformationSystem implements org.fogofwarlabs.sc4j.engine.production.TransformationSystem,org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
   protected boolean takesSite(org.fogofwarlabs.sc4j.engine.content.type.UnitType, org.fogofwarlabs.sc4j.engine.production.Transformation);
+  protected org.fogofwarlabs.sc4j.engine.action.ActionVerdict checkRequirement(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.player.Player, org.fogofwarlabs.sc4j.engine.production.Transformation);
   protected void findSitePosition(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.production.Transformation, org.fogofwarlabs.sc4j.engine.math.MutablePoint);
+  protected void findUnitPosition(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.production.Transformation, int, int, org.fogofwarlabs.sc4j.engine.math.MutablePoint);
   protected void onUnitRemoved(org.fogofwarlabs.sc4j.engine.lifecycle.UnitRemovedEvent);
+  protected void releaseOrders(org.fogofwarlabs.sc4j.engine.entity.Unit, org.fogofwarlabs.sc4j.engine.production.Transformation);
   public boolean cancelTransformation(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public boolean isTransforming(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public int getRemainingTime(org.fogofwarlabs.sc4j.engine.entity.Unit);

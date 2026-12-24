@@ -551,6 +551,8 @@ Systems with resources:
 - Without a listener every Standard system behaves the same and fills no event.
 - A post event that the client may present has a copier and compares by value: `EventType.post(name, Event.class, Event::new, Event::copy)`, with `copy(source, target)` filling the target from the source's getters and `equals`/`hashCode` over the event's values (`PostEvent.combineHash`). Every engine post event has both; a type without a copier is not presentable.
 
+Example: [`ProductionPause`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/rules/ProductionPause.java) cancels the `ProductionAdvancingEvent` of a paused producer and resumes a producer at its `UnitOwnerChangedEvent`.
+
 #### 2.2.6 Unit lifecycle
 
 `game.getUnitLifecycle()` is the only way a unit enters or leaves the game:
@@ -870,8 +872,9 @@ Example: [`ExampleMaps`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/exa
   - Passability per walk cell for each `MovementLayer` the map names (ground over land, naval over water). A layer without pathing (the air) ignores the terrain.
 - Building the map model seals its terrain. A game changes its own copy while it runs (`Game.getTerrain()`, `GameTerrain.setBuildable`/`setPassable`/`setElevation`, hashed and snapshotted), and every system reads that copy.
 - A map names its neutral slots (`MapModel.Builder.addNeutralSlot`, `getNeutralSlots()`), which a setup gives neutral players.
-- Layers have keys (`TerrainLayerKey`: grid and largest value). The engine layers are `BUILDABILITY`, `ELEVATION`, `TILE` and one passability per movement layer.
+- Layers have keys (`TerrainLayerKey`: grid and largest value). The engine layers are `BUILDABILITY`, `ELEVATION`, `TILE`, `FINAL_TILE` and one passability per movement layer.
   - `TILE` holds what the map format fills: the tile codes of the rows on an engine map, or a game's final tiles.
+  - `FINAL_TILE` holds the final tiles of an engine map that stores them (`terrain.tiles`); the terrain of another map does not have the layer.
   - A mod adds its own layers (`GameDefinition.Builder.addTerrainLayer`, such as creep).
 - A game changes a cell, a rectangle, a cell set or a whole layer (`set`, `fill`, `setCells`, `fillLayer`).
 - A `TerrainChangeListener` (a system of the game, or `addListener` for the presentation) hears each change with its layer and cell rectangle; the standard pathfinding (walk clearance) and visibility recompute only the rectangles they hear.
@@ -883,8 +886,8 @@ Example: [`ExampleMaps`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/exa
 - The engine layers have the same key on every map, so a game puts them into its storage as well: `TerrainLayerKey.ELEVATION` and the passability of a movement layer, `TerrainLayerKey.ofPassability(layer)` (one key per movement layer content id, for every map whose terrain has the movement layer).
 - The client draws the game's terrain (`GameView.getTerrain()`): `TilesetLayer` the final tiles of a tile layer, `TerrainLayer` the colours of the elevations and the ground passability (`TerrainColors.getColorLayers`).
   - A final tile is the index of the cell's picture in the tileset (`TileGraphics`), variant and boundary tile included. The map or the game places it; `TilesetLayer(canvas, view, graphics, tiles, pool)` draws the tiles of the layer `tiles` as they are. A tile past the last picture stays undrawn.
-  - `TILE` holds final tiles only where the game's map reader writes final tiles into it. The engine map format fills it with legend codes, so a game on that format passes its own tile layer, filled by a map section (`JsonMapSections`) or by `BoundaryTileSelector.selectTiles`.
-  - `BoundaryTileSelector` selects the final tiles from the grounds on the cell corners; `StandardBoundaryTileSelector` is the corner rule over a `TilesetLegend` (legend order, the lowest ground first). An editor, a map generator or a game that changes its grounds calls it and writes the tiles (`GameTerrain.set`).
+  - A game on the engine map format passes `TerrainLayerKey.FINAL_TILE`, which holds the final tiles of the map file; `TILE` holds the legend codes there. A game with its own map format passes the layer its map reader writes the final tiles into.
+  - `BoundaryTileSelector` selects the final tiles from the grounds on the cell corners; `StandardBoundaryTileSelector` is the corner rule over a `TilesetLegend` (legend order, the lowest ground first). An editor or a map generator writes the tiles into the terrain it builds (`selector.selectTiles(grounds, terrain.addLayer(TerrainLayerKey.FINAL_TILE))`), and `JsonMapWriter` stores them in the map file. A game that changes its grounds writes them with `GameTerrain.set`.
   - Where the cells show as rectangles, a picture fills the cell's rectangle. Where they show as diamonds (diamond cells, or square cells in an `IsometricProjection`), a `TileShape.DIAMOND` picture is drawn into the box of the diamond and a `TileShape.SQUARE` picture is transformed to fill the diamond, its top-left corner on the diamond's top corner.
   - A game colours its terrain its own way by overriding `TerrainColors.getColor` and `getColorLayers`, set with `GameScreen.Builder.setTerrainColors`.
 - Both draw through a `TerrainTileCache` that hears the terrain from its first read and computes the tiles of a heard rectangle again (a walk-cell rectangle marks the tiles that hold its cells), so a change in game shows at the next frame.
@@ -893,6 +896,25 @@ Example: [`ExampleMaps`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/exa
 
 - One JSON file (`"format": "sc4j-map"`, version 1): name, tileset, `grid` (`shape` `square` or `isometric`, `cellWidth`, `cellHeight`, `columns`, `rows`, `walkDivisions`), terrain rows of one-character codes with a legend (`passable` movement layers, `buildable`, `elevation`), neutral slot, start locations, units, resource containers, locations, victory rule, triggers (condition and action types by name).
 - Fields: the Javadoc of [`JsonMapLoader`](../sc4j-engine-sim/src/main/java/org/fogofwarlabs/sc4j/engine/map/format/json/JsonMapLoader.java).
+- `terrain.tiles` (optional) stores the final tile of every cell beside the codes: one string per grid row with one number per column, spaces between them.
+  - The rules read only the codes and their legend; the numbers only choose the pictures.
+  - A number is the index of the picture in the map's tileset, `row * columns + column` in the picture of a pack's tileset. To change a cell by hand, change its number.
+  - The writer aligns the columns and puts each row on a line of its own, unless all rows fit one line. Square and isometric grids use the same form: the string is the grid row, the number the column.
+
+```json
+"terrain": {
+  "legend": {".": {"passable": ["sc4j:ground"], "buildable": true}, "~": {}},
+  "rows": [
+    "..~~",
+    "...~"
+  ],
+  "tiles": [
+    "  0  14 100 101",
+    "  1   0 108 100"
+  ]
+}
+```
+
 - A map names unit types and resource kinds by content id (`"type": "my-mod:gold-mine"`).
 - A map may also replace initial table values: `content` (kind, type id, property name, value) and `playerContent` (per slot).
 - The victory rule is `"victory": "annihilation"` (a player without units loses) or `"elimination"` (a player without buildings loses).

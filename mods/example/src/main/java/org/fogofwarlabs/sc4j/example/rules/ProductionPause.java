@@ -9,13 +9,15 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.system.ColumnRegistrar;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitOwnerChangedEvent;
 import org.fogofwarlabs.sc4j.engine.production.ProductionAdvancingEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Pauses the production queues of the example's producers: a paused producer's queue neither starts nor advances its front entry, because the
- * system cancels its {@link ProductionAdvancingEvent}. A producer is not paused when it enters the game.
+ * system cancels its {@link ProductionAdvancingEvent}. A producer is not paused when it enters the game or changes its owner
+ * ({@link UnitOwnerChangedEvent}).
  * <p>
  * Determinism contract: the pause of each unit is in a unit column, which the unit pool mixes into the state hash; the system draws no random
  * value and allocates nothing after it is attached.
@@ -83,7 +85,7 @@ public final class ProductionPause implements GameSystem {
     }
 
     /**
-     * Attaches the system to its game and listens to the production advances.
+     * Attaches the system to its game and listens to the production advances and the owner changes.
      *
      * @param game the game
      */
@@ -92,6 +94,7 @@ public final class ProductionPause implements GameSystem {
         this.paused = game.getPool(Unit.KIND).getColumn(PAUSED);
 
         game.getEvents().addListener(ProductionAdvancingEvent.TYPE, this::onProductionAdvancing);
+        game.getEvents().addListener(UnitOwnerChangedEvent.TYPE, this::onUnitOwnerChanged);
     }
 
     /**
@@ -103,5 +106,14 @@ public final class ProductionPause implements GameSystem {
         if (this.isPaused(event.getProducer())) {
             event.setCancelled(true);
         }
+    }
+
+    /**
+     * Resumes the queue of a unit that changed its owner.
+     *
+     * @param event the event
+     */
+    private void onUnitOwnerChanged(@NotNull UnitOwnerChangedEvent event) {
+        this.setPaused(event.getUnit(), false);
     }
 }

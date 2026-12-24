@@ -13,6 +13,9 @@ import org.fogofwarlabs.sc4j.engine.client.render.CanvasState;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
+import org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
 import org.fogofwarlabs.sc4j.engine.map.grid.IsometricGridTopology;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
@@ -28,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -46,6 +50,17 @@ final class TilesetLayerTest {
 
     private static final int GROUND_TILE = 2;
     private static final int WALL_TILE = 3;
+
+    /**
+     * A map whose final tiles are {@link #GROUND_TILE} and {@link #WALL_TILE}.
+     */
+    private static final @NotNull String TILED_MAP = """
+                                                     {"format": "sc4j-map", "version": 1, "name": "tiled", "tileset": "meadow",
+                                                      "grid": {"shape": "square", "cellWidth": 32, "cellHeight": 32, "columns": 2, "rows": 1,
+                                                               "walkDivisions": 1},
+                                                      "neutralSlot": 0,
+                                                      "terrain": {"legend": {".": {}, "#": {}}, "rows": [".#"], "tiles": ["2 3"]}}
+                                                     """;
 
     private static final int DIAMOND_WIDTH = 64;
     private static final int DIAMOND_HEIGHT = 32;
@@ -137,8 +152,16 @@ final class TilesetLayerTest {
 
         map.seal();
 
-        GameTerrain terrain = new GameTerrain(map);
+        return createView(new GameTerrain(map));
+    }
 
+    /**
+     * Creates a view that answers only its terrain.
+     *
+     * @param terrain the terrain
+     * @return the created {@link GameView} instance
+     */
+    private static @NotNull GameView createView(@NotNull GameTerrain terrain) {
         return (GameView) Proxy.newProxyInstance(GameView.class.getClassLoader(), new Class<?>[]{GameView.class},
                                                  (proxy, method, arguments) -> method.getName().equals("getTerrain") ? terrain : null);
     }
@@ -199,6 +222,23 @@ final class TilesetLayerTest {
                                     () -> new TilesetLayer(new ImageCanvas(CANVAS_SIZE, CANVAS_SIZE), view, graphics, TerrainLayerKey.ELEVATION,
                                                            residency.getPool()),
                                     "a layer over the walk cells");
+        }
+    }
+
+    @Test
+    void the_layer_shows_the_final_tiles_stored_in_a_map_file() throws IOException {
+        MapModel map = new JsonMapLoader(new ContentRegistry()).read(TILED_MAP.getBytes(StandardCharsets.UTF_8), "tiled.json");
+        GameView view = createView(new GameTerrain(map.getTerrain()));
+
+        try (CanvasPoolScenario residency = new CanvasPoolScenario(new ImageGraphicsDevice(1, 1));
+             TilesetLayer layer = new TilesetLayer(new ImageCanvas(CANVAS_SIZE, CANVAS_SIZE), view, DetailSet.of(createGraphics(TileShape.SQUARE)),
+                                                   TerrainLayerKey.FINAL_TILE, residency.getPool())) {
+            Assertions.assertEquals(GROUND_TILE, layer.getTile(0, 0));
+            Assertions.assertEquals(WALL_TILE, layer.getTile(1, 0));
+
+            view.getTerrain().set(TerrainLayerKey.FINAL_TILE, 1, 0, GROUND_TILE);
+
+            Assertions.assertEquals(GROUND_TILE, layer.getTile(1, 0), "the final tile the game set");
         }
     }
 

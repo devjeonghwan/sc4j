@@ -10,7 +10,10 @@ import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.map.*;
 import org.fogofwarlabs.sc4j.engine.map.grid.GridTopology;
+import org.fogofwarlabs.sc4j.engine.map.grid.IsometricGridTopology;
 import org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend;
+import org.fogofwarlabs.sc4j.engine.terrain.StandardBoundaryTileSelector;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayer;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainLayerKey;
@@ -26,8 +29,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 /**
  * Tests that {@link JsonMapWriter} writes maps that {@link JsonMapLoader} reads back into equal maps, with mod sections, and names what the
@@ -100,7 +105,20 @@ final class JsonMapWriterTest {
                                                            """;
 
     private static final int SQUARE_CELL_SIZE = 32;
+    private static final int ISOMETRIC_CELL_WIDTH = 64;
     private static final int ISOMETRIC_WALK_DIVISIONS = 2;
+
+    private static final int TILED_COLUMNS = 12;
+    private static final int TILED_ROWS = 8;
+    /**
+     * The tile of water alone, followed by its boundary tiles over lowland by case.
+     */
+    private static final int WATER_TILE = 100;
+    private static final int WATER_TILE_COUNT = 15;
+    /**
+     * The boundary case of a cell with water on its second and third corner, the right side of a square cell.
+     */
+    private static final int SECOND_AND_THIRD_CORNER_CASE = 0b0110;
 
     /**
      * The data of the test's mod section: named markers of the map.
@@ -256,6 +274,28 @@ final class JsonMapWriterTest {
     }
 
     @Test
+    void write_should_keep_the_boundary_tiles_a_selector_placed_on_square_and_isometric_maps() throws IOException {
+        for (GridTopology cornerGrid : List.of(new SquareGridTopology(SQUARE_CELL_SIZE, TILED_COLUMNS + 1, TILED_ROWS + 1),
+                                               new IsometricGridTopology(ISOMETRIC_CELL_WIDTH, SQUARE_CELL_SIZE, TILED_COLUMNS + 1, TILED_ROWS + 1))) {
+            MapModel original = createTiledMap(cornerGrid);
+            byte[] written = this.writer.write(original);
+            MapModel reread = this.loader.read(written, "tiled.json");
+            TerrainLayer finalTiles = reread.getTerrain().findLayer(TerrainLayerKey.FINAL_TILE);
+            List<String> rows = JsonObjectReader.parse(written, "tiled.json").getObject("terrain").getTextList("tiles");
+            List<String> lines = new String(written, StandardCharsets.UTF_8).lines().map(String::strip).toList();
+
+            assertEqualMaps(original, reread);
+            Assertions.assertArrayEquals(written, this.writer.write(reread));
+            Assertions.assertNotNull(finalTiles);
+            Assertions.assertEquals(0, finalTiles.get(0, 0), "lowland alone");
+            Assertions.assertEquals(WATER_TILE, finalTiles.get(TILED_COLUMNS - 1, 0), "water alone");
+            Assertions.assertEquals(WATER_TILE + SECOND_AND_THIRD_CORNER_CASE, finalTiles.get(TILED_COLUMNS / 2 - 1, 0), "the boundary");
+            Assertions.assertEquals(1, rows.stream().map(String::length).distinct().count(), "the columns are aligned");
+            Assertions.assertTrue(lines.contains("\"" + rows.getLast() + "\""), "each row is on a line of its own");
+        }
+    }
+
+    @Test
     void write_should_name_what_the_format_cannot_hold() throws IOException {
         StandardMapData triggers = this.loader.read(ISOMETRIC_MAP.getBytes(StandardCharsets.UTF_8), "atoll.json").get(StandardMapData.KEY);
         StandardMapData empty = new StandardMapData("meadow", List.of(), List.of());
@@ -306,6 +346,42 @@ final class JsonMapWriterTest {
         tiles.set(1, 0, '.');
 
         return terrain;
+    }
+
+    /**
+     * Creates a map of lowland on the left and water on the right whose final tiles a {@link StandardBoundaryTileSelector} selects.
+     *
+     * @param cornerGrid the corner grid of the map, one column and row more than its cells
+     * @return the created {@link MapModel} instance
+     */
+    private static @NotNull MapModel createTiledMap(@NotNull GridTopology cornerGrid) {
+        GridTopology grid = cornerGrid instanceof SquareGridTopology ? new SquareGridTopology(SQUARE_CELL_SIZE, TILED_COLUMNS, TILED_ROWS)
+                                                                     : new IsometricGridTopology(ISOMETRIC_CELL_WIDTH, SQUARE_CELL_SIZE, TILED_COLUMNS, TILED_ROWS);
+        TerrainLayer grounds = new TerrainLayer(cornerGrid, TerrainLayerKey.TILE.getMaximumValue());
+        TerrainGrid terrain = new TerrainGrid(grid, grid);
+        TerrainLayer codes = terrain.addLayer(TerrainLayerKey.TILE);
+        Map<Character, int[]> pictures = new LinkedHashMap<>();
+
+        pictures.put('.', new int[]{0});
+        pictures.put('~', IntStream.range(WATER_TILE, WATER_TILE + WATER_TILE_COUNT).toArray());
+
+        for (int row = 0; row <= TILED_ROWS; row++) {
+            for (int column = 0; column <= TILED_COLUMNS; column++) {
+                grounds.set(column, row, column < TILED_COLUMNS / 2 ? '.' : '~');
+            }
+        }
+
+        for (int row = 0; row < TILED_ROWS; row++) {
+            for (int column = 0; column < TILED_COLUMNS; column++) {
+                codes.set(column, row, column < TILED_COLUMNS / 2 ? '.' : '~');
+            }
+        }
+
+        new StandardBoundaryTileSelector(new TilesetLegend(pictures)).selectTiles(grounds, terrain.addLayer(TerrainLayerKey.FINAL_TILE));
+
+        return new MapModel.Builder("tiled", terrain).addNeutralSlot(2)
+                                                     .set(StandardMapData.KEY, new StandardMapData("sea", List.of(), List.of()))
+                                                     .build();
     }
 
     private static void assertEqualMaps(@NotNull MapModel expected, @NotNull MapModel actual) {

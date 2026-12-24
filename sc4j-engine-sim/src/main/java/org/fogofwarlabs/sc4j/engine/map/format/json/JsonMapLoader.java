@@ -28,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Reads maps of the engine JSON map format into the engine map model with {@link StandardMapData} as its extension
@@ -46,9 +47,14 @@ import java.util.Set;
  *     cells along each side of a tile ({@link GridTopology#subdivide}).</li>
  *     <li>{@code terrain}: {@code legend}, an object from one-character tile codes to {@code passable} (an array of the movement layers whose units
  *     pass the tile, such as {@code ["sc4j:ground"]}; default none), {@code buildable} (default {@code false}) and {@code elevation} ({@code 0} up to
- *     {@value TerrainLayer#MAXIMUM_VALUE}, default {@code 0}); and {@code rows}, one string of {@code columns} codes per grid row, the first row
- *     first. Every walk cell of a tile gets the tile's passability and elevation; the tile's code is its value in the terrain's tile layer
- *     ({@link TerrainLayerKey#TILE}). The legend is kept as {@link StandardMapData#getLegend()}.</li>
+ *     {@value TerrainLayer#MAXIMUM_VALUE}, default {@code 0}); {@code rows}, one string of {@code columns} codes per grid row, the first row
+ *     first; and the optional {@code tiles}, the final tiles. Every walk cell of a tile gets the tile's passability and elevation; the tile's
+ *     code is its value in the terrain's tile layer ({@link TerrainLayerKey#TILE}). The legend is kept as
+ *     {@link StandardMapData#getLegend()}.</li>
+ *     <li>{@code terrain.tiles}: the final tile of every cell, one string per grid row like {@code rows}, of {@code columns} tile numbers with
+ *     one or more spaces between them, such as {@code " 14  29 104"}. A tile number is the index of the picture in the tileset, {@code 0} up to
+ *     {@value TerrainLayerKey#LARGEST_MAXIMUM_VALUE}, read into the layer {@link TerrainLayerKey#FINAL_TILE}; the rules read only the legend
+ *     and the codes. The terrain of a map without the field has no such layer.</li>
  *     <li>{@code neutralSlot}: the map's neutral slot, which owns the resources ({@link MapModel#getNeutralSlots()}).</li>
  *     <li>{@code startLocations}: objects with {@code slot}, {@code x}, {@code y}.</li>
  *     <li>{@code units}: preplaced units, objects with {@code type}, {@code slot}, {@code x}, {@code y}.</li>
@@ -94,6 +100,19 @@ public final class JsonMapLoader implements MapLoader {
      * The field names of the grid object.
      */
     private static final @NotNull Set<@NotNull String> GRID_FIELDS = Set.of("shape", "cellWidth", "cellHeight", "columns", "rows", "walkDivisions");
+    /**
+     * The field names of the terrain object.
+     */
+    private static final @NotNull Set<@NotNull String> TERRAIN_FIELDS = Set.of("legend", "rows", "tiles");
+
+    /**
+     * The pattern of a final tile, a number of at most the digits of {@link TerrainLayerKey#LARGEST_MAXIMUM_VALUE}.
+     */
+    private static final @NotNull Pattern FINAL_TILE_PATTERN = Pattern.compile("[0-9]{1,5}");
+    /**
+     * The pattern of the gap between two final tiles of a row.
+     */
+    private static final @NotNull Pattern FINAL_TILE_GAP_PATTERN = Pattern.compile(" +");
 
     /**
      * The grid shape of square cells.
@@ -309,6 +328,13 @@ public final class JsonMapLoader implements MapLoader {
         }
 
         JsonObjectReader terrainObject = map.getObject("terrain");
+
+        for (Object name : terrainObject.getNames()) {
+            if (!TERRAIN_FIELDS.contains(String.valueOf(name))) {
+                throw Exceptions.newIOException("{0}: unknown field.", terrainObject.getLocation(String.valueOf(name)));
+            }
+        }
+
         List<String> codeRows = terrainObject.getTextList("rows");
         TerrainGrid terrain = new TerrainGrid(tileGrid, walkGrid);
         TerrainLayer tiles = terrain.addLayer(TerrainLayerKey.TILE);
@@ -338,7 +364,45 @@ public final class JsonMapLoader implements MapLoader {
             }
         }
 
+        if (terrainObject.get("tiles") != null) {
+            readFinalTiles(terrainObject, terrain.addLayer(TerrainLayerKey.FINAL_TILE));
+        }
+
         return terrain;
+    }
+
+    /**
+     * Reads the final tiles of the terrain object into their layer: one string per grid row with the tile number of each column.
+     */
+    private static void readFinalTiles(@NotNull JsonObjectReader terrain, @NotNull TerrainLayer tiles) throws IOException {
+        List<String> tileRows = terrain.getTextList("tiles");
+        int columns = tiles.getGrid().getColumnCount();
+        int rows = tiles.getGrid().getRowCount();
+
+        if (tileRows.size() != rows) {
+            throw Exceptions.newIOException("{0}: {1} rows for {2} grid rows.", terrain.getLocation("tiles"), tileRows.size(), rows);
+        }
+
+        for (int row = 0; row < rows; row++) {
+            String tileRow = tileRows.get(row).strip();
+            String[] numbers = tileRow.isEmpty() ? new String[0] : FINAL_TILE_GAP_PATTERN.split(tileRow);
+            String rowLocation = JsonObjectReader.getElementLocation(terrain.getLocation("tiles"), row);
+
+            if (numbers.length != columns) {
+                throw Exceptions.newIOException("{0}: {1} final tiles for {2} grid columns.", rowLocation, numbers.length, columns);
+            }
+
+            for (int column = 0; column < columns; column++) {
+                int tile = FINAL_TILE_PATTERN.matcher(numbers[column]).matches() ? Integer.parseInt(numbers[column]) : -1;
+
+                if (tile < 0 || tile > tiles.getMaximumValue()) {
+                    throw Exceptions.newIOException("{0}: the final tile {1} of the column {2} is not a number of 0 to {3}.",
+                                                    rowLocation, numbers[column], column, tiles.getMaximumValue());
+                }
+
+                tiles.set(column, row, tile);
+            }
+        }
     }
 
     /**

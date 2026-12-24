@@ -160,6 +160,7 @@ public final class org.fogofwarlabs.sc4j.base.json.JsonReader {
 
 public final class org.fogofwarlabs.sc4j.base.json.JsonWriterUtils {
   public static java.lang.String write(java.lang.Object);
+  public static java.lang.String write(java.lang.Object, int);
 }
 
 public final class org.fogofwarlabs.sc4j.base.log.ConsoleLogSink implements org.fogofwarlabs.sc4j.base.log.LogSink {

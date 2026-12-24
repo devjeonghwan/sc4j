@@ -1204,6 +1204,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.host.HostWindow extends jav
   public abstract int getWidth();
   public abstract java.lang.String getClipboardText();
   public abstract org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface createCursorSurface();
+  public abstract org.fogofwarlabs.sc4j.engine.client.host.PointerClip getPointerClip();
   public abstract org.fogofwarlabs.sc4j.engine.client.host.TextInputMethod getTextInputMethod();
   public abstract org.fogofwarlabs.sc4j.engine.client.host.WindowInput createInput(org.fogofwarlabs.sc4j.engine.client.input.InputListener);
   public abstract org.fogofwarlabs.sc4j.engine.client.host.WindowInput createInput(org.fogofwarlabs.sc4j.engine.client.input.InputListener, org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector, java.util.function.LongSupplier);
@@ -1342,6 +1343,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.CommandButton {
   public org.fogofwarlabs.sc4j.engine.client.hud.CommandButton(java.lang.String, org.fogofwarlabs.sc4j.engine.client.input.Key, org.fogofwarlabs.sc4j.engine.client.command.CommandAction);
   public org.fogofwarlabs.sc4j.engine.client.hud.CommandButton(java.lang.String, org.fogofwarlabs.sc4j.engine.client.input.Key, org.fogofwarlabs.sc4j.engine.client.command.CommandAction, org.fogofwarlabs.sc4j.engine.client.hud.CommandButton$IconLookup);
   public org.fogofwarlabs.sc4j.engine.client.input.Hotkey getHotkey();
+  public org.fogofwarlabs.sc4j.engine.client.text.StyledText getDescription();
   public org.fogofwarlabs.sc4j.engine.client.ui.theme.Icon findIcon(org.fogofwarlabs.sc4j.engine.client.ui.theme.IconCatalog);
   public static final int NO_CELL = -1;
   public static org.fogofwarlabs.sc4j.engine.client.hud.CommandButton$Builder builder(java.lang.String, org.fogofwarlabs.sc4j.engine.client.command.CommandAction);
@@ -1350,6 +1352,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.hud.CommandButton {
 public final class org.fogofwarlabs.sc4j.engine.client.hud.CommandButton$Builder {
   public org.fogofwarlabs.sc4j.engine.client.hud.CommandButton build();
   public org.fogofwarlabs.sc4j.engine.client.hud.CommandButton$Builder setCell(int, int);
+  public org.fogofwarlabs.sc4j.engine.client.hud.CommandButton$Builder setDescription(org.fogofwarlabs.sc4j.engine.client.text.StyledText);
   public org.fogofwarlabs.sc4j.engine.client.hud.CommandButton$Builder setEnabled(boolean);
   public org.fogofwarlabs.sc4j.engine.client.hud.CommandButton$Builder setHotkey(org.fogofwarlabs.sc4j.engine.client.input.Hotkey);
   public org.fogofwarlabs.sc4j.engine.client.hud.CommandButton$Builder setIcon(org.fogofwarlabs.sc4j.engine.client.hud.CommandButton$IconLookup);
@@ -2167,6 +2170,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.input.PointerButton exten
 public final class org.fogofwarlabs.sc4j.engine.client.input.PointerCapture {
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public boolean isCaptured();
+  public org.fogofwarlabs.sc4j.engine.client.host.PointerClip findClip();
   public org.fogofwarlabs.sc4j.engine.client.input.PointerCapture();
   public org.fogofwarlabs.sc4j.engine.client.input.PointerDrag getDrag();
   public void begin(org.fogofwarlabs.sc4j.engine.client.input.PointerDrag);
@@ -2177,6 +2181,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.input.PointerDrag {
   public abstract boolean release(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public abstract void cancel();
   public abstract void move(float, float);
+  public default org.fogofwarlabs.sc4j.engine.client.host.PointerClip findClip();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform {
@@ -3430,6 +3435,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.text.StyledText {
   public int hashCode();
   public java.lang.String getText();
   public java.lang.String toString();
+  public org.fogofwarlabs.sc4j.engine.client.text.StyledText substring(int, int);
   public static final org.fogofwarlabs.sc4j.engine.client.text.StyledText EMPTY;
   public static org.fogofwarlabs.sc4j.engine.client.text.StyledText of(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.client.text.StyledText$Builder builder();
@@ -3469,6 +3475,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.text.TextLayout {
   public float draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, java.lang.String, float, float, org.fogofwarlabs.sc4j.engine.client.ui.TextAlignment, int);
   public float getWidth();
   public java.util.List<java.lang.String> wrap(java.lang.String);
+  public java.util.List<org.fogofwarlabs.sc4j.engine.client.text.StyledText> wrap(org.fogofwarlabs.sc4j.engine.client.text.StyledText);
   public org.fogofwarlabs.sc4j.engine.client.text.Font getFont();
   public org.fogofwarlabs.sc4j.engine.client.text.TextLayout(org.fogofwarlabs.sc4j.engine.client.text.Font, float);
   public org.fogofwarlabs.sc4j.engine.client.text.TextLayout(org.fogofwarlabs.sc4j.engine.client.text.Font, org.fogofwarlabs.sc4j.engine.client.text.TextStyle, float);
@@ -3910,6 +3917,7 @@ public class org.fogofwarlabs.sc4j.engine.client.ui.Tooltip {
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<java.lang.Float> PADDING;
   public static final org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey<org.fogofwarlabs.sc4j.engine.client.ui.theme.BoxStyle> STYLE;
   public void addLine(java.lang.CharSequence, int);
+  public void addLine(org.fogofwarlabs.sc4j.engine.client.text.StyledText, int);
   public void clear();
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme, float, float, float);
 }

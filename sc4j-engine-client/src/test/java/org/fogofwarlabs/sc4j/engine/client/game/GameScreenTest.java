@@ -21,6 +21,7 @@ import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
+import org.fogofwarlabs.sc4j.engine.client.text.StyledText;
 import org.fogofwarlabs.sc4j.engine.client.text.TextColorHook;
 import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
@@ -67,6 +68,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Tests the selection, command issuing, layout, notices, placement and game-supplied parts of {@link GameScreen} on the skirmish map.
@@ -1422,6 +1424,23 @@ final class GameScreenTest {
     }
 
     @Test
+    void a_closed_screen_cancels_its_running_selection_drag() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+        UiLayerStack stack = new UiLayerStack();
+
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
+             GameScreen screen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), canvas, stack, font)) {
+            draw(screen);
+            screen.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, SCOUT_X, SCOUT_Y, false));
+
+            Assertions.assertTrue(stack.getPointerCapture().isCaptured());
+        }
+
+        Assertions.assertFalse(stack.getPointerCapture().isCaptured());
+    }
+
+    @Test
     void selection_box_released_over_the_console_plate_selects() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameSession session = skirmish.getSession();
@@ -1487,6 +1506,44 @@ final class GameScreenTest {
             screen.update(1);
 
             Assertions.assertEquals(3, asked.get(), "the selection changed");
+        }
+    }
+
+    @Test
+    void game_screen_shows_the_buttons_again_when_a_label_or_a_description_changes() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        GameSession session = skirmish.getSession();
+        ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+        AtomicReference<StyledText> description = new AtomicReference<>(StyledText.of("Trains in 10 s"));
+
+        skirmish.runTicks(TICKS);
+
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
+             GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font)) {
+            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, screen.getHud().getCommandDisplay());
+            CommandAction action = new OpenPageAction(card, CommandPage.ROOT);
+            Unit scout = skirmish.getView().findUnitAt(SCOUT_X, SCOUT_Y);
+
+            Assertions.assertNotNull(scout);
+
+            screen.setCommandCardSource((player, units, capacity) -> List.of(
+                    CommandButton.builder("Scout", action).setDescription(description.get()).build()
+            ), null);
+            SkirmishSessionScenario.getOrderedSelection(screen).select(scout);
+            screen.update(1);
+
+            CommandButton shown = card.getButtons().getFirst();
+
+            session.runTick();
+            screen.update(1);
+
+            Assertions.assertSame(shown, card.getButtons().getFirst(), "buttons with the same texts stay");
+
+            description.set(StyledText.of("Trains in 9 s"));
+            session.runTick();
+            screen.update(1);
+
+            Assertions.assertEquals(description.get(), card.getButtons().getFirst().getDescription());
         }
     }
 

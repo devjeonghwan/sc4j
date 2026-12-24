@@ -1020,6 +1020,7 @@ private static void copySeeds(ModContext context) throws IOException {
 
 - `UiLayer`는 위젯 트리의 뿌리입니다(대화상자, 팝업, HUD): 포인터, 포커스, Tab, Enter, Escape, 단축키. 배치는 `FIXED`, `CENTERED`, `FILL`입니다.
 - `UiLayerStack`은 겹침과 모달의 유일한 자리이며 드래그의 `PointerCapture`를 가집니다: 모달 레이어는 모든 입력을 받고, 클라이언트는 레이어를 씬 위에 그리고 입력을 먼저 레이어에 보냅니다.
+- 드래그는 포인터를 사각형 안에 둘 수 있습니다(`PointerDrag.findClip()`, 기본은 없음). 캡처가 그런 드래그를 가진 동안 `SceneClient`는 그 사각형을 창의 포인터 클립으로 정합니다. 드래그 전이나 드래그 중에 창에 정한 클립은 계속 지켜집니다: 드래그의 사각형은 그 클립 안으로 잘리고(둘이 겹치지 않으면 창의 클립만 남습니다), 드래그가 끝나면 그 클립이 돌아옵니다. 엔진의 선택 상자는 포인터를 월드 화면 안에, 엔진 미니맵의 드래그는 맵 영역 안에 둡니다.
 - 레이어는 자기 좌표 공간에 있을 수 있습니다(`layer.setSpace(space)`, 씬의 렌더러가 창에 늘려 그리는 고정 크기 합성 대상의 `ScaledUiSpace` 같은 `UiSpace`, `setPlacement(left, top, scaleX, scaleY)`).
   - 스택은 레이어를 그 공간의 크기에 놓고, 포인터를 공간으로 옮기고, 순서와 모달을 유지합니다.
   - 씬의 렌더러는 `client.getLayers().draw(canvas, space)`로 레이어를 자기 대상에 그립니다.
@@ -1104,7 +1105,7 @@ private static void copySeeds(ModContext context) throws IOException {
 - `ThemeTable`은 진영마다 테마를 고릅니다.
 - 콘텐츠 그림은 `IconCatalog`(`IconKind`, `HudIcons`)에 있으며, 진영의 테마는 용량 아이콘 같은 그 진영의 아이콘을 가집니다.
 - 목록 행은 테마의 `Widget.ROW_HEIGHT`(없으면 글꼴의 줄 높이)를, 대기열 영역은 테마의 `HudStyles.QUEUE_PANEL_WIDTH`를 씁니다.
-- `Tooltip`은 줄들을 앵커 옆 상자에 그립니다(`draw(canvas, theme, left, top, bottom)`): 위에, 위가 안 되면 아래에, 화면 안으로 밀어서. 모양은 `Tooltip.STYLE`, `Tooltip.PADDING`, `Tooltip.GAP`, `Tooltip.MAXIMUM_WIDTH`(더 넓은 줄은 줄 바꿈, 기본은 없음)입니다. 언제, 몇 개를 띄울지는 툴팁을 그리는 코드가 정합니다.
+- `Tooltip`은 줄들을 앵커 옆 상자에 그립니다(`draw(canvas, theme, left, top, bottom)`): 위에, 위가 안 되면 아래에, 화면 안으로 밀어서. 모양은 `Tooltip.STYLE`, `Tooltip.PADDING`, `Tooltip.GAP`, `Tooltip.MAXIMUM_WIDTH`(더 넓은 줄은 줄 바꿈, 기본은 없음)입니다. 줄은 한 가지 색의 글이거나 `StyledText`(`addLine(text, color)`)이며, 줄이 바뀌어도 조각은 자기 색을 지킵니다. 언제, 몇 개를 띄울지는 툴팁을 그리는 코드가 정합니다.
 - 자기 색을 가진 조각이 섞인 줄은 `StyledText`입니다(`StyledText.builder().append(name, color).append(text).build()`, `StyledText.of(text)`). `draw(canvas, font, x, y, color)`는 조각 밖의 글을 줄 색으로, 조각마다 자기 색을 줄 색의 알파로 그립니다. 색 코드는 각 부분 안에서 동작합니다.
 
 HUD 역할:
@@ -1135,7 +1136,7 @@ HUD 위젯:
 - `SelectionPanel`, `ResourceBar`, `Minimap`의 내용 그리기는 그 `SKIN` 키 아래의 `WidgetSkin`이므로, 게임은 자기 초상화나 미니맵 지형을 테마에서 그립니다.
 - 커맨드 카드 단축키는 `CommandHotkeys`에서 옵니다(유닛 타입, 기술, 업그레이드의 `setHotkey(type, hotkey)`, `setRallyHotkey`, `setCancelHotkey`, 게임의 키 바인딩에서).
 - 미니맵 핑 수와 프레임 간격은 생성자 값입니다.
-- 엔진 `Minimap`은 지형의 바뀜을 따라가고 지형 그림에서 바뀐 줄만 다시 씁니다. 게임은 `MinimapOverlay`로 맵 영역 위에 덧그립니다(`minimap.addOverlay(overlay)`, `removeOverlay`). 덧그림은 유닛과 핑 뒤에 그려지고, `worldToMinimapX`, `worldToMinimapY`, `outlineOnMinimap`이 월드 위치를 바꿉니다.
+- 엔진 `Minimap`은 지형의 바뀜을 따라가고 지형 그림에서 바뀐 줄만 다시 씁니다. 게임은 `MinimapOverlay`로 맵 영역 위에 덧그립니다(`minimap.addOverlay(overlay)`, `removeOverlay`). 덧그림은 유닛과 핑 뒤에 그려지고, `worldToMinimapX`, `worldToMinimapY`, `outlineOnMinimap`이 월드 위치를 바꿉니다. 카메라 윤곽은 카메라가 맵 밖의 여백을 보여 줄 때도 맵 영역 안에 머뭅니다.
 - 자기 `Minimap.SKIN`으로 바꾼 게임은 덧그림이 들어갈 자리에서 `minimap.drawOverlays(canvas, theme)`를 부릅니다.
 - 엔진 `CommandCard`는 아이콘을 명령 발행자 플레이어의 팀 색으로 그립니다.
 - 핑은 종류(`MinimapDisplay.addPing(x, y, kind)`. 엔진의 `MinimapPingKind.ALERT`나 게임 자신의 `MinimapPingKind.of(name, color)` 상수, 동일성으로 비교)나 플레이어 색(`addPing(x, y, player)`)을 가집니다. 엔진 `Minimap`은 종류를 그 색으로 그리고, 게임 자신의 미니맵 표시는 종류마다 자기 방식으로 보여 줍니다.
@@ -1144,7 +1145,7 @@ HUD 위젯:
 
 커맨드 버튼:
 
-- `CommandButton.builder(label, action)`에 `setHotkey(hotkey)`, `setIcon(lookup)`, `setCell(column, row)`, `setEnabled(false)`를 정한 뒤 `build()`.
+- `CommandButton.builder(label, action)`에 `setDescription(styledText)`(버튼 툴팁이 비용 아래에 보여 주는 `StyledText` 한 줄), `setHotkey(hotkey)`, `setIcon(lookup)`, `setCell(column, row)`, `setEnabled(false)`를 정한 뒤 `build()`.
 - `CommandDisplay`는 버튼을 격자로 보여 줍니다(`setGrid(columns, rows)`): 셀을 가진 버튼은 그 자리에 보이므로 카드에 빈칸이 있을 수 있고, 나머지는 빈 셀을 행 순서로 차지합니다.
 - `setButtons`는 맞지 않는 버튼(한 셀에 둘, 격자 밖의 셀, 셀보다 많은 버튼)을 거부하며, 모두 더는 맞지 않는 격자는 버튼을 모두 버립니다.
 - `CommandDisplay.findCells(buttons, columns, rows)`는 이 규칙으로 버튼마다의 셀(행 곱하기 열 수 더하기 열)을 주고, 맞지 않으면 `null`을 줍니다. 그래서 게임 자신의 `CommandDisplay`도 엔진 카드처럼 버튼을 놓고 검사합니다.
@@ -1331,7 +1332,7 @@ HUD 위젯:
 - `AudioMixer.createStreamingSound(bus, stream, decoder)`는 긴 소리를 통째로 디코딩하지 않고 재생합니다: 디코더(예를 들어 `client.getWork()`의 백그라운드 레인)가 한 조각이 재생되는 동안 다음 조각을 디코딩합니다.
 - `client.getMusic()`은 `MusicPlaylist`입니다: `play(resources, tracks)`는 팩 소리 목록을 스트리밍하며 `getFadeMilliseconds()` 동안 앞 목록에서 페이드합니다. 빈 목록은 페이드 아웃합니다. 목록의 곡은 차례로 재생되며, 하위 클래스가 다음 곡을 고릅니다(`selectNextTrack`). 예제 모드의 룩은 이렇게 메뉴 곡을 재생합니다.
 - `MusicPlayer.setVolumeSource(volume)`는 플레이어가 `VolumeSource`(예를 들어 실행 옵션의 `SettingVolume`)를 따르게 하며, 더킹과 페이드가 곱해집니다. 소리 없는 음량은 곡을 멈추며, 모드는 플레이어 뒤에 더한 리스너로 음량이 오르는 것을 듣고 곡을 다시 시작합니다.
-- 모드용 플랫폼 패키지는 `engine.client.platform`(`ClientPlatform`, `PlatformExtras`), `engine.client.render`(`HostWindow.getGraphicsDevice()`), `engine.client.audio`(`ClientPlatform.openAudio()`), `engine.client.host` 인터페이스(`ClientPlatform.createHost()`. `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `setPointerClip`(창에 포커스가 있는 동안 모든 포인터 모드에서 포인터가 머무는 `PointerClip`), `createCursorSurface`, 포커스, 클립보드, 놓은 파일, `getTextInputMethod`. `SystemPointerSpeed`, `HostTickClock`)입니다. `engine.client.lwjgl` 아래 패키지는 내부용입니다([4.7절](#47-api와-버전)).
+- 모드용 플랫폼 패키지는 `engine.client.platform`(`ClientPlatform`, `PlatformExtras`), `engine.client.render`(`HostWindow.getGraphicsDevice()`), `engine.client.audio`(`ClientPlatform.openAudio()`), `engine.client.host` 인터페이스(`ClientPlatform.createHost()`. `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `setPointerClip`(창에 포커스가 있는 동안 모든 포인터 모드에서 포인터가 머무는 `PointerClip`. `getPointerClip`이 그 값을 줌), `createCursorSurface`, 포커스, 클립보드, 놓은 파일, `getTextInputMethod`. `SystemPointerSpeed`, `HostTickClock`)입니다. `engine.client.lwjgl` 아래 패키지는 내부용입니다([4.7절](#47-api와-버전)).
 
 #### 2.5.13 엔진 기본 클라이언트
 
@@ -2102,6 +2103,7 @@ ModHost host = TestModHost.open(TestModHost.readManifest(MyMod.class), new MyMod
 
 - 런타임의 `--input-script <file>`은 텍스트 파일에서 클라이언트 실행에 창 입력을 줍니다. 한 줄에 한 단계입니다: `wait N`, `pause MS`, `key NAME [shift+ctrl+alt]`, `keydown`, `keyup`, `keyrepeat`, `type TEXT`, `move X,Y`, `click X,Y [left|right|middle]`, `press`, `release`, `scroll N`, `shot FILE`, `exit`.
 - 점은 프레임버퍼의 비율이며, `#`은 주석을 시작합니다.
+- `wait N`은 클라이언트가 프레임을 `N`장 더 그릴 때까지 뒤 단계를 멈춥니다. `skipFrame`으로 건너뛴 프레임은 세지 않습니다.
 - `shot FILE`은 다음에 그린 프레임을 저장하고, 뒤 단계는 파일을 쓴 뒤에 돕니다.
 - 이벤트는 창 입력의 경로를 거치고, 스크립트가 누른 키는 `SceneClient.isKeyDown`에서 눌린 것으로 세며, 잘못된 스크립트는 종료 코드 2로 실행을 끝냅니다.
 - 테스트에서는 `SceneClient.runInputScript(InputScript.parse(lines))`가 오프스크린 클라이언트에서 스크립트를 돌립니다.

@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
+import org.fogofwarlabs.sc4j.engine.client.text.StyledText;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
@@ -29,11 +30,12 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Tests that the engine command card places buttons in their cells with the player's icon team colour, refuses buttons that do not fit, runs
- * enabled buttons by their hotkeys and shows the buttons of its open page until the page closes.
+ * enabled buttons by their hotkeys, shows a button's description in its tooltip and shows the buttons of its open page until the page closes.
  */
 final class CommandCardTest {
     private static final int WIDTH = 800;
@@ -42,11 +44,18 @@ final class CommandCardTest {
     private static final int TICKS = 8;
     private static final int SMALL_GRID = 2;
     private static final int OUTSIDE = 5;
+    private static final int SPAN_COLOR = 0x20C020FF;
 
     /**
-     * Measures nothing and draws nothing.
+     * Measures nothing and keeps the drawn texts.
      */
     private static final class EmptyFont implements Font {
+        private final @NotNull List<@NotNull String> drawnTexts;
+
+        private EmptyFont() {
+            this.drawnTexts = new ArrayList<>();
+        }
+
         /**
          * @return the distance between the tops of two lines in font units (times the style's scale on the canvas)
          */
@@ -89,6 +98,8 @@ final class CommandCardTest {
          */
         @Override
         public float draw(@NotNull Canvas canvas, @NotNull CharSequence text, float x, float y, int color, @NotNull TextStyle style) {
+            this.drawnTexts.add(text.toString());
+
             return x;
         }
     }
@@ -326,6 +337,72 @@ final class CommandCardTest {
             Assertions.assertEquals(1, flowing.runs);
             Assertions.assertTrue(flowing.queued, "Shift queues the hotkey's action");
             Assertions.assertEquals(0, disabled.runs, "a disabled button does not bind its hotkey");
+        }
+    }
+
+    @Test
+    void the_tooltip_of_the_hovered_button_shows_its_description_under_the_label() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        EmptyFont font = new EmptyFont();
+        StyledText description = StyledText.builder().append("Stops ").append("ground units", SPAN_COLOR).build();
+        CommandButton button = CommandButton.builder("Wall", new CountingAction()).setDescription(description).build();
+
+        Assertions.assertSame(description, button.getDescription());
+        Assertions.assertNull(CommandButton.builder("Wall", new CountingAction()).build().getDescription());
+
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT),
+                                                                      new UiLayerStack(), font)) {
+            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, screen.getHud().getCommandDisplay());
+
+            screen.setCommands(List.of(button), null);
+            screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
+
+            Assertions.assertFalse(font.drawnTexts.contains("ground units"), "the card shows the description only in the tooltip");
+
+            Widget widget = card.getChildren().getFirst();
+
+            screen.handleInput(InputEvent.createPointerMoved(card.getX() + widget.getX() + 1, card.getY() + widget.getY() + 1));
+            font.drawnTexts.clear();
+            screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
+
+            int line = font.drawnTexts.indexOf("Stops ");
+
+            Assertions.assertTrue(line > 0, "the tooltip shows the description");
+            Assertions.assertEquals(List.of("Wall", "Stops ", "ground units"), font.drawnTexts.subList(line - 1, line + 2));
+        }
+    }
+
+    @Test
+    void new_buttons_keep_the_hover_of_the_cell_under_a_resting_pointer() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        EmptyFont font = new EmptyFont();
+        CountingAction action = new CountingAction();
+        CommandButton first = CommandButton.builder("Wall", action).setCell(1, 0).setDescription(StyledText.of("Ready in 10 s")).build();
+        CommandButton second = CommandButton.builder("Wall", action).setCell(1, 0).setDescription(StyledText.of("Ready in 9 s")).build();
+        CommandButton other = CommandButton.builder("Gate", new CountingAction()).setCell(0, 0).build();
+
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT),
+                                                                      new UiLayerStack(), font)) {
+            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, screen.getHud().getCommandDisplay());
+
+            screen.setCommands(List.of(first), null);
+            screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
+
+            Widget widget = card.getChildren().getFirst();
+            float x = card.getX() + widget.getX() + 1;
+            float y = card.getY() + widget.getY() + 1;
+
+            screen.handleInput(InputEvent.createPointerMoved(x, y));
+            screen.setCommands(List.of(other, second), null);
+            font.drawnTexts.clear();
+            screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
+
+            Assertions.assertTrue(font.drawnTexts.contains("Ready in 9 s"), "the tooltip shows the new description");
+            Assertions.assertSame(second, card.findButtonAt(x, y));
+
+            screen.setCommands(List.of(other), null);
+
+            Assertions.assertFalse(card.getChildren().getFirst().isHovered(), "a cell without button hovers nothing");
         }
     }
 

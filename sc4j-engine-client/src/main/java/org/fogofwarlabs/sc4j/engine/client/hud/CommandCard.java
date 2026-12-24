@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.PictureRenderer;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
+import org.fogofwarlabs.sc4j.engine.client.text.StyledText;
 import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.IconCatalog;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.StyleKey;
@@ -31,7 +32,7 @@ import java.util.List;
  * Shows command buttons in a HUD rectangle: the engine default {@link CommandDisplay}. The buttons are toolkit {@link Button}s in the theme's
  * {@link HudStyles#BUTTON} boxes, placed in the cells of a {@link GridLayout} by {@link CommandDisplay#findCells}; each shows its icon
  * ({@link CommandButton#findIcon}) in the team colour of the issuer's player or else its label. The hovered button shows a {@link Tooltip} with
- * its label, the cost of its action and the action's refusal or warning.
+ * its label, the cost of its action, its description ({@link CommandButton#getDescription}) and the action's refusal or warning.
  * <p>
  * A left press on an enabled button or its {@link Hotkey} runs the button's action through the {@link CommandIssuer}, queued while Shift is held.
  * The pending targeted action's button is drawn latched; a disabled button, a refused action's button and every button while nothing is selected
@@ -48,6 +49,8 @@ public final class CommandCard extends Container implements CommandDisplay {
      * The distance between two buttons.
      */
     public static final @NotNull StyleKey<Float> BUTTON_GAP = StyleKey.of("hud-command-card-button-gap", 4f);
+
+    private static final int NO_CELL = -1;
 
     /**
      * Places each button's widget in its cell of the card's grid; a widget without a cell gets no room.
@@ -68,7 +71,7 @@ public final class CommandCard extends Container implements CommandDisplay {
 
             for (int index = 0; index < children.size(); index++) {
                 Widget child = children.get(index);
-                int cell = index < placed.length ? placed[index] : -1;
+                int cell = index < placed.length ? placed[index] : NO_CELL;
 
                 if (cell < 0 || cell >= shown.getCellCount()) {
                     child.setBounds(0, 0, 0, 0);
@@ -80,6 +83,17 @@ public final class CommandCard extends Container implements CommandDisplay {
             }
         }
     }
+
+    private static boolean contains(int @NotNull [] cells, int cell) {
+        for (int current : cells) {
+            if (current == cell) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
 
     private final @NotNull GameView view;
     private final @NotNull CommandIssuer issuer;
@@ -148,7 +162,8 @@ public final class CommandCard extends Container implements CommandDisplay {
      * Sets the shown buttons: a button that names its cell shows there, the others take the free cells row by row
      * ({@link CommandDisplay#findCells}).
      * <p>
-     * Replaces the hotkey bindings of the replaced buttons with those of the enabled new buttons in the issuer's key bindings.
+     * Replaces the hotkey bindings of the replaced buttons with those of the enabled new buttons in the issuer's key bindings. The hover stays on
+     * the cell it is on while a new button shows there.
      *
      * @param buttons the buttons; the ones without a cell in the order they take the free cells
      * @throws IllegalArgumentException if the buttons do not fit the grid ({@link CommandDisplay#findCells} returns {@code null})
@@ -164,6 +179,8 @@ public final class CommandCard extends Container implements CommandDisplay {
 
         KeyBindingTable<CommandAction> bindings = this.issuer.getBindings();
         UiLayer layer = this.getLayer();
+        int hoveredCell = this.findHoveredCell();
+        Button kept = null;
 
         for (CommandButton replaced : this.buttons) {
             Hotkey hotkey = replaced.getHotkey();
@@ -174,28 +191,45 @@ public final class CommandCard extends Container implements CommandDisplay {
             }
         }
 
+        for (Widget child : List.copyOf(this.getChildren())) {
+            if (child.isHovered() && contains(placed, hoveredCell)) {
+                kept = (Button) child;
+            } else {
+                this.remove(child);
+            }
+        }
+
         this.buttons.clear();
         this.buttons.addAll(buttons);
-        this.removeAll();
 
         this.cells = placed;
 
-        for (CommandButton button : buttons) {
+        for (int index = 0; index < placed.length; index++) {
+            CommandButton button = buttons.get(index);
             Hotkey hotkey = button.getHotkey();
-            Button widget = new Button(button.getLabel());
 
             if (hotkey != null && button.isEnabled()) {
                 bindings.bind(hotkey, button.getAction(), false);
             }
 
+            if (kept != null && placed[index] == hoveredCell) {
+                kept.setText(button.getLabel());
+
+                continue;
+            }
+
+            Button widget = new Button(button.getLabel());
+
             widget.setStyleKey(HudStyles.BUTTON);
             widget.setPressActivated(true);
-            this.add(widget);
+            this.add(index, widget);
+
+            if (layer != null) {
+                this.bindButton(layer, widget);
+            }
         }
 
-        if (layer != null) {
-            this.bindButtons(layer);
-        }
+        this.arrange();
     }
 
     /**
@@ -282,6 +316,23 @@ public final class CommandCard extends Container implements CommandDisplay {
     }
 
     /**
+     * Finds the cell of the hovered button.
+     *
+     * @return the cell, or {@link #NO_CELL} while no button is hovered
+     */
+    private int findHoveredCell() {
+        List<Widget> widgets = this.getChildren();
+
+        for (int index = 0; index < widgets.size(); index++) {
+            if (widgets.get(index).isHovered()) {
+                return this.cells[index];
+            }
+        }
+
+        return NO_CELL;
+    }
+
+    /**
      * Draws the widget itself: the card's box, and brings each button's state up to date (icon in the team colour of the issuer's player,
      * latched while its targeted action waits, unavailable while disabled, refused or while nothing is selected); the buttons draw over it.
      *
@@ -314,7 +365,7 @@ public final class CommandCard extends Container implements CommandDisplay {
 
     /**
      * Draws the tooltip of the hovered button next to the card, its left side at the button's left side: the label, the action's cost if it has one,
-     * and the refusal if the action is refused, else the warning if its result will wait.
+     * the button's description if it has one, and the refusal if the action is refused, else the warning if its result will wait.
      *
      * @param canvas the canvas that draws
      * @param theme  the theme
@@ -334,6 +385,7 @@ public final class CommandCard extends Container implements CommandDisplay {
             }
 
             CommandButton button = this.buttons.get(index);
+            StyledText description = button.getDescription();
             ActionVerdict refusal = selected ? button.getAction().findRefusal(this.issuer) : null;
             ActionVerdict warning = refusal == null && selected ? button.getAction().findWarning(this.issuer) : null;
             Tooltip shown = this.tooltip;
@@ -341,6 +393,10 @@ public final class CommandCard extends Container implements CommandDisplay {
             shown.clear();
             shown.addLine(button.getLabel(), theme.getColor(HudStyles.TEXT_COLOR));
             shown.addLine(this.writeCost(button.getAction()), theme.getColor(HudStyles.COST_COLOR));
+
+            if (description != null) {
+                shown.addLine(description, theme.getColor(HudStyles.STAT_COLOR));
+            }
 
             if (refusal != null) {
                 shown.addLine(this.texts.describe(refusal, this.names), theme.getColor(HudStyles.REFUSAL_COLOR));
@@ -359,18 +415,19 @@ public final class CommandCard extends Container implements CommandDisplay {
      */
     @Override
     protected void onAttached(@NotNull UiLayer layer) {
-        this.bindButtons(layer);
+        for (Widget widget : this.getChildren()) {
+            this.bindButton(layer, widget);
+        }
     }
 
     /**
-     * Binds the activation of the buttons through the controller of the card's layer.
+     * Binds the activation of a button through the controller of the card's layer.
      *
-     * @param layer the card's layer
+     * @param layer  the card's layer
+     * @param widget the button
      */
-    private void bindButtons(@NotNull UiLayer layer) {
-        for (Widget widget : this.getChildren()) {
-            layer.getController().bind(widget).onActivated(this::runButton);
-        }
+    private void bindButton(@NotNull UiLayer layer, @NotNull Widget widget) {
+        layer.getController().bind(widget).onActivated(this::runButton);
     }
 
     /**

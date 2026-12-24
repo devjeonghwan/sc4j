@@ -540,6 +540,14 @@ public final class GlfwHostWindow implements HostWindow {
     }
 
     /**
+     * @return the pointer clip last set, applied or not, or {@code null} for none
+     */
+    @Override
+    public @Nullable PointerClip getPointerClip() {
+        return this.pointerClip;
+    }
+
+    /**
      * Sets the rectangle of the content area the pointer stays in.
      * <p>
      * The clip holds in every pointer mode while the window is focused and not minimized ({@link PointerClip#isApplied}); otherwise it is

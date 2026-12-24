@@ -81,6 +81,10 @@ import java.util.function.LongSupplier;
  * positions of the input events are converted from framebuffer pixels to logical units before a scene sees them. The cursor surface shows the
  * pointer pictures at the whole number nearest the scale.
  * <p>
+ * While a drag that keeps the pointer in a rectangle runs ({@link PointerCapture#findClip}: the engine's selection box and minimap drags), the
+ * client sets the rectangle as the window's pointer clip ({@link HostWindow#setPointerClip}), cut to a clip that was set on the window before or
+ * during the drag; that clip holds alone where the two do not overlap and comes back when the drag ends.
+ * <p>
  * The client owns a work scope under the run's ({@link #getWork()}): the tasks and threads of its scenes, which end after the last scene closes,
  * before the window and its shared graphics contexts are destroyed.
  * <p>
@@ -451,6 +455,26 @@ public final class SceneClient implements AutoCloseable {
         }
     }
 
+    /**
+     * Cuts the clip of a drag to the window's own clip.
+     *
+     * @param dragClip   the clip of the drag in framebuffer pixels
+     * @param windowClip the window's own clip, or {@code null} for none
+     * @return the area both clips hold, the drag's clip without own clip, or the own clip if the two do not overlap
+     */
+    private static @NotNull PointerClip cutClip(@NotNull PointerClip dragClip, @Nullable PointerClip windowClip) {
+        if (windowClip == null) {
+            return dragClip;
+        }
+
+        float left = Math.max(dragClip.getLeft(), windowClip.getLeft());
+        float top = Math.max(dragClip.getTop(), windowClip.getTop());
+        float right = Math.min(dragClip.getRight(), windowClip.getRight());
+        float bottom = Math.min(dragClip.getBottom(), windowClip.getBottom());
+
+        return left < right && top < bottom ? PointerClip.of(left, top, right, bottom) : windowClip;
+    }
+
 
     private final @NotNull ClientPlatform platform;
     private final @NotNull ModRun run;
@@ -499,6 +523,15 @@ public final class SceneClient implements AutoCloseable {
     private @Nullable UiSurface surface;
     private int width;
     private int height;
+
+    /**
+     * The clip the client set on the window for the running drag, or {@code null} while no drag clips the pointer.
+     */
+    private @Nullable PointerClip dragClip;
+    /**
+     * The window's own clip that comes back after the drag's clip, or {@code null} for none.
+     */
+    private @Nullable PointerClip windowClip;
 
     private boolean frameSkipped;
     private boolean quitRequested;
@@ -597,6 +630,9 @@ public final class SceneClient implements AutoCloseable {
         this.surface      = null;
         this.width        = canvas.getWidth();
         this.height       = canvas.getHeight();
+
+        this.dragClip   = null;
+        this.windowClip = null;
 
         this.frameSkipped  = false;
         this.quitRequested = false;
@@ -900,10 +936,11 @@ public final class SceneClient implements AutoCloseable {
 
     /**
      * Runs an input script from the next frame on, in place of one the client ran before: each frame ({@link #runFrame}) first runs the steps due
-     * at the count of frames since this call and hands their events to {@link #handleInput} as window input. Pointer steps place the script's
-     * pointer, where its button and wheel events happen; button presses are paired into double presses by the client's detector at the input
-     * clock ({@link #getDoublePresses}, {@link #readInputTime}); a {@code shot} step saves the next drawn frame as a PNG file and holds the
-     * following steps until the file is written, and {@code exit} asks the client to end ({@link #requestQuit}).
+     * and hands their events to {@link #handleInput} as window input. A {@code wait} step counts the frames the client draws; a skipped frame
+     * ({@link #skipFrame}) does not count. Pointer steps place the script's pointer, where its button and wheel events happen; button presses are
+     * paired into double presses by the client's detector at the input clock ({@link #getDoublePresses}, {@link #readInputTime}); a {@code shot}
+     * step saves the next drawn frame as a PNG file and holds the following steps until the file is written, and {@code exit} asks the client to
+     * end ({@link #requestQuit}).
      *
      * @param inputScript the script, not run yet
      */
@@ -1058,6 +1095,7 @@ public final class SceneClient implements AutoCloseable {
         boolean used = this.routeClientInput(handed) || (handed.isCompositionEvent() ? this.routeComposition(handed) : this.routeEvent(handed));
 
         this.updateTextInput();
+        this.updateDragClip();
 
         return used;
     }
@@ -1107,6 +1145,7 @@ public final class SceneClient implements AutoCloseable {
 
             this.scenes.update(time);
             this.updateTextInput();
+            this.updateDragClip();
         } finally {
             this.updateSection.end();
         }
@@ -1118,6 +1157,7 @@ public final class SceneClient implements AutoCloseable {
         }
 
         this.drawFrame(current);
+        this.inputScriptFrame++;
         this.scriptRoute.saveShot(framebufferWidth, framebufferHeight);
         this.saveChangedSettings();
 
@@ -1141,6 +1181,7 @@ public final class SceneClient implements AutoCloseable {
             current = this.placeSurface(window.getFramebufferWidth(), window.getFramebufferHeight());
         }
 
+        this.updateDragClip();
         this.audio.update(this.time);
         this.drawFrame(current);
         window.present();
@@ -1154,7 +1195,7 @@ public final class SceneClient implements AutoCloseable {
         }
 
         this.scriptRoute.setFramebufferSize(framebufferWidth, framebufferHeight);
-        script.advance(this.inputScriptFrame++, this.scriptRoute);
+        script.advance(this.inputScriptFrame, this.scriptRoute);
     }
 
     private boolean routeClientInput(@NotNull InputEvent event) {
@@ -1191,6 +1232,53 @@ public final class SceneClient implements AutoCloseable {
         if (takingText != this.inputMethod.isEnabled()) {
             this.inputMethod.setEnabled(takingText);
         }
+    }
+
+    /**
+     * Sets the window's pointer clip to the clip of the running drag within the window's own clip ({@link #cutClip}), and gives the window its
+     * own clip back once no drag clips the pointer. A clip set on the window during the drag becomes its own clip.
+     */
+    private void updateDragClip() {
+        PointerClip applied = this.dragClip;
+        PointerClip wanted = this.findDragClip();
+
+        if (applied == null && wanted == null) {
+            return;
+        }
+
+        HostWindow window = this.display.getWindow();
+        PointerClip current = window.getPointerClip();
+
+        if (applied == null || !applied.equals(current)) {
+            this.windowClip = current;
+        }
+
+        PointerClip clip = wanted != null ? cutClip(wanted, this.windowClip) : this.windowClip;
+
+        if (!Objects.equals(clip, current)) {
+            window.setPointerClip(clip);
+        }
+
+        this.dragClip = wanted != null ? clip : null;
+
+        if (wanted == null) {
+            this.windowClip = null;
+        }
+    }
+
+    /**
+     * Finds the clip of the running drag, converted from the logical units of the current frame's surface to framebuffer pixels.
+     */
+    private @Nullable PointerClip findDragClip() {
+        PointerClip clip = this.layers.getPointerCapture().findClip();
+        UiSurface current = this.surface;
+
+        if (clip == null || current == null || current.isPixelExact()) {
+            return clip;
+        }
+
+        return PointerClip.of(current.toFramebufferX(clip.getLeft()), current.toFramebufferY(clip.getTop()),
+                              current.toFramebufferX(clip.getRight()), current.toFramebufferY(clip.getBottom()));
     }
 
     private void dropFiles(@NotNull List<Path> files) {
@@ -1298,9 +1386,9 @@ public final class SceneClient implements AutoCloseable {
 
     /**
      * Disposes resources: stops taking the window's file drops and composition events and disables text input, then closes the layers, then
-     * every scene, then ends a session of the profile still running, then closes the upload service, then stops the music and closes its tracks,
-     * then closes the client's work scope, stops following the bound volumes and the run's settings, and closes an offscreen display the client
-     * made.
+     * every scene, then gives the window back its own pointer clip if a drag ran, then ends a session of the profile still running, then closes
+     * the upload service, then stops the music and closes its tracks, then closes the client's work scope, stops following the bound volumes and
+     * the run's settings, and closes an offscreen display the client made.
      */
     @Override
     public void close() {
@@ -1312,6 +1400,7 @@ public final class SceneClient implements AutoCloseable {
                 () -> this.inputMethod.setEnabled(false),
                 this.layers::close,
                 this.scenes::close,
+                this::updateDragClip,
                 this.profile::endSession,
                 this.uploads::close,
                 this.music::close,

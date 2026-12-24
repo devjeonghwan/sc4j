@@ -8,10 +8,14 @@ import org.fogofwarlabs.sc4j.engine.client.cursor.HeadlessCursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.FrameResult;
+import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.InputHandler;
+import org.fogofwarlabs.sc4j.engine.client.input.InputScript;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerDrag;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWindow;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessTextInputMethod;
@@ -51,7 +55,7 @@ import java.util.Map;
 /**
  * Tests the scene flow of an engine-only client without a window: scene switches and the last frame, pointer input at a display scale,
  * scene render passes, frame limits and display overrides, skipped frames, saved settings, text composition and dropped files, client-wide
- * input handlers, bus volumes and the input script of the launch request.
+ * input handlers, bus volumes, the input script of the launch request and the pointer clip of a running drag.
  */
 final class SceneClientTest {
     private static final int RED = 0xFF0000FF;
@@ -66,6 +70,11 @@ final class SceneClientTest {
     private static final float POINTER_X = 120;
     private static final float POINTER_Y = 80;
     private static final float TOLERANCE = 0.01f;
+
+    private static final int CLIP_LEFT = 50;
+    private static final int CLIP_TOP = 40;
+    private static final int CLIP_RIGHT = 300;
+    private static final int CLIP_BOTTOM = 200;
 
     private static final int GAME_FRAME_LIMIT = 120;
     private static final int MENU_FRAME_LIMIT = 30;
@@ -362,6 +371,80 @@ final class SceneClientTest {
     }
 
     /**
+     * Keeps the pointer in a rectangle and ends on any release.
+     */
+    private static final class ClippedDrag implements PointerDrag {
+        private final @Nullable PointerClip clip;
+
+        private ClippedDrag(@Nullable PointerClip clip) {
+            this.clip = clip;
+        }
+
+        @Override
+        public @Nullable PointerClip findClip() {
+            return this.clip;
+        }
+
+        @Override
+        public void move(float x, float y) {
+        }
+
+        @Override
+        public boolean release(@NotNull InputEvent event) {
+            return true;
+        }
+
+        @Override
+        public void cancel() {
+        }
+    }
+
+    /**
+     * Begins a drag in the client's pointer capture on each press.
+     */
+    private static final class DraggingScene implements ClientScene {
+        private final @NotNull PointerDrag drag;
+
+        private @Nullable SceneClient client;
+
+        private DraggingScene(@NotNull PointerDrag drag) {
+            this.drag = drag;
+
+            this.client = null;
+        }
+
+        @Override
+        public void open(@NotNull SceneClient context) {
+            this.client = context;
+        }
+
+        @Override
+        public void update(long time) {
+        }
+
+        @Override
+        public void draw(@NotNull Canvas surface) {
+        }
+
+        @Override
+        public boolean handleInput(@NotNull InputEvent event) {
+            SceneClient current = this.client;
+
+            if (current == null || event.getType() != InputEvent.Type.BUTTON_PRESSED) {
+                return false;
+            }
+
+            current.getLayers().getPointerCapture().begin(this.drag);
+
+            return true;
+        }
+
+        @Override
+        public void close() {
+        }
+    }
+
+    /**
      * Creates the in-game options of a run: a music volume and its on/off switch, on by default.
      */
     private static @NotNull SettingValues createOptions() throws SettingValuesException {
@@ -601,6 +684,108 @@ final class SceneClientTest {
 
         Assertions.assertEquals(List.of("menu open", "menu input LEFT_SHIFT", "menu input ENTER", "menu input ENTER", "menu update 16",
                                         "menu input LEFT_SHIFT", "menu update 32", "menu close"), events);
+    }
+
+    @Test
+    void a_wait_of_the_input_script_counts_only_the_drawn_frames(@TempDir @NotNull Path storage) throws ManifestException, ModException, IOException {
+        List<String> events = new ArrayList<>();
+        ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            client.start(started -> new ThrottledScene(events));
+            client.runInputScript(InputScript.parse(List.of("wait 2", "exit")));
+
+            Assertions.assertEquals(FrameResult.PRESENTED, client.runFrame(FRAME_TIME, LOGICAL_WIDTH, LOGICAL_HEIGHT));
+            Assertions.assertEquals(FrameResult.SKIPPED, client.runFrame(FRAME_TIME * 2, LOGICAL_WIDTH, LOGICAL_HEIGHT));
+            Assertions.assertEquals(FrameResult.PRESENTED, client.runFrame(FRAME_TIME * 3, LOGICAL_WIDTH, LOGICAL_HEIGHT),
+                                    "the skipped frame does not count");
+            Assertions.assertEquals(FrameResult.LAST, client.runFrame(FRAME_TIME * 4, LOGICAL_WIDTH, LOGICAL_HEIGHT));
+        }
+    }
+
+    @Test
+    void a_drag_clips_the_pointer_of_the_window_until_it_ends(@TempDir @NotNull Path storage) throws ManifestException, ModException, IOException {
+        ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH * 2, LOGICAL_HEIGHT * 2);
+        InputEvent press = InputEvent.createButtonPressed(PointerButton.LEFT, 0, POINTER_X, POINTER_Y, false);
+        PointerClip dragClip = PointerClip.of(CLIP_LEFT, CLIP_TOP, CLIP_RIGHT, CLIP_BOTTOM);
+        PointerClip shownClip = PointerClip.of(CLIP_LEFT * 2, CLIP_TOP * 2, CLIP_RIGHT * 2, CLIP_BOTTOM * 2);
+        PointerClip ownClip = PointerClip.of(0, 0, LOGICAL_WIDTH * 2, LOGICAL_HEIGHT * 2);
+        PointerClip laterClip = PointerClip.of(0, 0, CLIP_RIGHT, CLIP_BOTTOM);
+        PointerClip outsideClip = PointerClip.of(0, 0, CLIP_LEFT, CLIP_TOP);
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            HeadlessHostWindow window = (HeadlessHostWindow) client.getDisplay().getWindow();
+
+            client.setDisplayScale(DisplayScale.of(2, 1));
+            client.start(started -> new DraggingScene(new ClippedDrag(dragClip)));
+            client.runFrame(FRAME_TIME, LOGICAL_WIDTH * 2, LOGICAL_HEIGHT * 2);
+
+            client.handleInput(press);
+
+            Assertions.assertEquals(shownClip, window.getPointerClip(), "the rectangle is converted to framebuffer pixels");
+
+            client.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, POINTER_X, POINTER_Y));
+
+            Assertions.assertNull(window.getPointerClip());
+
+            window.setPointerClip(ownClip);
+            client.handleInput(press);
+
+            Assertions.assertEquals(shownClip, window.getPointerClip());
+
+            client.getLayers().getPointerCapture().cancel();
+            client.runFrame(FRAME_TIME * 2, LOGICAL_WIDTH * 2, LOGICAL_HEIGHT * 2);
+
+            Assertions.assertEquals(ownClip, window.getPointerClip(), "the clip set before the drag comes back");
+
+            client.handleInput(press);
+            window.setPointerClip(laterClip);
+            client.runFrame(FRAME_TIME * 3, LOGICAL_WIDTH * 2, LOGICAL_HEIGHT * 2);
+
+            Assertions.assertEquals(PointerClip.of(CLIP_LEFT * 2, CLIP_TOP * 2, CLIP_RIGHT, CLIP_BOTTOM), window.getPointerClip(),
+                                    "the drag's clip is cut to the window's own clip");
+
+            window.setPointerClip(outsideClip);
+            client.runFrame(FRAME_TIME * 4, LOGICAL_WIDTH * 2, LOGICAL_HEIGHT * 2);
+
+            Assertions.assertEquals(outsideClip, window.getPointerClip(), "the window's own clip holds alone beside the drag's rectangle");
+
+            window.setPointerClip(laterClip);
+
+            client.getScenes().replace(new DraggingScene(new ClippedDrag(null)));
+            client.runFrame(FRAME_TIME * 5, LOGICAL_WIDTH * 2, LOGICAL_HEIGHT * 2);
+
+            Assertions.assertEquals(laterClip, window.getPointerClip(), "a scene switch gives back the clip set during the drag");
+
+            client.handleInput(press);
+
+            Assertions.assertTrue(client.getLayers().getPointerCapture().isCaptured());
+            Assertions.assertEquals(laterClip, window.getPointerClip(), "a drag without a rectangle leaves the window's clip");
+        }
+    }
+
+    @Test
+    void closing_the_client_gives_the_window_its_own_clip_back(@TempDir @NotNull Path storage) throws ManifestException, ModException, IOException {
+        ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+        PointerClip dragClip = PointerClip.of(CLIP_LEFT, CLIP_TOP, CLIP_RIGHT, CLIP_BOTTOM);
+        PointerClip ownClip = PointerClip.of(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+        HeadlessHostWindow window;
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            window = (HeadlessHostWindow) client.getDisplay().getWindow();
+
+            window.setPointerClip(ownClip);
+            client.start(started -> new DraggingScene(new ClippedDrag(dragClip)));
+            client.runFrame(FRAME_TIME, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+            client.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, POINTER_X, POINTER_Y, false));
+
+            Assertions.assertEquals(dragClip, window.getPointerClip());
+        }
+
+        Assertions.assertEquals(ownClip, window.getPointerClip());
     }
 
     @Test

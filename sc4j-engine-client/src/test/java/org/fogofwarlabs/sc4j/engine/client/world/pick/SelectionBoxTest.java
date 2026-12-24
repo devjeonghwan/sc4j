@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection;
 import org.fogofwarlabs.sc4j.engine.client.command.SelectionFilter;
 import org.fogofwarlabs.sc4j.engine.client.command.SelectionRules;
 import org.fogofwarlabs.sc4j.engine.client.command.StandardSelectionRules;
+import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
@@ -265,6 +266,23 @@ final class SelectionBoxTest {
         drag(box, capture, scoutX - BOX_HALF_SIZE, scoutY - BOX_HALF_SIZE, scoutX + BOX_HALF_SIZE, scoutY + BOX_HALF_SIZE, 0);
 
         Assertions.assertEquals(List.of(scout), selection.getUnits(), "a screen box selects what it shows");
+    }
+
+    @Test
+    void selection_box_keeps_the_pointer_in_the_world_view_while_it_is_pressed() throws IOException {
+        GameView view = new SkirmishSessionScenario().getView();
+        Camera camera = new Camera(new SquareProjection(), view.getMapWidth(), view.getMapHeight());
+        PointerCapture capture = new PointerCapture();
+        SelectionBox box = new SelectionBox(view, new WorldPicker(view, camera), new OrderedSelection(CAPACITY), capture);
+
+        camera.setScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT);
+        box.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, GROUND_X, GROUND_Y, false));
+
+        Assertions.assertEquals(PointerClip.of(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT), capture.findClip());
+
+        capture.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, GROUND_X, GROUND_Y));
+
+        Assertions.assertNull(capture.findClip());
     }
 
     @Test

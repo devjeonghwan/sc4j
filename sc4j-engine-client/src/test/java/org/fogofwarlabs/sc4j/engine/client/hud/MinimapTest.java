@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.hud;
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.command.CommandTarget;
+import org.fogofwarlabs.sc4j.engine.client.host.PointerClip;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerCapture;
@@ -36,8 +37,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tests the minimap's mapping between its rectangle and the map in both engine projections, its camera press, its pings, its overlays and how
- * its terrain image follows the terrain's changes.
+ * Tests the minimap's mapping between its rectangle and the map in both engine projections, its camera press and drag, its camera outline, its
+ * pings, its overlays and how its terrain image follows the terrain's changes.
  */
 final class MinimapTest {
     private static final float MINIMAP_LEFT = 10;
@@ -52,16 +53,19 @@ final class MinimapTest {
     private static final int PING_COLOR = 0x20C020FF;
     private static final @NotNull MinimapPingKind PING_KIND = MinimapPingKind.of("test", PING_COLOR);
     private static final int CANVAS_SIZE = 200;
+    private static final float CAMERA_MARGIN = 100;
     private static final int OUTLINE_RIGHT_X_INDEX = 2;
     private static final int OUTLINE_BOTTOM_Y_INDEX = 5;
 
     /**
-     * Draws through an image canvas, counts the textures it uploads and records the row ranges rewritten in them.
+     * Draws through an image canvas, counts the textures it uploads and records the row ranges rewritten in the first one, the terrain image, and
+     * the drawn outlines.
      */
     private static final class TextureRecorder {
         private final @NotNull ImageCanvas target;
         private final @NotNull Map<@NotNull Object, @NotNull Texture> textures;
         private final @NotNull List<int[]> writtenRows;
+        private final @NotNull List<float @NotNull []> outlines;
 
         private int uploads;
 
@@ -71,6 +75,7 @@ final class MinimapTest {
             this.target      = target;
             this.textures    = new IdentityHashMap<>();
             this.writtenRows = new ArrayList<>();
+            this.outlines    = new ArrayList<>();
 
             this.uploads = 0;
 
@@ -89,6 +94,10 @@ final class MinimapTest {
                 }
             }
 
+            if (method.getName().equals("drawRectangle") && arguments != null) {
+                this.outlines.add(new float[]{(Float) arguments[0], (Float) arguments[1], (Float) arguments[2], (Float) arguments[3]});
+            }
+
             Object result = invoke(method, this.target, arguments);
 
             if (!method.getName().equals("uploadTexture")) {
@@ -96,8 +105,9 @@ final class MinimapTest {
             }
 
             Texture texture = (Texture) result;
+            boolean terrain = this.uploads == 0;
             Object recording = Proxy.newProxyInstance(Texture.class.getClassLoader(), new Class<?>[]{Texture.class},
-                                                      (proxy, textureMethod, values) -> this.forwardTexture(texture, textureMethod, values));
+                                                      (proxy, textureMethod, values) -> this.forwardTexture(texture, terrain, textureMethod, values));
 
             this.uploads++;
             this.textures.put(recording, texture);
@@ -105,9 +115,9 @@ final class MinimapTest {
             return recording;
         }
 
-        private @Nullable Object forwardTexture(@NotNull Texture texture, @NotNull Method method,
+        private @Nullable Object forwardTexture(@NotNull Texture texture, boolean terrain, @NotNull Method method,
                                                 @Nullable Object @Nullable [] arguments) throws Throwable {
-            if (method.getName().equals("writeRows") && arguments != null) {
+            if (terrain && method.getName().equals("writeArgbRows") && arguments != null) {
                 this.writtenRows.add(new int[]{(Integer) arguments[0], (Integer) arguments[1]});
             }
 
@@ -217,6 +227,58 @@ final class MinimapTest {
         Assertions.assertEquals(minimap.worldToMinimapY(view.getMapWidth(), view.getMapHeight()), corners[OUTLINE_BOTTOM_Y_INDEX], DELTA);
         Assertions.assertEquals(PING_X, minimap.toWorldX(minimap.worldToMinimapX(PING_X, PING_Y), minimap.worldToMinimapY(PING_X, PING_Y)),
                                 DELTA, "the conversion back to the world gives the position again");
+    }
+
+    @Test
+    void minimap_keeps_the_camera_outline_in_its_map_area() throws IOException {
+        GameView view = new SkirmishSessionScenario().getView();
+        Camera camera = new Camera(new SquareProjection(), view.getMapWidth(), view.getMapHeight());
+        Minimap minimap = createMinimap(view, camera);
+
+        camera.setMargins(CAMERA_MARGIN, CAMERA_MARGIN, CAMERA_MARGIN, CAMERA_MARGIN);
+        camera.moveTo(-CAMERA_MARGIN, -CAMERA_MARGIN);
+
+        try (ImageCanvas target = new ImageCanvas(CANVAS_SIZE, CANVAS_SIZE)) {
+            TextureRecorder recorder = new TextureRecorder(target);
+
+            draw(minimap, recorder.canvas);
+
+            float shownRight = minimap.worldToMinimapX(camera.getShownX() + camera.getShownWidth(), 0);
+            float shownBottom = minimap.worldToMinimapY(0, camera.getShownY() + camera.getShownHeight());
+
+            Assertions.assertTrue(camera.getShownX() < 0 && camera.getShownY() < 0, "the camera shows its margins");
+            Assertions.assertArrayEquals(new float[]{minimap.getMapAreaLeft(), minimap.getMapAreaTop(),
+                                                     shownRight - minimap.getMapAreaLeft(), shownBottom - minimap.getMapAreaTop()},
+                                         recorder.outlines.getFirst(), DELTA);
+        } finally {
+            minimap.close();
+        }
+    }
+
+    @Test
+    void minimap_drag_keeps_the_pointer_in_the_map_area_and_ends_when_the_minimap_closes() throws IOException {
+        GameView view = new SkirmishSessionScenario().getView();
+        int tileSize = view.getTerrain().getTileGrid().getCellWidth();
+        WorldProjection projection = new IsometricProjection(tileSize, ISOMETRIC_TILE_WIDTH, ISOMETRIC_TILE_HEIGHT);
+        PointerCapture capture = new PointerCapture();
+        Minimap minimap = new Minimap(view, new Camera(projection, view.getMapWidth(), view.getMapHeight()), new TerrainColors(), capture);
+
+        minimap.setBounds(MINIMAP_LEFT, MINIMAP_TOP, MINIMAP_SIZE, MINIMAP_SIZE);
+        host(minimap, Theme.EMPTY).handleInput(
+                InputEvent.createButtonPressed(PointerButton.LEFT, 0, MINIMAP_LEFT + MINIMAP_SIZE / 2, MINIMAP_TOP + MINIMAP_SIZE / 2, false)
+        );
+
+        PointerClip clip = capture.findClip();
+
+        Assertions.assertTrue(minimap.isDragging());
+        Assertions.assertNotNull(clip);
+        Assertions.assertEquals(minimap.getMapAreaTop(), clip.getTop(), "the bars beside the map area are outside");
+        Assertions.assertEquals(minimap.getMapAreaLeft() + minimap.getMapAreaWidth(), clip.getRight());
+        Assertions.assertEquals(minimap.getMapAreaTop() + minimap.getMapAreaHeight(), clip.getBottom());
+
+        minimap.close();
+
+        Assertions.assertFalse(capture.isCaptured());
     }
 
     @Test

@@ -429,6 +429,22 @@ final class UiLayerTest {
     }
 
     @Test
+    void the_wheel_over_a_widget_that_does_not_use_it_goes_to_the_focused_widget() {
+        UiLayer dialog = createDialog(false);
+        ScrollBar slider = (ScrollBar) requireControl(dialog, SLIDER);
+
+        dialog.setHovered(requireControl(dialog, OK));
+
+        Assertions.assertFalse(dialog.handleWheel(1), "no widget uses the wheel");
+
+        slider.setRange(0, 10);
+        dialog.setFocused(slider);
+
+        Assertions.assertTrue(dialog.handleWheel(1));
+        Assertions.assertEquals(1, slider.getValue());
+    }
+
+    @Test
     void set_hovered_should_report_each_control_the_pointer_moves_onto_once() {
         UiLayer dialog = createDialog(false);
         Recorder listener = new Recorder(dialog);
@@ -529,6 +545,40 @@ final class UiLayerTest {
         Assertions.assertFalse(combo.isOpen());
         Assertions.assertEquals(0, combo.getSelection());
         Assertions.assertEquals(List.of(), listener.activated, "the OK button was not pressed");
+    }
+
+    @Test
+    void a_combo_box_opens_its_list_above_itself_when_the_list_does_not_fit_below() {
+        UiLayer dialog = createDialog(false);
+        ComboBox combo = (ComboBox) requireControl(dialog, COMBO);
+
+        combo.setEntries(List.of("slow", "normal", "fast"));
+        combo.setSelection(2);
+        dialog.place(LAYER_SIZE, 100);
+        click(dialog, 105, 65);
+
+        Assertions.assertTrue(combo.isOpen());
+        Assertions.assertEquals(-3 * ROW_HEIGHT, combo.getListTop(), "80 above the box, 20 below it on the surface");
+        Assertions.assertTrue(dialog.handleInput(InputEvent.createPointerMoved(115, 65)));
+        Assertions.assertEquals(1, combo.getHoveredEntry(), "the row under the pointer, in surface coordinates");
+
+        click(dialog, 105, 45);
+
+        Assertions.assertFalse(combo.isOpen());
+        Assertions.assertEquals(1, combo.getSelection(), "the press on the second row above the box");
+
+        dialog.place(LAYER_SIZE, LAYER_SIZE);
+        click(dialog, 105, 65);
+
+        Assertions.assertEquals(ROW_HEIGHT, combo.getListTop(), "the list fits below the box");
+        Assertions.assertEquals(ComboBox.NO_SELECTION, combo.getHoveredEntry());
+        Assertions.assertTrue(dialog.handleInput(InputEvent.createPointerMoved(115, 95)));
+        Assertions.assertEquals(0, combo.getHoveredEntry());
+
+        dialog.handleKey(UiKey.DOWN);
+
+        Assertions.assertEquals(2, combo.getSelection());
+        Assertions.assertEquals(ComboBox.NO_SELECTION, combo.getHoveredEntry(), "the key change shows the selection");
     }
 
     @Test

@@ -13,7 +13,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Names the units a trigger condition counts or a trigger action acts on: the units of a player, optionally of one unit type, with one tag of
- * their type and with their position in a region. Each run reads the region's current bounds ({@link #findCurrentRegion}).
+ * their type and with their position in a region. Each run reads the region's current bounds ({@link #findCurrentRegion}). A unit inside a
+ * container lies at the position of its outermost container ({@link Unit#findOutermostContainer()}).
  */
 public final class TriggerUnitFilter {
     private final @NotNull PlayerSelector player;
@@ -142,8 +143,18 @@ public final class TriggerUnitFilter {
     public boolean matches(@NotNull TypeTable<UnitType> table, @NotNull Player owner, @Nullable WorldRegion area, @NotNull Unit unit) {
         UnitType type = unit.getType();
 
-        return type != null && unit.getOwner() == owner && (this.unitType == null || type == this.unitType) &&
-               (this.unitTag == null || table.has(UnitProperties.TAGS, type, this.unitTag)) &&
-               (area == null || area.contains(unit.getPositionX(), unit.getPositionY()));
+        if (type == null || unit.getOwner() != owner || this.unitType != null && type != this.unitType ||
+            this.unitTag != null && !table.has(UnitProperties.TAGS, type, this.unitTag)) {
+            return false;
+        }
+
+        if (area == null) {
+            return true;
+        }
+
+        Unit outermost = unit.findOutermostContainer();
+        Unit placed = outermost != null ? outermost : unit;
+
+        return area.contains(placed.getPositionX(), placed.getPositionY());
     }
 }

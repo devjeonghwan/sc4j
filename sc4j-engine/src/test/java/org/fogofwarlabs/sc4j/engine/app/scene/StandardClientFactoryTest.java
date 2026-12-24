@@ -29,7 +29,6 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Tests that the engine default client shows its games in the look its factory creates, asks for the room list from its menu and starts in the
@@ -86,8 +85,8 @@ final class StandardClientFactoryTest {
 
         @Override
         public @NotNull GameSetup createSetup(@NotNull MapReference map, long seed) {
-            return new GameSetup.Builder(map).addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, null))
-                                             .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null))
+            return new GameSetup.Builder(map).addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, Team.NONE, 0, null))
+                                             .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, Team.NONE, 1, null))
                                              .setSeed(seed)
                                              .build();
         }
@@ -110,9 +109,7 @@ final class StandardClientFactoryTest {
                                                                                                                               ModException {
         ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
         MapModel map = createMap();
-        StandardClientFactory factory = new StandardClientFactory(client -> new StandardLook.Builder(client.getCanvas(), Locale.ENGLISH)
-                .setTeamColors(TEAM_COLORS)
-                .build());
+        StandardClientFactory factory = new StandardClientFactory(client -> new StandardLook.Builder().setTeamColors(TEAM_COLORS).build());
 
         try (ModHost host = ClientLaunchScenario.openHostWithGames(storage, setup -> map, OneMapGames::new);
              SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
@@ -122,6 +119,7 @@ final class StandardClientFactoryTest {
             pressEnter(client, 2);
             client.runFrame(3, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
             client.runFrame(4, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+            client.runFrame(5, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
 
             StandardGameScene scene = Assertions.assertInstanceOf(StandardGameScene.class, client.getScenes().getScene());
             Game game = scene.getGame();

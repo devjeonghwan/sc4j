@@ -13,7 +13,7 @@ import org.fogofwarlabs.sc4j.engine.mod.host.InstanceModSource;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions;
 import org.fogofwarlabs.sc4j.engine.mod.test.TestModHost;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelLayer;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
@@ -202,6 +202,24 @@ public final class ClientLaunchScenario {
     }
 
     /**
+     * Boots the given mod under the manifest of the small test mod that names engine settings for the forms ({@code engineSettings}), installed
+     * in the given folder.
+     *
+     * @param folder        the folder of the test install
+     * @param mod           the mod
+     * @param shownSettings the engine settings the manifest names, in listed order
+     * @return the created {@link ModHost} instance, closed by the caller
+     * @throws ModException if the mod cannot be booted
+     * @throws IOException  if the storage folder cannot be created
+     */
+    public static @NotNull ModHost openHostWithShownSettings(@NotNull Path folder, @NotNull Mod mod,
+                                                             @NotNull List<@NotNull SettingKey<?>> shownSettings) throws ModException, IOException {
+        List<String> names = shownSettings.stream().map(key -> "\"" + key.getName() + "\"").toList();
+
+        return open("{" + MANIFEST_FIELDS + ", \"engineSettings\": [" + String.join(", ", names) + "]}", folder, mod);
+    }
+
+    /**
      * Creates a {@link SceneClient} instance of a windowed run on an image canvas of {@link #WIDTH} by {@link #HEIGHT} with a silent audio mixer.
      *
      * @param host   the host of the mod
@@ -229,7 +247,9 @@ public final class ClientLaunchScenario {
             glyphs.add(new FontGlyph(character, GLYPH_ADVANCE, 0, 0, GLYPH_SIZE, GLYPH_SIZE, 0, 0));
         }
 
-        return new BitmapFont(canvas, new FontFace(LINE_HEIGHT, GLYPH_SIZE, PixelLayer.ofAlpha(alphas), glyphs), TextColorHook.NONE);
+        FontFace face = new FontFace(LINE_HEIGHT, PixelStorage.ofAlpha(GLYPH_SIZE, GLYPH_SIZE, alphas), glyphs);
+
+        return new BitmapFont(canvas.getDevice(), face, TextColorHook.NONE);
     }
 
     private static @NotNull ModHost open(@NotNull String manifest, @NotNull Path folder, @NotNull Mod mod) throws ModException, IOException {

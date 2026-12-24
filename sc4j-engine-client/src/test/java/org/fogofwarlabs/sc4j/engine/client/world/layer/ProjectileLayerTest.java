@@ -50,7 +50,7 @@ final class ProjectileLayerTest {
         layer.draw(world.getViewport());
 
         Assertions.assertEquals(List.of(), canvas.getDrawings(), "a world without projectiles");
-        Assertions.assertTrue(world.getGame().getSystem(ProjectileSystem.KEY).launch(world.getDart(), source, target));
+        Assertions.assertNotNull(world.getGame().getSystem(ProjectileSystem.KEY).launch(world.getDart(), source, target));
 
         layer.draw(world.getViewport());
 
@@ -78,7 +78,7 @@ final class ProjectileLayerTest {
         world.updateSight(lookout);
 
         Assertions.assertNotNull(local);
-        Assertions.assertTrue(world.getGame().getSystem(ProjectileSystem.KEY).launch(world.getDart(), source, target));
+        Assertions.assertNotNull(world.getGame().getSystem(ProjectileSystem.KEY).launch(world.getDart(), source, target));
 
         ProjectileView projectile = view.getProjectiles().getFirst();
 
@@ -99,7 +99,7 @@ final class ProjectileLayerTest {
         Unit source = world.spawnUnit(ShapeWorldScenario.OWNER_SLOT, scenario.getSpearman(), SOURCE_X, SOURCE_Y);
         Unit target = world.spawnUnit(ShapeWorldScenario.NEUTRAL_SLOT, scenario.getSpearman(), TARGET_X, TARGET_Y);
 
-        Assertions.assertTrue(world.getGame().getSystem(ProjectileSystem.KEY).launch(world.getDart(), source, target));
+        Assertions.assertNotNull(world.getGame().getSystem(ProjectileSystem.KEY).launch(world.getDart(), source, target));
 
         layer.setTheme(Theme.builder().set(WorldStyles.PROJECTILE_COLOR, THEME_PROJECTILE_COLOR).build());
         layer.draw(world.getViewport());

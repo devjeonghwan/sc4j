@@ -85,6 +85,14 @@ public enum AppText implements TranslatedText {
      * The number of listed files: {@code {0} stored.}.
      */
     FILES_COUNT,
+    /**
+     * The map cell of a file of another version or content of the mod: {@code {0} (other version)}.
+     */
+    FILES_OTHER_VERSION,
+    /**
+     * The line of a chosen file of another version or content of the mod, which does not open: {@code Made by another version.}.
+     */
+    FILES_OTHER_VERSION_REFUSED,
 
     /**
      * The label of the main menu's button that sets up a game against computer players.
@@ -198,37 +206,9 @@ public enum AppText implements TranslatedText {
      */
     OPTIONS_SCROLL_SPEED,
     /**
-     * A switched off choice, for example a volume of zero.
-     */
-    OPTIONS_OFF,
-    /**
-     * A switched on choice.
-     */
-    OPTIONS_ON,
-    /**
      * A percentage: {@code {0}%}.
      */
     OPTIONS_PERCENT,
-    /**
-     * The display mode of a window.
-     */
-    OPTIONS_WINDOWED,
-    /**
-     * The display mode of a window without border over the whole screen.
-     */
-    OPTIONS_BORDERLESS,
-    /**
-     * The display mode of the whole screen.
-     */
-    OPTIONS_FULLSCREEN,
-    /**
-     * The vertical sync that waits only for a frame in time.
-     */
-    OPTIONS_ADAPTIVE,
-    /**
-     * No frame limit.
-     */
-    OPTIONS_NO_LIMIT,
 
     /**
      * The title of a won game.
@@ -260,6 +240,15 @@ public enum AppText implements TranslatedText {
     OUTCOME_CONTINUE,
 
     /**
+     * The step of the loading scene that loads a game.
+     */
+    LOADING_GAME,
+    /**
+     * The step of the loading scene that loads a replay.
+     */
+    LOADING_REPLAY,
+
+    /**
      * The first message of a replay: {@code Replay of {0}.}, the game's description.
      */
     REPLAY_OF,
@@ -271,6 +260,10 @@ public enum AppText implements TranslatedText {
      * The status of a replay whose playback missed checkpoints: {@code Replay  {0} checkpoints missed}.
      */
     REPLAY_MISSED,
+    /**
+     * The name of the replay view that shows every unit, on the replay panel's player button.
+     */
+    REPLAY_EVERYONE,
     /**
      * A game speed, in the status line and the options: {@code x{0}}.
      */
@@ -318,6 +311,14 @@ public enum AppText implements TranslatedText {
      */
     ORDER_GATHER,
     /**
+     * The label of the load button.
+     */
+    ORDER_LOAD,
+    /**
+     * The label of the unload button.
+     */
+    ORDER_UNLOAD,
+    /**
      * What a moving unit does.
      */
     ORDER_MOVING,
@@ -349,6 +350,14 @@ public enum AppText implements TranslatedText {
      * What a building worker does.
      */
     ORDER_BUILDING,
+    /**
+     * What a unit that loads or boards does.
+     */
+    ORDER_LOADING,
+    /**
+     * What a container that unloads does.
+     */
+    ORDER_UNLOADING,
 
     /**
      * The label of a button that answers a question with yes.

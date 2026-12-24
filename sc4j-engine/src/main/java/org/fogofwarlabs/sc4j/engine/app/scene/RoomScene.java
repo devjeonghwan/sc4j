@@ -11,8 +11,10 @@ import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
+import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.net.lobby.*;
 import org.fogofwarlabs.sc4j.engine.net.room.RoomSession;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -30,7 +32,8 @@ import java.util.List;
  * starts the game once every member is ready, with the client time as its seed; Leave closes the room and shows the scene the room came from.
  * <p>
  * When the game starts, on the host after Start and on every other machine once the start reached it, the scene turns its controls off, shows
- * that the game started and hands the room over to the {@link NetworkGameScene} that plays its game, which owns the room from then on.
+ * that the game started and hands the room over to the {@link NetworkGameScene} that plays its game, through the {@link StandardLoadingScene}
+ * that prepares it; the scene of the game owns the room from then on.
  */
 public final class RoomScene implements ClientScene {
     /**
@@ -97,7 +100,7 @@ public final class RoomScene implements ClientScene {
     private final @NotNull UiLayer layer;
 
     private @NotNull List<@NotNull LobbyChatLine> shownChat;
-    private @Nullable NetworkGameScene gameScene;
+    private @Nullable StandardLoadingScene loadingScene;
     private @Nullable String actionFailure;
 
     /**
@@ -136,7 +139,7 @@ public final class RoomScene implements ClientScene {
         this.layer = builder.build();
 
         this.shownChat     = List.of();
-        this.gameScene     = null;
+        this.loadingScene  = null;
         this.actionFailure = null;
 
         this.map.setId(MAP_ID);
@@ -224,21 +227,26 @@ public final class RoomScene implements ClientScene {
 
     /**
      * Called once when the room's game started, on the host after Start and on every other machine once the start reached it: turns the controls
-     * off, shows that the game started and switches to the {@link NetworkGameScene} of the room, which owns the room from then on.
+     * off, shows that the game started and switches to the {@link StandardLoadingScene} of the {@link NetworkGameScene} of the room, which owns
+     * the room from then on. The loading picture is of the faction of this machine's player.
      */
     private void onGameStarted() {
-        if (this.gameScene != null) {
+        if (this.loadingScene != null) {
             return;
         }
 
         NetworkGameScene started = new NetworkGameScene(this.standard, this.session);
+        GameSetup setup = started.getGame().getSetup();
+        Player person = this.session.getNetworkGame().getLocalPlayer();
+        Faction faction = person != null ? NetworkGameScene.findSlot(setup, person).getFaction() : null;
+        StandardLoadingScene loading = new StandardLoadingScene(this.standard, setup.getMap().getName(), setup.getPlayers(), faction, started);
 
-        this.gameScene = started;
+        this.loadingScene = loading;
 
         this.showRoom();
         this.setControlsEnabled(false);
         this.status.setText(this.standard.getTexts().get(AppText.ROOM_STARTED));
-        this.standard.getClient().getScenes().replace(started);
+        this.standard.getClient().getScenes().replace(loading);
     }
 
     private void fillFactions() {
@@ -277,7 +285,7 @@ public final class RoomScene implements ClientScene {
             this.shownChat = lines;
         }
 
-        if (this.gameScene != null) {
+        if (this.loadingScene != null) {
             return;
         }
 
@@ -502,22 +510,23 @@ public final class RoomScene implements ClientScene {
      * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
      * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
-     * Closes the room unless the scene handed it over to the scene of its game: a guest leaves it, a host's room ends for every guest. A scene of
-     * the game whose switch is still requested ({@link SceneSwitcher#getPendingScene}) because the switcher closes is closed with the room.
+     * Closes the room unless the scene handed it over to the scene of its game: a guest leaves it, a host's room ends for every guest. A loading
+     * scene of the game whose switch is still requested ({@link SceneSwitcher#getPendingScene}) because the switcher closes is closed with the
+     * scene of the game and the room.
      */
     @Override
     public void close() {
-        NetworkGameScene started = this.gameScene;
+        StandardLoadingScene loading = this.loadingScene;
 
-        if (started == null) {
+        if (loading == null) {
             this.session.close();
 
             return;
         }
 
-        if (this.standard.getClient().getScenes().getPendingScene() == started) {
+        if (this.standard.getClient().getScenes().getPendingScene() == loading) {
             IgnoreException.execute(
-                    started::close
+                    loading::close
             );
         }
     }

@@ -16,8 +16,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Creates the look of the example on the engine default client: the engine's {@link StandardLook} with the example's names
- * ({@link ExampleNames}), the keys of its train and build buttons and its team colours.
+ * Creates the look of the example on the engine default client: the example's {@link ExampleLook} with the example's names
+ * ({@link ExampleNames}), the keys of its train and build buttons, its team colours, its menu music and its pause button.
  */
 public final class ExampleLookFactory implements StandardClientFactory.LookFactory {
     /**
@@ -58,10 +58,11 @@ public final class ExampleLookFactory implements StandardClientFactory.LookFacto
     public @NotNull ClientLook createLook(@NotNull SceneClient client) {
         Locale locale = client.getRun().getContext().getLocale();
 
-        return new StandardLook.Builder(client.getCanvas(), locale).setNames(new ExampleNames(this.content, locale))
-                                                                   .setHotkeys(this::createHotkeys)
-                                                                   .setTeamColors(TEAM_COLORS)
-                                                                   .build();
+        StandardLook.Builder builder = new StandardLook.Builder().setNames(new ExampleNames(this.content, locale))
+                                                                 .setHotkeys(this::createHotkeys)
+                                                                 .setTeamColors(TEAM_COLORS);
+
+        return new ExampleLook(builder, this.content.getOrders().getPauseCommand(), client.getMusic(), this.content.getPack());
     }
 
     /**

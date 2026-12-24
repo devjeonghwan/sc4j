@@ -3,12 +3,9 @@ package org.fogofwarlabs.sc4j.engine.net.room;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
-import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
-import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSource;
-import org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGameFactory;
@@ -18,10 +15,8 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.GameLobby;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyGuest;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyHost;
 import org.fogofwarlabs.sc4j.engine.net.lobby.NetworkGameStart;
-import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
-import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
-import org.fogofwarlabs.sc4j.engine.rollback.SnapshotIntervalSetting;
-import org.fogofwarlabs.sc4j.net.*;
+import org.fogofwarlabs.sc4j.net.GameNetwork;
+import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -32,14 +27,15 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Holds one machine's room of a network game: the engine's {@link NetworkGame} over the room's lobby, a {@link LobbyHost} or a
- * {@link LobbyGuest} on any {@link GameNetwork}, such as a local network or a Beacon.Link session's network. The network game's links, transport
- * timing and snapshot interval come from the {@link NetworkGameSettings}; with a replay format, the machine records the confirmed ticks of the
+ * {@link LobbyGuest} on any {@link GameNetwork}, such as a local network or a Beacon.Link session's network. The network game's parts come
+ * from its {@link NetworkGameFactory}, by default a {@link StandardNetworkGameFactory} with the links, transport timing and snapshot interval
+ * of the {@link NetworkGameSettings}; a factory that records the game in a replay format gives the recording of the confirmed ticks of the
  * started game ({@link #getRecording()}), the same on every machine.
  * <p>
  * The first tick waits until every machine reported it is ready ({@link #reportReady()}, the stage {@value #READY_STAGE} of the game's
- * {@link StartBarrier}). A machine that leaves does not hold it, and a machine that has not reported within the transport's drop time of a
- * disconnected participant after this machine did is removed from the game's messages ({@link PeerMessages#removePeer}). The game's chat runs
- * over the game's messages ({@link #createChat()}).
+ * {@link StartBarrier}). A machine that leaves does not hold it, and a machine that has not reported within the settings' ready drop time
+ * ({@link NetworkGameSettings#getReadyDropMillis()}) after this machine did is removed from the game's messages
+ * ({@link PeerMessages#removePeer}). The game's chat runs over the game's messages ({@link #createChat()}).
  * <p>
  * The room is polled on the thread that drives it and never blocks. It owns the lobby and its network and closes them.
  *
@@ -55,112 +51,8 @@ public final class RoomSession<A> implements Closeable {
      */
     public static final @NotNull String READY_STAGE = "ready";
 
-    /**
-     * Gives the network game the links with the settings' link conditions, the settings' transport timing and snapshot interval, and the
-     * recording of the game in the replay format.
-     *
-     * @param <A> the type of the network's addresses
-     */
-    private static final class SettingsFactory<A> implements NetworkGameFactory<A> {
-        private final @NotNull NetworkGameSettings settings;
-        private final @NotNull NetworkClock clock;
-        private final @Nullable GameFileFormat<?> format;
-
-        private @Nullable GameRecording recording;
-
-        private SettingsFactory(@NotNull NetworkGameSettings settings, @NotNull NetworkClock clock, @Nullable GameFileFormat<?> format) {
-            this.settings = settings;
-            this.clock    = clock;
-            this.format   = format;
-
-            this.recording = null;
-        }
-
-        /**
-         * Creates the link of the game's transport over the network's game port.
-         * <p>
-         * Creates the game link with the latency, jitter and loss of the settings, if they add any.
-         *
-         * @param port  the network's game port
-         * @param start the started game
-         * @return the link
-         */
-        @Override
-        public @NotNull DatagramLink<A> createGameLink(@NotNull DatagramLink<A> port, @NotNull NetworkGameStart<A> start) {
-            return this.createLink(port, start.getSessionId() + start.getLocalPeer().getNumber());
-        }
-
-        /**
-         * Creates the link of the game's messages ({@link PeerMessages}) over the network's message port.
-         * <p>
-         * Creates the message link with the latency, jitter and loss of the settings, if they add any.
-         *
-         * @param port  the network's message port
-         * @param start the started game
-         * @return the link
-         */
-        @Override
-        public @NotNull DatagramLink<A> createMessageLink(@NotNull DatagramLink<A> port, @NotNull NetworkGameStart<A> start) {
-            return this.createLink(port, start.getSessionId() + start.getLocalPeer().getNumber() + GameNetwork.MESSAGE_PORT);
-        }
-
-        /**
-         * @return the resend time and the waiting times of the game's transport: the settings' transport timing
-         */
-        @Override
-        public @NotNull TransportTimeouts getTimeouts() {
-            return this.settings.getTimeouts();
-        }
-
-        /**
-         * Returns how a tick-stamped session's timeline on this machine takes the ticks between two snapshots
-         * ({@link RollbackSession#setSnapshotIntervalSetting}); each machine chooses its own, and a turn-based session takes none.
-         * <p>
-         * Returns the snapshot interval setting of the settings.
-         *
-         * @return the setting
-         */
-        @Override
-        public @NotNull SnapshotIntervalSetting getSnapshotIntervalSetting() {
-            return this.settings.getSnapshotIntervalSetting();
-        }
-
-        /**
-         * Creates the recorder of this machine's game, which hears every tick and command from the first tick on, for example a replay recorder
-         * ({@link GameFileFormat#createRecording}). The start holds the members of the room in peer number order with their names and players,
-         * and the session's rules ({@link NetworkGameStart#createRecordingStart}).
-         * <p>
-         * Creates the recording of the game in the replay format, which records the confirmed ticks.
-         *
-         * @param start the start of this machine's game, created from the start's setup, before its first tick
-         * @return the created recording, or {@code null} without a replay format or if the format records no games
-         */
-        @Override
-        public @Nullable GameRecording createRecorder(@NotNull RecordingStart start) {
-            GameRecording created = this.format == null ? null : this.format.createRecording(start, CHECKPOINT_INTERVAL);
-
-            this.recording = created;
-
-            return created;
-        }
-
-        /**
-         * Wraps a link with the latency, jitter and loss of the settings, if they add any.
-         */
-        private @NotNull DatagramLink<A> createLink(@NotNull DatagramLink<A> port, long seed) {
-            LinkConditions conditions = this.settings.getLinkConditions();
-
-            if (!conditions.isDelayed() && conditions.getLossPercent() == 0) {
-                return port;
-            }
-
-            return new DelayedDatagramLink<>(port, this.clock, seed, conditions);
-        }
-    }
-
-
     private final @NotNull GameLobby<A> lobby;
-    private final @NotNull SettingsFactory<A> factory;
+    private final @NotNull NetworkGameSettings settings;
     private final @NotNull NetworkGame<A> game;
 
     private boolean closed;
@@ -170,16 +62,16 @@ public final class RoomSession<A> implements Closeable {
      *
      * @param work     the parent of the game session's work scope, such as the client's scope
      * @param lobby    the room's lobby of a host or a guest, whose network and lobby the room owns and closes
-     * @param clock    the clock of the transport's resends and timeouts, the link conditions and the ready stage
+     * @param clock    the clock of the transport's resends and timeouts and the ready stage
      * @param games    the source of the game of the start's setup and its command types, such as the mod's games
-     * @param settings the settings of the game's links, transport timing and snapshot interval
-     * @param format   the replay format of the started game's recording, or {@code null} to record none
+     * @param settings the settings of the room, such as its ready drop time
+     * @param factory  the factory of the network game's parts, such as a {@link StandardNetworkGameFactory} of the settings
      */
     public RoomSession(@NotNull WorkScope work, @NotNull GameLobby<A> lobby, @NotNull NetworkClock clock, @NotNull GameSource games,
-                       @NotNull NetworkGameSettings settings, @Nullable GameFileFormat<?> format) {
-        this.lobby   = lobby;
-        this.factory = new SettingsFactory<>(settings, clock, format);
-        this.game    = new NetworkGame<>(work, lobby, clock, games, this.factory);
+                       @NotNull NetworkGameSettings settings, @NotNull NetworkGameFactory<A> factory) {
+        this.lobby    = lobby;
+        this.settings = settings;
+        this.game     = new NetworkGame<>(work, lobby, clock, games, factory);
 
         this.closed = false;
     }
@@ -206,17 +98,17 @@ public final class RoomSession<A> implements Closeable {
     }
 
     /**
-     * @return the settings of the game's links, transport timing and snapshot interval
+     * @return the settings of the room
      */
     public @NotNull NetworkGameSettings getSettings() {
-        return this.factory.settings;
+        return this.settings;
     }
 
     /**
-     * @return the recording of the started game, or {@code null} before the start or without a replay format that records games
+     * @return the recording of the started game, or {@code null} before the game is created or if the network game's recorder is no recording
      */
     public @Nullable GameRecording getRecording() {
-        return this.factory.recording;
+        return this.game.getRecorder() instanceof GameRecording recording ? recording : null;
     }
 
     /**
@@ -293,7 +185,7 @@ public final class RoomSession<A> implements Closeable {
     /**
      * Runs the game's next tick once every machine is ready ({@link #isEveryoneReady()}) and the other machines' turns for it arrived
      * ({@link NetworkGame#runTick()}). Before every machine is ready it only carries out the network's work and removes the machines that have
-     * not reported they are ready the transport's drop time of a disconnected participant after this machine did.
+     * not reported they are ready the settings' ready drop time after this machine did.
      *
      * @return {@code true} if the tick ran, {@code false} otherwise
      * @throws UncheckedIOException if the network fails
@@ -309,7 +201,7 @@ public final class RoomSession<A> implements Closeable {
     /**
      * Runs the new ticks due after an elapsed time through the game's pacer ({@link NetworkGame#runDueTicks(long, BooleanSupplier)}) once every
      * machine is ready, until the game is over. Before every machine is ready it only carries out the network's work and removes the machines
-     * that have not reported they are ready the transport's drop time of a disconnected participant after this machine did.
+     * that have not reported they are ready the settings' ready drop time after this machine did.
      *
      * @param elapsedMilliseconds the time since the last call in milliseconds, a negative time counts as none
      * @return the new ticks that ran
@@ -367,8 +259,7 @@ public final class RoomSession<A> implements Closeable {
         StartBarrier barrier = this.game.getStartBarrier();
         PeerMessages<A> messages = this.game.getMessages();
 
-        if (barrier == null || messages == null || messages.isLeft() ||
-            barrier.getWaitingMillis(READY_STAGE) < this.factory.getTimeouts().getWaitingTimes().getDropMillis(ConnectionState.DISCONNECTED)) {
+        if (barrier == null || messages == null || messages.isLeft() || barrier.getWaitingMillis(READY_STAGE) < this.settings.getReadyDropMillis()) {
             return;
         }
 

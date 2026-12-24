@@ -14,7 +14,8 @@ import java.util.List;
 /**
  * Tests the game setup of a room ({@link RoomState#createSetup}): the played slots become players with their team, colour and faction, a
  * slot nobody plays is left out, and over a base setup of the room's map the base's neutral players, seed, player count, pool capacities and
- * factions stay, the members' slots take the member kind, and a base of another map is refused.
+ * factions stay, the members' slots take the member kind, and a base of another map is refused. Also tests the room's copies with other slots
+ * and capacity and the slot options a change merges.
  */
 final class RoomSetupTest {
     private static final long SEED = 20261217L;
@@ -29,6 +30,10 @@ final class RoomSetupTest {
     private static final @NotNull PoolCapacityKey ORDERS = new PoolCapacityKey("orders");
     private static final int ORDER_CAPACITY = 64;
 
+    private static final @NotNull GameOption<Integer> HANDICAP = GameOption.of("handicap", Integer.class, 0);
+    private static final @NotNull GameOption<Boolean> SHARED_VISION = GameOption.of("vision", Boolean.class, false);
+    private static final int HANDICAP_PERCENT = 20;
+
     private final @NotNull SkirmishScenario scenario;
     private final @NotNull MapReference map;
     private final @NotNull PoolCapacities poolCapacities;
@@ -40,8 +45,8 @@ final class RoomSetupTest {
     }
 
     private @NotNull RoomState createRoom() {
-        List<RoomSlot> slots = List.of(RoomSlot.open(FIRST_SLOT, FIRST_SLOT, FIRST_SLOT), RoomSlot.open(SECOND_SLOT, SECOND_SLOT, SECOND_SLOT),
-                                       RoomSlot.open(THIRD_SLOT, THIRD_SLOT, THIRD_SLOT));
+        List<RoomSlot> slots = List.of(RoomSlot.open(FIRST_SLOT, Team.NONE, FIRST_SLOT), RoomSlot.open(SECOND_SLOT, Team.NONE, SECOND_SLOT),
+                                       RoomSlot.open(THIRD_SLOT, Team.NONE, THIRD_SLOT));
         RoomState room = RoomState.create(this.map, slots, CAPACITY, GameOptions.DEFAULTS, SessionRules.TICK_STAMPED_DEFAULTS)
                                   .withJoined(new RoomMember(new LockstepPeer(0), "first"));
         RoomSlot second = room.findSlot(SECOND_SLOT);
@@ -53,11 +58,11 @@ final class RoomSetupTest {
 
     private @NotNull GameSetup createBase(@NotNull MapReference baseMap) {
         return new GameSetup.Builder(baseMap)
-                .addPlayer(new PlayerSlot(FIRST_SLOT, ControllerKind.COMPUTER, FIRST_SLOT, FIRST_SLOT, this.scenario.getWardens()))
-                .addPlayer(new PlayerSlot(SECOND_SLOT, ControllerKind.COMPUTER, SECOND_SLOT, SECOND_SLOT, this.scenario.getWardens()))
-                .addPlayer(new PlayerSlot(THIRD_SLOT, ControllerKind.COMPUTER, THIRD_SLOT, THIRD_SLOT, this.scenario.getWardens()))
-                .addPlayer(new PlayerSlot(NEUTRAL_SLOT, ControllerKind.NEUTRAL, NEUTRAL_SLOT, NEUTRAL_SLOT, null))
-                .addPlayer(new PlayerSlot(LATE_NEUTRAL_SLOT, ControllerKind.NEUTRAL, LATE_NEUTRAL_SLOT, LATE_NEUTRAL_SLOT, null))
+                .addPlayer(new PlayerSlot(FIRST_SLOT, ControllerKind.COMPUTER, Team.NONE, FIRST_SLOT, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(SECOND_SLOT, ControllerKind.COMPUTER, Team.NONE, SECOND_SLOT, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(THIRD_SLOT, ControllerKind.COMPUTER, Team.NONE, THIRD_SLOT, this.scenario.getWardens()))
+                .addPlayer(new PlayerSlot(NEUTRAL_SLOT, ControllerKind.NEUTRAL, Team.NONE, NEUTRAL_SLOT, null))
+                .addPlayer(new PlayerSlot(LATE_NEUTRAL_SLOT, ControllerKind.NEUTRAL, Team.NONE, LATE_NEUTRAL_SLOT, null))
                 .setSeed(SEED)
                 .setPoolCapacities(this.poolCapacities)
                 .build();
@@ -99,5 +104,30 @@ final class RoomSetupTest {
         GameSetup base = this.createBase(MapReference.create("other", new byte[]{4, 5, 6}));
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> this.createRoom().createSetup(base, ControllerKind.HUMAN));
+    }
+
+    @Test
+    void the_copies_of_a_room_take_other_slots_and_capacity_and_a_slot_option_change_merges_into_the_slot() {
+        RoomState room = this.createRoom();
+        RoomMember first = room.getMembers().getFirst();
+        RoomSlot third = room.findSlot(THIRD_SLOT);
+
+        Assertions.assertNotNull(third);
+
+        RoomState handicapped = RoomChange.slotOption(third, HANDICAP, HANDICAP_PERCENT).apply(room, first);
+        RoomSlot changed = handicapped.findSlot(THIRD_SLOT);
+
+        Assertions.assertNotNull(changed);
+
+        RoomSlot merged = RoomChange.slotOption(changed, SHARED_VISION, true).apply(handicapped, first).findSlot(THIRD_SLOT);
+
+        Assertions.assertNotNull(merged);
+        Assertions.assertEquals(HANDICAP_PERCENT, merged.getOption(HANDICAP), "a slot option change keeps the slot's other options");
+        Assertions.assertTrue(merged.getOption(SHARED_VISION));
+        Assertions.assertEquals(0, third.getOption(HANDICAP), "a slot without options has the defaults");
+        Assertions.assertNotEquals(third, changed, "the options are part of a slot's equality");
+        Assertions.assertEquals(3, room.withCapacity(3).getCapacity());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> room.withCapacity(0), "the capacity holds the room's members");
+        Assertions.assertEquals(List.of(changed), room.withSlots(List.of(changed)).getSlots());
     }
 }

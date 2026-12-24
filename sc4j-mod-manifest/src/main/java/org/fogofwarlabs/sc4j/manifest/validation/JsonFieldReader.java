@@ -12,7 +12,8 @@ import java.util.*;
  * Reads typed fields of one parsed JSON object through a {@link JsonObjectReader} and reports a missing required field or a field of the
  * wrong type as a problem instead of throwing.
  * <p>
- * Each field is named by its path below the manifest root, such as {@code images.icon} or {@code settings[1].label}.
+ * Each field is named by its path below the manifest root, such as {@code images.icon} or {@code settings[1].label}. The reader keeps the names
+ * of the fields it was asked for, so that {@link #checkNoOtherFields} can report the fields nobody reads.
  */
 public final class JsonFieldReader {
     private static final @NotNull String ROOT_NAME = "manifest";
@@ -47,6 +48,8 @@ public final class JsonFieldReader {
     private final @NotNull JsonObjectReader object;
     private final @NotNull ValidationResult.Builder problems;
 
+    private final @NotNull Set<@NotNull String> readNames;
+
     /**
      * Creates a {@link JsonFieldReader} instance.
      *
@@ -56,6 +59,8 @@ public final class JsonFieldReader {
     private JsonFieldReader(@NotNull JsonObjectReader object, @NotNull ValidationResult.Builder problems) {
         this.object   = object;
         this.problems = problems;
+
+        this.readNames = new HashSet<>();
     }
 
     /**
@@ -95,6 +100,8 @@ public final class JsonFieldReader {
      * @return {@code true} if the field is present and not {@code null}, {@code false} otherwise
      */
     public boolean has(@NotNull String name) {
+        this.readNames.add(name);
+
         return this.object.has(name);
     }
 
@@ -105,6 +112,8 @@ public final class JsonFieldReader {
      * @return the parsed value, or {@code null} when the field is absent or {@code null}
      */
     public @Nullable Object get(@NotNull String name) {
+        this.readNames.add(name);
+
         return this.object.get(name);
     }
 
@@ -139,6 +148,8 @@ public final class JsonFieldReader {
      * @return the string, or {@code null} when the field is absent or after a problem
      */
     public @Nullable String readOptionalString(@NotNull String name) {
+        this.readNames.add(name);
+
         try {
             return this.object.findText(name);
         } catch (JsonFieldException exception) {
@@ -171,6 +182,8 @@ public final class JsonFieldReader {
      * @return the number, or {@code null} when the field is absent or after a problem
      */
     public @Nullable Long readOptionalInteger(@NotNull String name) {
+        this.readNames.add(name);
+
         try {
             return this.object.findLong(name);
         } catch (JsonFieldException exception) {
@@ -187,6 +200,8 @@ public final class JsonFieldReader {
      * @return the value, or {@code null} when the field is absent or after a problem
      */
     public @Nullable Boolean readOptionalBoolean(@NotNull String name) {
+        this.readNames.add(name);
+
         try {
             return this.object.findBoolean(name);
         } catch (JsonFieldException exception) {
@@ -220,7 +235,7 @@ public final class JsonFieldReader {
      * @return the text, or {@code null} when the field is absent or after a problem
      */
     public @Nullable LocalizedText readOptionalLocalizedText(@NotNull String name) {
-        Object value = this.object.get(name);
+        Object value = this.get(name);
 
         return value == null ? null : this.readLocalizedText(value, this.getPath(name));
     }
@@ -319,6 +334,8 @@ public final class JsonFieldReader {
      * @return the parsed elements, or {@code null} when the field is absent or after a problem
      */
     public @Nullable List<?> readOptionalList(@NotNull String name) {
+        this.readNames.add(name);
+
         try {
             return this.object.findArray(name);
         } catch (JsonFieldException exception) {
@@ -335,6 +352,8 @@ public final class JsonFieldReader {
      * @return a reader of the object, or {@code null} when the field is absent or after a problem
      */
     public @Nullable JsonFieldReader readOptionalObject(@NotNull String name) {
+        this.readNames.add(name);
+
         try {
             JsonObjectReader field = this.object.findObject(name);
 
@@ -345,6 +364,19 @@ public final class JsonFieldReader {
             return null;
         }
     }
+
+    /**
+     * Reports a {@link ProblemCode#FIELD_UNKNOWN} problem for every field of the object that no read of this reader named, in the order the
+     * JSON text lists them. Call it after every field of the object was read.
+     */
+    public void checkNoOtherFields() {
+        for (String name : this.getNames()) {
+            if (!this.readNames.contains(name)) {
+                this.problems.add(ProblemCode.FIELD_UNKNOWN, this.getPath(name), "Unknown field {0}.", name);
+            }
+        }
+    }
+
 
     private void reportMissing(@NotNull String name) {
         this.problems.add(ProblemCode.FIELD_MISSING, this.getPath(name), "The field is required.");

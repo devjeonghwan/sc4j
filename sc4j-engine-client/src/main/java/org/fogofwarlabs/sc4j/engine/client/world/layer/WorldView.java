@@ -2,7 +2,9 @@ package org.fogofwarlabs.sc4j.engine.client.world.layer;
 
 import org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
+import org.fogofwarlabs.sc4j.engine.visibility.SightingMemory;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.List;
@@ -46,17 +48,28 @@ public final class WorldView implements WorldLayer {
         }
     }
 
+    /**
+     * Sets the sighting memory of every layer in order ({@link WorldLayer#setSightingMemory}).
+     *
+     * @param memory the memory, or {@code null} for none
+     */
+    @Override
+    public void setSightingMemory(@Nullable SightingMemory memory) {
+        for (int index = 0; index < this.layers.size(); index++) {
+            this.layers.get(index).setSightingMemory(memory);
+        }
+    }
+
 
     /**
      * Updates every layer in order ({@link WorldLayer#update}).
      *
-     * @param milliseconds   the time since the last frame in milliseconds
-     * @param interfaceTicks the number of interface ticks due since the last frame
+     * @param time the time of the frame, filled again for the next frame
      */
     @Override
-    public void update(long milliseconds, int interfaceTicks) {
+    public void update(@NotNull FrameTime time) {
         for (int index = 0; index < this.layers.size(); index++) {
-            this.layers.get(index).update(milliseconds, interfaceTicks);
+            this.layers.get(index).update(time);
         }
     }
 

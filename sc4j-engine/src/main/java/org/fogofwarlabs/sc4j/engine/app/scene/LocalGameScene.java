@@ -4,6 +4,10 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.app.AppTexts;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
+import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
+import org.fogofwarlabs.sc4j.engine.client.scene.LoadingTask;
+import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.file.SavedGame;
@@ -26,10 +30,15 @@ import java.nio.file.Path;
  * engine default game scene ({@link StandardGameScene}) and of a mod's own local game scenes. The subclass creates the game's session
  * ({@link #createSession}), for example with or without a local player, and shows what follows the decided game ({@link #onDecided}).
  * <p>
+ * A loading scene that prepares the scene ({@link #prepare}) creates or loads the game while it shows; a scene opened without one creates or
+ * loads the game when it opens.
+ * <p>
  * The game runs its ticks through a {@link SimulationPacer} at the game's current tick rate ({@link SimulationPacer#setGameClock}) times the
  * speed, which starts at the game speed of the run's engine settings ({@link EngineSettings#GAME_SPEED}). It records its replay
- * ({@link StandardClient#createRecording}) and stores it once, when the game is decided or left. The game menu pauses the game while it is open;
- * {@code /speed}, {@code /pause}, {@code /resume} and {@code /leave} are the session commands. Once the game is decided it runs no more ticks.
+ * ({@link StandardClient#createRecording}) with the local person as the session's member ({@link StandardClient#getMemberName()}), an observer
+ * in a session without local player, and the current time, and stores it once, when the game is decided or left. The game menu pauses the
+ * game while it is open; {@code /speed}, {@code /pause}, {@code /resume} and {@code /leave} are the session commands. Once the game is
+ * decided it runs no more ticks.
  */
 public abstract class LocalGameScene extends SessionScene {
     /**
@@ -61,13 +70,15 @@ public abstract class LocalGameScene extends SessionScene {
     private final @NotNull GameStart start;
     private final @NotNull SimulationPacer pacer;
 
+    private @Nullable SceneLoadingTask preparation;
+    private @Nullable Game preparedGame;
     private @Nullable Game game;
 
     private boolean pausedByMenu;
     private boolean decided;
 
     /**
-     * Creates a {@link LocalGameScene} instance; the game starts when the scene opens.
+     * Creates a {@link LocalGameScene} instance; the game is created when the scene is prepared or opens.
      *
      * @param standard the shared services of the scenes
      * @param setup    the game's setup
@@ -77,7 +88,7 @@ public abstract class LocalGameScene extends SessionScene {
     }
 
     /**
-     * Creates a {@link LocalGameScene} instance that goes on with a saved game; it loads the saved game when it opens.
+     * Creates a {@link LocalGameScene} instance that goes on with a saved game; it loads the saved game when it is prepared or opens.
      *
      * @param standard the shared services of the scenes
      * @param saveFile the file of the saved game, in a save format of the run
@@ -92,7 +103,9 @@ public abstract class LocalGameScene extends SessionScene {
         this.start = start;
         this.pacer = new SimulationPacer(standard.getClient().getRun().getGameDefinition().getTickRate());
 
-        this.game = null;
+        this.preparation  = null;
+        this.preparedGame = null;
+        this.game         = null;
 
         this.pausedByMenu = false;
         this.decided      = false;
@@ -121,12 +134,43 @@ public abstract class LocalGameScene extends SessionScene {
 
 
     /**
+     * Prepares what the scene shows before a loading scene switches to it or while one covers it ({@link SceneSwitcher#cover}): queues the
+     * {@link LoadingTask}s of what the scene still has to load, which the loading scene advances every frame and hands over to the scene once they
+     * finished. The scene's next {@link #open} uses what its tasks loaded, and loads it itself when the scene was not prepared. A covered scene
+     * stays open and uses it from its next {@link #update}; it is prepared again each time its tasks finished until it queues none. A
+     * {@link SceneSwitcher} does not call it. The default queues none.
+     * <p>
+     * Queues one task that creates the game, or loads the saved game ({@link ModRun#readSave}), for the next open, or none once the scene has its game.
+     *
+     * @param loading the loading service of the loading scene
+     */
+    @Override
+    public void prepare(@NotNull LoadingService loading) {
+        if (this.game != null) {
+            return;
+        }
+
+        SceneClient client = this.getStandard().getClient();
+        SceneLoadingTask created = new SceneLoadingTask(this.getStandard().getTexts().get(AppText.LOADING_GAME), () -> {
+            this.preparedGame = this.start.createGame(client);
+
+            return true;
+        });
+
+        this.preparation  = created;
+        this.preparedGame = null;
+
+        loading.enqueue(created);
+    }
+
+    /**
      * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
      * scene with it, also when the scene is already open.
      * <p>
-     * Creates the game, or loads the saved game ({@link ModRun#readSave}), and its session ({@link #createSession}) with the replay recorder,
-     * sets the game speed of the run's engine settings, opens the screen and shows the game's description ({@link StandardClient#describe}) as
-     * a message. The session of an earlier open is closed.
+     * Takes the game the preparation created ({@link #prepare}), or creates the game or loads the saved game ({@link ModRun#readSave}) when the
+     * scene was not prepared, and creates its session ({@link #createSession}) with the replay recorder, sets the game speed of the run's engine
+     * settings, opens the screen and shows the game's description ({@link StandardClient#describe}) as a message. The session of an earlier open
+     * is closed.
      *
      * @param context the client's shared services
      * @throws IOException if the saved game cannot be read, does not fit the games of the mod or its state does not restore
@@ -134,9 +178,12 @@ public abstract class LocalGameScene extends SessionScene {
     @Override
     public void open(@NotNull SceneClient context) throws IOException {
         StandardClient standard = this.getStandard();
-        Game created = this.start.createGame(context);
+        Game created = this.takeGame(context);
         GameSession started = this.createSession(context, created);
-        GameRecording startedRecording = standard.createRecording(RecordingStart.of(created));
+        RecordingStart recordingStart = new RecordingStart.Builder(created).addMember(standard.getMemberName(), started.getLocalPlayer())
+                                                                           .setRecordingMillis(System.currentTimeMillis())
+                                                                           .build();
+        GameRecording startedRecording = standard.createRecording(recordingStart);
 
         if (startedRecording != null) {
             started.getSimulation().setRecorder(startedRecording);
@@ -144,11 +191,28 @@ public abstract class LocalGameScene extends SessionScene {
 
         this.game = created;
 
-        this.setRecording(startedRecording, created);
+        this.setRecording(startedRecording);
         this.pacer.setGameClock(created.getClock());
         this.pacer.setSpeed(context.getRun().getContext().getSettings().get(EngineSettings.GAME_SPEED));
         this.openScreen(started, this.pacer, this.pacer::setPaused);
         this.addMessage(standard.describe(created.getSetup()));
+    }
+
+    /**
+     * Takes the game the preparation created, or creates the game when the scene was not prepared; a failed preparation throws its failure.
+     */
+    private @NotNull Game takeGame(@NotNull SceneClient context) throws IOException {
+        SceneLoadingTask task = this.preparation;
+        Game prepared = this.preparedGame;
+
+        this.preparation  = null;
+        this.preparedGame = null;
+
+        if (task != null) {
+            task.throwFailure();
+        }
+
+        return prepared != null ? prepared : this.start.createGame(context);
     }
 
     /**
@@ -164,7 +228,8 @@ public abstract class LocalGameScene extends SessionScene {
     /**
      * Runs the session for the time since the last update.
      * <p>
-     * Runs the ticks the time allows at the game speed; once the game is decided, stores the replay and calls {@link #onDecided} once.
+     * Shows the pacer's pause in the screen's frame time ({@link GameScreen#setPaused}) and runs the ticks the time allows at the game speed;
+     * once the game is decided, stores the replay and calls {@link #onDecided} once.
      *
      * @param elapsedMilliseconds the time since the last update in milliseconds
      */
@@ -172,6 +237,8 @@ public abstract class LocalGameScene extends SessionScene {
     protected final void updateSession(long elapsedMilliseconds) {
         Game current = this.requireGame();
         GameSession playing = this.getSession();
+
+        this.getScreen().setPaused(this.pacer.isPaused());
 
         if (this.decided) {
             return;

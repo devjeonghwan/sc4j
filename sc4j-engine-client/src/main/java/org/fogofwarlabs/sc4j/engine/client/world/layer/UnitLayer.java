@@ -12,16 +12,23 @@ import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.visibility.Sighting;
+import org.fogofwarlabs.sc4j.engine.visibility.SightingMemory;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
 /**
- * Engine default unit {@link WorldLayer} without pictures: draws the units and dying units the local player sees as shapes in depth order
+ * Engine default unit {@link WorldLayer} without pictures: draws the units and dying units the viewed player sees as shapes in depth order
  * ({@link UnitDrawOrder}), filled in the owner's team colour and outlined darker. A structure ({@link UnitTag#STRUCTURE}) shows the projected
  * footprint of its bounds, a unit on the {@link MovementLayer#AIR} layer a diamond and any other unit a circle inside its bounds. A unit that holds
- * resources ({@link UnitTag#RESOURCE_CONTAINER}) takes the theme's {@link WorldStyles#RESOURCE_COLOR}. Without a local player every unit is
+ * resources ({@link UnitTag#RESOURCE_CONTAINER}) takes the theme's {@link WorldStyles#RESOURCE_COLOR}. Without a viewed player every unit is
  * drawn.
+ * <p>
+ * With the sighting memory of the viewed player ({@link #setSightingMemory}) the layer first draws, under the units, each sighting whose unit
+ * left the game or the player does not see, as the shape of the unit's type when seen at its bounds when seen, in depth order. The fog layer
+ * over the units dims them.
  * <p>
  * The engine default unit layer of a world view is a {@link WorldView} of this layer and a {@link ProjectileLayer} ({@link #createStandardView}).
  */
@@ -71,6 +78,20 @@ public final class UnitLayer implements WorldLayer {
         return new WorldView(List.of(new UnitLayer(canvas, view), new ProjectileLayer(canvas, view)));
     }
 
+    /**
+     * Checks whether a layer draws a sighting of a player: its unit left its pool slot or the game, or the player does not see the unit.
+     *
+     * @param view     the game view
+     * @param player   the player of the sighting's memory
+     * @param sighting the sighting
+     * @return {@code true} if the layer draws the sighting, {@code false} if it draws the unit or nothing
+     */
+    static boolean isSightingDrawn(@NotNull GameView view, @NotNull Player player, @NotNull Sighting sighting) {
+        Unit unit = sighting.findUnit();
+
+        return unit == null || !unit.isInGame() || !view.isUnitVisible(player, unit);
+    }
+
 
     private final @NotNull Canvas canvas;
     private final @NotNull GameView view;
@@ -80,6 +101,7 @@ public final class UnitLayer implements WorldLayer {
     private final float @NotNull [] shapeCorners;
 
     private int resourceColor;
+    private @Nullable SightingMemory sightingMemory;
 
     /**
      * Creates a {@link UnitLayer} instance in the default look of the {@link WorldStyles}.
@@ -95,7 +117,8 @@ public final class UnitLayer implements WorldLayer {
         this.corners      = new float[WorldProjection.OUTLINE_LENGTH];
         this.shapeCorners = new float[QuadrilateralUtils.CORNER_VALUES];
 
-        this.resourceColor = Theme.EMPTY.getColor(WorldStyles.RESOURCE_COLOR);
+        this.resourceColor  = Theme.EMPTY.getColor(WorldStyles.RESOURCE_COLOR);
+        this.sightingMemory = null;
     }
 
     /**
@@ -108,15 +131,41 @@ public final class UnitLayer implements WorldLayer {
         this.resourceColor = theme.getColor(WorldStyles.RESOURCE_COLOR);
     }
 
+    /**
+     * Sets the memory whose sightings the layer draws while it is the memory of the viewed player.
+     *
+     * @param memory the memory, or {@code null} for none
+     */
+    @Override
+    public void setSightingMemory(@Nullable SightingMemory memory) {
+        this.sightingMemory = memory;
+    }
+
 
     /**
-     * Draws the layer for a frame: the shape of every shown unit and dying unit the local player sees, in depth order.
+     * Draws the layer for a frame: the shape of each sighting of the viewed player whose unit left the game or the player does not see, then the
+     * shape of every shown unit and dying unit the viewed player sees, both in depth order.
      *
      * @param viewport the frame's viewport
      */
     @Override
     public void draw(@NotNull ViewTransform viewport) {
-        Player player = this.view.getLocalPlayer();
+        Player player = this.view.findViewedPlayer();
+        SightingMemory memory = this.sightingMemory;
+
+        if (memory != null && player != null && memory.getPlayer() == player) {
+            List<Sighting> sightings = this.order.sort(memory, viewport.getProjection());
+
+            for (int index = 0; index < sightings.size(); index++) {
+                Sighting sighting = sightings.get(index);
+                Player owner = sighting.getOwner();
+
+                if (owner != null && isSightingDrawn(this.view, player, sighting)) {
+                    this.drawShape(viewport, sighting, this.view.getPlayerView(owner).getColor());
+                }
+            }
+        }
+
         List<Unit> units = this.order.sort(this.view, viewport.getProjection());
 
         for (int index = 0; index < units.size(); index++) {
@@ -141,19 +190,46 @@ public final class UnitLayer implements WorldLayer {
      * @param teamColor the owner's team colour, packed {@code 0xRRGGBB}
      */
     void drawShape(@NotNull ViewTransform viewport, @NotNull UnitView unitView, int teamColor) {
-        viewport.outlineOnScreen(unitView.getLeft(), unitView.getTop(), unitView.getRight() + 1, unitView.getBottom() + 1, this.corners);
-
-        if (!QuadrilateralUtils.overlaps(this.corners, 0, 0, viewport.getWidth(), viewport.getHeight())) {
-            return;
+        if (this.outline(viewport, unitView.getLeft(), unitView.getTop(), unitView.getRight(), unitView.getBottom())) {
+            this.fillShape(unitView.hasTag(UnitTag.RESOURCE_CONTAINER), unitView.hasTag(UnitTag.STRUCTURE),
+                           unitView.findMovementLayer() == MovementLayer.AIR, teamColor);
         }
+    }
 
-        int fill = unitView.hasTag(UnitTag.RESOURCE_CONTAINER) ? this.resourceColor : teamColor << Byte.SIZE | FILL_ALPHA;
+    /**
+     * Draws the shape of one sighting as {@link #drawShape(ViewTransform, UnitView, int)} draws a unit, from the type and the bounds when seen.
+     *
+     * @param viewport  the frame's viewport
+     * @param sighting  the sighting
+     * @param teamColor the owner's team colour, packed {@code 0xRRGGBB}
+     */
+    void drawShape(@NotNull ViewTransform viewport, @NotNull Sighting sighting, int teamColor) {
+        if (this.outline(viewport, sighting.getLeft(), sighting.getTop(), sighting.getRight(), sighting.getBottom())) {
+            this.fillShape(sighting.hasTag(UnitTag.RESOURCE_CONTAINER), sighting.hasTag(UnitTag.STRUCTURE),
+                           sighting.findMovementLayer() == MovementLayer.AIR, teamColor);
+        }
+    }
+
+    /**
+     * Projects bounds with inclusive edges into the outline corners and checks whether the outline overlaps the shown area.
+     */
+    private boolean outline(@NotNull ViewTransform viewport, int left, int top, int right, int bottom) {
+        viewport.outlineOnScreen(left, top, right + 1, bottom + 1, this.corners);
+
+        return QuadrilateralUtils.overlaps(this.corners, 0, 0, viewport.getWidth(), viewport.getHeight());
+    }
+
+    /**
+     * Draws the shape of the outline: the outline itself for a structure, else a diamond for an air unit or a circle.
+     */
+    private void fillShape(boolean resource, boolean structure, boolean air, int teamColor) {
+        int fill = resource ? this.resourceColor : teamColor << Byte.SIZE | FILL_ALPHA;
         int outline = (fill >>> (Byte.SIZE + 1) & OUTLINE_SHADE_MASK) << Byte.SIZE | OUTLINE_ALPHA;
 
-        if (unitView.hasTag(UnitTag.STRUCTURE)) {
+        if (structure) {
             this.canvas.fillQuadrilateral(this.corners, fill);
             this.canvas.drawQuadrilateral(this.corners, OUTLINE_THICKNESS, outline);
-        } else if (unitView.findMovementLayer() == MovementLayer.AIR) {
+        } else if (air) {
             this.drawDiamond(fill, outline);
         } else {
             this.drawCircle(fill, outline);

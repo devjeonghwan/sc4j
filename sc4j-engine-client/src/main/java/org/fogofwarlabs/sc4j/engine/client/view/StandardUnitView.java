@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.view;
 
+import org.fogofwarlabs.sc4j.engine.animation.AnimationClip;
 import org.fogofwarlabs.sc4j.engine.animation.system.AnimationSystem;
 import org.fogofwarlabs.sc4j.engine.animation.system.VisualState;
 import org.fogofwarlabs.sc4j.engine.content.definition.UnitProperties;
@@ -12,10 +13,13 @@ import org.fogofwarlabs.sc4j.engine.movement.DirectionResolution;
 import org.fogofwarlabs.sc4j.engine.movement.MotionState;
 import org.fogofwarlabs.sc4j.engine.movement.MovementSystem;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
+import org.fogofwarlabs.sc4j.engine.order.QueuedOrder;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.spatial.UnitBounds;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * Reads one unit as the engine default {@link UnitView}, through the game's unit type table, {@link UnitBounds}, {@link OrderSystem}, movement and
@@ -193,6 +197,16 @@ final class StandardUnitView implements UnitView {
     }
 
     /**
+     * Returns the orders queued after the current order, first to last ({@link OrderSystem#getQueuedOrders}).
+     *
+     * @return the queued orders, empty if the unit has none
+     */
+    @Override
+    public @NotNull List<@NotNull QueuedOrder> getQueuedOrders() {
+        return this.orders.getQueuedOrderCount(this.unit) > 0 ? this.orders.getQueuedOrders(this.unit) : List.of();
+    }
+
+    /**
      * @return the direction the unit faces, in the resolution of the simulation's motion model, up if the game has no movement system
      */
     @Override
@@ -230,6 +244,18 @@ final class StandardUnitView implements UnitView {
         VisualState attachedVisuals = this.visuals;
 
         return attachedVisuals != null ? attachedVisuals.getFrame(this.unit) : 0;
+    }
+
+    /**
+     * Returns the animation kind the unit plays, which picks the clip whose sheet the frame is drawn from ({@link AnimationClip}).
+     *
+     * @return the kind of the running or last animation, or {@code null} for none or a kind the view does not know
+     */
+    @Override
+    public @Nullable AnimationKind getAnimationKind() {
+        VisualState attachedVisuals = this.visuals;
+
+        return attachedVisuals != null ? attachedVisuals.getAnimationKind(this.unit) : null;
     }
 
     /**

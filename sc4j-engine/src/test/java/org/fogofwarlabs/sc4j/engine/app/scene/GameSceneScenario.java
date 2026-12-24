@@ -89,6 +89,11 @@ final class GameSceneScenario implements AutoCloseable {
      * The duration of one tick of the games in milliseconds.
      */
     static final long TICK_MILLISECONDS = 50;
+    /**
+     * The frames after the first drawn frame of a loading scene until the scene of a local game shows: the frame that prepares it, the frame
+     * that creates the game and the frame that opens the scene.
+     */
+    static final int LOADING_FRAMES = 3;
 
     private static final int NEUTRAL_SLOT = 2;
     private static final int SCOUT_SLOT = 3;
@@ -159,10 +164,10 @@ final class GameSceneScenario implements AutoCloseable {
 
         private @NotNull GameSetup createSetup(@NotNull ControllerKind wardens, @NotNull ControllerKind raiders, long seed) {
             return new GameSetup.Builder(this.map)
-                    .addPlayer(new PlayerSlot(PERSON_SLOT, wardens, PERSON_SLOT, PERSON_SLOT, this.content.getWardens()))
-                    .addPlayer(new PlayerSlot(RAIDER_SLOT, raiders, RAIDER_SLOT, RAIDER_SLOT, this.content.getRaiders()))
-                    .addPlayer(new PlayerSlot(NEUTRAL_SLOT, ControllerKind.NEUTRAL, NEUTRAL_SLOT, NEUTRAL_SLOT, null))
-                    .addPlayer(new PlayerSlot(SCOUT_SLOT, wardens, PERSON_SLOT, SCOUT_SLOT, this.content.getWardens()))
+                    .addPlayer(new PlayerSlot(PERSON_SLOT, wardens, Team.of(PERSON_SLOT), PERSON_SLOT, this.content.getWardens()))
+                    .addPlayer(new PlayerSlot(RAIDER_SLOT, raiders, Team.of(RAIDER_SLOT), RAIDER_SLOT, this.content.getRaiders()))
+                    .addPlayer(new PlayerSlot(NEUTRAL_SLOT, ControllerKind.NEUTRAL, Team.of(NEUTRAL_SLOT), NEUTRAL_SLOT, null))
+                    .addPlayer(new PlayerSlot(SCOUT_SLOT, wardens, Team.of(PERSON_SLOT), SCOUT_SLOT, this.content.getWardens()))
                     .setSeed(seed)
                     .build();
         }

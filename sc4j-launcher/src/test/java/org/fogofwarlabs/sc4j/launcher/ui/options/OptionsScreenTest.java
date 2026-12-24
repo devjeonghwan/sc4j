@@ -371,7 +371,8 @@ final class OptionsScreenTest {
         LauncherTranslation translation = new LauncherTranslation(install.getTranslationFiles(), presets, this.service.getRoot());
         LauncherNodeRunner runner = new LauncherNodeRunner(install, this.service.getRoot());
 
-        return new OptionsScreen(shell, texts, null, false, true, false, view, NODES, null, runner, translation, actions);
+        return new OptionsScreen(shell, texts, null, false, true, false, view, NODES, null, runner, translation, this.service.getRoot().getBlocking(),
+                                 actions);
     }
 
     @Test
@@ -459,7 +460,8 @@ final class OptionsScreenTest {
             PingActions actions = new PingActions();
             UpdateView view = createUpdateView(texts);
             GridPane root = new OptionsScreen(createShell(texts, directory), texts, null, false, true, true, view, NODES, null,
-                                              new LauncherNodeRunner(install, this.service.getRoot()), translation, actions).getRoot();
+                                              new LauncherNodeRunner(install, this.service.getRoot()), translation,
+                                              this.service.getRoot().getBlocking(), actions).getRoot();
             GridPane hidden = this.createScreen(texts, directory, new PingActions()).getRoot();
             List<Node> fields = ((Parent) root.lookup(FORM_SELECTOR)).getChildrenUnmodifiable();
             CheckBox gpu = (CheckBox) fields.get(3).lookup(CHECK_BOX_SELECTOR);

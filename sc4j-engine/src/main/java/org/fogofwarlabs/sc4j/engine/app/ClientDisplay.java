@@ -2,17 +2,19 @@ package org.fogofwarlabs.sc4j.engine.app;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
-import org.fogofwarlabs.sc4j.engine.client.host.*;
+import org.fogofwarlabs.sc4j.engine.client.host.ClientHost;
+import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
+import org.fogofwarlabs.sc4j.engine.client.host.WindowSettings;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
+import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
+import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.Locale;
 
 /**
  * Controls how a client's window occupies the screen: its display mode, its size in windowed mode, its vertical sync and the frame limits of
@@ -48,32 +50,6 @@ public final class ClientDisplay implements AutoCloseable {
         HostWindow window = host.createWindow(WindowSettings.builder(OFFSCREEN_TITLE, width, height).build());
 
         return new ClientDisplay(window, settings, host);
-    }
-
-    /**
-     * Converts a value of the display mode engine setting ({@link EngineSettings#WINDOW_MODE}) to its display mode.
-     *
-     * @param value the setting value, one of {@link EngineSettings#WINDOW_MODE_OPTIONS}
-     * @return the display mode
-     * @throws IllegalArgumentException if the value names no display mode
-     */
-    public static @NotNull DisplayMode toDisplayMode(@NotNull String value) {
-        return DisplayMode.valueOf(value.toUpperCase(Locale.ROOT));
-    }
-
-    /**
-     * Converts a value of the vertical sync engine setting ({@link EngineSettings#VSYNC}) to its vertical sync.
-     *
-     * @param value the setting value, one of {@link EngineSettings#VSYNC_OPTIONS}
-     * @return the vertical sync
-     * @throws IllegalArgumentException if the value names no vertical sync
-     */
-    public static @NotNull VsyncMode toVsyncMode(@NotNull String value) {
-        return VsyncMode.valueOf(value.toUpperCase(Locale.ROOT));
-    }
-
-    private static @NotNull String toSettingValue(@NotNull Enum<?> value) {
-        return value.name().toLowerCase(Locale.ROOT);
     }
 
 
@@ -130,7 +106,7 @@ public final class ClientDisplay implements AutoCloseable {
      * @return how the window occupies the screen
      */
     public @NotNull DisplayMode getDisplayMode() {
-        return toDisplayMode(this.settings.get(EngineSettings.WINDOW_MODE));
+        return this.settings.get(EngineSettings.WINDOW_MODE);
     }
 
     /**
@@ -139,7 +115,7 @@ public final class ClientDisplay implements AutoCloseable {
      * @param mode the display mode
      */
     public void setDisplayMode(@NotNull DisplayMode mode) {
-        this.settings.set(EngineSettings.WINDOW_MODE, toSettingValue(mode));
+        this.settings.set(EngineSettings.WINDOW_MODE, mode);
     }
 
     /**
@@ -180,7 +156,7 @@ public final class ClientDisplay implements AutoCloseable {
      * @return how the presented frames wait for the display by the saved settings
      */
     public @NotNull VsyncMode getVsync() {
-        return toVsyncMode(this.settings.get(EngineSettings.VSYNC));
+        return this.settings.get(EngineSettings.VSYNC);
     }
 
     /**
@@ -189,7 +165,7 @@ public final class ClientDisplay implements AutoCloseable {
      * @param mode the vertical sync
      */
     public void setVsync(@NotNull VsyncMode mode) {
-        this.settings.set(EngineSettings.VSYNC, toSettingValue(mode));
+        this.settings.set(EngineSettings.VSYNC, mode);
     }
 
     /**

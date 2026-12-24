@@ -7,11 +7,13 @@ import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
@@ -23,9 +25,11 @@ import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -73,14 +77,28 @@ final class StandardClientScenario implements AutoCloseable {
      */
     static final class FontLook implements ClientLook {
         private final @NotNull Font font;
+        private final @NotNull List<@Nullable Faction> loadingPictures;
 
         FontLook(@NotNull Font font) {
-            this.font = font;
+            this.font            = font;
+            this.loadingPictures = new ArrayList<>();
+        }
+
+        /**
+         * @return the faction of each drawn loading picture in drawing order
+         */
+        @NotNull List<@Nullable Faction> getLoadingPictures() {
+            return this.loadingPictures;
         }
 
         @Override
         public @NotNull Font getFont() {
             return this.font;
+        }
+
+        @Override
+        public void drawLoadingPicture(@NotNull Canvas surface, @Nullable Faction faction) {
+            this.loadingPictures.add(faction);
         }
 
         @Override
@@ -128,6 +146,15 @@ final class StandardClientScenario implements AutoCloseable {
      */
     StandardClientScenario(@NotNull Path storage, @NotNull Mod mod, @NotNull ModGames games) throws IOException, ModException {
         this(ClientLaunchScenario.openHost(storage, mod), games);
+    }
+
+    /**
+     * Creates a {@link StandardClientScenario} instance of a booted mod over games without maps.
+     *
+     * @param host the host of the mod, closed with the scenario
+     */
+    StandardClientScenario(@NotNull ModHost host) {
+        this(host, new MaplessGames());
     }
 
     private StandardClientScenario(@NotNull ModHost host, @NotNull ModGames games) {

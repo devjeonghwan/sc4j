@@ -902,6 +902,14 @@ final class StandardTriggerSystemTest {
         return unit;
     }
 
+    private void recordMessage(@NotNull TriggerMessageSentEvent event) {
+        this.events.add("message " + event.getPlayer().getIndex() + " " + event.getText());
+    }
+
+    private void recordOutcome(@NotNull PlayerOutcomeDecidedEvent event) {
+        this.events.add("outcome " + event.getPlayer().getIndex() + " " + event.getOutcome());
+    }
+
     private @NotNull Game createGame(@NotNull List<@NotNull Trigger> triggers) {
         return this.createGame(new StandardTriggerSystem.Builder().addTriggers(triggers));
     }
@@ -912,8 +920,10 @@ final class StandardTriggerSystemTest {
                 .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
                 .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(SkirmishScenario.QUEUE_CAPACITY).build())
                 .useSystem(TriggerSystem.KEY, context -> triggers.build())
-                .addHook(StandardTriggerSystem.MESSAGE, context -> (player, text) -> this.events.add("message " + player.getIndex() + " " + text))
-                .addHook(GameOutcome.PLAYER_DECIDED, context -> (player, outcome) -> this.events.add("outcome " + player.getIndex() + " " + outcome))
+                .addEventListeners((context, events) -> {
+                    events.addListener(TriggerMessageSentEvent.TYPE, this::recordMessage);
+                    events.addListener(PlayerOutcomeDecidedEvent.TYPE, this::recordOutcome);
+                })
                 .addTickPhase(TriggerSystem.KEY);
 
         builder.getContent().register(this.tower, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 100)
@@ -922,9 +932,9 @@ final class StandardTriggerSystemTest {
         builder.getContent().register(this.soldier, new TypeDefinition.Builder<>(UnitType.KIND).set(UnitProperties.HIT_POINTS, 10).build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, 0, 0, null))
-                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, 1, 1, null))
-                .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, 2, 2, null))
+                .addPlayer(new PlayerSlot(0, ControllerKind.COMPUTER, Team.NONE, 0, null))
+                .addPlayer(new PlayerSlot(1, ControllerKind.COMPUTER, Team.NONE, 1, null))
+                .addPlayer(new PlayerSlot(2, ControllerKind.NEUTRAL, Team.NONE, 2, null))
                 .build();
 
         return Game.create(builder.build(), setup);

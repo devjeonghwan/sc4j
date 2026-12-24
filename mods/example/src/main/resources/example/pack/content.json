@@ -10,7 +10,7 @@
     "idle": {"targetKind": "none"}, "guard": {"targetKind": "none"}, "move": {"targetKind": "point-or-unit"}, "stop": {"targetKind": "none"},
     "attack": {"targetKind": "unit"}, "attack-move": {"targetKind": "point"}, "patrol": {"targetKind": "point"},
     "hold-position": {"targetKind": "none"}, "gather": {"targetKind": "unit"}, "return-resources": {"targetKind": "none"},
-    "build": {"targetKind": "point"}
+    "build": {"targetKind": "point"}, "load": {"targetKind": "unit"}, "unload": {"targetKind": "point"}
   },
   "motionProfiles": {
     "walk": {"topSpeed": 320, "acceleration": 64, "stoppingDistance": 1024, "turnRate": 40},

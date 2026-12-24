@@ -16,8 +16,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the room list: it shows no room until a search completes, then the joinable rooms before the rooms of another mod version, follows the
- * rooms withdrawn later with its next search, takes a complete search at once and starts the next one only after its search interval.
+ * Tests the room list: it shows no room until a search completes, then the joinable rooms before the rooms of another mod version, drops a
+ * room whose host withdrew it at once, takes a complete search at once and starts the next one only after its search interval.
  */
 final class RoomListTest {
     private static final int DIGEST_LENGTH = 32;
@@ -176,6 +176,38 @@ final class RoomListTest {
 
             Assertions.assertEquals(1, list.getRooms().size(), "the withdrawn room is gone");
             Assertions.assertEquals("Newer duel", list.getRooms().getFirst().getDescription().getRoomName());
+        }
+    }
+
+    @Test
+    void update_should_drop_a_withdrawn_room_before_the_running_search_completes() throws IOException {
+        InMemoryDatagramNetwork memory = new InMemoryDatagramNetwork();
+        ManualNetworkClock clock = new ManualNetworkClock();
+        SessionIdentity identity = createIdentity("1.0.0");
+
+        try (LanNetwork hostNetwork = new LanNetwork(memory.open());
+             LanNetwork clientNetwork = new LanNetwork(memory.open());
+             LanRoomDirectory host = new LanRoomDirectory(hostNetwork, clock, identity, List.of());
+             LanRoomDirectory client = new LanRoomDirectory(clientNetwork, clock, identity, List.of(hostNetwork.getLocalAddress()))) {
+            List<LanRoomDirectory> directories = List.of(host, client);
+            PublishedRoom published = host.publish(new RoomDescription("Duel at noon", "Crossing", 1, CAPACITY), "");
+            RoomList<InetSocketAddress> list = new RoomList<>(client);
+
+            pollUntilUpdated(list, directories, clock);
+
+            Assertions.assertEquals(1, list.getRooms().size());
+
+            published.withdraw();
+            client.poll();
+
+            Assertions.assertFalse(list.update(), "the running search has not completed");
+            Assertions.assertTrue(list.isSearching());
+            Assertions.assertEquals(List.of(), list.getRooms(), "the withdrawn room left the list at once");
+
+            host.publish(new RoomDescription("Second duel", "Crossing", 1, CAPACITY), "");
+            pollUntilUpdated(list, directories, clock);
+
+            Assertions.assertEquals("Second duel", list.getRooms().getFirst().getDescription().getRoomName(), "a room published again is listed");
         }
     }
 

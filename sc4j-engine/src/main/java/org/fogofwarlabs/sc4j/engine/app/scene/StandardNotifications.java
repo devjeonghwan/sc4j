@@ -3,153 +3,246 @@ package org.fogofwarlabs.sc4j.engine.app.scene;
 import org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffectListener;
 import org.fogofwarlabs.sc4j.engine.animation.effect.SoundPlayback;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
-import org.fogofwarlabs.sc4j.engine.app.AppTexts;
 import org.fogofwarlabs.sc4j.engine.client.console.Console;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudText;
+import org.fogofwarlabs.sc4j.engine.client.hud.HudTexts;
 import org.fogofwarlabs.sc4j.engine.client.hud.MinimapDisplay;
 import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind;
-import org.fogofwarlabs.sc4j.engine.client.view.CombatView;
-import org.fogofwarlabs.sc4j.engine.client.view.GameView;
-import org.fogofwarlabs.sc4j.engine.client.view.UnitFacets;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
+import org.fogofwarlabs.sc4j.engine.combat.UnitDamagedEvent;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.entity.pool.EntityPool;
+import org.fogofwarlabs.sc4j.engine.entity.UnitLifecycleState;
+import org.fogofwarlabs.sc4j.engine.event.*;
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitCompletedEvent;
+import org.fogofwarlabs.sc4j.engine.lifecycle.UnitTypeChangedEvent;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
-import org.fogofwarlabs.sc4j.engine.simulation.TickEffect;
-import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
-import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
+import org.fogofwarlabs.sc4j.engine.production.ProductionWaitStartedEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
- * Tells a player of a game screen what happens to its units, from the screen's view after each tick of the screen's session:
+ * Tells a player of a game screen what happens to its units, from the predicted post-events of the screen's session
+ * ({@link PresentationEventBus}, {@link Delivery#PREDICTED}):
  * <ul>
- *     <li>a complete unit that appears, also in the pool slot of a removed one, or changes its type is ready ({@link AppText#NOTICE_READY},
- *     {@link ClientSound#UNIT_READY});</li>
- *     <li>a building whose construction completes is built ({@link AppText#NOTICE_BUILT}, {@link ClientSound#CONSTRUCTION_DONE});</li>
- *     <li>a complete unit that loses points of its hit points and damage layers ({@link CombatView}) is under attack
- *     ({@link AppText#NOTICE_UNDER_ATTACK}, {@link ClientSound#UNDER_ATTACK}), at most once per {@value #ATTACK_INTERVAL_MILLISECONDS}
- *     milliseconds of game time, which also pings the minimap where the unit stands ({@link MinimapPingKind#ALERT}).</li>
+ *     <li>a spawned unit that completes ({@link UnitCompletedEvent}) or a complete unit that changes its type ({@link UnitTypeChangedEvent}) is
+ *     ready ({@link AppText#NOTICE_READY}, {@link ClientSound#UNIT_READY});</li>
+ *     <li>a building whose construction completes ({@link UnitCompletedEvent}) is built ({@link AppText#NOTICE_BUILT},
+ *     {@link ClientSound#CONSTRUCTION_DONE});</li>
+ *     <li>a complete unit that takes damage ({@link UnitDamagedEvent}), also damage that its damage layers absorb, from anything but the player
+ *     itself is under attack ({@link AppText#NOTICE_UNDER_ATTACK}, {@link ClientSound#UNDER_ATTACK}), at most once per
+ *     {@value #ATTACK_INTERVAL_MILLISECONDS} milliseconds of game time, which also pings the minimap where the unit stands
+ *     ({@link MinimapPingKind#ALERT});</li>
+ *     <li>a producer of the player whose front queue entry starts to wait ({@link ProductionWaitStartedEvent}) shows the wait as a HUD message
+ *     line ({@link HudText#MESSAGE}, {@link HudTexts#describe}) with {@link ClientSound#REFUSAL}, at most once per frame ({@link #update}).</li>
  * </ul>
- * Each notification plays the look's sound ({@link ClientLook#play}) and shows its message, with the unit type's shown name, in a console. The
- * units of the first tick the notifications hear are taken in without notifying. Add the notifications to the session's simulation
- * ({@link Simulation#addTickListener}).
+ * Each notification plays the look's sound ({@link ClientLook#play}) and shows its message in a console, a unit's message with the unit type's
+ * shown name. Subscribe the notifications to the presentation bus attached to the simulation of the screen's session ({@link #subscribe}),
+ * update them at the end of every frame ({@link #update}) and close them with the screen ({@link #close}).
  * <p>
- * The notifications are effects of their tick ({@link TickEffects}), keyed by the tick, the unit and the sound: a tick that runs again after a
- * restore notifies nothing twice. After a restore the notifications take in the restored units without notifying and forget the attacks of the
- * ticks that run again. A notification that the run again of its tick lacks stops its sound if at least
- * {@link SoundEffectListener#DEFAULT_MINIMUM_STOPPED_REMAINDER_NANOS} of it is left; its message and its ping stay.
+ * The bus delivers an event once across the ticks that run again. A retracted notification ({@link PresentationListener#onRetracted}) stops its
+ * sound if at least {@link SoundEffectListener#DEFAULT_MINIMUM_STOPPED_REMAINDER_NANOS} of it is left; its message and its ping stay. A retracted
+ * attack no longer counts for the interval, nor do the attacks before a resync ({@link PresentationListener#onResync}); a retracted wait no
+ * longer counts for its frame.
  */
-public final class StandardNotifications implements TickListener {
+public class StandardNotifications {
     /**
      * The game time between two under-attack notifications in milliseconds.
      */
     public static final int ATTACK_INTERVAL_MILLISECONDS = 10_000;
 
     private static final long MICROSECONDS_PER_MILLISECOND = 1000;
+    /**
+     * The notifications whose sounds a retraction can still stop.
+     */
+    private static final int RECENT_COUNT = 16;
 
     /**
-     * Holds what the last update saw of one unit of the player.
+     * Notifies ready and built units.
      */
-    private static final class UnitState {
-        private long reference;
-        private @NotNull UnitType type;
-        private int health;
-        private boolean constructing;
-
-        private int updateCount;
-
-        private UnitState(long reference, @NotNull UnitType type) {
-            this.reference    = reference;
-            this.type         = type;
-            this.health       = 0;
-            this.constructing = false;
-
-            this.updateCount = 0;
-        }
-    }
-
-    /**
-     * Shows one notification at the journal's play step: pings the minimap for an attack, plays the look's sound and shows the message.
-     */
-    private final class Notification implements TickEffect {
-        private final @NotNull ClientSound sound;
-        private final @NotNull String message;
-
-        private final @Nullable MinimapPingKind ping;
-        private final int pingX;
-        private final int pingY;
-
-        private @Nullable SoundPlayback playback;
-
-        private Notification(@NotNull ClientSound sound, @NotNull String message, @Nullable MinimapPingKind ping, int pingX, int pingY) {
-            this.sound   = sound;
-            this.message = message;
-
-            this.ping  = ping;
-            this.pingX = pingX;
-            this.pingY = pingY;
-
-            this.playback = null;
-        }
-
+    private final class CompletionListener implements PresentationListener<UnitCompletedEvent> {
         /**
-         * Plays the effect.
+         * Called when the bus delivers an event of the subscribed type.
          * <p>
-         * Pings the minimap if the notification has a ping and the screen a minimap, plays the sound and shows the message.
+         * Notifies a unit of the player: built if it was under construction, ready otherwise.
+         *
+         * @param event the event, read-only
          */
         @Override
-        public void play() {
+        public void onEvent(@NotNull UnitCompletedEvent event) {
             StandardNotifications notifications = StandardNotifications.this;
-            MinimapDisplay minimap = notifications.screen.getHud().getMinimapDisplay();
+            Unit unit = event.getUnit();
 
-            if (this.ping != null && minimap != null) {
-                minimap.addPing(this.pingX, this.pingY, this.ping);
+            notifications.forget(event);
+
+            if (unit.getOwner() != notifications.player) {
+                return;
             }
 
-            this.playback = notifications.standard.getLook().play(this.sound);
-            notifications.console.addLine(this.message);
+            if (event.getPreviousState() == UnitLifecycleState.UNDER_CONSTRUCTION) {
+                notifications.notify(event, unit, ClientSound.CONSTRUCTION_DONE, AppText.NOTICE_BUILT);
+            } else {
+                notifications.notify(event, unit, ClientSound.UNIT_READY, AppText.NOTICE_READY);
+            }
         }
 
         /**
-         * Cancels the effect after a rollback removed it from its tick, such as a sound that still plays.
+         * Called when a rollback took back a delivered event or changed its content.
          * <p>
-         * Stops the sound if at least {@link SoundEffectListener#DEFAULT_MINIMUM_STOPPED_REMAINDER_NANOS} of it is left; the message and the ping
-         * stay.
+         * Stops the sound of the event's notification.
+         *
+         * @param event the event as it was delivered, read-only
          */
         @Override
-        public void cancel() {
-            SoundPlayback started = this.playback;
-
-            if (started != null && started.getRemainingNanos() >= SoundEffectListener.DEFAULT_MINIMUM_STOPPED_REMAINDER_NANOS) {
-                started.stop();
-            }
+        public void onRetracted(@NotNull UnitCompletedEvent event) {
+            StandardNotifications.this.retract(event);
         }
     }
 
     /**
-     * Returns the health of a unit: the whole points of its hit points and its damage layers, {@code 0} without combat facet.
+     * Notifies units that change their type.
      */
-    private static int getHealth(@Nullable CombatView combat) {
-        if (combat == null) {
-            return 0;
+    private final class TypeChangeListener implements PresentationListener<UnitTypeChangedEvent> {
+        /**
+         * Called when the bus delivers an event of the subscribed type.
+         * <p>
+         * Notifies a complete unit of the player as ready.
+         *
+         * @param event the event, read-only
+         */
+        @Override
+        public void onEvent(@NotNull UnitTypeChangedEvent event) {
+            StandardNotifications notifications = StandardNotifications.this;
+            Unit unit = event.getUnit();
+
+            notifications.forget(event);
+
+            if (unit.getOwner() == notifications.player && unit.isComplete()) {
+                notifications.notify(event, unit, ClientSound.UNIT_READY, AppText.NOTICE_READY);
+            }
         }
 
-        int health = combat.getHitPoints();
+        /**
+         * Called when a rollback took back a delivered event or changed its content.
+         * <p>
+         * Stops the sound of the event's notification.
+         *
+         * @param event the event as it was delivered, read-only
+         */
+        @Override
+        public void onRetracted(@NotNull UnitTypeChangedEvent event) {
+            StandardNotifications.this.retract(event);
+        }
+    }
 
-        for (int layer = 0; layer < combat.getDamageLayerCount(); layer++) {
-            health += combat.getDamageLayerPoints(layer);
+    /**
+     * Notifies attacks on the player's units.
+     */
+    private final class DamageListener implements PresentationListener<UnitDamagedEvent> {
+        /**
+         * Called when the bus delivers an event of the subscribed type.
+         * <p>
+         * Notifies the attack on a complete unit of the player once the interval since the last notified attack passed, and pings the minimap.
+         *
+         * @param event the event, read-only
+         */
+        @Override
+        public void onEvent(@NotNull UnitDamagedEvent event) {
+            StandardNotifications notifications = StandardNotifications.this;
+
+            notifications.forget(event);
+            notifications.notifyAttack(event);
         }
 
-        return health;
+        /**
+         * Called when a rollback took back a delivered event or changed its content.
+         * <p>
+         * Stops the sound of the event's notification; a notified attack no longer counts for the interval.
+         *
+         * @param event the event as it was delivered, read-only
+         */
+        @Override
+        public void onRetracted(@NotNull UnitDamagedEvent event) {
+            StandardNotifications notifications = StandardNotifications.this;
+
+            if (notifications.attackEvent == event) {
+                notifications.attackEvent = null;
+                notifications.attacked    = notifications.previousAttacked;
+                notifications.attackTick  = notifications.previousAttackTick;
+            }
+
+            notifications.retract(event);
+        }
+
+        /**
+         * Called after the shown course jumped.
+         * <p>
+         * Forgets the attacks notified before.
+         */
+        @Override
+        public void onResync() {
+            StandardNotifications notifications = StandardNotifications.this;
+
+            notifications.attackEvent = null;
+            notifications.attacked    = false;
+        }
+    }
+
+    /**
+     * Notifies producers of the player that start to wait.
+     */
+    private final class WaitListener implements PresentationListener<ProductionWaitStartedEvent> {
+        /**
+         * Called when the bus delivers an event of the subscribed type.
+         * <p>
+         * Notifies the wait of a producer of the player that is in the game, unless a wait was notified in the same frame.
+         *
+         * @param event the event, read-only
+         */
+        @Override
+        public void onEvent(@NotNull ProductionWaitStartedEvent event) {
+            StandardNotifications notifications = StandardNotifications.this;
+
+            notifications.forget(event);
+            notifications.notifyWait(event);
+        }
+
+        /**
+         * Called when a rollback took back a delivered event or changed its content.
+         * <p>
+         * Stops the sound of the event's notification; a notified wait no longer counts for its frame.
+         *
+         * @param event the event as it was delivered, read-only
+         */
+        @Override
+        public void onRetracted(@NotNull ProductionWaitStartedEvent event) {
+            StandardNotifications notifications = StandardNotifications.this;
+
+            if (notifications.waitEvent == event) {
+                notifications.waitEvent = null;
+                notifications.waited    = false;
+            }
+
+            notifications.retract(event);
+        }
+
+        /**
+         * Called after the shown course jumped.
+         * <p>
+         * Forgets the wait notified before.
+         */
+        @Override
+        public void onResync() {
+            StandardNotifications notifications = StandardNotifications.this;
+
+            notifications.waitEvent = null;
+            notifications.waited    = false;
+        }
     }
 
 
@@ -158,173 +251,203 @@ public final class StandardNotifications implements TickListener {
     private final @NotNull Console console;
 
     private final @NotNull Player player;
-    private final @NotNull GameView view;
-    private final @NotNull EntityPool<Unit> pool;
-    private final @NotNull TickEffects journal;
+    private final @NotNull Game game;
     private final int attackIntervalTicks;
 
-    private final @NotNull Map<@NotNull Unit, @NotNull UnitState> units;
-    private final @NotNull List<@NotNull Integer> attackTicks;
+    private final @NotNull List<@NotNull Subscription> subscriptions;
 
-    private int updateCount;
-    private boolean started;
+    private final @Nullable PostEvent @NotNull [] recentEvents;
+    private final @Nullable SoundPlayback @NotNull [] recentPlaybacks;
+    private int recentNext;
+
+    private @Nullable UnitDamagedEvent attackEvent;
+    private boolean attacked;
+    private int attackTick;
+    private boolean previousAttacked;
+    private int previousAttackTick;
+
+    private @Nullable ProductionWaitStartedEvent waitEvent;
+    private boolean waited;
 
     /**
-     * Creates a {@link StandardNotifications} instance of a player of a screen's game; the first tick it hears only takes in the player's units.
+     * Creates a {@link StandardNotifications} instance of a player of a screen's game; it notifies once it is subscribed ({@link #subscribe}).
      *
      * @param standard the shared services of the default scenes, with the look that plays the sounds and the names of the content
-     * @param screen   the screen whose view the notifications read and whose minimap they ping
+     * @param screen   the screen whose view and minimap the notifications use
      * @param console  the console that shows the messages
      * @param player   the player whose units the notifications tell of
      */
     public StandardNotifications(@NotNull StandardClient standard, @NotNull GameScreen screen, @NotNull Console console, @NotNull Player player) {
-        Game game = screen.getSession().getGame();
+        Game shown = screen.getSession().getGame();
 
         this.standard = standard;
         this.screen   = screen;
         this.console  = console;
 
         this.player              = player;
-        this.view                = screen.getView();
-        this.pool                = game.getPool(Unit.KIND);
-        this.journal             = screen.getSession().getSimulation().getEffects();
-        this.attackIntervalTicks = (int) game.getDefinition().getTickRate().toTicks(ATTACK_INTERVAL_MILLISECONDS * MICROSECONDS_PER_MILLISECOND);
+        this.game                = shown;
+        this.attackIntervalTicks = (int) shown.getDefinition().getTickRate().toTicks(ATTACK_INTERVAL_MILLISECONDS * MICROSECONDS_PER_MILLISECOND);
 
-        this.units       = new IdentityHashMap<>();
-        this.attackTicks = new ArrayList<>();
+        this.subscriptions = new ArrayList<>();
 
-        this.updateCount = 0;
-        this.started     = false;
+        this.recentEvents    = new PostEvent[RECENT_COUNT];
+        this.recentPlaybacks = new SoundPlayback[RECENT_COUNT];
+        this.recentNext      = 0;
+
+        this.attackEvent        = null;
+        this.attacked           = false;
+        this.attackTick         = 0;
+        this.previousAttacked   = false;
+        this.previousAttackTick = 0;
+
+        this.waitEvent = null;
+        this.waited    = false;
     }
 
 
     /**
-     * Called after a tick ran, for the first time or again after a restore.
-     * <p>
-     * Compares the player's units with the previous tick and notifies what changed.
+     * Subscribes the notifications to a presentation bus, the one attached to the simulation of the screen's session.
      *
-     * @param game the game in its state after the tick
-     * @param tick the tick, {@code 0} for the first
+     * @param events the presentation bus
      */
-    @Override
-    public void onTick(@NotNull Game game, int tick) {
-        this.update(tick, true);
+    public void subscribe(@NotNull PresentationEventBus events) {
+        List<Subscription> added = this.subscriptions;
+
+        added.add(events.addListener(UnitCompletedEvent.TYPE, new CompletionListener(), Delivery.PREDICTED));
+        added.add(events.addListener(UnitTypeChangedEvent.TYPE, new TypeChangeListener(), Delivery.PREDICTED));
+        added.add(events.addListener(UnitDamagedEvent.TYPE, new DamageListener(), Delivery.PREDICTED));
+        added.add(events.addListener(ProductionWaitStartedEvent.TYPE, new WaitListener(), Delivery.PREDICTED));
     }
 
     /**
-     * Called after the game is restored to its state before a tick, which runs next. The systems have rebuilt their local state.
-     * <p>
-     * Forgets the attacks notified from the tick on and takes in the units of the restored game without notifying.
-     *
-     * @param game the game in its restored state
-     * @param tick the tick that runs next
+     * Ends a frame: a producer that starts to wait in the next frame is notified again.
      */
-    @Override
-    public void onRestore(@NotNull Game game, int tick) {
-        List<Integer> attacks = this.attackTicks;
-
-        while (!attacks.isEmpty() && attacks.getLast() >= tick) {
-            attacks.removeLast();
-        }
-
-        this.update(tick, false);
+    public void update() {
+        this.waitEvent = null;
+        this.waited    = false;
     }
 
-    private void update(int tick, boolean notifying) {
-        GameView shown = this.view;
-        AppTexts texts = this.standard.getTexts();
-        int update = ++this.updateCount;
-        UnitView attacked = null;
+    /**
+     * Closes the subscriptions of the notifications ({@link #subscribe}).
+     */
+    public void close() {
+        List<Subscription> added = this.subscriptions;
 
-        for (Unit unit : shown.getUnits()) {
-            UnitView unitView = shown.getUnitView(unit);
-            UnitType type = unitView.getType();
-
-            if (unitView.getOwner() != this.player || type == null) {
-                continue;
-            }
-
-            long reference = this.pool.encodeRef(unit);
-            int health = getHealth(unitView.find(UnitFacets.COMBAT));
-            boolean complete = unitView.find(UnitFacets.CONSTRUCTION) == null;
-            UnitState state = this.units.get(unit);
-            boolean appeared = state == null || state.reference != reference || state.type != type;
-            boolean built = !appeared && complete && state.constructing;
-            boolean damaged = !appeared && complete && health < state.health;
-
-            if (state == null) {
-                state = new UnitState(reference, type);
-
-                this.units.put(unit, state);
-            }
-
-            state.reference    = reference;
-            state.type         = type;
-            state.health       = health;
-            state.constructing = !complete;
-            state.updateCount  = update;
-
-            if (!notifying) {
-                continue;
-            }
-
-            if (appeared && complete && this.started) {
-                this.submit(tick, unit, ClientSound.UNIT_READY, texts.format(AppText.NOTICE_READY, this.getName(type)), null);
-            } else if (built) {
-                this.submit(tick, unit, ClientSound.CONSTRUCTION_DONE, texts.format(AppText.NOTICE_BUILT, this.getName(type)), null);
-            }
-
-            if (attacked == null && damaged) {
-                attacked = unitView;
-            }
+        for (int index = 0; index < added.size(); index++) {
+            added.get(index).close();
         }
 
-        this.units.values().removeIf(state -> state.updateCount != update);
+        added.clear();
+    }
 
-        this.started = true;
+    private void notifyAttack(@NotNull UnitDamagedEvent event) {
+        Unit unit = event.getTargetUnit();
+        int tick = this.game.getClock().getTick();
 
-        if (attacked == null || !this.isAttackDue(tick)) {
+        if (unit.getOwner() != this.player || !unit.isComplete() || event.getCredit().getAttackerPlayer() == this.player) {
             return;
         }
 
-        this.submit(tick, attacked.getUnit(), ClientSound.UNDER_ATTACK, texts.get(AppText.NOTICE_UNDER_ATTACK), attacked);
-        this.addAttack(tick);
-    }
+        if (this.attacked && tick - this.attackTick < this.attackIntervalTicks) {
+            return;
+        }
 
-    private @NotNull String getName(@NotNull UnitType type) {
-        return this.standard.getLook().getNames().getName(type);
-    }
+        UnitView unitView = this.screen.getView().getUnitView(unit);
+        MinimapDisplay minimap = this.screen.getHud().getMinimapDisplay();
 
-    private boolean isAttackDue(int tick) {
-        List<Integer> attacks = this.attackTicks;
+        this.previousAttacked   = this.attacked;
+        this.previousAttackTick = this.attackTick;
+        this.attackEvent        = event;
+        this.attacked           = true;
+        this.attackTick         = tick;
 
-        return attacks.isEmpty() || tick - attacks.getLast() >= this.attackIntervalTicks;
+        if (minimap != null) {
+            minimap.addPing(unitView.getX(), unitView.getY(), MinimapPingKind.ALERT);
+        }
+
+        this.show(event, ClientSound.UNDER_ATTACK, this.standard.getTexts().get(AppText.NOTICE_UNDER_ATTACK));
     }
 
     /**
-     * Keeps the tick of a notified attack, and of the earlier attacks only the last one before the first unconfirmed tick, which a restore may
-     * still need.
+     * Notifies the wait of a producer of the player that is in the game, at most once per frame.
      */
-    private void addAttack(int tick) {
-        List<Integer> attacks = this.attackTicks;
-        int confirmedTicks = this.journal.getConfirmedTicks();
-        int kept = 0;
+    private void notifyWait(@NotNull ProductionWaitStartedEvent event) {
+        Unit producer = event.getProducer();
+        HudTexts texts = this.screen.getTexts();
 
-        attacks.add(tick);
-
-        for (int index = 0; index < attacks.size(); index++) {
-            if (attacks.get(index) < confirmedTicks) {
-                kept = index;
-            }
+        if (producer.getOwner() != this.player || !producer.isInGame() || this.waited) {
+            return;
         }
 
-        attacks.subList(0, kept).clear();
+        this.waitEvent = event;
+        this.waited    = true;
+
+        this.show(event, ClientSound.REFUSAL, texts.format(HudText.MESSAGE, texts.describe(event.getVerdict(), this.screen.getNames())));
     }
 
-    private void submit(int tick, @NotNull Unit unit, @NotNull ClientSound sound, @NotNull String message, @Nullable UnitView pinged) {
-        Notification notification = pinged != null ? new Notification(sound, message, MinimapPingKind.ALERT, pinged.getX(), pinged.getY())
-                                                   : new Notification(sound, message, null, 0, 0);
+    private void notify(@NotNull PostEvent event, @NotNull Unit unit, @NotNull ClientSound sound, @NotNull AppText text) {
+        UnitType type = unit.getType();
 
-        this.journal.submit(tick, unit, sound, notification);
+        if (type != null) {
+            this.show(event, sound, this.standard.getTexts().format(text, this.standard.getLook().getNames().getName(type)));
+        }
+    }
+
+    /**
+     * Drops what the notifications keep of an event object that the bus delivers again for a later event: its playback, its notified attack
+     * and its notified wait.
+     */
+    private void forget(@NotNull PostEvent event) {
+        if (this.attackEvent == event) {
+            this.attackEvent = null;
+        }
+
+        if (this.waitEvent == event) {
+            this.waitEvent = null;
+        }
+
+        for (int slot = 0; slot < RECENT_COUNT; slot++) {
+            if (this.recentEvents[slot] == event) {
+                this.recentEvents[slot]    = null;
+                this.recentPlaybacks[slot] = null;
+            }
+        }
+    }
+
+    /**
+     * Plays the sound and shows the message of a notification, and keeps its playback for a retraction of the event.
+     */
+    private void show(@NotNull PostEvent event, @NotNull ClientSound sound, @NotNull String message) {
+        int slot = this.recentNext;
+
+        this.recentEvents[slot]    = event;
+        this.recentPlaybacks[slot] = this.standard.getLook().play(sound);
+
+        this.recentNext = (slot + 1) % RECENT_COUNT;
+
+        this.console.addLine(message);
+    }
+
+    /**
+     * Stops the sound of the notification of a retracted event if at least {@link SoundEffectListener#DEFAULT_MINIMUM_STOPPED_REMAINDER_NANOS}
+     * of it is left.
+     */
+    private void retract(@NotNull PostEvent event) {
+        for (int slot = 0; slot < RECENT_COUNT; slot++) {
+            if (this.recentEvents[slot] != event) {
+                continue;
+            }
+
+            SoundPlayback playback = this.recentPlaybacks[slot];
+
+            this.recentEvents[slot]    = null;
+            this.recentPlaybacks[slot] = null;
+
+            if (playback != null && playback.getRemainingNanos() >= SoundEffectListener.DEFAULT_MINIMUM_STOPPED_REMAINDER_NANOS) {
+                playback.stop();
+            }
+
+            return;
+        }
     }
 }

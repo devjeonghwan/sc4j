@@ -80,8 +80,8 @@ public final class ExampleGames implements ModGames {
     /**
      * Creates the setup of a game of computer players on a map, every playing slot of the map taken.
      * <p>
-     * Each start location gets a computer player of the one faction, its slot index as its team and colour; each neutral slot of the map a
-     * neutral player.
+     * Each start location gets a computer player of the one faction, without team ({@link Team#NONE}) and its slot index as its colour; each
+     * neutral slot of the map a neutral player.
      *
      * @param map  the map, one of {@link #getMaps()}
      * @param seed the seed of the game's random generator
@@ -96,11 +96,11 @@ public final class ExampleGames implements ModGames {
         for (StartLocation location : model.getStartLocations()) {
             int slotIndex = location.getSlotIndex();
 
-            builder.addPlayer(new PlayerSlot(slotIndex, ControllerKind.COMPUTER, slotIndex, slotIndex, this.faction));
+            builder.addPlayer(new PlayerSlot(slotIndex, ControllerKind.COMPUTER, Team.NONE, slotIndex, this.faction));
         }
 
         for (int slotIndex : model.getNeutralSlots()) {
-            builder.addPlayer(new PlayerSlot(slotIndex, ControllerKind.NEUTRAL, slotIndex, slotIndex, null));
+            builder.addPlayer(new PlayerSlot(slotIndex, ControllerKind.NEUTRAL, Team.NONE, slotIndex, null));
         }
 
         return builder.setSeed(seed).build();

@@ -37,8 +37,8 @@ final class WorldViewTest {
         }
 
         @Override
-        public void update(long milliseconds, int interfaceTicks) {
-            this.updates.add(this.name + " " + milliseconds + " " + interfaceTicks);
+        public void update(@NotNull FrameTime time) {
+            this.updates.add(this.name + " " + time.getMilliseconds() + " " + time.getInterfaceTicks());
         }
 
         @Override
@@ -90,7 +90,11 @@ final class WorldViewTest {
         List<String> drawn = new ArrayList<>();
         WorldView view = new WorldView(List.of(new TimedLayer("terrain", updates), frame -> drawn.add("sprites"), new TimedLayer("fog", updates)));
 
-        view.update(FRAME_MILLISECONDS, INTERFACE_TICKS);
+        FrameTime time = new FrameTime();
+
+        time.setMilliseconds(FRAME_MILLISECONDS);
+        time.setInterfaceTicks(INTERFACE_TICKS);
+        view.update(time);
 
         Assertions.assertEquals(List.of("terrain 16 2", "fog 16 2"), updates);
         Assertions.assertTrue(drawn.isEmpty(), "the update draws nothing");

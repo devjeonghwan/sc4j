@@ -164,7 +164,7 @@ final class RoomSessionTest {
     }
 
     private static @NotNull RoomState createRoom(@NotNull MapReference map, @NotNull NetworkGameSettings settings) {
-        return RoomState.create(map, List.of(RoomSlot.open(0, 0, 0), RoomSlot.open(1, 1, 1)), PLAYER_COUNT, GameOptions.DEFAULTS,
+        return RoomState.create(map, List.of(RoomSlot.open(0, Team.NONE, 0), RoomSlot.open(1, Team.NONE, 1)), PLAYER_COUNT, GameOptions.DEFAULTS,
                                 settings.createTurnBasedRules(settings.getDefaultTurnRate()));
     }
 

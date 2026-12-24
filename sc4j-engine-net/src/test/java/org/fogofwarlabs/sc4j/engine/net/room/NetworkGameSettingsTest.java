@@ -2,10 +2,14 @@ package org.fogofwarlabs.sc4j.engine.net.room;
 
 import org.fogofwarlabs.sc4j.engine.game.GameOptions;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.game.Team;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
+import org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomSlot;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
+import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.net.LinkConditions;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
@@ -16,13 +20,14 @@ import java.util.List;
 
 /**
  * Tests the network settings of a game's tick rate: the turn rates a tick rate offers and their turn schedules, the turn rate read back from
- * session rules and from a room's published mod data, and the copies with other link conditions.
+ * session rules and from a room's published mod data, the copies with other link conditions, and the ready drop time.
  */
 final class NetworkGameSettingsTest {
     private static final int NORMAL_MILLISECONDS = 50;
     private static final int SLOW_MILLISECONDS = 250;
     private static final int SLOW_TICKS_PER_SECOND = 4;
     private static final int UNOFFERED_RATE = 7;
+    private static final long READY_DROP_MILLIS = 4000L;
 
     @Test
     void a_tick_rate_offers_the_turn_rates_it_reaches_with_their_schedules() {
@@ -51,8 +56,8 @@ final class NetworkGameSettingsTest {
     @Test
     void the_turn_rate_reads_back_from_the_rules_and_from_the_published_mod_data() {
         NetworkGameSettings settings = new NetworkGameSettings(TickRate.ofMilliseconds(NORMAL_MILLISECONDS));
-        RoomState room = RoomState.create(MapReference.create("duel", new byte[]{1}), List.of(RoomSlot.open(0, 0, 0)), 1, GameOptions.DEFAULTS,
-                                          settings.createTurnBasedRules(20));
+        RoomState room = RoomState.create(MapReference.create("duel", new byte[]{1}), List.of(RoomSlot.open(0, Team.NONE, 0)), 1,
+                                          GameOptions.DEFAULTS, settings.createTurnBasedRules(20));
         byte[] modData = settings.createTurnRateData().create(room);
 
         Assertions.assertEquals(20, settings.readTurnRate(room.getRules()));
@@ -78,5 +83,20 @@ final class NetworkGameSettingsTest {
         Assertions.assertSame(settings.getTimeouts(), changed.getTimeouts());
         Assertions.assertSame(settings.getSnapshotIntervalSetting(), changed.getSnapshotIntervalSetting());
         Assertions.assertEquals(settings.getTurnRates(), changed.getTurnRates());
+    }
+
+    @Test
+    void the_ready_drop_time_follows_the_transport_until_it_is_set() {
+        NetworkGameSettings settings = new NetworkGameSettings(TickRate.ofMilliseconds(NORMAL_MILLISECONDS));
+        TransportTimeouts timeouts = new TransportTimeouts(20L, new WaitingTimes(200L, 0L, 1000L));
+        NetworkGameSettings timed = settings.withTimeouts(timeouts);
+        NetworkGameSettings set = timed.withReadyDropMillis(READY_DROP_MILLIS);
+
+        Assertions.assertEquals(TransportTimeouts.DEFAULTS.getWaitingTimes().getDropMillis(ConnectionState.DISCONNECTED),
+                                settings.getReadyDropMillis());
+        Assertions.assertEquals(timeouts.getWaitingTimes().getDropMillis(ConnectionState.DISCONNECTED), timed.getReadyDropMillis());
+        Assertions.assertEquals(READY_DROP_MILLIS, set.getReadyDropMillis());
+        Assertions.assertEquals(READY_DROP_MILLIS, set.withTimeouts(TransportTimeouts.DEFAULTS).getReadyDropMillis(), "a set time stays");
+        Assertions.assertThrows(IllegalArgumentException.class, () -> settings.withReadyDropMillis(-1L));
     }
 }

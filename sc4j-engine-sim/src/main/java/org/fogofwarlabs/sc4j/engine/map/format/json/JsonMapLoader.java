@@ -23,9 +23,8 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
+import java.util.regex.Pattern;
 
 /**
  * Reads maps of the engine JSON map format into the engine map model with {@link StandardMapData} as its extension
@@ -41,12 +40,17 @@ import java.util.Set;
  *     <li>{@code name}, {@code tileset}: the map name and the name of its tileset graphics.</li>
  *     <li>{@code grid}: the map's topology, an object with {@code shape} ({@code "square"} or {@code "isometric"}), {@code cellWidth} and
  *     {@code cellHeight} (world units; equal for square cells, even for diamonds), {@code columns}, {@code rows} and {@code walkDivisions}, the walk
- *     cells along each side of a tile ({@link SquareGridTopology#subdivide}, {@link IsometricGridTopology#subdivide}).</li>
+ *     cells along each side of a tile ({@link GridTopology#subdivide}).</li>
  *     <li>{@code terrain}: {@code legend}, an object from one-character tile codes to {@code passable} (an array of the movement layers whose units
  *     pass the tile, such as {@code ["sc4j:ground"]}; default none), {@code buildable} (default {@code false}) and {@code elevation} ({@code 0} up to
- *     {@value TerrainLayer#MAXIMUM_VALUE}, default {@code 0}); and {@code rows}, one string of {@code columns} codes per grid row, the first row
- *     first. Every walk cell of a tile gets the tile's passability and elevation; the tile's code is its value in the terrain's tile layer
- *     ({@link TerrainLayerKey#TILE}).</li>
+ *     {@value TerrainLayer#MAXIMUM_VALUE}, default {@code 0}); {@code rows}, one string of {@code columns} codes per grid row, the first row
+ *     first; and the optional {@code tiles}, the final tiles. Every walk cell of a tile gets the tile's passability and elevation; the tile's
+ *     code is its value in the terrain's tile layer ({@link TerrainLayerKey#TILE}). The legend is kept as
+ *     {@link StandardMapData#getLegend()}.</li>
+ *     <li>{@code terrain.tiles}: the final tile of every cell, one string per grid row like {@code rows}, of {@code columns} tile numbers with
+ *     one or more spaces between them, such as {@code " 14  29 104"}. A tile number is the index of the picture in the tileset, {@code 0} up to
+ *     {@value TerrainLayerKey#LARGEST_MAXIMUM_VALUE}, read into the layer {@link TerrainLayerKey#FINAL_TILE}; the rules read only the legend
+ *     and the codes. The terrain of a map without the field has no such layer.</li>
  *     <li>{@code neutralSlot}: the map's neutral slot, which owns the resources ({@link MapModel#getNeutralSlots()}).</li>
  *     <li>{@code startLocations}: objects with {@code slot}, {@code x}, {@code y}.</li>
  *     <li>{@code units}: preplaced units, objects with {@code type}, {@code slot}, {@code x}, {@code y}.</li>
@@ -64,6 +68,9 @@ import java.util.Set;
  *     <li>{@code triggers}: objects with {@code players} ({@code "all"} or an array of slots), {@code repeating} (default {@code false}),
  *     {@code conditions} and {@code actions}. A condition or action names its {@code type} among the loader's {@link JsonTriggerTypes}
  *     (default {@link JsonTriggerTypes#STANDARD}) and the fields its reader reads ({@link JsonTriggerFields}).</li>
+ *     <li>The mod sections of the loader's {@link JsonMapSections} (default {@link JsonMapSections#STANDARD}, none), read after the fields
+ *     above in registration order into the map being built ({@link JsonSectionReader}); a section that is missing or {@code null} is not
+ *     read.</li>
  * </ul>
  * Positions are world units and must lie in a cell of the map.
  * <p>
@@ -89,6 +96,19 @@ public final class JsonMapLoader implements MapLoader {
      * The field names of the grid object.
      */
     private static final @NotNull Set<@NotNull String> GRID_FIELDS = Set.of("shape", "cellWidth", "cellHeight", "columns", "rows", "walkDivisions");
+    /**
+     * The field names of the terrain object.
+     */
+    private static final @NotNull Set<@NotNull String> TERRAIN_FIELDS = Set.of("legend", "rows", "tiles");
+
+    /**
+     * The pattern of a final tile, a number of at most the digits of {@link TerrainLayerKey#LARGEST_MAXIMUM_VALUE}.
+     */
+    private static final @NotNull Pattern FINAL_TILE_PATTERN = Pattern.compile("[0-9]{1,5}");
+    /**
+     * The pattern of the gap between two final tiles of a row.
+     */
+    private static final @NotNull Pattern FINAL_TILE_GAP_PATTERN = Pattern.compile(" +");
 
     /**
      * The grid shape of square cells.
@@ -130,28 +150,52 @@ public final class JsonMapLoader implements MapLoader {
     }
 
 
+    /**
+     * Checks whether a field name is a field of the engine map format.
+     *
+     * @param name the field name
+     * @return {@code true} if a map object may have the field without a section, {@code false} otherwise
+     */
+    static boolean isEngineField(@NotNull String name) {
+        return MAP_FIELDS.contains(name);
+    }
+
+
     private final @NotNull ContentSchema schema;
     private final @NotNull JsonTriggerTypes triggerTypes;
+    private final @NotNull JsonMapSections sections;
 
     /**
-     * Creates a {@link JsonMapLoader} instance over a content schema with the engine default trigger types.
+     * Creates a {@link JsonMapLoader} instance over a content schema with the engine default trigger types and no mod sections.
      *
      * @param schema the content schema, which also resolves the types
      */
     public JsonMapLoader(@NotNull ContentSchema schema) {
-        this(schema, JsonTriggerTypes.STANDARD);
+        this(schema, JsonTriggerTypes.STANDARD, JsonMapSections.STANDARD);
     }
 
     /**
      * Creates a {@link JsonMapLoader} instance over a content schema and the trigger types of a mod
-     * ({@link JsonTriggerTypes#createStandardBuilder()}).
+     * ({@link JsonTriggerTypes#createStandardBuilder()}), without mod sections.
      *
      * @param schema       the content schema, which also resolves the types
      * @param triggerTypes the condition and action types the map's triggers may name
      */
     public JsonMapLoader(@NotNull ContentSchema schema, @NotNull JsonTriggerTypes triggerTypes) {
+        this(schema, triggerTypes, JsonMapSections.STANDARD);
+    }
+
+    /**
+     * Creates a {@link JsonMapLoader} instance over a content schema and the trigger types and map sections of a mod.
+     *
+     * @param schema       the content schema, which also resolves the types
+     * @param triggerTypes the condition and action types the map's triggers may name
+     * @param sections     the mod sections the map may have
+     */
+    public JsonMapLoader(@NotNull ContentSchema schema, @NotNull JsonTriggerTypes triggerTypes, @NotNull JsonMapSections sections) {
         this.schema       = schema;
         this.triggerTypes = triggerTypes;
+        this.sections     = sections;
     }
 
     /**
@@ -178,8 +222,10 @@ public final class JsonMapLoader implements MapLoader {
         JsonObjectReader map = JsonObjectReader.parse(contents, location);
 
         for (Object name : map.getNames()) {
-            if (!MAP_FIELDS.contains(String.valueOf(name))) {
-                throw Exceptions.newIOException("{0}: unknown field.", map.getLocation(String.valueOf(name)));
+            String field = String.valueOf(name);
+
+            if (!MAP_FIELDS.contains(field) && this.sections.findReader(field) == null) {
+                throw Exceptions.newIOException("{0}: unknown field.", map.getLocation(field));
             }
         }
 
@@ -187,7 +233,8 @@ public final class JsonMapLoader implements MapLoader {
             throw Exceptions.newIOException("{0}: not a map of format {1} version {2}.", location, FORMAT, VERSION);
         }
 
-        TerrainGrid terrain = this.readTerrain(map);
+        Map<Character, StandardMapTile> legend = this.readLegend(map.getObject("terrain").getObject("legend"));
+        TerrainGrid terrain = this.readTerrain(map, legend);
         GridTopology topology = terrain.getTileGrid();
         int neutralSlot = requireSlot(map.getInt("neutralSlot"), map.getLocation("neutralSlot"));
         List<RectangleRegion> locations = this.readLocations(map, topology);
@@ -198,7 +245,7 @@ public final class JsonMapLoader implements MapLoader {
             triggers.add(this.readTrigger(JsonObjectReader.of(elements.get(index), map.getLocation("triggers") + "[" + index + "]"), locations));
         }
 
-        StandardMapData data = new StandardMapData(map.getText("tileset"), locations, triggers);
+        StandardMapData data = new StandardMapData(map.getText("tileset"), legend, locations, triggers);
         MapModel.Builder builder = new MapModel.Builder(map.getText("name"), terrain).setContentSettings(this.readContentSettings(map))
                                                                                      .addNeutralSlot(neutralSlot)
                                                                                      .set(StandardMapData.KEY, data);
@@ -206,11 +253,56 @@ public final class JsonMapLoader implements MapLoader {
         this.readStartLocations(map, topology, builder);
         this.readResources(map, topology, neutralSlot, builder);
         this.readUnits(map, topology, builder);
+        this.readSections(map, terrain, builder);
 
         return builder.build();
     }
 
-    private @NotNull TerrainGrid readTerrain(@NotNull JsonObjectReader map) throws IOException {
+    /**
+     * Reads the legend: the terrain of each tile code in legend order.
+     */
+    private @NotNull Map<@NotNull Character, @NotNull StandardMapTile> readLegend(@NotNull JsonObjectReader legend) throws IOException {
+        Map<Character, StandardMapTile> tiles = new LinkedHashMap<>();
+
+        for (Object name : legend.getNames()) {
+            String code = String.valueOf(name);
+
+            if (code.length() != 1) {
+                throw Exceptions.newIOException("{0}: a tile code is one character.", legend.getLocation(code));
+            }
+
+            tiles.put(code.charAt(0), this.readTile(legend.getObject(code)));
+        }
+
+        return tiles;
+    }
+
+    /**
+     * Reads a legend entry.
+     */
+    private @NotNull StandardMapTile readTile(@NotNull JsonObjectReader tile) throws IOException {
+        int elevation = tile.getInt("elevation", 0);
+        List<?> passable = tile.findArray("passable");
+        List<MovementLayer> layers = new ArrayList<>();
+
+        if (elevation < 0 || elevation > TerrainLayer.MAXIMUM_VALUE) {
+            throw Exceptions.newIOException("{0}: elevation {1} outside 0 to {2}.",
+                                            tile.getLocation("elevation"), elevation, TerrainLayer.MAXIMUM_VALUE);
+        }
+
+        if (passable != null) {
+            for (int index = 0; index < passable.size(); index++) {
+                String layerLocation = JsonObjectReader.getElementLocation(tile.getLocation("passable"), index);
+
+                layers.add(this.findType(MovementLayer.KIND, JsonObjectReader.toText(passable.get(index), layerLocation), layerLocation));
+            }
+        }
+
+        return new StandardMapTile(layers, tile.getBoolean("buildable", false), elevation);
+    }
+
+    private @NotNull TerrainGrid readTerrain(@NotNull JsonObjectReader map,
+                                             @NotNull Map<@NotNull Character, @NotNull StandardMapTile> legend) throws IOException {
         JsonObjectReader grid = map.getObject("grid");
 
         for (Object name : grid.getNames()) {
@@ -226,14 +318,19 @@ public final class JsonMapLoader implements MapLoader {
         GridTopology walkGrid;
 
         try {
-            walkGrid = tileGrid instanceof SquareGridTopology squares ? squares.subdivide(walkDivisions)
-                                                                      : ((IsometricGridTopology) tileGrid).subdivide(walkDivisions);
+            walkGrid = tileGrid.subdivide(walkDivisions);
         } catch (IllegalArgumentException exception) {
             throw Exceptions.newIOException(exception, "{0}: invalid walk divisions {1}.", grid.getLocation("walkDivisions"), walkDivisions);
         }
 
         JsonObjectReader terrainObject = map.getObject("terrain");
-        JsonObjectReader legend = terrainObject.getObject("legend");
+
+        for (Object name : terrainObject.getNames()) {
+            if (!TERRAIN_FIELDS.contains(String.valueOf(name))) {
+                throw Exceptions.newIOException("{0}: unknown field.", terrainObject.getLocation(String.valueOf(name)));
+            }
+        }
+
         List<String> codeRows = terrainObject.getTextList("rows");
         TerrainGrid terrain = new TerrainGrid(tileGrid, walkGrid);
         TerrainLayer tiles = terrain.addLayer(TerrainLayerKey.TILE);
@@ -251,18 +348,57 @@ public final class JsonMapLoader implements MapLoader {
             }
 
             for (int column = 0; column < columns; column++) {
-                String code = String.valueOf(codeRow.charAt(column));
+                char code = codeRow.charAt(column);
+                StandardMapTile tile = legend.get(code);
 
-                if (!legend.has(code)) {
+                if (tile == null) {
                     throw Exceptions.newIOException("{0}: the tile code {1} is not in the legend.", rowLocation, code);
                 }
 
-                tiles.set(column, row, codeRow.charAt(column));
-                this.readTile(legend.getObject(code), terrain, column, row, walkDivisions);
+                tiles.set(column, row, code);
+                setTile(tile, terrain, column, row, walkDivisions);
             }
         }
 
+        if (terrainObject.get("tiles") != null) {
+            readFinalTiles(terrainObject, terrain.addLayer(TerrainLayerKey.FINAL_TILE));
+        }
+
         return terrain;
+    }
+
+    /**
+     * Reads the final tiles of the terrain object into their layer: one string per grid row with the tile number of each column.
+     */
+    private static void readFinalTiles(@NotNull JsonObjectReader terrain, @NotNull TerrainLayer tiles) throws IOException {
+        List<String> tileRows = terrain.getTextList("tiles");
+        int columns = tiles.getGrid().getColumnCount();
+        int rows = tiles.getGrid().getRowCount();
+
+        if (tileRows.size() != rows) {
+            throw Exceptions.newIOException("{0}: {1} rows for {2} grid rows.", terrain.getLocation("tiles"), tileRows.size(), rows);
+        }
+
+        for (int row = 0; row < rows; row++) {
+            String tileRow = tileRows.get(row).strip();
+            String[] numbers = tileRow.isEmpty() ? new String[0] : FINAL_TILE_GAP_PATTERN.split(tileRow);
+            String rowLocation = JsonObjectReader.getElementLocation(terrain.getLocation("tiles"), row);
+
+            if (numbers.length != columns) {
+                throw Exceptions.newIOException("{0}: {1} final tiles for {2} grid columns.", rowLocation, numbers.length, columns);
+            }
+
+            for (int column = 0; column < columns; column++) {
+                int tile = FINAL_TILE_PATTERN.matcher(numbers[column]).matches() ? Integer.parseInt(numbers[column]) : -1;
+
+                if (tile < 0 || tile > tiles.getMaximumValue()) {
+                    throw Exceptions.newIOException("{0}: the final tile {1} of the column {2} is not a number of 0 to {3}.",
+                                                    rowLocation, numbers[column], column, tiles.getMaximumValue());
+                }
+
+                tiles.set(column, row, tile);
+            }
+        }
     }
 
     /**
@@ -291,33 +427,16 @@ public final class JsonMapLoader implements MapLoader {
     }
 
     /**
-     * Sets a tile and its walk cells to the values of a legend entry.
+     * Sets a tile and its walk cells to the terrain of a legend entry.
      */
-    private void readTile(@NotNull JsonObjectReader tile, @NotNull TerrainGrid terrain, int column, int row, int walkDivisions) throws IOException {
-        int elevation = tile.getInt("elevation", 0);
-        List<?> passable = tile.findArray("passable");
-        List<MovementLayer> layers = new ArrayList<>();
-
-        if (elevation < 0 || elevation > TerrainLayer.MAXIMUM_VALUE) {
-            throw Exceptions.newIOException("{0}: elevation {1} outside 0 to {2}.",
-                                            tile.getLocation("elevation"), elevation, TerrainLayer.MAXIMUM_VALUE);
-        }
-
-        if (passable != null) {
-            for (int index = 0; index < passable.size(); index++) {
-                String layerLocation = JsonObjectReader.getElementLocation(tile.getLocation("passable"), index);
-
-                layers.add(this.findType(MovementLayer.KIND, JsonObjectReader.toText(passable.get(index), layerLocation), layerLocation));
-            }
-        }
-
-        terrain.setBuildable(column, row, tile.getBoolean("buildable", false));
+    private static void setTile(@NotNull StandardMapTile tile, @NotNull TerrainGrid terrain, int column, int row, int walkDivisions) {
+        terrain.setBuildable(column, row, tile.isBuildable());
 
         for (int walkRow = row * walkDivisions; walkRow < (row + 1) * walkDivisions; walkRow++) {
             for (int walkColumn = column * walkDivisions; walkColumn < (column + 1) * walkDivisions; walkColumn++) {
-                terrain.setElevation(walkColumn, walkRow, elevation);
+                terrain.setElevation(walkColumn, walkRow, tile.getElevation());
 
-                for (MovementLayer layer : layers) {
+                for (MovementLayer layer : tile.getPassableLayers()) {
                     terrain.setPassable(layer, walkColumn, walkRow, true);
                 }
             }
@@ -367,6 +486,17 @@ public final class JsonMapLoader implements MapLoader {
             requireOnMap(element, topology);
 
             builder.addPreplacedUnit(new PreplacedUnit(type, neutralSlot, element.getInt("x"), element.getInt("y"), kind, amount));
+        }
+    }
+
+    private void readSections(@NotNull JsonObjectReader map, @NotNull TerrainGrid terrain, MapModel.@NotNull Builder builder) throws IOException {
+        for (String name : this.sections.getNames()) {
+            JsonSectionReader reader = this.sections.findReader(name);
+            Object value = map.get(name);
+
+            if (reader != null && value != null) {
+                reader.read(value, map.getLocation(name), terrain, builder, this::findType);
+            }
         }
     }
 

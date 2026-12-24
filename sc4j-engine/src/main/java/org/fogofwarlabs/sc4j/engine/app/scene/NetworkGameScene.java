@@ -29,11 +29,12 @@ import java.util.Arrays;
  * player plays its member's slot with the look's command card and the production queue panel ({@link #showCommandCard}). The scene owns the
  * room and closes it, also when its open fails.
  * <p>
- * Opening reports that this machine is ready ({@link RoomSession#reportReady()}); the first tick runs once every machine reported it, and the
- * status line shows the game time with {@link AppText#STATUS_WAITING} until then. The ticks run through the pacer of the network game until the
- * game is over ({@link RoomSession#runDueTicks(long)}), each once the other machines' turns for it arrived; while the session waits for an
- * overdue machine, the screen's {@link WaitingDialog} names it by its member's name. The game has no pause and no game speed; {@code /leave} is
- * its session command.
+ * The room creates the game before the scene, so the scene's preparation ({@link #prepare}) queues nothing. Opening, after the preparation,
+ * reports that this machine is ready ({@link RoomSession#reportReady()}); the first tick runs once every machine reported it, and the status
+ * line shows the game time with {@link AppText#STATUS_WAITING} until then. The ticks run through the pacer of the network game until the game
+ * is over ({@link RoomSession#runDueTicks(long)}), each once the other machines' turns for it arrived; while the session waits for an overdue
+ * machine, the screen's {@link WaitingDialog} names it by its member's name. The game has no pause and no game speed; {@code /leave} is its
+ * session command.
  * <p>
  * A typed line that is no slash command is chat to every other machine ({@link GameChat}), and {@code /whisper} sends a line to the member of a
  * name; received lines show as messages.
@@ -50,7 +51,7 @@ public final class NetworkGameScene extends SessionScene {
 
     private static final @NotNull Logger LOGGER = Logger.of(NetworkGameScene.class);
 
-    private static @NotNull PlayerSlot findSlot(@NotNull GameSetup setup, @NotNull Player player) {
+    static @NotNull PlayerSlot findSlot(@NotNull GameSetup setup, @NotNull Player player) {
         for (PlayerSlot slot : setup.getPlayers()) {
             if (slot.getSlotIndex() == player.getIndex()) {
                 return slot;
@@ -99,7 +100,7 @@ public final class NetworkGameScene extends SessionScene {
 
         this.chat = null;
 
-        this.setRecording(room.getRecording(), startedGame);
+        this.setRecording(room.getRecording());
     }
 
     /**
@@ -107,6 +108,13 @@ public final class NetworkGameScene extends SessionScene {
      */
     public @NotNull RoomSession<?> getRoom() {
         return this.room;
+    }
+
+    /**
+     * @return the game this machine created
+     */
+    public @NotNull Game getGame() {
+        return this.game;
     }
 
 

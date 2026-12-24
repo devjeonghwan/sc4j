@@ -1,20 +1,23 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
+import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.app.AppTexts;
-import org.fogofwarlabs.sc4j.engine.client.hud.Minimap;
-import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind;
-import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPings;
+import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
+import org.fogofwarlabs.sc4j.engine.client.hud.*;
 import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
 import org.fogofwarlabs.sc4j.engine.collision.CollisionSystem;
 import org.fogofwarlabs.sc4j.engine.combat.CombatSystem;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
+import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
 import org.fogofwarlabs.sc4j.engine.math.FixedPointUtils;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.jetbrains.annotations.NotNull;
@@ -24,17 +27,20 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.List;
 
 /**
- * Tests the notifications of the local player's units in a default session scene: ready, built and under attack, each once across a tick that
- * runs again after a restore, the sound of a notification that the run again lacks stopped, and the under-attack throttle with its minimap ping.
+ * Tests the notifications of the local player's units in a default session scene: ready, built, under attack and a producer that starts to
+ * wait, each once across a tick that runs again after a restore, the sound of a notification that the run again lacks stopped, the
+ * under-attack throttle with its minimap ping and the wait throttle per frame.
  */
 final class StandardNotificationsTest {
     private static final long MICROSECONDS_PER_MILLISECOND = 1000;
+    private static final int GOLD = 500;
 
     /**
-     * Runs the ticks of an unconfirmed game scene and plays their effects.
+     * Runs the ticks of an unconfirmed game scene, each followed by a frame of the scene that plays their effects.
      */
     private static final class TickDriver {
         private final @NotNull SessionScene scene;
@@ -56,7 +62,7 @@ final class StandardNotificationsTest {
 
         private void runTick() {
             this.simulation.tick();
-            this.scene.getScreen().playEffects();
+            this.scene.update(0);
         }
 
         private void restore(@NotNull StateSnapshotBuffer snapshot) throws IOException {
@@ -83,10 +89,18 @@ final class StandardNotificationsTest {
             return Assertions.assertInstanceOf(Unit.class, unit, "The unit has no free place.");
         }
 
+        private void enqueue(@NotNull Unit producer, @NotNull UnitType type) {
+            ProductionSystem production = this.game.getSystem(ProductionSystem.KEY);
+
+            ActionVerdict verdict = production.enqueue(this.game.getPlayerActions().getRequest(this.person), producer, type, OrderTarget.NONE);
+
+            Assertions.assertTrue(verdict.isAllowed());
+        }
+
         private void damage(@NotNull Unit unit) {
             CombatSystem combat = this.game.getSystem(CombatSystem.KEY);
 
-            combat.setHitPoints(unit, combat.getHitPoints(unit) - FixedPointUtils.ONE);
+            combat.dealDamage(unit, FixedPointUtils.ONE, null);
         }
     }
 
@@ -229,6 +243,100 @@ final class StandardNotificationsTest {
 
             Assertions.assertEquals(List.of(ClientSound.UNDER_ATTACK, ClientSound.UNDER_ATTACK), look.getSounds(),
                                     "an attack after the forgotten one notifies at once");
+        }
+    }
+
+    @Test
+    void production_wait_notifies_once_and_stops_when_the_run_again_lacks_it(@TempDir @NotNull Path storage) throws IOException, ModException {
+        try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
+            TickDriver driver = new TickDriver(scenario.startUnconfirmedGame());
+            GameSceneScenario.RecordingLook look = scenario.getLook();
+            GameScreen screen = driver.scene.getScreen();
+            HudTexts texts = screen.getTexts();
+            UnitType keeper = scenario.getContent().getKeeper();
+            EconomySystem economy = driver.game.getSystem(EconomySystem.KEY);
+            ProductionSystem production = driver.game.getSystem(ProductionSystem.KEY);
+
+            driver.runTick();
+
+            UnitView keep = driver.findKeep(scenario);
+
+            while (economy.hasCapacityFor(driver.person, keeper)) {
+                driver.spawnNear(keep, keeper);
+            }
+
+            economy.setAmount(driver.person, scenario.getContent().getGold(), GOLD);
+            driver.runTick();
+
+            String waiting = texts.format(HudText.MESSAGE, texts.describe(production.checkWaiting(keep.getUnit(), keeper), screen.getNames()));
+            StateSnapshotBuffer snapshot = driver.capture();
+
+            driver.enqueue(keep.getUnit(), keeper);
+            driver.runTick();
+
+            Assertions.assertEquals(1, Collections.frequency(look.getSounds(), ClientSound.REFUSAL));
+            Assertions.assertEquals(1, Collections.frequency(scenario.getMessages(driver.scene), waiting), "the wait message shows");
+
+            driver.runTick();
+
+            Assertions.assertEquals(1, Collections.frequency(look.getSounds(), ClientSound.REFUSAL), "the same wait notifies once");
+
+            driver.restore(snapshot);
+            driver.enqueue(keep.getUnit(), keeper);
+            driver.runTick();
+
+            Assertions.assertEquals(1, Collections.frequency(look.getSounds(), ClientSound.REFUSAL),
+                                    "the run again with the wait notifies nothing twice");
+            Assertions.assertEquals(List.of(), look.getStoppedSounds());
+
+            driver.restore(snapshot);
+            driver.runTick();
+
+            Assertions.assertEquals(List.of(ClientSound.REFUSAL), look.getStoppedSounds(), "the run again without the wait stops its sound");
+        }
+    }
+
+    @Test
+    void production_wait_of_a_run_again_notifies_in_a_later_frame_at_the_same_tick(@TempDir @NotNull Path storage) throws IOException, ModException {
+        try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
+            TickDriver driver = new TickDriver(scenario.startUnconfirmedGame());
+            GameSceneScenario.RecordingLook look = scenario.getLook();
+            GameScreen screen = driver.scene.getScreen();
+            HudTexts texts = screen.getTexts();
+            UnitType keeper = scenario.getContent().getKeeper();
+            EconomySystem economy = driver.game.getSystem(EconomySystem.KEY);
+            ProductionSystem production = driver.game.getSystem(ProductionSystem.KEY);
+
+            driver.runTick();
+
+            UnitView keep = driver.findKeep(scenario);
+            Unit secondKeep = driver.spawnNear(keep, scenario.getContent().getKeep());
+
+            while (economy.hasCapacityFor(driver.person, keeper)) {
+                driver.spawnNear(keep, keeper);
+            }
+
+            economy.setAmount(driver.person, scenario.getContent().getGold(), GOLD);
+            driver.runTick();
+
+            String waiting = texts.format(HudText.MESSAGE, texts.describe(production.checkWaiting(keep.getUnit(), keeper), screen.getNames()));
+            StateSnapshotBuffer snapshot = driver.capture();
+            int waitTick = driver.getTick() + 1;
+
+            driver.enqueue(keep.getUnit(), keeper);
+            driver.runTick();
+
+            Assertions.assertEquals(1, Collections.frequency(look.getSounds(), ClientSound.REFUSAL));
+
+            driver.restore(snapshot);
+            driver.enqueue(keep.getUnit(), keeper);
+            driver.enqueue(secondKeep, keeper);
+            driver.runTick();
+
+            Assertions.assertEquals(waitTick, driver.getTick(), "the run again ends at the tick of the first wait");
+            Assertions.assertEquals(2, Collections.frequency(look.getSounds(), ClientSound.REFUSAL), "the second producer's wait notifies");
+            Assertions.assertEquals(2, Collections.frequency(scenario.getMessages(driver.scene), waiting), "the second wait message shows");
+            Assertions.assertEquals(List.of(), look.getStoppedSounds(), "the first wait goes on");
         }
     }
 }

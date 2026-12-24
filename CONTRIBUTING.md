@@ -51,7 +51,7 @@ Run the commands as in the [README](README.md#quick-start).
 | `.\gradlew.bat :sc4j-engine-sim:test` | the tests of one module |
 | `.\gradlew.bat :mods:example:test --tests org.fogofwarlabs.sc4j.example.ExampleModTest` | one test class |
 | `.\gradlew.bat :sc4j-runtime:distributionTest` | builds and unpacks the user package and starts its runtime headless |
-| `.\gradlew.bat :sc4j-beaconlink:simulationTest` | Beacon.Link simulations of about a thousand peers (minutes each) |
+| `.\gradlew.bat :sc4j-beaconlink:simulationTest` | Beacon.Link simulations on the in-memory network, up to about a thousand peers (seconds to minutes each) |
 | `.\gradlew.bat :sc4j-engine-script:wasmtimeTest :sc4j-engine-script:precompiledTest` | the script host tests on wasmtime |
 
 The OpenGL and GLFW checks of `sc4j-engine-client-lwjgl` open a hidden window while the Gradle property `sc4j.render.smoke` is `true` (the default in `gradle.properties`). `-Psc4j.render.smoke=false` turns them off; on macOS they are always off.
@@ -101,7 +101,7 @@ Follow the surrounding code and these rules.
 - Behavior changes come with tests.
 - Commit no build output, local paths or game data.
 - New assets need a licence that allows redistribution in a mod. Put the licence files and a notice next to them and add an entry to [NOTICE](NOTICE).
-- CI runs the tests, the determinism check and the mod name check on Windows, Linux and macOS and checks the QuickJS build for every pull request into `main` or `develop`. A merge needs the check `test` to pass.
+- CI runs the tests, the determinism check and the mod name check on Windows, Linux and macOS, on Linux also the API checks, the Javadoc, the simulation determinism check and the mod plugin tests, and checks the QuickJS build on Windows and Linux for every pull request into `main` or `develop`. A merge needs the check `test` to pass.
 
 ## Releases
 

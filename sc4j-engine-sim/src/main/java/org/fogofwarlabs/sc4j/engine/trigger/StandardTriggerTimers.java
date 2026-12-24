@@ -19,7 +19,7 @@ import java.io.IOException;
  * Determinism contract: the timers change only through {@link #set} and {@link #countDown}, allocate nothing and are part of the state hash and
  * the snapshot of their trigger system.
  */
-public final class StandardTriggerTimers implements TriggerTimers, StateHashContributor, SnapshotContributor {
+public class StandardTriggerTimers implements TriggerTimers, StateHashContributor, SnapshotContributor {
     private final int @NotNull [] remaining;
 
     /**

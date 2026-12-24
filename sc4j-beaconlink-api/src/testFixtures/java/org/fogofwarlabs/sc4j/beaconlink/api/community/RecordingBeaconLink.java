@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
+import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -186,6 +187,32 @@ public final class RecordingBeaconLink implements BeaconLink {
         @Override
         public boolean isClosed() {
             return this.closed;
+        }
+
+        /**
+         * @return {@link FirewallState#NOT_NEEDED}: the recorded session checks no firewall
+         */
+        @Override
+        public @NotNull FirewallState getFirewallState() {
+            return FirewallState.NOT_NEEDED;
+        }
+
+        /**
+         * Adds a listener; the recorded session has nothing to tell it.
+         *
+         * @param listener the listener
+         */
+        @Override
+        public void addListener(@NotNull LinkSessionListener listener) {
+        }
+
+        /**
+         * Removes a listener; the recorded session keeps none.
+         *
+         * @param listener the listener
+         */
+        @Override
+        public void removeListener(@NotNull LinkSessionListener listener) {
         }
 
 

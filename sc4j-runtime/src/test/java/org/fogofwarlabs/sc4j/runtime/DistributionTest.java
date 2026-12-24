@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.runtime;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.PeerStore;
 import org.fogofwarlabs.sc4j.beaconlink.peer.configuration.PeerConfiguration;
@@ -32,7 +33,6 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
@@ -69,10 +69,7 @@ final class DistributionTest {
     private static final @NotNull String JAVA_RELEASE_FILE = "java/release";
     private static final @NotNull String PLATFORM_FILE = "launcher/package-platform.txt";
     private static final @NotNull String MAC_START = "SC4J.command";
-    private static final @NotNull String MAC_NAME_PREFIX = "mac";
     private static final @NotNull String JAVA_VERSION = "JAVA_VERSION=\"" + Runtime.version().feature();
-    private static final @NotNull String OPERATING_SYSTEM_PROPERTY = "os.name";
-    private static final @NotNull String WINDOWS_NAME_PREFIX = "windows";
     private static final @NotNull String NATIVE_ENCODING_PROPERTY = "native.encoding";
     private static final @NotNull String CACHE_FOLDER = ".cache";
     private static final @NotNull String LAUNCHER_TEMPORARY_FOLDER = "launcher/.cache/tmp";
@@ -87,11 +84,11 @@ final class DistributionTest {
     private static final long TEST_SECONDS = 240L;
 
     private static boolean isWindows() {
-        return System.getProperty(OPERATING_SYSTEM_PROPERTY, "").toLowerCase(Locale.ROOT).startsWith(WINDOWS_NAME_PREFIX);
+        return OperatingSystemUtils.isCurrentSystemWindows();
     }
 
     private static boolean isMac() {
-        return System.getProperty(OPERATING_SYSTEM_PROPERTY, "").toLowerCase(Locale.ROOT).startsWith(MAC_NAME_PREFIX);
+        return OperatingSystemUtils.isCurrentSystemMac();
     }
 
     /**

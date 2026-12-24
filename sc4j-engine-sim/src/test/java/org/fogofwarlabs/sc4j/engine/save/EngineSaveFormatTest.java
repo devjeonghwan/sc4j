@@ -104,12 +104,25 @@ final class EngineSaveFormatTest {
         EngineSaveFormat changed = new EngineSaveFormat(changedIdentity, this.scenario.getSetupCodec());
 
         SessionIdentityException version = Assertions.assertThrows(SessionIdentityException.class, () -> newer.read(contents));
-        SessionIdentityException content = Assertions.assertThrows(SessionIdentityException.class, () -> changed.readSummary(contents));
+        SessionIdentityException content = Assertions.assertThrows(SessionIdentityException.class, () -> changed.read(contents));
 
         Assertions.assertEquals(SessionIdentityMismatch.MOD_VERSION, version.getMismatch());
         Assertions.assertEquals(this.format.getIdentity(), version.getRecordedIdentity());
         Assertions.assertTrue(version.getMessage().startsWith("The saved game was written by "), version.getMessage());
         Assertions.assertEquals(SessionIdentityMismatch.MOD_CONTENT, content.getMismatch());
+    }
+
+    @Test
+    void read_summary_should_summarize_a_saved_game_of_another_mod_identity_with_the_differing_part() throws IOException {
+        Game saved = this.scenario.createGame(this.scenario.createSetup(ReplayGameScenario.SEED));
+        byte[] contents = this.format.write(this.format.createSave(saved));
+        EngineSaveFormat changed = new EngineSaveFormat(ReplayGameScenario.createIdentity("1.0.0", 2), this.scenario.getSetupCodec());
+
+        GameFileSummary summary = changed.readSummary(contents);
+
+        Assertions.assertEquals(SessionIdentityMismatch.MOD_CONTENT, summary.findMismatch());
+        Assertions.assertEquals(this.format.readSummary(contents).getMapName(), summary.getMapName());
+        Assertions.assertNull(this.format.readSummary(contents).findMismatch(), "the saving identity reads no mismatch");
     }
 
     @Test

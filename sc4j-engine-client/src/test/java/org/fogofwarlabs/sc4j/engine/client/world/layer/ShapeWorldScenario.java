@@ -23,15 +23,15 @@ import org.junit.jupiter.api.Assertions;
  * The players are one player without faction at {@link #OWNER_SLOT} and a neutral player at {@link #NEUTRAL_SLOT}. The view has no local player,
  * or the owner as its local player, who sees what the sight of its units reaches ({@link #updateSight}).
  */
-final class ShapeWorldScenario {
+public final class ShapeWorldScenario {
     /**
      * The slot index of the player who owns the fighting units and structures.
      */
-    static final int OWNER_SLOT = 0;
+    public static final int OWNER_SLOT = 0;
     /**
      * The slot index of the neutral player.
      */
-    static final int NEUTRAL_SLOT = 1;
+    public static final int NEUTRAL_SLOT = 1;
 
     private static final int MAP_TILES = 16;
     private static final int MAP_SIZE = MAP_TILES * SkirmishScenario.TILE_SIZE;
@@ -54,7 +54,7 @@ final class ShapeWorldScenario {
     /**
      * Creates a {@link ShapeWorldScenario} instance with a new game without units and a view without a local player.
      */
-    ShapeWorldScenario() {
+    public ShapeWorldScenario() {
         this(false);
     }
 
@@ -63,7 +63,7 @@ final class ShapeWorldScenario {
      *
      * @param ownerLocal whether the owner is the view's local player
      */
-    ShapeWorldScenario(boolean ownerLocal) {
+    public ShapeWorldScenario(boolean ownerLocal) {
         SkirmishScenario skirmish = new SkirmishScenario();
         UnitType flyerType = new UnitType(ContentId.of("test", "flyer"));
         WeaponType dartType = new WeaponType(ContentId.of("test", "dart"));
@@ -82,8 +82,8 @@ final class ShapeWorldScenario {
                                                                                             .build());
 
         GameSetup setup = new GameSetup.Builder(new MapReference("open", 0L, new byte[0]))
-                .addPlayer(new PlayerSlot(OWNER_SLOT, ControllerKind.HUMAN, OWNER_SLOT, OWNER_SLOT, null))
-                .addPlayer(new PlayerSlot(NEUTRAL_SLOT, ControllerKind.NEUTRAL, NEUTRAL_SLOT, NEUTRAL_SLOT, null))
+                .addPlayer(new PlayerSlot(OWNER_SLOT, ControllerKind.HUMAN, Team.NONE, OWNER_SLOT, null))
+                .addPlayer(new PlayerSlot(NEUTRAL_SLOT, ControllerKind.NEUTRAL, Team.NONE, NEUTRAL_SLOT, null))
                 .build();
         Game created = Game.create(builder.build(), setup);
 
@@ -103,49 +103,49 @@ final class ShapeWorldScenario {
     /**
      * @return the skirmish content
      */
-    @NotNull SkirmishScenario getScenario() {
+    public @NotNull SkirmishScenario getScenario() {
         return this.scenario;
     }
 
     /**
      * @return the unit type on the air layer
      */
-    @NotNull UnitType getFlyer() {
+    public @NotNull UnitType getFlyer() {
         return this.flyer;
     }
 
     /**
      * @return the weapon whose attacks launch projectiles
      */
-    @NotNull WeaponType getDart() {
+    public @NotNull WeaponType getDart() {
         return this.dart;
     }
 
     /**
      * @return the game
      */
-    @NotNull Game getGame() {
+    public @NotNull Game getGame() {
         return this.game;
     }
 
     /**
      * @return the view of the game
      */
-    @NotNull GameView getView() {
+    public @NotNull GameView getView() {
         return this.view;
     }
 
     /**
      * @return the canvas the layers draw on
      */
-    @NotNull RecordingCanvas getCanvas() {
+    public @NotNull RecordingCanvas getCanvas() {
         return this.canvas;
     }
 
     /**
      * @return the viewport over the whole map at zoom {@code 1}, where screen positions equal world positions
      */
-    @NotNull ViewTransform getViewport() {
+    public @NotNull ViewTransform getViewport() {
         return this.viewport;
     }
 
@@ -159,7 +159,7 @@ final class ShapeWorldScenario {
      * @param y    the y coordinate of the point
      * @return the spawned unit
      */
-    @NotNull Unit spawnUnit(int slot, @NotNull UnitType type, int x, int y) {
+    public @NotNull Unit spawnUnit(int slot, @NotNull UnitType type, int x, int y) {
         Unit unit = SkirmishScenario.spawnUnit(this.game, this.game.getPlayer(slot), type, x, y);
 
         Assertions.assertNotNull(unit, "the spawned unit");
@@ -172,7 +172,7 @@ final class ShapeWorldScenario {
      *
      * @param unit the unit
      */
-    void updateSight(@NotNull Unit unit) {
+    public void updateSight(@NotNull Unit unit) {
         this.game.getSystem(VisibilitySystem.KEY).updateSight(unit);
     }
 }

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.net.room;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
+import org.fogofwarlabs.sc4j.engine.lockstep.ConnectionState;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
 import org.fogofwarlabs.sc4j.engine.rollback.SnapshotIntervalSetting;
@@ -16,8 +17,9 @@ import java.util.List;
 
 /**
  * Holds how this machine runs the network games of a room: the turn rates a host chooses from, the latency, jitter and loss its game and message
- * links add ({@link DelayedDatagramLink}), the transport's timing and how a tick-stamped game takes the ticks between two snapshots. Settings are
- * immutable; the {@code with} methods create changed copies.
+ * links add ({@link DelayedDatagramLink}), the transport's timing, how a tick-stamped game takes the ticks between two snapshots, and how long
+ * the room waits for the other machines to be ready before it drops them ({@link RoomSession#reportReady()}). Settings are immutable; the
+ * {@code with} methods create changed copies.
  * <p>
  * The turn rates come from the game's tick rate: a turn spans the ticks of one second divided by the turn rate, rounded, and at least one tick.
  * The rates are those of {@link #TURN_RATES} whose turn is at least one tick, or the ticks of one second alone for a slower game. A room's
@@ -40,6 +42,7 @@ public final class NetworkGameSettings {
     private static final int MICROSECONDS_PER_SECOND = 1_000_000;
     private static final int TURN_RATE_DATA_LENGTH = 1;
     private static final int UNSIGNED_BYTE = 0xFF;
+    private static final long TRANSPORT_DROP_MILLIS = -1L;
 
     private final @NotNull TickRate tickRate;
     private final int ticksPerSecond;
@@ -48,20 +51,22 @@ public final class NetworkGameSettings {
     private final @NotNull LinkConditions linkConditions;
     private final @NotNull TransportTimeouts timeouts;
     private final @NotNull SnapshotIntervalSetting snapshotIntervalSetting;
+    private final long readyDropMillis;
 
     /**
      * Creates a {@link NetworkGameSettings} instance of plain links, the engine's transport timing ({@link TransportTimeouts#DEFAULTS}) and the
-     * snapshot interval a tick-stamped game's session chooses ({@link SnapshotIntervalSetting#adaptive()}).
+     * snapshot interval a tick-stamped game's session chooses ({@link SnapshotIntervalSetting#adaptive()}), whose rooms drop the machines that are
+     * not ready after the transport's drop time of a disconnected participant.
      *
      * @param tickRate the tick rate the games start at, such as the game definition's
      */
     public NetworkGameSettings(@NotNull TickRate tickRate) {
-        this(tickRate, LinkConditions.NONE, TransportTimeouts.DEFAULTS, SnapshotIntervalSetting.adaptive());
+        this(tickRate, LinkConditions.NONE, TransportTimeouts.DEFAULTS, SnapshotIntervalSetting.adaptive(), TRANSPORT_DROP_MILLIS);
     }
 
     private NetworkGameSettings(@NotNull TickRate tickRate,
                                 @NotNull LinkConditions linkConditions, @NotNull TransportTimeouts timeouts,
-                                @NotNull SnapshotIntervalSetting snapshotIntervalSetting) {
+                                @NotNull SnapshotIntervalSetting snapshotIntervalSetting, long readyDropMillis) {
         int secondTicks = (int) Math.max(1L, tickRate.toTicks(MICROSECONDS_PER_SECOND));
         List<Integer> rates = new ArrayList<>();
 
@@ -82,6 +87,7 @@ public final class NetworkGameSettings {
         this.linkConditions          = linkConditions;
         this.timeouts                = timeouts;
         this.snapshotIntervalSetting = snapshotIntervalSetting;
+        this.readyDropMillis         = readyDropMillis;
     }
 
     /**
@@ -131,6 +137,17 @@ public final class NetworkGameSettings {
      */
     public @NotNull SnapshotIntervalSetting getSnapshotIntervalSetting() {
         return this.snapshotIntervalSetting;
+    }
+
+    /**
+     * @return the time in milliseconds a room waits, after this machine reported it is ready, for the other machines before it drops them, by default the drop time of a disconnected participant of {@link #getTimeouts()}
+     */
+    public long getReadyDropMillis() {
+        if (this.readyDropMillis == TRANSPORT_DROP_MILLIS) {
+            return this.timeouts.getWaitingTimes().getDropMillis(ConnectionState.DISCONNECTED);
+        }
+
+        return this.readyDropMillis;
     }
 
 
@@ -214,7 +231,7 @@ public final class NetworkGameSettings {
      * @return the created {@link NetworkGameSettings} instance
      */
     public @NotNull NetworkGameSettings withLinkConditions(@NotNull LinkConditions changed) {
-        return new NetworkGameSettings(this.tickRate, changed, this.timeouts, this.snapshotIntervalSetting);
+        return new NetworkGameSettings(this.tickRate, changed, this.timeouts, this.snapshotIntervalSetting, this.readyDropMillis);
     }
 
     /**
@@ -224,7 +241,7 @@ public final class NetworkGameSettings {
      * @return the created {@link NetworkGameSettings} instance
      */
     public @NotNull NetworkGameSettings withTimeouts(@NotNull TransportTimeouts changed) {
-        return new NetworkGameSettings(this.tickRate, this.linkConditions, changed, this.snapshotIntervalSetting);
+        return new NetworkGameSettings(this.tickRate, this.linkConditions, changed, this.snapshotIntervalSetting, this.readyDropMillis);
     }
 
     /**
@@ -234,6 +251,21 @@ public final class NetworkGameSettings {
      * @return the created {@link NetworkGameSettings} instance
      */
     public @NotNull NetworkGameSettings withSnapshotIntervalSetting(@NotNull SnapshotIntervalSetting changed) {
-        return new NetworkGameSettings(this.tickRate, this.linkConditions, this.timeouts, changed);
+        return new NetworkGameSettings(this.tickRate, this.linkConditions, this.timeouts, changed, this.readyDropMillis);
+    }
+
+    /**
+     * Creates these settings with another time a room waits for the other machines to be ready before it drops them.
+     *
+     * @param changed the time in milliseconds after this machine reported it is ready, at least {@code 0}
+     * @return the created {@link NetworkGameSettings} instance
+     * @throws IllegalArgumentException if the time is negative
+     */
+    public @NotNull NetworkGameSettings withReadyDropMillis(long changed) {
+        if (changed < 0L) {
+            throw Exceptions.newIllegalArgumentException("Invalid ready drop time: {0} ms", changed);
+        }
+
+        return new NetworkGameSettings(this.tickRate, this.linkConditions, this.timeouts, this.snapshotIntervalSetting, changed);
     }
 }

@@ -8,19 +8,23 @@ import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.LayerController;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
+import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Shows the engine default main menu, built in code: start a game against the computer ({@link SkirmishSetupScene}), load a saved game (the engine's
  * list of saved games, then the {@link StandardLoadingScene} and the {@link StandardGameScene} that goes on with it; enabled for a run with a save
  * format), play on a local network ({@link LanScene}) or over Beacon.Link ({@link LinkScene}; enabled for a run with a Beacon.Link), watch a replay
- * (the engine's list of stored replays, then the {@link StandardReplayScene}), options ({@link StandardOptionsPopup}) and quit. Its buttons and those
- * of the lists play the look's button sounds ({@link StandardClient#bindSounds}), and it plays the menu music each time it shows. The client keeps it
- * open while the other scenes show (its retained scene); it owns the shared services of the default scenes and closes them when the client closes it.
+ * (the engine's list of stored replays, then the {@link StandardLoadingScene} and the {@link StandardReplayScene}), options
+ * ({@link StandardOptionsPopup}) and quit. Its buttons and those of the lists play the look's button sounds ({@link StandardClient#bindSounds}), and
+ * it plays the menu music each time it shows. The menu is in the run's current locale and is built again when the locale changes
+ * ({@link ModContext#setLocale}). The client keeps it open while the other scenes show (its retained scene); it owns the shared services of the
+ * default scenes and closes them when the client closes it.
  */
-public final class StandardMenuScene implements ClientScene, GameFileListScene.Listener {
+public class StandardMenuScene implements ClientScene, GameFileListScene.Listener {
     /**
      * The id of the start button.
      */
@@ -89,7 +93,9 @@ public final class StandardMenuScene implements ClientScene, GameFileListScene.L
     }
 
     private final @NotNull StandardClient standard;
-    private final @NotNull UiLayer layer;
+    private final ModContext.@NotNull LocaleListener localeListener;
+
+    private @NotNull UiLayer layer;
 
     /**
      * Creates a {@link StandardMenuScene} instance that owns the shared services of the default scenes: binds the button sounds
@@ -97,36 +103,19 @@ public final class StandardMenuScene implements ClientScene, GameFileListScene.L
      *
      * @param standard the shared services, closed with the scene
      */
+    // The scene binds its load and replay buttons to its own list scenes before a subclass constructs.
+    @SuppressWarnings("this-escape")
     public StandardMenuScene(@NotNull StandardClient standard) {
-        AppTexts texts = standard.getTexts();
-        SceneClient client = standard.getClient();
+        this.standard       = standard;
+        this.localeListener = this::changeLocale;
 
-        this.standard = standard;
-        this.layer    = MenuLayerUtils.create("main-menu", standard.getLook().getTheme(), false,
-                                              client.getRun().getContext().getManifest().getName().get(texts.getLocale().toLanguageTag()),
-                                              List.of(), List.of(texts.get(AppText.MENU_START), texts.get(AppText.MENU_LOAD),
-                                                                 texts.get(AppText.MENU_NETWORK), texts.get(AppText.MENU_BEACON_LINK),
-                                                                 texts.get(AppText.MENU_REPLAYS), texts.get(AppText.MENU_OPTIONS),
-                                                                 texts.get(AppText.MENU_QUIT)));
+        this.layer = this.createLayer();
 
-        LayerController controller = this.layer.getController();
-
-        this.layer.setMargin(DIALOG_MARGIN);
-        controller.get(LOAD_ID, Button.class).setEnabled(!client.getRun().getSaveFormats().isEmpty());
-        controller.get(BEACON_LINK_ID, Button.class).setEnabled(client.getRun().getServices().findBeaconLink() != null);
-
-        standard.bindSounds(this.layer);
-        controller.bind(START_ID).onActivated(button -> client.getScenes().replace(new SkirmishSetupScene(standard)));
-        controller.bind(LOAD_ID).onActivated(button -> client.getScenes().replace(this.createSaveList()));
-        controller.bind(NETWORK_ID).onActivated(button -> client.getScenes().replace(new LanScene(standard)));
-        controller.bind(BEACON_LINK_ID).onActivated(button -> client.getScenes().replace(new LinkScene(standard)));
-        controller.bind(REPLAYS_ID).onActivated(button -> client.getScenes().replace(this.createReplayList()));
-        controller.bind(OPTIONS_ID).onActivated(button -> StandardOptionsPopup.open(standard));
-        controller.bind(QUIT_ID).onActivated(button -> client.requestQuit());
+        standard.getClient().getRun().getContext().addLocaleListener(this.localeListener);
     }
 
     /**
-     * @return the dialog of the menu
+     * @return the dialog of the menu, built again when the run's locale changes
      */
     public @NotNull UiLayer getLayer() {
         return this.layer;
@@ -144,6 +133,38 @@ public final class StandardMenuScene implements ClientScene, GameFileListScene.L
     @Override
     public void open(@NotNull SceneClient context) {
         this.standard.getLook().playMusic(ClientMusic.MENU);
+    }
+
+    private @NotNull UiLayer createLayer() {
+        StandardClient services = this.standard;
+        AppTexts texts = services.getTexts();
+        SceneClient client = services.getClient();
+        UiLayer created = MenuLayerUtils.create("main-menu", services.getLook().getTheme(), false,
+                                                client.getRun().getContext().getManifest().getName().get(texts.getLocale().toLanguageTag()),
+                                                List.of(), List.of(texts.get(AppText.MENU_START), texts.get(AppText.MENU_LOAD),
+                                                                   texts.get(AppText.MENU_NETWORK), texts.get(AppText.MENU_BEACON_LINK),
+                                                                   texts.get(AppText.MENU_REPLAYS), texts.get(AppText.MENU_OPTIONS),
+                                                                   texts.get(AppText.MENU_QUIT)));
+        LayerController controller = created.getController();
+
+        created.setMargin(DIALOG_MARGIN);
+        controller.get(LOAD_ID, Button.class).setEnabled(!client.getRun().getSaveFormats().isEmpty());
+        controller.get(BEACON_LINK_ID, Button.class).setEnabled(client.getRun().getServices().findBeaconLink() != null);
+
+        services.bindSounds(created);
+        controller.bind(START_ID).onActivated(button -> client.getScenes().replace(new SkirmishSetupScene(services)));
+        controller.bind(LOAD_ID).onActivated(button -> client.getScenes().replace(this.createSaveList()));
+        controller.bind(NETWORK_ID).onActivated(button -> client.getScenes().replace(new LanScene(services)));
+        controller.bind(BEACON_LINK_ID).onActivated(button -> client.getScenes().replace(new LinkScene(services)));
+        controller.bind(REPLAYS_ID).onActivated(button -> client.getScenes().replace(this.createReplayList()));
+        controller.bind(OPTIONS_ID).onActivated(button -> StandardOptionsPopup.open(services));
+        controller.bind(QUIT_ID).onActivated(button -> client.requestQuit());
+
+        return created;
+    }
+
+    private void changeLocale(@NotNull Locale locale) {
+        this.layer = this.createLayer();
     }
 
     private @NotNull GameFileListScene createSaveList() {
@@ -233,13 +254,16 @@ public final class StandardMenuScene implements ClientScene, GameFileListScene.L
     /**
      * Called when the user opens an entry.
      * <p>
-     * Shows the replay scene of the stored replay.
+     * Shows the loading scene of the stored replay, then the replay scene that plays it.
      *
      * @param entry the entry
      */
     @Override
     public void onChosen(@NotNull GameFileEntry entry) {
-        this.standard.getClient().getScenes().replace(new StandardReplayScene(this.standard, entry.getPath()));
+        GameFileSummary summary = entry.getSummary();
+        StandardReplayScene replay = new StandardReplayScene(this.standard, entry.getPath());
+
+        this.standard.getClient().getScenes().replace(new StandardLoadingScene(this.standard, summary.getMapName(), summary.getPlayers(), replay));
     }
 
     /**
@@ -256,10 +280,12 @@ public final class StandardMenuScene implements ClientScene, GameFileListScene.L
      * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
      * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
-     * The client closes the main menu when it ends; the shared services close with it.
+     * The client closes the main menu when it ends; it stops following the run's locale and the shared services close with it.
      */
     @Override
     public void close() {
+        this.standard.getClient().getRun().getContext().removeLocaleListener(this.localeListener);
+
         IgnoreException.execute(
                 this.standard::close
         );

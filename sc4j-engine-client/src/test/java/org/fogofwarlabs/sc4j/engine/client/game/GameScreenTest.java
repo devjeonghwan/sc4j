@@ -1035,7 +1035,7 @@ final class GameScreenTest {
             hud.setQueueDisplay(panel);
             screen.draw(UiSurface.of(width, height, DisplayScale.ONE));
 
-            Assertions.assertSame(panel, hud.findQueueRegionPart());
+            Assertions.assertSame(panel, hud.getQueueDisplay());
             Assertions.assertEquals(1, panel.drawCount, "the console draws the hosted panel");
             Assertions.assertSame(hud.getTheme(), panel.getTheme(), "the panel wears the HUD theme");
             Assertions.assertEquals(region.getWidth(), panel.getWidth(), "the panel fills the queue region");
@@ -1075,7 +1075,7 @@ final class GameScreenTest {
             hud.setQueueDisplay(null);
             screen.draw(UiSurface.of(width, height, DisplayScale.ONE));
 
-            Assertions.assertNull(hud.findQueueRegionPart());
+            Assertions.assertNull(hud.getQueueDisplay());
             Assertions.assertEquals(1, panel.drawCount, "a removed panel is not drawn");
             Assertions.assertEquals(selectionWidth + panel.getWidth() + StandardHudLayout.SECTION_GAP, selectionPanel.getWidth(),
                                     "the selection panel takes the region back");

@@ -14,6 +14,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -22,15 +23,15 @@ import java.util.Locale;
 import java.util.function.Function;
 
 /**
- * Shows the stored games of a mod as a table to choose from: the engine default scene of the replay list and the load screen. It lists the folder
- * of the mod storage through the mod's registered formats when it opens ({@link GameFileListUtils}), newest first, centered on the screen in a
- * layer of toolkit widgets built in code: a centered title, the table ({@link TableBox}) with one row per stored game (its map, its players, its
- * game time ({@link GameTimeUtils}), the date it was stored and its file name), a line with the number of entries, an open button (Enter) and a
- * back button (Escape), in the engine texts of the run's locale ({@link AppTexts}). The players column names the playing slots by the mod's names
- * ({@link #setPlayerNames}, by default {@code Player 1}, {@code Player 2}), two of them as {@code A vs B}, or shows their number when the format
- * reads only that. A file of another version or content of the mod shows grey, its map marked as another version; the scene does not open it and
- * says so in the line under the table. Opening another selected entry or going back is the mod's {@link Listener}'s choice; what shows behind the
- * dialog, for example the mod's menu picture, is the mod's {@link Backdrop} ({@link #setBackdrop}).
+ * Shows the stored games of a mod as a table to choose from: the engine default scene of the replay list and the load screen. It lists the folder of
+ * the mod storage through the mod's registered formats when it opens ({@link ReplayLibrary}, {@link GameFileListUtils}), newest first, centered on
+ * the screen in a layer of toolkit widgets built in code: a centered title, the table ({@link TableBox}) with one row per stored game (its map, its
+ * players, its game time ({@link GameTimeUtils}), the date it was recorded ({@link ReplayLibrary#findRecordingTime}) and its file name), a line with
+ * the number of entries, an open button (Enter) and a back button (Escape), in the engine texts of the run's locale ({@link AppTexts}). The players
+ * column names the playing slots by the mod's names ({@link #setPlayerNames}, by default {@code Player 1}, {@code Player 2}), two of them as
+ * {@code A vs B}, or shows their number when the format reads only that. A file of another version or content of the mod shows grey, its map marked
+ * as another version; the scene does not open it and says so in the line under the table. Opening another selected entry or going back is the mod's
+ * {@link Listener}'s choice; what shows behind the dialog, for example the mod's menu picture, is the mod's {@link Backdrop} ({@link #setBackdrop}).
  */
 public final class GameFileListScene implements ClientScene {
     /**
@@ -133,7 +134,7 @@ public final class GameFileListScene implements ClientScene {
 
     /**
      * Creates a {@link GameFileListScene} instance of the replays in the mod's replay folder ({@link ModFiles#getReplaysDirectory()}), read
-     * through the run's replay formats.
+     * through the run's replay formats, newest recording first ({@link ReplayLibrary#list}).
      *
      * @param theme    the theme of the widgets
      * @param texts    the engine texts of the run's locale
@@ -144,9 +145,7 @@ public final class GameFileListScene implements ClientScene {
     public static @NotNull GameFileListScene createReplayList(@NotNull Theme theme, @NotNull AppTexts texts, @NotNull TickRate tickRate,
                                                               @NotNull Listener listener) {
         return new GameFileListScene(texts.get(AppText.FILES_REPLAYS), theme, texts,
-                                     client -> GameFileListUtils.list(client.getRun().getContext().getFiles().getReplaysDirectory(),
-                                                                      client.getRun().getReplayFormats()),
-                                     tickRate, listener);
+                                     client -> new ReplayLibrary(client.getRun()).list(), tickRate, listener);
     }
 
     /**
@@ -168,8 +167,9 @@ public final class GameFileListScene implements ClientScene {
     }
 
     /**
-     * Describes an entry as the cells of its table row: the map, the players, the game time, the date and the file name. The map of a file
-     * of another version or content of the mod ({@link GameFileSummary#findMismatch()}) says so.
+     * Describes an entry as the cells of its table row: the map, the players, the game time, the date it was recorded
+     * ({@link ReplayLibrary#findRecordingTime}) and the file name. The map of a file of another version or content of the mod
+     * ({@link GameFileSummary#findMismatch()}) says so.
      *
      * @param entry       the entry
      * @param tickRate    the nominal duration of one tick of the mod's games
@@ -197,9 +197,10 @@ public final class GameFileListScene implements ClientScene {
         }
 
         String shownMap = summary.findMismatch() == null ? summary.getMapName() : texts.format(AppText.FILES_OTHER_VERSION, summary.getMapName());
+        Instant recordingTime = ReplayLibrary.findRecordingTime(entry);
 
         return List.of(shownMap, shownPlayers, GameTimeUtils.format(summary.getTick(), tickRate),
-                       DATE_FORMAT.format(entry.getModifiedTime().atZone(ZoneId.systemDefault())), entry.getPath().getFileName().toString());
+                       DATE_FORMAT.format(recordingTime.atZone(ZoneId.systemDefault())), entry.getPath().getFileName().toString());
     }
 
     private static @NotNull Widget place(@NotNull Widget widget, int id, int x, int y, int width, int height) {

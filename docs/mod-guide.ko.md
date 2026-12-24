@@ -1091,6 +1091,7 @@ HUD 역할:
 - 기본으로 엔진 위젯이 채웁니다: `ResourceBar`, `Minimap`, `SelectionPanel`, `CommandCard`, `ProductionQueuePanel`, `ReplayPanel`, `Console` 위의 `MessagePanel`, `ConsolePlate`.
 - 게임은 역할에 자기 위젯을 두거나(`hud.setMinimapDisplay(part)`, `setResourceDisplay`, `setSelectionDisplay`, `setCommandDisplay`, `setQueueDisplay`, `setReplayControls`, `setMessageDisplay`, `setConsolePlate`. 역할은 비워 둘 수 있음) 자기 HUD를 위해 `HudLayer`를 상속합니다.
 - `HudLayout`은 역할을 채운 것을 무엇이든 놓습니다(기본값 `StandardHudLayout`). HUD는 역할을 정해진 순서로 그리고, 바꾼 부분을 닫고, 닫힐 때 모든 부분을 닫습니다.
+- 대기열 영역은 HUD에 리플레이 컨트롤이 없는 동안 대기열 표시를 담습니다. 리플레이 컨트롤은 배치가 놓는 자기 역할입니다. `StandardHudLayout`은 리플레이 컨트롤을 대기열 영역 위에 놓아 영역의 상자가 받치게 합니다.
 - 화면은 그때 역할을 채운 부분에 작업하므로, 나중에 정한 부분도 커맨드 버튼과 보는 플레이어를 받습니다.
 
 HUD 영역:
@@ -1131,6 +1132,8 @@ HUD 위젯:
 - 게임 화면의 커맨드 키는 Control, Alt, Super만 비교하므로(`StandardCommandIssuer.COMPARED_MODIFIERS`) Shift는 단축키의 커맨드를 대기시킵니다.
 - 엔진 카드 공급원은 카드의 앞 버튼이 그 키들의 비교로 같은 키를 묶었으면 버튼을 단축키 없이 보여 줍니다(문자는 US 배열에서 그 문자를 입력하는 키로 비교).
 - 슬래시 명령과 키 바인딩: `ConsoleCommandRegistry`, `KeyBindingTable`.
+- `ConsoleCommandRegistry.register(command)`는 명령을 더하거나 같은 이름의 명령을 바꿉니다. `unregister(command)`는 그 명령만 지웁니다(다른 명령이 바꾼 뒤에는 `false`). 그래서 레지스트리 하나가 명령이 오가는 화면들보다 오래 살 수 있습니다.
+- 엔진 `Console`은 그리지 않는 모델 둘을 묶습니다: `MessageLog`(최근 메시지 줄과 그 나이)와 `CommandLine`(입력한 줄, 입력기 조합, Enter로 제출). `Console`은 둘을 그리고, 제출한 슬래시 줄은 레지스트리에서 돌리고, 나머지 줄은 채팅 처리기에 넘깁니다.
 
 #### 2.5.10 게임 보여 주기
 
@@ -1272,7 +1275,10 @@ HUD 위젯:
 - 게임(`StandardGameScene`): 생산 대기열 패널을 가진, 컴퓨터 플레이어와의 로컬 게임. 게임 메뉴는 게임을 멈추고 저장 버튼을 가집니다. `/speed`, `/pause`, `/resume`, `/leave`가 커맨드입니다. 게임은 실행의 첫 리플레이 형식으로 리플레이를 기록합니다.
 - 결과(`StandardOutcomeScene`): 모습의 결과 그림 위에 승리, 패배, 무승부와 게임 시간, 저장된 리플레이 이름. 계속은 메인 메뉴로 돌아갑니다.
 - 저장: 불러오기는 저장 게임을 나열하고(`GameFileListScene.createSaveList`) 그 하나를 `StandardGameScene`에서 이어 합니다([2.8.1절](#281-리플레이와-저장-형식)).
-- 리플레이: 메인 메뉴가 저장된 리플레이를 나열하고, `StandardReplayScene`이 로딩 씬 뒤에 하나를 재생합니다(`/seek`). 모든 유닛을 보여 주며 시작하고, 리플레이 패널의 플레이어 버튼이 플레이어들의 시야를 차례로 거쳐 다시 돌아옵니다.
+- 리플레이: 메인 메뉴가 저장된 리플레이를 최근 녹화부터 나열하고, `StandardReplayScene`이 로딩 씬 뒤에 하나를 재생합니다. 모든 유닛을 보여 주며 시작하고, 리플레이 패널의 플레이어 버튼이 플레이어들의 시야를 차례로 거쳐 다시 돌아오며, 뒤로 탐색한 새 게임도 같은 플레이어의 시야를 유지합니다.
+  - 명령은 `SessionCommands`와 같은 모양의 `ReplayCommands`입니다: `/seek <time>`, `/view [all|next|<player>]`(`GameView.setViewedPlayer`), 첫 선택 유닛을 `CameraFollow`(프레임마다 `update()`)로 화면 가운데에 두다가 유닛이 게임을 떠나면 멈추는 `/follow [off]`.
+  - 자기 리플레이 화면을 가진 모드도 같은 명령을 등록합니다: `new ReplayCommands(player, view, selection, follow).register(registry)`. 새 게임의 화면마다 다시 등록합니다.
+  - 보는 플레이어는 `ReplayCommands.findViewablePlayers(game)`(사람과 컴퓨터 슬롯, 슬롯 순서)입니다. 리플레이 패널의 플레이어 버튼은 `/view next`와 같은 단계인 `viewNextPlayer()`를 부릅니다.
 - 옵션(`StandardOptionsPopup`): 모드의 게임 내 옵션, 그 뒤에 매니페스트가 `engineSettings`에 나열한 엔진 설정. 소리와 음악 음량, 인터페이스 크기, 화면 모드, 수직 동기화, 프레임 제한, 게임 속도, 스크롤 속도는 선택 목록으로 보입니다([2.11.4절](#2114-엔진-설정)).
 - 로컬 네트워크(`LanScene`, `RoomScene`): 맵을 골라 방을 열고, 목록의 방이나 입력한 주소에 참가하고, 진영 선택, 준비, 시작, 방 채팅. 게임은 채팅과 `/whisper`를 가진 `NetworkGameScene`에서 합니다([2.9.4절](#294-방과-로비)). `--join <host:port>`로 시작한 실행은 그 방을 엽니다.
 - Beacon.Link(`LinkScene`): 필터(검색, 지연 시간, 인원, 닫힌 방)가 있는 인터넷 방 목록, 비밀번호를 건 공개 또는 비공개 방 열기, 목록의 방 참가. 방 안은 같은 `RoomScene`입니다. `--join beaconlink:<방 id>`로 실행하면 노드에 닿은 검색이 그 방을 찾는 대로 참가합니다. 채팅, 친구, 접속 상태는 런처에 있습니다.
@@ -1282,6 +1288,8 @@ HUD 위젯:
 
 - 자기 씬을 가진 모드는 자기 모습으로 `StandardClient`를 만들고, 자기 메인 메뉴를 정하고(`setMenu`), 자기 씬에서 `StandardOptionsPopup.open`, `GameFileListScene.createReplayList`, `StandardReplayScene` 같은 엔진 씬을 엽니다.
 - `SessionScene`(게임, 네트워크, 리플레이 씬의 바탕)은 모습의 월드와 스크롤 속도 설정으로 화면을 만듭니다. 하위 클래스는 빌드 전에 도는 `configureScreen(builder)`를 덮어써 화면의 부분을 바꿉니다.
+  - 콘솔과 명령 레지스트리는 씬과 같이 살므로, 재시작한 리플레이의 새 게임처럼 다른 세션을 보여도 메시지 줄과 `/perf`가 남습니다.
+  - 화면의 명령, 세션의 명령(`SessionCommands`), 씬의 명령(화면마다 부르는 `registerCommands(registry)`)은 화면이 열릴 때 레지스트리에 들어가고 화면이 닫힐 때 나갑니다(`unregister`).
 - `LocalGameScene`은 로컬 게임 씬의 공통 부분입니다: 설정에서 만든 새 게임이나 저장에서 불러온 게임, 게임 속도의 페이싱, 리플레이 기록, 게임 메뉴의 일시정지. 하위 클래스는 세션을 만들고(`createSession(context, game)`, 로컬 플레이어가 있거나 없음) 결정된 게임 다음에 보일 것을 보여 줍니다(`onDecided(game, replay)`).
 - `ClientLook.createWorld`는 게임 화면에 모드 자신의 월드를 주고, `drawLoadingPicture`, `drawOutcomePicture`, `playMusic`은 엔진 씬에 그림과 음악을 줍니다.
 
@@ -1451,6 +1459,16 @@ registration.registerSaveFormat(files -> new EngineSaveFormat(files.getIdentity(
   - 관전자의 이탈은 플레이어 없는 세션 커맨드로 기록기에 닿습니다.
   - 구성원이 떠난 방식과 이유는 세션에 남습니다(`PeerDeparture`, `PeerDepartureListener`). 이것은 기계마다 다를 수 있습니다.
 - 모드는 첫 리플레이 형식 `ModRun.findRecordingFormat()`으로 기록하며, `ModRun.writeReplay(recording, baseName)`은 기록을 리플레이 폴더에 기본 이름과 형식의 `getFileExtension()`으로 씁니다.
+
+리플레이 보관함:
+
+- `ReplayLibrary`(`engine.app`)는 모드의 리플레이를 폴더 하나에 둡니다(실행의 리플레이 폴더와 형식은 `new ReplayLibrary(run)`, 앱 자신의 폴더와 형식도 됩니다).
+  - `list()`는 형식이 읽는 파일을 최근 녹화부터 나열합니다(`findRecordingTime(entry)`: 요약의 녹화 시각, 없으면 파일 시각). `delete(entry)`는 하나를 지웁니다.
+  - `store(recording)`는 기록을 첫 형식으로 녹화 시각의 이름(`createName`, `game-yyyyMMdd-HHmmss`, 이름이 있으면 번호를 붙임)으로 씁니다. 헤더에 시각이 없거나 형식이 헤더를 다시 읽지 못하면 지금 시각의 이름입니다.
+  - `read(file)`은 리플레이를 알아보는 형식으로 재생용으로 읽습니다. 엔진 기본 리플레이 장면은 이것으로 파일을 재생합니다.
+  - 진행 중인 게임: `saveAtEnd(file, writer)`는 게임마다 한 번 자동 파일을 쓰고, 그 전까지 `SimulationWatchdog`의 멈춤 리스너에서 `saveStalled(file, writer)`가 쓰고, `saveCopy(written, target)`는 고른 이름으로 복사합니다.
+  - `getLastWritten()`은 진행 중인 게임에서 마지막으로 쓴 파일입니다. `startGame()`이 잊으므로 새 게임이 앞 게임의 리플레이를 내밀지 않습니다.
+- 엔진 기본 클라이언트는 게임의 리플레이를 `StandardClient.getReplays()`로 저장하고, `GameFileListScene.createReplayList`가 나열합니다.
 
 저장:
 

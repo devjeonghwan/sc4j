@@ -1091,6 +1091,7 @@ HUD roles:
 - The engine widgets fill them by default: `ResourceBar`, `Minimap`, `SelectionPanel`, `CommandCard`, `ProductionQueuePanel`, `ReplayPanel`, `MessagePanel` over a `Console`, `ConsolePlate`.
 - A game puts a widget of its own in a role (`hud.setMinimapDisplay(part)`, `setResourceDisplay`, `setSelectionDisplay`, `setCommandDisplay`, `setQueueDisplay`, `setReplayControls`, `setMessageDisplay`, `setConsolePlate`; a role may stay empty) or extends `HudLayer` for a HUD of its own.
 - The `HudLayout` places whatever fills the roles (`StandardHudLayout` by default). The HUD draws the roles in a fixed order, closes a part it replaces and closes every part when it closes.
+- The queue region hosts the queue display while the HUD has no replay controls; the replay controls are a role of their own that the layout places. `StandardHudLayout` puts them over the queue region, whose box backs them.
 - The screen works the part that fills a role at the time, so a part set later gets the command buttons and the viewed player.
 
 HUD areas:
@@ -1131,6 +1132,8 @@ Hotkeys:
 - The game screen's command keys compare Control, Alt and Super only (`StandardCommandIssuer.COMPARED_MODIFIERS`), so Shift queues the command of a hotkey.
 - The engine card source shows a button without hotkey when an earlier button of the card binds the same key as those keys compare it (a character as the key that types it on a US layout).
 - Slash commands and key bindings: `ConsoleCommandRegistry`, `KeyBindingTable`.
+- `ConsoleCommandRegistry.register(command)` adds a command or replaces one of the same name; `unregister(command)` removes that command only (`false` once another replaced it), so one registry can outlive the screens whose commands come and go.
+- The engine `Console` bundles two models without drawing: a `MessageLog` (the latest message lines and their ages) and a `CommandLine` (the typed line, the input method composition, submit on Enter). It draws them, runs a submitted slash line in its registry and hands any other line to its chat handler.
 
 #### 2.5.10 Showing a game
 
@@ -1272,7 +1275,10 @@ Scenes:
 - Game (`StandardGameScene`): a local game against the computer players with the production queue panel. The game menu pauses the game and has Save; `/speed`, `/pause`, `/resume` and `/leave` are its commands. The game records its replay in the run's first replay format.
 - Outcome (`StandardOutcomeScene`): victory, defeat or draw, the game time and the stored replay's name over the look's outcome picture; Continue returns to the main menu.
 - Saves: Load lists the saved games (`GameFileListScene.createSaveList`) and goes on with one in a `StandardGameScene` ([section 2.8.1](#281-replay-and-save-formats)).
-- Replays: the main menu lists the stored replays, and `StandardReplayScene` plays one back after the loading scene (`/seek`). It starts with every unit shown; the replay panel's player button steps through the players' sights and back.
+- Replays: the main menu lists the stored replays, newest recording first, and `StandardReplayScene` plays one back after the loading scene. It starts with every unit shown; the replay panel's player button steps through the players' sights and back, and the new game of a seek back keeps the same player's sight.
+  - Its commands are `ReplayCommands`, shaped like `SessionCommands`: `/seek <time>`, `/view [all|next|<player>]` (`GameView.setViewedPlayer`) and `/follow [off]`, which keeps the first selected unit in the center through a `CameraFollow` (`update()` each frame) until the unit leaves the game.
+  - A mod with a replay screen of its own registers the same commands: `new ReplayCommands(player, view, selection, follow).register(registry)`, again with each screen of a new game.
+  - The players they view are `ReplayCommands.findViewablePlayers(game)` (the human and computer slots in slot order); a replay panel's player button calls `viewNextPlayer()`, the same step as `/view next`.
 - Options (`StandardOptionsPopup`): the mod's in-game options, then the engine settings its manifest lists in `engineSettings`; sound and music volume, interface size, display mode, vertical sync, frame limit, game speed and scroll speed show as lists of choices ([section 2.11.4](#2114-engine-settings)).
 - Local network (`LanScene`, `RoomScene`): host a room on a map, join a listed room or a typed address, choose a faction, ready, start, room chat. The game plays in `NetworkGameScene`, with chat and `/whisper` ([section 2.9.4](#294-rooms-and-lobbies)). A run with `--join <host:port>` opens the room.
 - Beacon.Link (`LinkScene`): the room list of the internet with a filter (search, latency, players, closed rooms), host a public or private room with a password, join a listed room. The room itself is the same `RoomScene`. A run with `--join beaconlink:<room id>` joins the room once a search that reaches a node finds it. Chat, friends and presence stay in the launcher.
@@ -1282,6 +1288,8 @@ Own client:
 
 - A mod with scenes of its own creates a `StandardClient` with its look, sets its own main menu (`setMenu`) and opens engine scenes from its scenes, such as `StandardOptionsPopup.open`, `GameFileListScene.createReplayList` and `StandardReplayScene`.
 - `SessionScene` (under the game, network and replay scenes) builds each screen with the look's world and the scroll speed setting; a subclass changes the screen's parts by overriding `configureScreen(builder)`, which runs before the build.
+  - Its console and command registry live as long as the scene, so the message lines and `/perf` stay when it shows another session, such as the new game of a restarted replay.
+  - The commands of each screen, of its session (`SessionCommands`) and of the scene (`registerCommands(registry)`, called for each screen) join the registry when the screen opens and leave it (`unregister`) when the screen closes.
 - `LocalGameScene` is the shared part of a local game scene: a new game from a setup or one loaded from a save, pacing at the game speed, the replay recording, the pause of the game menu. A subclass creates the session (`createSession(context, game)`, with or without a local player) and shows what follows the decided game (`onDecided(game, replay)`).
 - `ClientLook.createWorld` gives the game screen the mod's own world; `drawLoadingPicture`, `drawOutcomePicture` and `playMusic` give pictures and music to the engine scenes.
 
@@ -1451,6 +1459,16 @@ Recording:
   - An observer's departure reaches the recorder as a session command without player.
   - How the member left and its reason stay with the session (`PeerDeparture`, `PeerDepartureListener`); they may differ between machines.
 - The mod records in its first replay format, `ModRun.findRecordingFormat()`, and `ModRun.writeReplay(recording, baseName)` writes the recording to the replay folder under the base name with the format's `getFileExtension()`.
+
+Replay library:
+
+- `ReplayLibrary` (`engine.app`) keeps a mod's replays in a folder (`new ReplayLibrary(run)` for the run's replay folder and formats, or a folder and formats of the app's own).
+  - `list()` lists the files the formats read, newest recording first (`findRecordingTime(entry)`: the summary's recording time, else the file's time); `delete(entry)` deletes one.
+  - `store(recording)` writes a recording in the first format under a name of its recording time (`createName`, `game-yyyyMMdd-HHmmss`, a number added when the name is taken), or of the current time when the header holds none or the format cannot read it back.
+  - `read(file)` reads a replay for playback through the format that recognizes it; the engine default replay scene plays files through it.
+  - For a live game: `saveAtEnd(file, writer)` writes the automatic file once per game, `saveStalled(file, writer)` from a `SimulationWatchdog`'s stall listener until then, and `saveCopy(written, target)` copies it under a chosen name.
+  - `getLastWritten()` is the file written last in the running game; `startGame()` forgets it, so a new game never offers the replay of an earlier one.
+- The engine default client stores its games' replays through `StandardClient.getReplays()`, and `GameFileListScene.createReplayList` lists them.
 
 Saving:
 

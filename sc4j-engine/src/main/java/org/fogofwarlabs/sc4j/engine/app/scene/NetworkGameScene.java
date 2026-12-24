@@ -100,7 +100,7 @@ public final class NetworkGameScene extends SessionScene {
 
         this.chat = null;
 
-        this.setRecording(room.getRecording(), startedGame);
+        this.setRecording(room.getRecording());
     }
 
     /**

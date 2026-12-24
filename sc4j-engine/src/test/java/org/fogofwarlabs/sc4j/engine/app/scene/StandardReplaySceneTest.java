@@ -1,10 +1,14 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
 import org.fogofwarlabs.sc4j.engine.app.AppText;
+import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
+import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.scene.LoadingService;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.view.UnitView;
+import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.game.TickRate;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
@@ -23,7 +27,8 @@ import java.util.stream.Stream;
 
 /**
  * Tests the engine default replay scene on the replay the default game scene stores: reading the replay while a loading scene shows, the start
- * with every unit shown, the followed player's name, {@code /seek} forward and back, and a game menu without save.
+ * with every unit shown, the followed player's name, {@code /seek} forward and back, {@code /view} and {@code /follow}, the console and the
+ * followed player kept over the new screen of a restart, and a game menu without save.
  */
 final class StandardReplaySceneTest {
     private static final long PLAYED_MILLISECONDS = 4000;
@@ -149,6 +154,79 @@ final class StandardReplaySceneTest {
 
             Assertions.assertEquals(GameTimeUtils.parse(BACK_TIME, tickRate), player.getTick());
             Assertions.assertSame(player.getSimulation().getGame(), scene.getSession().getGame(), "the scene shows the played game");
+        }
+    }
+
+    @Test
+    void view_and_follow_commands_choose_the_sight_and_keep_the_selected_unit_in_the_center(@TempDir @NotNull Path storage) throws IOException,
+                                                                                                                              ModException {
+        Path replay = playGame(storage);
+
+        try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
+            StandardReplayScene scene = scenario.startReplay(replay);
+            GameScreen screen = scene.getScreen();
+
+            scenario.typeLine("/view 1");
+
+            Assertions.assertNotNull(screen.getView().findViewedPlayer(), "the view shows the first player's sight");
+            Assertions.assertTrue(scenario.getMessages(scene).contains("Viewing player 1."));
+
+            scenario.typeLine("/view all");
+
+            Assertions.assertNull(screen.getView().findViewedPlayer());
+
+            scenario.typeLine("/follow");
+
+            Assertions.assertTrue(scenario.getMessages(scene).contains("Select a unit to follow."));
+
+            Unit unit = screen.getView().getUnits().getFirst();
+            UnitView shown = screen.getView().getUnitView(unit);
+            Camera camera = screen.getCamera();
+
+            screen.getSelection().select(unit);
+            scenario.typeLine("/follow");
+            camera.moveTo(camera.getMinimumX(), camera.getMinimumY());
+            scenario.runFrame(0);
+
+            float followedX = camera.getX();
+            float followedY = camera.getY();
+
+            camera.centerOn(shown.getX(), shown.getY());
+
+            Assertions.assertEquals(camera.getX(), followedX, "the camera follows the unit");
+            Assertions.assertEquals(camera.getY(), followedY);
+
+            scenario.typeLine("/follow off");
+            camera.moveTo(camera.getMinimumX(), camera.getMinimumY());
+            scenario.runFrame(0);
+
+            Assertions.assertEquals(camera.getMinimumX(), camera.getX(), "the camera stays after the follow ends");
+        }
+    }
+
+    @Test
+    void restart_keeps_the_console_and_the_followed_player_on_the_new_screen(@TempDir @NotNull Path storage) throws IOException, ModException {
+        Path replay = playGame(storage);
+
+        try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
+            StandardReplayScene scene = scenario.startReplay(replay);
+            GameScreen before = scene.getScreen();
+
+            scene.viewNextPlayer();
+            scenario.typeLine("/view");
+            scene.onRestarted(scene.getPlayer(), scene.getSession().getGame());
+            scenario.runFrame(0);
+
+            GameScreen after = scene.getScreen();
+
+            Assertions.assertNotSame(before, after, "the restart shows a new screen");
+            Assertions.assertTrue(scenario.getMessages(scene).contains("Viewing player 1."), "the console keeps its lines");
+            Assertions.assertNotNull(after.getView().findViewedPlayer(), "the new screen shows the same player's sight");
+
+            scenario.typeLine("/view all");
+
+            Assertions.assertNull(after.getView().findViewedPlayer(), "the commands act on the new screen");
+            Assertions.assertTrue(scenario.getMessages(scene).contains("Viewing every unit."));
         }
     }
 

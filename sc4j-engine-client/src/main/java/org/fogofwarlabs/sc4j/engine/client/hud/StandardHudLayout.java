@@ -10,7 +10,8 @@ import org.jetbrains.annotations.NotNull;
  * {@link #MINIMAP_WIDTH_SHARE} of the console's inner width where that is wider than square, the command display at the right in a grid of
  * {@link #COMMAND_COLUMNS} by {@link #COMMAND_ROWS}, and between them the selection display and the queue region.
  * <p>
- * The queue region takes up to the theme's {@link HudStyles#QUEUE_PANEL_WIDTH}, at most half the room, while its part's widget is visible. The
+ * The queue region takes up to the theme's {@link HudStyles#QUEUE_PANEL_WIDTH}, at most half the room, while the widget of its queue display or
+ * of the replay controls is visible. The replay controls stand over the region, whose box backs them while it hosts no queue display. The
  * command display gets no room while the HUD does not command. The message display covers the free part of the world, {@link #MESSAGE_MARGIN} in
  * from its edges. An empty role takes its room all the same.
  */
@@ -114,7 +115,8 @@ public class StandardHudLayout implements HudLayout {
         SelectionDisplay selection = hud.getSelectionDisplay();
         CommandDisplay commands = hud.getCommandDisplay();
         MessageDisplay messages = hud.getMessageDisplay();
-        HudPart regionPart = hud.findQueueRegionPart();
+        ReplayControls replay = hud.getReplayControls();
+        HudPart regionPart = replay != null ? replay : hud.getQueueDisplay();
 
         float mapAspect = minimap != null ? minimap.getMapAspect() : 1;
         float minimapHeight = Math.min(sectionHeight, innerWidth);
@@ -161,7 +163,7 @@ public class StandardHudLayout implements HudLayout {
             }
 
             if (panel != null) {
-                panel.setBounds(0, 0, 0, sectionHeight);
+                panel.setBounds(replay != null ? region.getLeft() : 0, replay != null ? sectionTop : 0, 0, sectionHeight);
             }
 
             return;
@@ -172,7 +174,12 @@ public class StandardHudLayout implements HudLayout {
 
         region.setBounds(selectionLeft + selectionWidth + SECTION_GAP, sectionTop, queueWidth, sectionHeight);
         region.setVisible(true);
-        panel.setBounds(0, 0, queueWidth, sectionHeight);
+
+        if (replay != null) {
+            panel.setBounds(region.getLeft(), sectionTop, queueWidth, sectionHeight);
+        } else {
+            panel.setBounds(0, 0, queueWidth, sectionHeight);
+        }
 
         if (selection != null) {
             selection.getWidget().setBounds(selectionLeft, sectionTop, selectionWidth, sectionHeight);

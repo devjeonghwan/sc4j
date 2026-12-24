@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.client.host.SystemPointerSpeed;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw.GlfwClientHost;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw.GlfwHostWindow;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.openal.OpenAlAudioDevice;
+import org.fogofwarlabs.sc4j.engine.client.lwjgl.stb.StbOutlineFont;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.stb.VorbisCodec;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.windows.WindowsHostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.windows.WindowsSystemPointerSpeed;
@@ -18,6 +19,7 @@ import org.fogofwarlabs.sc4j.engine.client.platform.PlatformExtras;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs;
 import org.fogofwarlabs.sc4j.engine.resource.audio.WaveCodec;
+import org.fogofwarlabs.sc4j.engine.resource.text.OutlineFontReader;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -25,8 +27,8 @@ import java.util.List;
 
 /**
  * Runs a client on the desktop through LWJGL: GLFW windows with OpenGL core profile contexts of the platform's version, OpenAL audio on the
- * default output, and RIFF WAVE and Ogg Vorbis sounds. The extras are the Windows pointer speed and tick count and the GLFW gamma ramp, where
- * the platform allows them; the video decoder is given.
+ * default output, RIFF WAVE and Ogg Vorbis sounds and TrueType fonts read with {@code stb_truetype}. The extras are the Windows pointer speed
+ * and tick count and the GLFW gamma ramp, where the platform allows them; the video decoder is given.
  */
 public final class LwjglPlatform implements ClientPlatform {
     /**
@@ -39,6 +41,7 @@ public final class LwjglPlatform implements ClientPlatform {
     public static final int DEFAULT_CONTEXT_MINOR_VERSION = 3;
 
     private static final @NotNull String NAME = "LWJGL";
+    private static final @NotNull OutlineFontReader OUTLINE_FONT_READER = StbOutlineFont::read;
 
     /**
      * Offers the Windows pointer speed and tick count and the GLFW gamma control.
@@ -151,6 +154,14 @@ public final class LwjglPlatform implements ClientPlatform {
     @Override
     public @NotNull VideoDecoder getVideoDecoder() {
         return this.videoDecoder;
+    }
+
+    /**
+     * @return the reader of TrueType fonts with {@code stb_truetype}
+     */
+    @Override
+    public @NotNull OutlineFontReader getOutlineFontReader() {
+        return OUTLINE_FONT_READER;
     }
 
     /**

@@ -4,8 +4,6 @@ import org.fogofwarlabs.sc4j.base.text.TextCatalog;
 import org.fogofwarlabs.sc4j.base.text.TranslatedText;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 
 /**
@@ -30,22 +28,6 @@ public enum ExampleText implements TranslatedText {
                                                                         ExampleText.class.getClassLoader());
 
     private static final @NotNull String KEY_PREFIX = "example.";
-
-    /**
-     * Returns every text of a locale, for a font that must hold their characters.
-     *
-     * @param locale the locale of the texts
-     * @return the texts in key order
-     */
-    public static @NotNull List<@NotNull String> getAll(@NotNull Locale locale) {
-        List<String> texts = new ArrayList<>();
-
-        for (ExampleText text : values()) {
-            texts.add(text.get(locale));
-        }
-
-        return texts;
-    }
 
 
     private final @NotNull String translationKey;

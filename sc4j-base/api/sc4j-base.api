@@ -227,6 +227,16 @@ public final class org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils {
   public static java.lang.String getCurrentSystemName();
 }
 
+public final class org.fogofwarlabs.sc4j.base.system.PlatformFonts {
+  public java.util.List<java.nio.file.Path> getFolders();
+  public org.fogofwarlabs.sc4j.base.system.PlatformFonts(java.util.List<java.nio.file.Path>);
+  public static org.fogofwarlabs.sc4j.base.system.PlatformFonts ofLinux(java.nio.file.Path, java.nio.file.Path);
+  public static org.fogofwarlabs.sc4j.base.system.PlatformFonts ofMacOs(java.nio.file.Path);
+  public static org.fogofwarlabs.sc4j.base.system.PlatformFonts ofSystem();
+  public static org.fogofwarlabs.sc4j.base.system.PlatformFonts ofWindows(java.nio.file.Path, java.nio.file.Path);
+  public synchronized java.nio.file.Path findFont(java.util.List<java.lang.String>);
+}
+
 public final class org.fogofwarlabs.sc4j.base.text.LogSelectionModel {
   public boolean hasSelection();
   public boolean isDragging();

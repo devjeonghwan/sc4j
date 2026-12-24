@@ -6,13 +6,8 @@ import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.app.scene.StandardClient;
 import org.fogofwarlabs.sc4j.engine.app.scene.StandardReplayScene;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
-import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
 import org.jetbrains.annotations.NotNull;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
 
 /**
  * Creates the example's own client: the shared services of the engine scenes ({@link StandardClient}) with the example's look
@@ -33,13 +28,7 @@ public final class ExampleClientFactory implements ClientFactory {
             throw ModException.create("The example client cannot join {0}.", client.getLaunchRequest().getJoin());
         }
 
-        ModRun run = client.getRun();
-        Locale locale = run.getContext().getLocale();
-        List<String> texts = new ArrayList<>(ExampleText.getAll(locale));
-
-        texts.add(TitleScene.findTitle(run));
-
-        StandardClient standard = new StandardClient(client, run.requireGames(), new ExampleLook(client.getGraphicsDevice(), locale, texts));
+        StandardClient standard = new StandardClient(client, client.getRun().requireGames(), new ExampleLook());
         TitleScene title = new TitleScene(standard);
         ReplayRequest replay = client.getLaunchRequest().getReplay();
 

@@ -29,7 +29,6 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Tests that the engine default client shows its games in the look its factory creates, asks for the room list from its menu and starts in the
@@ -110,9 +109,7 @@ final class StandardClientFactoryTest {
                                                                                                                               ModException {
         ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
         MapModel map = createMap();
-        StandardClientFactory factory = new StandardClientFactory(client -> new StandardLook.Builder(client.getGraphicsDevice(), Locale.ENGLISH)
-                .setTeamColors(TEAM_COLORS)
-                .build());
+        StandardClientFactory factory = new StandardClientFactory(client -> new StandardLook.Builder().setTeamColors(TEAM_COLORS).build());
 
         try (ModHost host = ClientLaunchScenario.openHostWithGames(storage, setup -> map, OneMapGames::new);
              SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {

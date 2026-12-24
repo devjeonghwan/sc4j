@@ -42,7 +42,7 @@ public class StandardClientFactory implements ClientFactory {
      * Creates a {@link StandardClientFactory} instance of the {@link StandardLook} with the default names, hotkeys and team colours.
      */
     public StandardClientFactory() {
-        this(client -> new StandardLook(client.getGraphicsDevice(), client.getRun().getContext().getLocale()));
+        this(client -> new StandardLook());
     }
 
     /**

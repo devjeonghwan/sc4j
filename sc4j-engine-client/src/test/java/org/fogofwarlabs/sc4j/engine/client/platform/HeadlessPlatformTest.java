@@ -8,6 +8,9 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
+import org.fogofwarlabs.sc4j.engine.resource.test.TestFontUtils;
+import org.fogofwarlabs.sc4j.engine.resource.text.AwtOutlineFont;
+import org.fogofwarlabs.sc4j.engine.resource.text.OutlineFont;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -167,5 +170,13 @@ final class HeadlessPlatformTest {
         Assertions.assertSame(PlatformExtras.NONE, platform.getExtras());
         Assertions.assertNull(platform.getExtras().findPointerSpeed());
         Assertions.assertNull(platform.getExtras().findTickClock());
+    }
+
+    @Test
+    void platform_reads_outline_fonts_with_the_jdk() throws IOException {
+        try (OutlineFont font = new HeadlessPlatform().getOutlineFontReader().read(TestFontUtils.createFont())) {
+            Assertions.assertInstanceOf(AwtOutlineFont.class, font);
+            Assertions.assertEquals(TestFontUtils.A_ADVANCE, font.getAdvance(TestFontUtils.LETTER_A));
+        }
     }
 }

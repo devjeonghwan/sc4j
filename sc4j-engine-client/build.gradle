@@ -17,4 +17,6 @@ dependencies {
     testImplementation testFixtures(project(':sc4j-engine-sim'))
     // The direct work service of the tests (org.fogofwarlabs.sc4j.base.work.DirectWorkService).
     testImplementation testFixtures(project(':sc4j-base'))
+    // The TrueType font of the font tests (org.fogofwarlabs.sc4j.engine.resource.test.TestFontUtils).
+    testImplementation testFixtures(project(':sc4j-engine-asset'))
 }

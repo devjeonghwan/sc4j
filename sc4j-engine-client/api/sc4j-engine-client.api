@@ -2121,6 +2121,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform {
   public abstract org.fogofwarlabs.sc4j.engine.client.host.ClientHost createHost();
   public abstract org.fogofwarlabs.sc4j.engine.client.platform.PlatformExtras getExtras();
   public abstract org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder getVideoDecoder();
+  public abstract org.fogofwarlabs.sc4j.engine.resource.text.OutlineFontReader getOutlineFontReader();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.platform.GammaControl {
@@ -2195,6 +2196,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform
   public org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform(java.util.function.LongSupplier);
   public org.fogofwarlabs.sc4j.engine.client.platform.PlatformExtras getExtras();
   public org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder getVideoDecoder();
+  public org.fogofwarlabs.sc4j.engine.resource.text.OutlineFontReader getOutlineFontReader();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.platform.HeadlessTextInputMethod implements org.fogofwarlabs.sc4j.engine.client.host.TextInputMethod {
@@ -2739,6 +2741,33 @@ public final class org.fogofwarlabs.sc4j.engine.client.text.BitmapFont implement
   public static final int NO_KERNING = 0;
   public static org.fogofwarlabs.sc4j.engine.client.text.BitmapFont load(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.resource.ResourceProvider, org.fogofwarlabs.sc4j.engine.resource.ResourceKey, org.fogofwarlabs.sc4j.engine.client.text.TextColorHook) throws java.io.IOException;
   public void close();
+}
+
+public class org.fogofwarlabs.sc4j.engine.client.text.ChainFont implements org.fogofwarlabs.sc4j.engine.client.text.Font,java.lang.AutoCloseable {
+  protected org.fogofwarlabs.sc4j.engine.client.text.ChainFont$Source selectSource(int);
+  protected org.fogofwarlabs.sc4j.engine.client.text.ChainFont(org.fogofwarlabs.sc4j.engine.client.text.ChainFont$Builder);
+  public float draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, java.lang.CharSequence, float, float, int, org.fogofwarlabs.sc4j.engine.client.text.TextStyle);
+  public float getBaseline();
+  public float measure(java.lang.CharSequence, org.fogofwarlabs.sc4j.engine.client.text.TextStyle);
+  public int getLineHeight();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.client.text.ChainFont$Source> getSources();
+  public org.fogofwarlabs.sc4j.engine.client.text.TextStyle getDefaultStyle();
+  public void close();
+}
+
+public class org.fogofwarlabs.sc4j.engine.client.text.ChainFont$Builder {
+  public org.fogofwarlabs.sc4j.engine.client.text.ChainFont build();
+  public org.fogofwarlabs.sc4j.engine.client.text.ChainFont$Builder addSource(org.fogofwarlabs.sc4j.engine.client.text.ChainFont$Source);
+  public org.fogofwarlabs.sc4j.engine.client.text.ChainFont$Builder addSource(org.fogofwarlabs.sc4j.engine.resource.text.OutlineFont, float);
+  public org.fogofwarlabs.sc4j.engine.client.text.ChainFont$Builder setDefaultStyle(org.fogofwarlabs.sc4j.engine.client.text.TextStyle);
+  public org.fogofwarlabs.sc4j.engine.client.text.ChainFont$Builder();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.text.ChainFont$Source {
+  public float getScale();
+  public org.fogofwarlabs.sc4j.engine.client.text.ChainFont$Source(org.fogofwarlabs.sc4j.engine.resource.text.OutlineFont, float, org.fogofwarlabs.sc4j.engine.resource.text.CoverageRendering);
+  public org.fogofwarlabs.sc4j.engine.resource.text.CoverageRendering getRendering();
+  public org.fogofwarlabs.sc4j.engine.resource.text.OutlineFont getFont();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.text.Font {

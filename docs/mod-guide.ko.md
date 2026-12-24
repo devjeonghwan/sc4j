@@ -1244,10 +1244,14 @@ HUD 위젯:
 
 #### 2.5.12 플랫폼과 그리기
 
-- `ClientPlatform`이 모든 장치를 고릅니다: `createHost()`(입력, 커서, 입력기, `getGraphicsDevice()`를 가진 창), `openAudio()`, `getSoundDecoder()`, `getVideoDecoder()`, 선택적인 `getExtras()`(`PlatformExtras.findPointerSpeed()`, `findTickClock()`, `findGammaControl(window)`).
+- `ClientPlatform`이 모든 장치를 고릅니다: `createHost()`(입력, 커서, 입력기, `getGraphicsDevice()`를 가진 창), `openAudio()`, `getSoundDecoder()`, `getVideoDecoder()`, `getOutlineFontReader()`, 선택적인 `getExtras()`(`PlatformExtras.findPointerSpeed()`, `findTickClock()`, `findGammaControl(window)`).
 - 애플리케이션이 플랫폼을 고릅니다: 데스크톱에서는 `FfmpegVideoDecoder`와 함께 `LwjglPlatform`(OpenGL 컨텍스트 버전은 생성자 옵션, 기본값 3.3), 테스트와 도구에서는 `HeadlessPlatform`.
 - 런타임은 `ModHostOptions.setClientPlatform`으로 플랫폼을 정하며, 플랫폼 없는 창 실행은 실패합니다.
 - `Canvas`는 인터페이스를 그립니다: 텍스처, `GlyphAtlas`의 `drawDistanceField` 글리프, 도형. 창이나 `RenderTarget`에 그립니다(`begin(target, width, height)`).
+- 윤곽 글꼴: `ClientPlatform.getOutlineFontReader().read(bytes)`가 `OutlineFont`(TrueType. 데스크톱에서는 `stb_truetype`, 헤드리스에서는 JDK의 `AwtOutlineFont`)를 읽으며, 이 글꼴은 `OutlineMetrics`, 전진 폭, 경계, 커닝, `renderCoverage`, `renderDistanceField`를 줍니다. `GlyphRendering`(재정의할 수 있는 `transfer`를 가진 `CoverageRendering`, `DistanceFieldRendering`)이 `GlyphImage`를 만듭니다.
+- `ChainFont`(패키지 `engine.client.text`)는 윤곽 글꼴의 `Font`입니다: `new ChainFont.Builder().addSource(font, size).addSource(fallback, size).build()`. 각 글자는 그 글리프가 있는 첫 소스에서, 없으면 첫 소스의 빠진 글리프로 그립니다. 다른 순서는 하위 클래스가 `selectSource`를 재정의합니다. 기준선(`getBaseline()`)과 줄 높이는 첫 소스가 정합니다. 글리프는 처음 그릴 때 만들어 캔버스 픽셀 배율 하나 동안 둡니다. 체인은 윤곽 글꼴을 닫지 않습니다.
+- 엔진 기본 모습(`StandardLook`)은 JDK `Dialog` 글꼴의 `ChainFont`로 그리며, 이 글꼴은 시스템 글꼴로 대체됩니다. 모양을 고정할 게임은 자기 글꼴을 pack에 넣습니다.
+- `PlatformFonts`(패키지 `base.system`)는 설치된 글꼴 파일을 파일 이름으로 찾습니다: `PlatformFonts.ofSystem().findFont(List.of("arial.ttf"))`는 운영체제 글꼴 폴더에서 처음 찾은 이름을 돌려주며, 없으면 `null`입니다.
 - 렌더러 자신의 그리기는 `GraphicsDevice`를 씁니다: `createTexture`(`TextureFormat`, `TextureSampling`), `createTextureArray`, `createTextureBuffer`, `createRenderTarget`(인덱스별 색 대상), `createShaderProgram`(`GraphicsCapabilities.getShaderLanguages()`의 언어로 쓴 `ShaderSource`, 예를 들어 `ShaderLanguage.GLSL_330`. 타입이 있는 유니폼 `getIntUniform`, `getFloatUniform`, `getVector2Uniform`, `getVector4Uniform`), `createVertexBuffer`(`VertexLayout`).
 - 그다음 `beginPass(target)`: 뷰포트, 시저, `BlendMode`, `ColorMask`, `clear`, `setProgram`, `setTexture`, `draw`, `copyToTexture`, `end`.
 - 로더 스레드는 `createSharedContext()`로 올립니다. OpenGL 호출은 필요 없습니다.
@@ -1966,7 +1970,7 @@ context.getTranslator().translate(request).thenAccept(translation -> show(transl
   - `SessionScene`은 화면의 로캘을 바꾸고(`GameScreen.setLocale`, 이것이 `HudTexts.setLocale`을 부름) 새 로캘의 명령 카드를 다시 보여 줍니다;
   - `StandardMenuScene`은 메뉴를 다시 만듭니다. 다른 기본 장면과 팝업은 열 때 텍스트를 읽습니다;
   - 모드 자신의 `GameScreen`은 리스너에서 `setLocale`을 부릅니다;
-  - `StandardLook` 글꼴은 실행의 로캘과 `StandardLook.Builder.setLocales`로 정한 로캘들의 엔진 텍스트를 담습니다.
+  - `StandardLook` 글꼴은 어느 언어의 글리프든 처음 그릴 때 만듭니다.
 - 언어가 실행마다 고정인 게임은 `setLocale`을 부르지 않으며, 그 게임에는 바뀌는 것이 없습니다.
 - 콘텐츠 이름은 게임의 `ContentNames`에서 옵니다([`ExampleNames`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/client/ExampleNames.java)는 텍스트 카탈로그 [`names.properties`](../mods/example/src/main/resources/example/texts/names.properties)에서 읽음).
 - `ModContext.getTranslator()`는 사용자가 런처에 설치한 번역 모델로, 없으면 명령줄이 정한 모델(`--translation-preset`)로 플레이어에게 보이는 텍스트를 번역합니다. 둘 다 없으면 모든 요청이 `UNAVAILABLE`로 답합니다.

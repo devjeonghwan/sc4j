@@ -1244,10 +1244,14 @@ Update:
 
 #### 2.5.12 Platform and drawing
 
-- `ClientPlatform` chooses every device: `createHost()` (windows with input, cursor, input method and `getGraphicsDevice()`), `openAudio()`, `getSoundDecoder()`, `getVideoDecoder()` and the optional `getExtras()` (`PlatformExtras.findPointerSpeed()`, `findTickClock()`, `findGammaControl(window)`).
+- `ClientPlatform` chooses every device: `createHost()` (windows with input, cursor, input method and `getGraphicsDevice()`), `openAudio()`, `getSoundDecoder()`, `getVideoDecoder()`, `getOutlineFontReader()` and the optional `getExtras()` (`PlatformExtras.findPointerSpeed()`, `findTickClock()`, `findGammaControl(window)`).
 - The application selects it: `LwjglPlatform` with `FfmpegVideoDecoder` on the desktop (its OpenGL context version is a constructor option, 3.3 by default), `HeadlessPlatform` in tests and tools.
 - The runtime sets the platform with `ModHostOptions.setClientPlatform`; a windowed launch without a platform fails.
 - `Canvas` draws the interface: textures, `drawDistanceField` glyphs of a `GlyphAtlas`, shapes; into the window or a `RenderTarget` (`begin(target, width, height)`).
+- Outline fonts: `ClientPlatform.getOutlineFontReader().read(bytes)` reads an `OutlineFont` (TrueType; `stb_truetype` on the desktop, the JDK's `AwtOutlineFont` headless) with `OutlineMetrics`, advances, bounds, kerning, `renderCoverage` and `renderDistanceField`; a `GlyphRendering` (`CoverageRendering` with an overridable `transfer`, `DistanceFieldRendering`) makes the `GlyphImage`.
+- `ChainFont` (package `engine.client.text`) is the `Font` of outline fonts: `new ChainFont.Builder().addSource(font, size).addSource(fallback, size).build()`; each character comes from the first source with its glyph, else the first source's missing glyph; a subclass overrides `selectSource` for another order. The first source gives the baseline (`getBaseline()`) and line height; glyphs are made when first drawn and kept for one canvas pixel scale; the chain does not close its outline fonts.
+- The engine default look (`StandardLook`) draws with a `ChainFont` of the JDK's `Dialog` font, which falls back to the system's fonts; a game that fixes its look puts its own font in its pack.
+- `PlatformFonts` (package `base.system`) finds installed font files by file name: `PlatformFonts.ofSystem().findFont(List.of("arial.ttf"))` returns the first name found in the operating system's font folders, or `null`.
 - A renderer's own drawing uses the `GraphicsDevice`: `createTexture` (`TextureFormat`, `TextureSampling`), `createTextureArray`, `createTextureBuffer`, `createRenderTarget` (colour targets by index), `createShaderProgram` (a `ShaderSource` in a language of `GraphicsCapabilities.getShaderLanguages()`, for example `ShaderLanguage.GLSL_330`; typed uniforms `getIntUniform`, `getFloatUniform`, `getVector2Uniform`, `getVector4Uniform`), `createVertexBuffer` (`VertexLayout`).
 - Then `beginPass(target)`: viewport, scissor, `BlendMode`, `ColorMask`, `clear`, `setProgram`, `setTexture`, `draw`, `copyToTexture`, `end`.
 - A loader thread uploads through `createSharedContext()`. No OpenGL call is needed.
@@ -1966,7 +1970,7 @@ Result: with a translation model installed in the launcher the line arrives tran
   - `SessionScene` sets the screen's locale (`GameScreen.setLocale`, which sets `HudTexts.setLocale`) and shows the command card of the new locale again;
   - `StandardMenuScene` builds its menu again; the other default scenes and popups read the texts when they open;
   - a mod's own `GameScreen` calls `setLocale` from its listener;
-  - the `StandardLook` font holds the engine texts of the run's locale and of the locales set with `StandardLook.Builder.setLocales`.
+  - the `StandardLook` font makes the glyphs of any language when first drawn.
 - A game whose language is fixed for a run does not call `setLocale`; nothing changes for it.
 - Content names come from the game's `ContentNames` ([`ExampleNames`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/client/ExampleNames.java) reads them from a text catalog, [`names.properties`](../mods/example/src/main/resources/example/texts/names.properties)).
 - `ModContext.getTranslator()` translates texts shown to the player with the translation model the user installed in the launcher, else the model the command line names (`--translation-preset`); without one every request answers `UNAVAILABLE`.

@@ -8,26 +8,18 @@ import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.Collection;
-import java.util.Locale;
-
 /**
- * Holds how the example's scenes and the engine scenes it shows look: the font of the engine default look ({@link StandardLook}), which also
- * holds the characters of the example's own texts, and the world of a game screen drawn as shapes ({@link ExampleWorld}).
+ * Holds how the example's scenes and the engine scenes it shows look: the font of the engine default look ({@link StandardLook}) and the world
+ * of a game screen drawn as shapes ({@link ExampleWorld}).
  */
 public final class ExampleLook implements ClientLook {
     private final @NotNull StandardLook standard;
 
     /**
-     * Creates an {@link ExampleLook} instance: rasterizes its font for the engine texts and the given texts of a locale and uploads it to the
-     * canvas.
-     *
-     * @param canvas the canvas the scenes draw on
-     * @param locale the run's locale
-     * @param texts  the example's texts whose characters the font holds too
+     * Creates an {@link ExampleLook} instance.
      */
-    public ExampleLook(@NotNull Canvas canvas, @NotNull Locale locale, @NotNull Collection<@NotNull String> texts) {
-        this.standard = new StandardLook.Builder(canvas, locale).setTexts(texts).build();
+    public ExampleLook() {
+        this.standard = new StandardLook();
     }
 
     /**

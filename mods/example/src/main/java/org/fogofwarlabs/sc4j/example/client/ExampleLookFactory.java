@@ -58,10 +58,9 @@ public final class ExampleLookFactory implements StandardClientFactory.LookFacto
     public @NotNull ClientLook createLook(@NotNull SceneClient client) {
         Locale locale = client.getRun().getContext().getLocale();
 
-        StandardLook.Builder builder = new StandardLook.Builder(client.getCanvas(), locale).setTexts(ExampleLook.getLabels(locale))
-                                                                                           .setNames(new ExampleNames(this.content, locale))
-                                                                                           .setHotkeys(this::createHotkeys)
-                                                                                           .setTeamColors(TEAM_COLORS);
+        StandardLook.Builder builder = new StandardLook.Builder().setNames(new ExampleNames(this.content, locale))
+                                                                 .setHotkeys(this::createHotkeys)
+                                                                 .setTeamColors(TEAM_COLORS);
 
         return new ExampleLook(builder, this.content.getOrders().getPauseCommand());
     }

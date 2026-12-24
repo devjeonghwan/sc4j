@@ -38,16 +38,6 @@ public final class ExampleLook extends StandardLook {
 
     private static final @NotNull TextCatalog CATALOG = new TextCatalog(CATALOG_NAME, ExampleLook.class.getClassLoader());
 
-    /**
-     * Returns the command labels of a language, for the characters of the look's font.
-     *
-     * @param locale the locale of the labels
-     * @return the labels
-     */
-    public static @NotNull List<@NotNull String> getLabels(@NotNull Locale locale) {
-        return List.of(CATALOG.get(PAUSE_LABEL, locale), CATALOG.get(RESUME_LABEL, locale));
-    }
-
     private final @NotNull PauseProductionCommandType pauseCommand;
 
     /**

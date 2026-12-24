@@ -858,25 +858,21 @@ public class org.fogofwarlabs.sc4j.engine.app.scene.StandardLoadingScene impleme
 public class org.fogofwarlabs.sc4j.engine.app.scene.StandardLook implements org.fogofwarlabs.sc4j.engine.app.scene.ClientLook {
   protected org.fogofwarlabs.sc4j.engine.app.scene.StandardLook(org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder);
   public java.util.List<java.lang.Integer> getTeamColors();
-  public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook(org.fogofwarlabs.sc4j.engine.client.render.Canvas, java.util.Locale);
+  public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook();
   public org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys createHotkeys();
   public org.fogofwarlabs.sc4j.engine.client.text.Font getFont();
   public org.fogofwarlabs.sc4j.engine.client.view.ContentNames getNames();
   public static final int FONT_SIZE = 14;
   public static final java.lang.String FONT_NAME = "Dialog";
-  public static org.fogofwarlabs.sc4j.engine.resource.text.FontFace createFontFace(java.util.Locale);
-  public static org.fogofwarlabs.sc4j.engine.resource.text.FontFace createFontFace(java.util.Locale, java.util.Collection<java.lang.String>);
   public void close();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder {
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook build();
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder setHotkeys(java.util.function.Supplier<org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys>);
-  public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder setLocales(java.util.Collection<java.util.Locale>);
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder setNames(org.fogofwarlabs.sc4j.engine.client.view.ContentNames);
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder setTeamColors(java.util.List<java.lang.Integer>);
-  public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder setTexts(java.util.Collection<java.lang.String>);
-  public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder(org.fogofwarlabs.sc4j.engine.client.render.Canvas, java.util.Locale);
+  public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder();
 }
 
 public class org.fogofwarlabs.sc4j.engine.app.scene.StandardMenuScene implements org.fogofwarlabs.sc4j.engine.app.ClientScene,org.fogofwarlabs.sc4j.engine.app.GameFileListScene$Listener {

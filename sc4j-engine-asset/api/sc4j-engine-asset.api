@@ -88,6 +88,47 @@ public final class org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip {
   public void copySamples(int, short[], int, int);
 }
 
+public interface org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodec {
+  public abstract org.fogofwarlabs.sc4j.engine.resource.audio.SoundEncoding getEncoding();
+  public abstract org.fogofwarlabs.sc4j.engine.resource.audio.SoundStream open(org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound) throws java.io.IOException;
+  public default org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip decode(org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound) throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs {
+  public java.util.List<org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodec> getCodecs();
+  public org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip decode(org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodec findCodec(org.fogofwarlabs.sc4j.engine.resource.audio.SoundEncoding);
+  public org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs(java.util.List<org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodec>);
+  public org.fogofwarlabs.sc4j.engine.resource.audio.SoundStream open(org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound) throws java.io.IOException;
+  public static final org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs WAVE;
+}
+
+public abstract class org.fogofwarlabs.sc4j.engine.resource.audio.SoundEncoding {
+  protected org.fogofwarlabs.sc4j.engine.resource.audio.SoundEncoding(java.lang.String);
+  public abstract boolean accepts(byte[]);
+  public abstract org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound read(byte[]) throws java.io.IOException;
+  public java.lang.String getName();
+  public java.lang.String toString();
+  public static final org.fogofwarlabs.sc4j.engine.resource.audio.SoundEncoding OGG_VORBIS;
+  public static final org.fogofwarlabs.sc4j.engine.resource.audio.SoundEncoding WAVE;
+}
+
+public interface org.fogofwarlabs.sc4j.engine.resource.audio.SoundStream extends java.lang.AutoCloseable {
+  public abstract int getChannelCount();
+  public abstract int getFrameCount();
+  public abstract int getSampleRate();
+  public abstract int read(short[], int) throws java.io.IOException;
+  public abstract void close();
+  public abstract void rewind() throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.audio.WaveCodec implements org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodec {
+  public org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip decode(org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.resource.audio.SoundEncoding getEncoding();
+  public org.fogofwarlabs.sc4j.engine.resource.audio.SoundStream open(org.fogofwarlabs.sc4j.engine.resource.audio.EncodedSound) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.resource.audio.WaveCodec();
+}
+
 public final class org.fogofwarlabs.sc4j.engine.resource.graphics.BlockStorage implements org.fogofwarlabs.sc4j.engine.resource.graphics.LayerStorage {
   public int getHeight();
   public int getLevelCount();
@@ -438,6 +479,37 @@ public final class org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat exten
   public static org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat[] values();
 }
 
+public class org.fogofwarlabs.sc4j.engine.resource.text.AwtOutlineFont implements org.fogofwarlabs.sc4j.engine.resource.text.OutlineFont {
+  public boolean hasGlyph(int);
+  public int getAdvance(int);
+  public int getLeftBearing(int);
+  public org.fogofwarlabs.sc4j.engine.resource.text.AwtOutlineFont(java.awt.Font);
+  public org.fogofwarlabs.sc4j.engine.resource.text.AwtOutlineFont(java.awt.Font, org.fogofwarlabs.sc4j.engine.resource.text.OutlineMetrics);
+  public org.fogofwarlabs.sc4j.engine.resource.text.GlyphBounds findBounds(int);
+  public org.fogofwarlabs.sc4j.engine.resource.text.GlyphImage renderCoverage(int, float);
+  public org.fogofwarlabs.sc4j.engine.resource.text.GlyphImage renderDistanceField(int, float, int, int, float);
+  public org.fogofwarlabs.sc4j.engine.resource.text.OutlineMetrics getMetrics();
+  public static final int JDK_FONT_UNITS_PER_EM = 2048;
+  public static org.fogofwarlabs.sc4j.engine.resource.text.AwtOutlineFont read(byte[]) throws java.io.IOException;
+  public synchronized int getKerning(int, int);
+  public synchronized void close();
+}
+
+public class org.fogofwarlabs.sc4j.engine.resource.text.CoverageRendering extends org.fogofwarlabs.sc4j.engine.resource.text.GlyphRendering {
+  protected int transfer(int);
+  public org.fogofwarlabs.sc4j.engine.resource.text.CoverageRendering();
+  public org.fogofwarlabs.sc4j.engine.resource.text.GlyphImage render(org.fogofwarlabs.sc4j.engine.resource.text.OutlineFont, int, float);
+  public static final org.fogofwarlabs.sc4j.engine.resource.text.CoverageRendering PLAIN;
+}
+
+public class org.fogofwarlabs.sc4j.engine.resource.text.DistanceFieldRendering extends org.fogofwarlabs.sc4j.engine.resource.text.GlyphRendering {
+  public float getDistanceScale();
+  public int getEdgeValue();
+  public int getPadding();
+  public org.fogofwarlabs.sc4j.engine.resource.text.DistanceFieldRendering(int, int, float);
+  public org.fogofwarlabs.sc4j.engine.resource.text.GlyphImage render(org.fogofwarlabs.sc4j.engine.resource.text.OutlineFont, int, float);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.resource.text.FontFace {
   public int getImageHeight();
   public int getImageWidth();
@@ -458,6 +530,59 @@ public final class org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph {
   public int getOffsetY();
   public int getWidth();
   public org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph(int, int, int, int, int, int, int, int);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.text.GlyphBounds {
+  public int getBottom();
+  public int getLeft();
+  public int getRight();
+  public int getTop();
+  public org.fogofwarlabs.sc4j.engine.resource.text.GlyphBounds(int, int, int, int);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.text.GlyphImage {
+  public boolean isEmpty();
+  public byte[] getTexels();
+  public int getHeight();
+  public int getOffsetX();
+  public int getOffsetY();
+  public int getTexel(int, int);
+  public int getWidth();
+  public org.fogofwarlabs.sc4j.engine.resource.text.GlyphImage(int, int, int, int, byte[]);
+  public static final org.fogofwarlabs.sc4j.engine.resource.text.GlyphImage EMPTY;
+}
+
+public abstract class org.fogofwarlabs.sc4j.engine.resource.text.GlyphRendering {
+  protected org.fogofwarlabs.sc4j.engine.resource.text.GlyphRendering();
+  public abstract org.fogofwarlabs.sc4j.engine.resource.text.GlyphImage render(org.fogofwarlabs.sc4j.engine.resource.text.OutlineFont, int, float);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.resource.text.OutlineFont extends java.lang.AutoCloseable {
+  public abstract boolean hasGlyph(int);
+  public abstract int getAdvance(int);
+  public abstract int getKerning(int, int);
+  public abstract int getLeftBearing(int);
+  public abstract org.fogofwarlabs.sc4j.engine.resource.text.GlyphBounds findBounds(int);
+  public abstract org.fogofwarlabs.sc4j.engine.resource.text.GlyphImage renderCoverage(int, float);
+  public abstract org.fogofwarlabs.sc4j.engine.resource.text.GlyphImage renderDistanceField(int, float, int, int, float);
+  public abstract org.fogofwarlabs.sc4j.engine.resource.text.OutlineMetrics getMetrics();
+  public abstract void close();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.resource.text.OutlineFontReader {
+  public abstract org.fogofwarlabs.sc4j.engine.resource.text.OutlineFont read(byte[]) throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.resource.text.OutlineMetrics {
+  public int getAscender();
+  public int getDescender();
+  public int getLineGap();
+  public int getUnitsPerEm();
+  public int getWindowsAscent();
+  public int getWindowsDescent();
+  public org.fogofwarlabs.sc4j.engine.resource.text.OutlineMetrics(int, int, int, int, int, int);
+  public static final int DEFAULT_UNITS_PER_EM = 1000;
+  public static org.fogofwarlabs.sc4j.engine.resource.text.OutlineMetrics read(byte[]) throws java.io.IOException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.resource.text.StringTable {

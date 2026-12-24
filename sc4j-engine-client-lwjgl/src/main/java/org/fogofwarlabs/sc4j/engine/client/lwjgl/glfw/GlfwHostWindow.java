@@ -10,6 +10,8 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputListener;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.gl.GlGraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.windows.WindowsCursorClip;
+import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
+import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

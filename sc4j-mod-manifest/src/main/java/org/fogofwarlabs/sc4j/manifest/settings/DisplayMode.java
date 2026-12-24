@@ -1,7 +1,8 @@
-package org.fogofwarlabs.sc4j.engine.client.host;
+package org.fogofwarlabs.sc4j.manifest.settings;
 
 /**
- * Names how a {@link HostWindow} occupies the screen.
+ * Names how a client's window occupies the screen: the value of the engine setting {@link EngineSettings#WINDOW_MODE}, saved as the constant's
+ * name in lower case.
  */
 public enum DisplayMode {
     /**

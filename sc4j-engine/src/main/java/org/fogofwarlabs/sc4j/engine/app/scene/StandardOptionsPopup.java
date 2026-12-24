@@ -21,24 +21,28 @@ import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.IntegerSetting;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.form.SettingsForm;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
+import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntFunction;
 
 /**
  * Shows the options of the run as a popup built in code: a {@link SettingsFormPanel} of the mod's in-game options ({@link ModRun#getOptions()})
  * in schema order, then one of the engine settings ({@link EngineSettings}) the mod's manifest names ({@link ModManifest#getShownEngineSettings()},
  * the ones the launcher's form shows) in listed order; a form without fields shows no panel. The sound volume, the music volume, the interface
- * size, the display mode, the vertical sync, the frame limit of games, the game speed a local game starts at and the camera's scroll speed show
- * as lists of choices; every other setting shows the view of its type ({@link FieldViewRegistry#createStandard()}). Each row shows its setting's
- * label, and the widget of each row is named by its setting's key. More than ten rows scroll ({@link ScrollPane}); the last row of each panel
- * shows the first problem of an entered value. The panels draw the theme's {@link #FORM_STYLE}.
+ * size, the frame limit of games, the game speed a local game starts at and the camera's scroll speed show as lists of steps, a step by its
+ * value label ({@link IntegerSetting#findValueLabel}) where it has one; every other setting shows the view of its type
+ * ({@link FieldViewRegistry#createStandard()}), the display mode and the vertical sync as lists of their options' labels. Each row shows its
+ * setting's label, and the widget of each row is named by its setting's key. More than ten rows scroll ({@link ScrollPane}); the last row of
+ * each panel shows the first problem of an entered value. The panels draw the theme's {@link #FORM_STYLE}.
  * <p>
  * OK applies the forms ({@link SettingsForm#applyTo}) and saves the run's settings and options, unless a value is not valid; Cancel leaves them
  * as they were. A value the lists do not offer shows no selection and stays.
@@ -170,53 +174,34 @@ public final class StandardOptionsPopup {
      */
     private static @NotNull FieldViewRegistry createFieldViews(@NotNull AppTexts texts) {
         FieldViewRegistry registry = FieldViewRegistry.createStandard();
-        List<String> volumes = describePercents(VOLUMES, texts);
-        List<String> displayModes = EngineSettings.WINDOW_MODE_OPTIONS.stream().map(option -> describeDisplayMode(option, texts)).toList();
-        List<String> vsyncModes = EngineSettings.VSYNC_OPTIONS.stream().map(option -> describeVsync(option, texts)).toList();
-        List<String> frameLimits = FRAME_LIMITS.stream().map(limit -> describeFrameLimit(limit, texts)).toList();
-        List<String> gameSpeeds = SimulationPacer.DEFAULT_SPEED_STEPS.stream().map(speed -> texts.format(AppText.STATUS_SPEED, speed)).toList();
+        IntFunction<String> percent = value -> texts.format(AppText.OPTIONS_PERCENT, value);
 
-        registerChoices(registry, EngineSettings.SOUND_VOLUME, VOLUMES, volumes);
-        registerChoices(registry, EngineSettings.MUSIC_VOLUME, VOLUMES, volumes);
-        registerChoices(registry, EngineSettings.UI_SCALE, INTERFACE_SIZES, describePercents(INTERFACE_SIZES, texts));
-        registerChoices(registry, EngineSettings.WINDOW_MODE, EngineSettings.WINDOW_MODE_OPTIONS, displayModes);
-        registerChoices(registry, EngineSettings.VSYNC, EngineSettings.VSYNC_OPTIONS, vsyncModes);
-        registerChoices(registry, EngineSettings.GAME_FRAME_LIMIT, FRAME_LIMITS, frameLimits);
-        registerChoices(registry, EngineSettings.GAME_SPEED, SimulationPacer.DEFAULT_SPEED_STEPS, gameSpeeds);
-        registerChoices(registry, EngineSettings.SCROLL_SPEED, SCROLL_SPEEDS, describePercents(SCROLL_SPEEDS, texts));
+        registerSteps(registry, EngineSettings.SOUND_VOLUME, VOLUMES, percent);
+        registerSteps(registry, EngineSettings.MUSIC_VOLUME, VOLUMES, percent);
+        registerSteps(registry, EngineSettings.UI_SCALE, INTERFACE_SIZES, percent);
+        registerSteps(registry, EngineSettings.GAME_FRAME_LIMIT, FRAME_LIMITS, Integer::toString);
+        registerSteps(registry, EngineSettings.GAME_SPEED, SimulationPacer.DEFAULT_SPEED_STEPS, speed -> texts.format(AppText.STATUS_SPEED, speed));
+        registerSteps(registry, EngineSettings.SCROLL_SPEED, SCROLL_SPEEDS, percent);
 
         return registry;
     }
 
-    private static <T> void registerChoices(@NotNull FieldViewRegistry registry, @NotNull SettingKey<T> key, @NotNull List<? extends T> values,
-                                            @NotNull List<@NotNull String> names) {
-        registry.register(key, (field, onChange) -> ChoiceFieldView.ofValues(field, new ComboBox(), values, names, onChange));
-    }
+    /**
+     * Shows a setting of whole numbers as a list of steps: a step by its value label in the display language, else by its number in a format.
+     */
+    private static void registerSteps(@NotNull FieldViewRegistry registry, @NotNull SettingKey<Integer> key, @NotNull List<@NotNull Integer> steps,
+                                      @NotNull IntFunction<@NotNull String> format) {
+        registry.register(key, (field, language, onChange) -> {
+            List<String> names = new ArrayList<>(steps.size());
 
-    private static @NotNull List<@NotNull String> describePercents(@NotNull List<@NotNull Integer> percents, @NotNull AppTexts texts) {
-        return percents.stream()
-                       .map(percent -> percent == 0 ? texts.get(AppText.OPTIONS_OFF) : texts.format(AppText.OPTIONS_PERCENT, percent))
-                       .toList();
-    }
+            for (int step : steps) {
+                LocalizedText label = field.getDefinition() instanceof IntegerSetting integer ? integer.findValueLabel(step) : null;
 
-    private static @NotNull String describeDisplayMode(@NotNull String option, @NotNull AppTexts texts) {
-        return texts.get(switch (ClientDisplay.toDisplayMode(option)) {
-            case WINDOWED -> AppText.OPTIONS_WINDOWED;
-            case BORDERLESS -> AppText.OPTIONS_BORDERLESS;
-            case FULLSCREEN -> AppText.OPTIONS_FULLSCREEN;
+                names.add(label != null ? label.get(language) : format.apply(step));
+            }
+
+            return ChoiceFieldView.ofValues(field, new ComboBox(), steps, names, onChange);
         });
-    }
-
-    private static @NotNull String describeVsync(@NotNull String option, @NotNull AppTexts texts) {
-        return texts.get(switch (ClientDisplay.toVsyncMode(option)) {
-            case OFF -> AppText.OPTIONS_OFF;
-            case ON -> AppText.OPTIONS_ON;
-            case ADAPTIVE -> AppText.OPTIONS_ADAPTIVE;
-        });
-    }
-
-    private static @NotNull String describeFrameLimit(int limit, @NotNull AppTexts texts) {
-        return limit == 0 ? texts.get(AppText.OPTIONS_NO_LIMIT) : Integer.toString(limit);
     }
 
     /**

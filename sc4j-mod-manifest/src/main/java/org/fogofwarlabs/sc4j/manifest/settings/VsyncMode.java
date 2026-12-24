@@ -1,7 +1,8 @@
-package org.fogofwarlabs.sc4j.engine.client.host;
+package org.fogofwarlabs.sc4j.manifest.settings;
 
 /**
- * Names how a window's presented frames wait for the display ({@link HostWindow#setVsync}).
+ * Names how a window's presented frames wait for the display: the value of the engine setting {@link EngineSettings#VSYNC}, saved as the
+ * constant's name in lower case.
  */
 public enum VsyncMode {
     /**

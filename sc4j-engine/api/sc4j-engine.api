@@ -69,23 +69,16 @@ public final class org.fogofwarlabs.sc4j.engine.app.AppText extends java.lang.En
   public static final org.fogofwarlabs.sc4j.engine.app.AppText NOTICE_READY;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText NOTICE_UNDER_ATTACK;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OK;
-  public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_ADAPTIVE;
-  public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_BORDERLESS;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_DISPLAY_MODE;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_FRAME_LIMIT;
-  public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_FULLSCREEN;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_GAME_SPEED;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_INTERFACE_SIZE;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_MUSIC;
-  public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_NO_LIMIT;
-  public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_OFF;
-  public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_ON;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_PERCENT;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_SCROLL_SPEED;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_SOUND;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_TITLE;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_VSYNC;
-  public static final org.fogofwarlabs.sc4j.engine.app.AppText OPTIONS_WINDOWED;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText ORDER_ADVANCING;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText ORDER_ATTACK;
   public static final org.fogofwarlabs.sc4j.engine.app.AppText ORDER_ATTACKING;
@@ -172,21 +165,19 @@ public final class org.fogofwarlabs.sc4j.engine.app.ClientDisplay implements jav
   public java.lang.Integer getFrameLimitOverride();
   public org.fogofwarlabs.sc4j.engine.app.ClientDisplay(org.fogofwarlabs.sc4j.engine.client.host.HostWindow, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues);
   public org.fogofwarlabs.sc4j.engine.app.FrameContext getFrameContext();
-  public org.fogofwarlabs.sc4j.engine.client.host.DisplayMode getDisplayMode();
   public org.fogofwarlabs.sc4j.engine.client.host.HostWindow getWindow();
-  public org.fogofwarlabs.sc4j.engine.client.host.VsyncMode getAppliedVsync();
-  public org.fogofwarlabs.sc4j.engine.client.host.VsyncMode getVsync();
-  public org.fogofwarlabs.sc4j.engine.client.host.VsyncMode getVsyncOverride();
+  public org.fogofwarlabs.sc4j.manifest.settings.DisplayMode getDisplayMode();
+  public org.fogofwarlabs.sc4j.manifest.settings.VsyncMode getAppliedVsync();
+  public org.fogofwarlabs.sc4j.manifest.settings.VsyncMode getVsync();
+  public org.fogofwarlabs.sc4j.manifest.settings.VsyncMode getVsyncOverride();
   public static org.fogofwarlabs.sc4j.engine.app.ClientDisplay createOffscreen(org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues, int, int);
-  public static org.fogofwarlabs.sc4j.engine.client.host.DisplayMode toDisplayMode(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.client.host.VsyncMode toVsyncMode(java.lang.String);
   public void close();
-  public void setDisplayMode(org.fogofwarlabs.sc4j.engine.client.host.DisplayMode);
+  public void setDisplayMode(org.fogofwarlabs.sc4j.manifest.settings.DisplayMode);
   public void setFrameContext(org.fogofwarlabs.sc4j.engine.app.FrameContext);
   public void setFrameLimit(org.fogofwarlabs.sc4j.engine.app.FrameContext, int);
   public void setFrameLimitOverride(java.lang.Integer);
-  public void setVsync(org.fogofwarlabs.sc4j.engine.client.host.VsyncMode);
-  public void setVsyncOverride(org.fogofwarlabs.sc4j.engine.client.host.VsyncMode);
+  public void setVsync(org.fogofwarlabs.sc4j.manifest.settings.VsyncMode);
+  public void setVsyncOverride(org.fogofwarlabs.sc4j.manifest.settings.VsyncMode);
   public void setWindowSize(int, int);
 }
 
@@ -402,7 +393,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.form.ChoiceFieldView impleme
   public java.util.List<java.lang.Object> getValues();
   public org.fogofwarlabs.sc4j.engine.client.ui.Widget getWidget();
   public org.fogofwarlabs.sc4j.manifest.settings.form.FormField getField();
-  public static org.fogofwarlabs.sc4j.engine.app.form.ChoiceFieldView ofOptions(org.fogofwarlabs.sc4j.manifest.settings.form.FormField, java.lang.Runnable);
+  public static org.fogofwarlabs.sc4j.engine.app.form.ChoiceFieldView ofOptions(org.fogofwarlabs.sc4j.manifest.settings.form.FormField, java.lang.String, java.lang.Runnable);
   public static org.fogofwarlabs.sc4j.engine.app.form.ChoiceFieldView ofValues(org.fogofwarlabs.sc4j.manifest.settings.form.FormField, org.fogofwarlabs.sc4j.engine.client.ui.ComboBox, java.util.List<?>, java.util.List<java.lang.String>, java.lang.Runnable);
   public void bind(org.fogofwarlabs.sc4j.engine.client.ui.LayerController);
   public void readValue();
@@ -419,11 +410,11 @@ public interface org.fogofwarlabs.sc4j.engine.app.form.FieldView {
 }
 
 public interface org.fogofwarlabs.sc4j.engine.app.form.FieldViewFactory {
-  public abstract org.fogofwarlabs.sc4j.engine.app.form.FieldView create(org.fogofwarlabs.sc4j.manifest.settings.form.FormField, java.lang.Runnable);
+  public abstract org.fogofwarlabs.sc4j.engine.app.form.FieldView create(org.fogofwarlabs.sc4j.manifest.settings.form.FormField, java.lang.String, java.lang.Runnable);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.form.FieldViewRegistry {
-  public org.fogofwarlabs.sc4j.engine.app.form.FieldView create(org.fogofwarlabs.sc4j.manifest.settings.form.FormField, java.lang.Runnable);
+  public org.fogofwarlabs.sc4j.engine.app.form.FieldView create(org.fogofwarlabs.sc4j.manifest.settings.form.FormField, java.lang.String, java.lang.Runnable);
   public org.fogofwarlabs.sc4j.engine.app.form.FieldViewRegistry();
   public static org.fogofwarlabs.sc4j.engine.app.form.FieldViewRegistry createStandard();
   public void register(org.fogofwarlabs.sc4j.manifest.settings.SettingKey<?>, org.fogofwarlabs.sc4j.engine.app.form.FieldViewFactory);
@@ -433,7 +424,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.form.FieldViewRegistry {
 public final class org.fogofwarlabs.sc4j.engine.app.form.KeyBindingFieldView implements org.fogofwarlabs.sc4j.engine.app.form.FieldView {
   public int getRowCount();
   public java.util.List<org.fogofwarlabs.sc4j.engine.client.ui.KeyCaptureField> getKeyFields();
-  public org.fogofwarlabs.sc4j.engine.app.form.KeyBindingFieldView(org.fogofwarlabs.sc4j.manifest.settings.form.FormField, java.lang.Runnable);
+  public org.fogofwarlabs.sc4j.engine.app.form.KeyBindingFieldView(org.fogofwarlabs.sc4j.manifest.settings.form.FormField, java.lang.String, java.lang.Runnable);
   public org.fogofwarlabs.sc4j.engine.client.ui.Widget getWidget();
   public org.fogofwarlabs.sc4j.manifest.settings.form.FormField getField();
   public void bind(org.fogofwarlabs.sc4j.engine.client.ui.LayerController);
@@ -496,6 +487,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.form.SliderFieldView impleme
 public final class org.fogofwarlabs.sc4j.engine.app.form.TextFieldView implements org.fogofwarlabs.sc4j.engine.app.form.FieldView {
   public int getRowCount();
   public org.fogofwarlabs.sc4j.engine.app.form.TextFieldView(org.fogofwarlabs.sc4j.manifest.settings.form.FormField, java.lang.Runnable);
+  public org.fogofwarlabs.sc4j.engine.app.form.TextFieldView(org.fogofwarlabs.sc4j.manifest.settings.form.FormField, java.lang.String, java.lang.Runnable);
   public org.fogofwarlabs.sc4j.engine.client.ui.Widget getWidget();
   public org.fogofwarlabs.sc4j.manifest.settings.form.FormField getField();
   public void bind(org.fogofwarlabs.sc4j.engine.client.ui.LayerController);
@@ -883,25 +875,21 @@ public class org.fogofwarlabs.sc4j.engine.app.scene.StandardLoadingScene impleme
 public class org.fogofwarlabs.sc4j.engine.app.scene.StandardLook implements org.fogofwarlabs.sc4j.engine.app.scene.ClientLook {
   protected org.fogofwarlabs.sc4j.engine.app.scene.StandardLook(org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder);
   public java.util.List<java.lang.Integer> getTeamColors();
-  public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook(org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice, java.util.Locale);
+  public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook();
   public org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys createHotkeys();
   public org.fogofwarlabs.sc4j.engine.client.text.Font getFont();
   public org.fogofwarlabs.sc4j.engine.client.view.ContentNames getNames();
   public static final int FONT_SIZE = 14;
   public static final java.lang.String FONT_NAME = "Dialog";
-  public static org.fogofwarlabs.sc4j.engine.resource.text.FontFace createFontFace(java.util.Locale);
-  public static org.fogofwarlabs.sc4j.engine.resource.text.FontFace createFontFace(java.util.Locale, java.util.Collection<java.lang.String>);
   public void close();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder {
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook build();
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder setHotkeys(java.util.function.Supplier<org.fogofwarlabs.sc4j.engine.client.hud.CommandHotkeys>);
-  public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder setLocales(java.util.Collection<java.util.Locale>);
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder setNames(org.fogofwarlabs.sc4j.engine.client.view.ContentNames);
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder setTeamColors(java.util.List<java.lang.Integer>);
-  public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder setTexts(java.util.Collection<java.lang.String>);
-  public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder(org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice, java.util.Locale);
+  public org.fogofwarlabs.sc4j.engine.app.scene.StandardLook$Builder();
 }
 
 public class org.fogofwarlabs.sc4j.engine.app.scene.StandardMenuScene implements org.fogofwarlabs.sc4j.engine.app.ClientScene,org.fogofwarlabs.sc4j.engine.app.GameFileListScene$Listener {

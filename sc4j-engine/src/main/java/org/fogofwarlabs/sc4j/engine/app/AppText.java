@@ -206,37 +206,9 @@ public enum AppText implements TranslatedText {
      */
     OPTIONS_SCROLL_SPEED,
     /**
-     * A switched off choice, for example a volume of zero.
-     */
-    OPTIONS_OFF,
-    /**
-     * A switched on choice.
-     */
-    OPTIONS_ON,
-    /**
      * A percentage: {@code {0}%}.
      */
     OPTIONS_PERCENT,
-    /**
-     * The display mode of a window.
-     */
-    OPTIONS_WINDOWED,
-    /**
-     * The display mode of a window without border over the whole screen.
-     */
-    OPTIONS_BORDERLESS,
-    /**
-     * The display mode of the whole screen.
-     */
-    OPTIONS_FULLSCREEN,
-    /**
-     * The vertical sync that waits only for a frame in time.
-     */
-    OPTIONS_ADAPTIVE,
-    /**
-     * No frame limit.
-     */
-    OPTIONS_NO_LIMIT,
 
     /**
      * The title of a won game.

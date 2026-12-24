@@ -1064,8 +1064,9 @@ private static void copySeeds(ModContext context) throws IOException {
 
 - `SettingsForm`(`manifest.settings.form`)은 런처의 실행 전 폼과 게임 내 옵션이 함께 쓰는 설정 스키마의 헤드리스 폼 모델입니다: 설정마다 검증된 `FormField` 하나를 두며, 저장된 값이나 타입이 있는 값으로 만들고(`SettingsForm.create(values)`, 일부 설정만이면 `create(values, keys)`), `applyTo(values)`로 바뀐 설정만 되돌려 넣습니다.
 - `SettingsFormPanel`(`engine.app.form`)은 이를 툴킷으로 보여 줍니다: 설정마다 라벨과 `FieldViewRegistry`의 뷰를 가진 행, 그리고 문제 행.
-  - `createStandard()`: 텍스트 타입 설정은 텍스트 입력, 체크 상자, 옵션 콤보 상자, 입력이 있는 목록, 키 바인딩마다 `KeyCaptureField`가 있는 행.
-  - 게임 자신의 뷰는 `register(SettingType, FieldViewFactory)`와 `register(SettingKey<?>, FieldViewFactory)`, 찾기는 `findView(key)`.
+  - `createStandard()`: 텍스트 타입 설정은 텍스트 입력, 체크 상자, 옵션 라벨의 콤보 상자, 입력이 있는 목록, 키 바인딩마다 행동 라벨과 `KeyCaptureField`가 있는 행.
+  - 게임 자신의 뷰는 `register(SettingType, FieldViewFactory)`와 `register(SettingKey<?>, FieldViewFactory)`이며, 팩토리는 필드, 표시 언어, 변경 콜백을 받습니다. 찾기는 `findView(key)`.
+  - 문제 행은 `SettingDefinition.describeProblem(problem, language)`를 보여 주며, 런처의 폼과 같은 글입니다.
 - 뷰는 패널이 레이어에 들어올 때 바인딩하고, 편집마다 필드에 넘기며, `readValue()`는 위젯이 보여 주는 값을 읽습니다. `ChoiceFieldView.ofValues`는 제시한 값을 대화상자 파일의 콤보 상자에 보여 줍니다.
 - 자기 위젯을 가진 대화상자는 폼을 `SettingsFormBinding`에 둡니다: `attachChoice(controller, box, key, values, names)`는 필드를 대화상자의 콤보 상자에, `attachSlider(controller, slider, key)`는 정수 필드를 대화상자의 슬라이더에 보여 주고(제시한 값 위라면 `attachSlider(controller, slider, key, values)`, `SliderFieldView`), `apply(values)`는 모든 뷰를 읽어 폼을 적용합니다.
 - 기본 옵션 팝업(`StandardOptionsPopup`)은 모드의 게임 내 옵션(`ModRun.getOptions()`)을 스키마 순서로 보이는 `SettingsFormPanel`, 그 뒤에 매니페스트가 `engineSettings`에 나열한 엔진 설정을 런처의 폼과 같게(기본은 없음) 보이는 `SettingsFormPanel`을 `ScrollPane` 안에 둡니다. 패널의 상자는 `StandardOptionsPopup.FORM_STYLE`이며 기본은 없음.
@@ -1981,6 +1982,9 @@ registration.registerOptions(SettingsSchema.of(List.of(cameraShake)));
 #### 2.11.1 실행 전 설정
 
 - 항목은 `key`, `type`(`directory`, `file`, `choice`, `integer`, `string`, `boolean`), `label`, `description`, `required`, `default`, `message`와 타입별 필드를 가집니다(`SettingDefinition<T>`의 `SettingsSchema`).
+- 라벨은 `label`처럼 언어별 글입니다: `choice`는 옵션에(`"optionLabels": {"low": {"en": "Low", "ko": "낮음"}}`, `getOptionLabel(option)`), `integer`는 일부 값에(`"valueLabels": {"0": {"en": "None", "ko": "없음"}}`, `findValueLabel(value)`) 라벨을 붙일 수 있습니다.
+  - 런처의 폼과 엔진의 옵션 창은 옵션이나 값을 라벨로, 없으면 그대로 보여 줍니다.
+  - 값의 문제는 설정의 `message`, 없으면 `ProblemCode`의 메시지(`getMessage()`, 영어, 한국어, 중국어)에 설정 라벨과 검사가 기대하는 것을 넣어 보여 줍니다(`SettingDefinition.describeProblem(problem, language)`).
 - 런처는 모드의 설정을 보여 주고 검증하며, 기본값과 같은 값을 빼고 `userdata/mods/<id>/settings.json`에 저장합니다.
   - 공유 설정은 자기 값을 유지하고, 폼이 보여 주지 않는 설정은 저장된 값을 유지합니다(`SettingValueStore.write(schema, values)`).
   - 그래서 설정은 기본값을 따르며, 모드의 `engineDefaults`도 따릅니다.
@@ -2009,9 +2013,9 @@ registration.registerOptions(SettingsSchema.of(List.of(cameraShake)));
 - 모드의 옵션 화면이 바꾸는 같은 모델의 설정이며, 코드에서 `registerOptions(SettingsSchema)`로 등록하고(필수 옵션마다 기본값) `userdata/mods/<id>/options.json`에 보관합니다(`ModRun.getOptions()`).
 - 기본값과 같은 값은 저장하지 않습니다.
 - 코드로 선언한 옵션은 매니페스트가 선언할 수 없는 타입도 받으므로, 게임은 클라이언트 설정 파일 전체를 옵션에 둡니다:
-  - `EnumSetting`: 열거형의 상수, 소문자로 저장.
+  - `EnumSetting`: 열거형의 상수, 소문자로 저장. `withOptionLabels(labels)`로 상수에 라벨을 붙입니다.
   - `DecimalSetting`: 선택적 경계를 가진 수.
-  - `KeyBindingSetting`: 게임 행동의 `KeyBindings`. 각각 `control+S` 같은 `KeyStroke`이며, 키 이름은 엔진 `Key` 상수이고 수정 키 마스크는 `KeyModifier`의 비트를 가집니다. 입력 문자를 정하는 바인딩을 쓰는 게임은 `'a'`나 `shift+'?'` 같은 문자의 키(`KeyStroke.ofCharacter`)를 씁니다. `sharingStrokes`로 만든 설정은 키 하나를 여러 행동에 묶습니다(예를 들어 서로 다른 유닛의 커맨드 카드).
+  - `KeyBindingSetting`: 게임 행동의 `KeyBindings`. 각각 `control+S` 같은 `KeyStroke`이며, 키 이름은 엔진 `Key` 상수이고 수정 키 마스크는 `KeyModifier`의 비트를 가집니다. 입력 문자를 정하는 바인딩을 쓰는 게임은 `'a'`나 `shift+'?'` 같은 문자의 키(`KeyStroke.ofCharacter`)를 씁니다. `sharingStrokes`로 만든 설정은 키 하나를 여러 행동에 묶습니다(예를 들어 서로 다른 유닛의 커맨드 카드). `withActionLabels(labels)`로 행동에 라벨을 붙입니다.
   - `ListSetting`: 원소 설정 값의 목록, 키는 `SettingKey.ofList(name, elementType)`.
   - `PairSetting`: 설정의 구분자를 가진 텍스트 하나로 쓴 정수 둘(크기 `640x480`이나 위치 `12,34`), 각 정수의 선택적 경계. 값은 `IntegerPair`입니다.
   - `DecimalPairSetting`: 소수 둘로 같은 것(배율 `1.5x2.25`나 위치 `3850,3800.5`). 값은 `DecimalPair`입니다.
@@ -2020,6 +2024,7 @@ registration.registerOptions(SettingsSchema.of(List.of(cameraShake)));
 
 - 엔진 설정은 모든 모드에서 모드의 설정 뒤에 옵니다(`EngineSettings`: `uiScale`, `vsync`, `windowMode`, `windowWidth`, `windowHeight`, `gameFrameLimit`, `menuFrameLimit`, `doublePressInterval`, `gameSpeed`, `scrollSpeed`, `soundVolume`, `musicVolume`, `lanBindAddress`. `ModManifest.getRunSettings()`).
   - `lanBindAddress`는 로컬 네트워크에서 연 방이 묶는 이 기기의 IPv4 주소이고, 비면 모든 인터페이스입니다(`LanScene`). 런처에 보이려면 mod가 `engineSettings`에 넣습니다.
+- `vsync`와 `windowMode`는 `VsyncMode`와 `DisplayMode`(`manifest.settings`)의 `EnumSetting`이며, `off`, `on`, `adaptive`와 `windowed`, `borderless`, `fullscreen`으로 저장합니다. 그 옵션, 프레임 제한 없음, 소리 끔에는 라벨이 있습니다.
 - 매니페스트는 그 키를 쓸 수 없습니다.
 - 런처와 엔진 기본 옵션 팝업은 매니페스트가 `engineSettings`에 나열한 엔진 설정을 보여 주며(`ModManifest.getLauncherSettings()`, `getShownEngineSettings()`), 모드의 `engineDefaults`가 그 기본값을 대신합니다([4.1절](#41-매니페스트-필드)).
 - 실행은 타입이 있는 키로 읽습니다: `get(EngineSettings.UI_SCALE)`.

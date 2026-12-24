@@ -1151,14 +1151,6 @@ public interface org.fogofwarlabs.sc4j.engine.client.host.ClientHost extends jav
   public static final java.lang.String PACE_SECTION = "pace";
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.host.DisplayMode extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.host.DisplayMode> {
-  public static final org.fogofwarlabs.sc4j.engine.client.host.DisplayMode BORDERLESS;
-  public static final org.fogofwarlabs.sc4j.engine.client.host.DisplayMode FULLSCREEN;
-  public static final org.fogofwarlabs.sc4j.engine.client.host.DisplayMode WINDOWED;
-  public static org.fogofwarlabs.sc4j.engine.client.host.DisplayMode valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.client.host.DisplayMode[] values();
-}
-
 public interface org.fogofwarlabs.sc4j.engine.client.host.FileDropListener {
   public abstract void onFilesDropped(java.util.List<java.nio.file.Path>);
 }
@@ -1212,23 +1204,23 @@ public interface org.fogofwarlabs.sc4j.engine.client.host.HostWindow extends jav
   public abstract int getWidth();
   public abstract java.lang.String getClipboardText();
   public abstract org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface createCursorSurface();
-  public abstract org.fogofwarlabs.sc4j.engine.client.host.DisplayMode getDisplayMode();
   public abstract org.fogofwarlabs.sc4j.engine.client.host.TextInputMethod getTextInputMethod();
   public abstract org.fogofwarlabs.sc4j.engine.client.host.WindowInput createInput(org.fogofwarlabs.sc4j.engine.client.input.InputListener);
   public abstract org.fogofwarlabs.sc4j.engine.client.host.WindowInput createInput(org.fogofwarlabs.sc4j.engine.client.input.InputListener, org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector, java.util.function.LongSupplier);
   public abstract org.fogofwarlabs.sc4j.engine.client.host.WindowSettings getSettings();
   public abstract org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice getGraphicsDevice();
+  public abstract org.fogofwarlabs.sc4j.manifest.settings.DisplayMode getDisplayMode();
   public abstract void center();
   public abstract void close();
   public abstract void present();
   public abstract void requestClose();
   public abstract void setClipboardText(java.lang.String);
-  public abstract void setDisplayMode(org.fogofwarlabs.sc4j.engine.client.host.DisplayMode, int, int);
+  public abstract void setDisplayMode(org.fogofwarlabs.sc4j.manifest.settings.DisplayMode, int, int);
   public abstract void setFileDropListener(org.fogofwarlabs.sc4j.engine.client.host.FileDropListener);
   public abstract void setPointerClip(org.fogofwarlabs.sc4j.engine.client.host.PointerClip);
   public abstract void setPointerMode(org.fogofwarlabs.sc4j.engine.client.host.PointerMode);
   public abstract void setPointerPosition(double, double);
-  public abstract void setVsync(org.fogofwarlabs.sc4j.engine.client.host.VsyncMode);
+  public abstract void setVsync(org.fogofwarlabs.sc4j.manifest.settings.VsyncMode);
   public abstract void setWindowedSize(int, int);
   public abstract void show();
 }
@@ -1311,14 +1303,6 @@ public interface org.fogofwarlabs.sc4j.engine.client.host.TextInputMethod {
   public abstract void cancelComposition();
   public abstract void setEnabled(boolean);
   public abstract void setListener(org.fogofwarlabs.sc4j.engine.client.host.TextCompositionListener);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.client.host.VsyncMode extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.host.VsyncMode> {
-  public static final org.fogofwarlabs.sc4j.engine.client.host.VsyncMode ADAPTIVE;
-  public static final org.fogofwarlabs.sc4j.engine.client.host.VsyncMode OFF;
-  public static final org.fogofwarlabs.sc4j.engine.client.host.VsyncMode ON;
-  public static org.fogofwarlabs.sc4j.engine.client.host.VsyncMode valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.client.host.VsyncMode[] values();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.host.WindowInput {
@@ -2202,6 +2186,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform {
   public abstract org.fogofwarlabs.sc4j.engine.client.platform.PlatformExtras getExtras();
   public abstract org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder getVideoDecoder();
   public abstract org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs getSoundCodecs();
+  public abstract org.fogofwarlabs.sc4j.engine.resource.text.OutlineFontReader getOutlineFontReader();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.platform.GammaControl {
@@ -2238,17 +2223,17 @@ public final class org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWind
   public int getWindowedWidth();
   public java.lang.String getClipboardText();
   public org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface createCursorSurface();
-  public org.fogofwarlabs.sc4j.engine.client.host.DisplayMode getDisplayMode();
   public org.fogofwarlabs.sc4j.engine.client.host.PointerClip getPointerClip();
   public org.fogofwarlabs.sc4j.engine.client.host.PointerMode getPointerMode();
   public org.fogofwarlabs.sc4j.engine.client.host.TextInputMethod getTextInputMethod();
-  public org.fogofwarlabs.sc4j.engine.client.host.VsyncMode getVsync();
   public org.fogofwarlabs.sc4j.engine.client.host.WindowInput createInput(org.fogofwarlabs.sc4j.engine.client.input.InputListener);
   public org.fogofwarlabs.sc4j.engine.client.host.WindowInput createInput(org.fogofwarlabs.sc4j.engine.client.input.InputListener, org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector, java.util.function.LongSupplier);
   public org.fogofwarlabs.sc4j.engine.client.host.WindowSettings getSettings();
   public org.fogofwarlabs.sc4j.engine.client.platform.HeadlessTextInputMethod getTextInputMethod();
   public org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice getGraphicsDevice();
   public org.fogofwarlabs.sc4j.engine.client.render.image.ImageGraphicsDevice getGraphicsDevice();
+  public org.fogofwarlabs.sc4j.manifest.settings.DisplayMode getDisplayMode();
+  public org.fogofwarlabs.sc4j.manifest.settings.VsyncMode getVsync();
   public void center();
   public void close();
   public void dropFiles(java.util.List<java.nio.file.Path>);
@@ -2256,12 +2241,12 @@ public final class org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWind
   public void present();
   public void requestClose();
   public void setClipboardText(java.lang.String);
-  public void setDisplayMode(org.fogofwarlabs.sc4j.engine.client.host.DisplayMode, int, int);
+  public void setDisplayMode(org.fogofwarlabs.sc4j.manifest.settings.DisplayMode, int, int);
   public void setFileDropListener(org.fogofwarlabs.sc4j.engine.client.host.FileDropListener);
   public void setPointerClip(org.fogofwarlabs.sc4j.engine.client.host.PointerClip);
   public void setPointerMode(org.fogofwarlabs.sc4j.engine.client.host.PointerMode);
   public void setPointerPosition(double, double);
-  public void setVsync(org.fogofwarlabs.sc4j.engine.client.host.VsyncMode);
+  public void setVsync(org.fogofwarlabs.sc4j.manifest.settings.VsyncMode);
   public void setWindowedSize(int, int);
   public void show();
 }
@@ -2276,6 +2261,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform
   public org.fogofwarlabs.sc4j.engine.client.platform.PlatformExtras getExtras();
   public org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder getVideoDecoder();
   public org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs getSoundCodecs();
+  public org.fogofwarlabs.sc4j.engine.resource.text.OutlineFontReader getOutlineFontReader();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.platform.HeadlessTextInputMethod implements org.fogofwarlabs.sc4j.engine.client.host.TextInputMethod {
@@ -3372,6 +3358,33 @@ public final class org.fogofwarlabs.sc4j.engine.client.text.BitmapFont implement
   public static final int NO_KERNING = 0;
   public static org.fogofwarlabs.sc4j.engine.client.text.BitmapFont load(org.fogofwarlabs.sc4j.engine.client.render.GraphicsDevice, org.fogofwarlabs.sc4j.engine.resource.ResourceProvider, org.fogofwarlabs.sc4j.engine.resource.ResourceKey, org.fogofwarlabs.sc4j.engine.client.text.TextColorHook) throws java.io.IOException;
   public void close();
+}
+
+public class org.fogofwarlabs.sc4j.engine.client.text.ChainFont implements org.fogofwarlabs.sc4j.engine.client.text.Font,java.lang.AutoCloseable {
+  protected org.fogofwarlabs.sc4j.engine.client.text.ChainFont$Source selectSource(int);
+  protected org.fogofwarlabs.sc4j.engine.client.text.ChainFont(org.fogofwarlabs.sc4j.engine.client.text.ChainFont$Builder);
+  public float draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas, java.lang.CharSequence, float, float, int, org.fogofwarlabs.sc4j.engine.client.text.TextStyle);
+  public float getBaseline();
+  public float measure(java.lang.CharSequence, org.fogofwarlabs.sc4j.engine.client.text.TextStyle);
+  public int getLineHeight();
+  public java.util.List<org.fogofwarlabs.sc4j.engine.client.text.ChainFont$Source> getSources();
+  public org.fogofwarlabs.sc4j.engine.client.text.TextStyle getDefaultStyle();
+  public void close();
+}
+
+public class org.fogofwarlabs.sc4j.engine.client.text.ChainFont$Builder {
+  public org.fogofwarlabs.sc4j.engine.client.text.ChainFont build();
+  public org.fogofwarlabs.sc4j.engine.client.text.ChainFont$Builder addSource(org.fogofwarlabs.sc4j.engine.client.text.ChainFont$Source);
+  public org.fogofwarlabs.sc4j.engine.client.text.ChainFont$Builder addSource(org.fogofwarlabs.sc4j.engine.resource.text.OutlineFont, float);
+  public org.fogofwarlabs.sc4j.engine.client.text.ChainFont$Builder setDefaultStyle(org.fogofwarlabs.sc4j.engine.client.text.TextStyle);
+  public org.fogofwarlabs.sc4j.engine.client.text.ChainFont$Builder();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.client.text.ChainFont$Source {
+  public float getScale();
+  public org.fogofwarlabs.sc4j.engine.client.text.ChainFont$Source(org.fogofwarlabs.sc4j.engine.resource.text.OutlineFont, float, org.fogofwarlabs.sc4j.engine.resource.text.CoverageRendering);
+  public org.fogofwarlabs.sc4j.engine.resource.text.CoverageRendering getRendering();
+  public org.fogofwarlabs.sc4j.engine.resource.text.OutlineFont getFont();
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.text.Font {

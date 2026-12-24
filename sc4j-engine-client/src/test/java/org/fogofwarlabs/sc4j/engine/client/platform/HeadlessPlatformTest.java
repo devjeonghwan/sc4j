@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.resource.test.TestFontUtils;
 import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
 import org.fogofwarlabs.sc4j.engine.resource.text.AwtOutlineFont;
 import org.fogofwarlabs.sc4j.engine.resource.text.OutlineFont;
+import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;

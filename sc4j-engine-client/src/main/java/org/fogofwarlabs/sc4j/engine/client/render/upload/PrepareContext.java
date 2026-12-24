@@ -11,8 +11,9 @@ import java.lang.foreign.MemorySegment;
 
 /**
  * Holds what one preparation of an upload uses ({@link GpuPreparation#prepare}): the reads of its contents, which share files by key, the
- * device's capabilities and layouts, and staging memory. The arena, the shared values and the staging memory live until the upload service
- * closes the prepared upload; the preparation does not close the context.
+ * device's capabilities and layouts, and staging memory. The shared values are dropped when the preparation ends, so a file it opened is not
+ * kept while the upload waits for its commit; the arena and the staging memory live until the upload service closes the prepared upload. The
+ * preparation does not close the context.
  */
 public interface PrepareContext extends ContentReadContext {
     /**

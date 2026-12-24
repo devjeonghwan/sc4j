@@ -1,8 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.resource;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.channels.ReadableByteChannel;
 
 /**
@@ -40,4 +42,31 @@ public interface ResourceInput {
      * @throws IOException              if the file cannot be opened or read up to the offset
      */
     @NotNull ReadableByteChannel openChannel(long offset) throws IOException;
+
+    /**
+     * Reads the whole file. The caller does not change the returned array: an input over contents in memory gives the array it keeps. The default
+     * implementation reads a channel from the start of the file.
+     *
+     * @return the file contents
+     * @throws IOException if the file cannot be read, ends before its size or does not fit an array
+     */
+    default byte @NotNull [] readAllBytes() throws IOException {
+        long size = this.getSize();
+
+        if (size > Integer.MAX_VALUE) {
+            throw Exceptions.newIOException("A file of {0} bytes does not fit an array.", size);
+        }
+
+        ByteBuffer contents = ByteBuffer.allocate((int) size);
+
+        try (ReadableByteChannel channel = this.openChannel(0)) {
+            while (contents.hasRemaining()) {
+                if (channel.read(contents) < 0) {
+                    throw Exceptions.newIOException("The file ends at {0} of its {1} bytes.", contents.position(), size);
+                }
+            }
+        }
+
+        return contents.array();
+    }
 }

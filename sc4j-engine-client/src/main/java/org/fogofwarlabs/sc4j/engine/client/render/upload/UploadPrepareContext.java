@@ -14,7 +14,8 @@ import java.lang.foreign.MemorySegment;
 import java.util.concurrent.Callable;
 
 /**
- * Holds the reads, the layouts and the staging memory of one preparation of an {@link UploadService}, over a read context of its own.
+ * Holds the reads, the layouts and the staging memory of one preparation of an {@link UploadService}: an arena that lives until the context is
+ * closed, and a read context of its own for the shared values, which {@link #endReads()} drops before.
  */
 final class UploadPrepareContext implements PrepareContext {
     /**
@@ -23,16 +24,20 @@ final class UploadPrepareContext implements PrepareContext {
     private static final long STAGING_ALIGNMENT = 16;
 
     private final @NotNull GraphicsDevice device;
+
+    private final @NotNull Arena arena;
     private final @NotNull ContentReadContext reads;
 
     /**
-     * Creates a {@link UploadPrepareContext} instance with a read context of its own.
+     * Creates a {@link UploadPrepareContext} instance with an arena and a read context of its own.
      *
      * @param device the device the upload is committed on
      */
     UploadPrepareContext(@NotNull GraphicsDevice device) {
         this.device = device;
-        this.reads  = ContentReadContext.open();
+
+        this.arena = Arena.ofShared();
+        this.reads = ContentReadContext.open();
     }
 
     /**
@@ -40,7 +45,7 @@ final class UploadPrepareContext implements PrepareContext {
      */
     @Override
     public @NotNull Arena getArena() {
-        return this.reads.getArena();
+        return this.arena;
     }
 
     /**
@@ -60,7 +65,7 @@ final class UploadPrepareContext implements PrepareContext {
      * @param key    the key of the value, compared by {@link Object#equals}
      * @param loader loads the value
      * @return the value
-     * @throws IllegalStateException if the context is closed
+     * @throws IllegalStateException if the preparation ended or the context is closed
      * @throws IOException           if the loader fails
      */
     @Override
@@ -93,15 +98,26 @@ final class UploadPrepareContext implements PrepareContext {
             throw Exceptions.newIllegalArgumentException("Invalid staging size: {0}", byteSize);
         }
 
-        return this.reads.getArena().allocate(byteSize, STAGING_ALIGNMENT);
+        return this.arena.allocate(byteSize, STAGING_ALIGNMENT);
+    }
+
+    /**
+     * Drops the shared values once the preparation ended; the arena and the staging memory stay.
+     */
+    void endReads() {
+        this.reads.close();
     }
 
 
     /**
-     * Closes the arena and drops the shared values.
+     * Closes the arena and drops the shared values; a closed context ignores the call.
      */
     @Override
     public void close() {
         this.reads.close();
+
+        if (this.arena.scope().isAlive()) {
+            this.arena.close();
+        }
     }
 }

@@ -13,7 +13,7 @@ import java.nio.channels.ReadableByteChannel;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Tests that the default open of resource files serves the bytes of the whole-file read from any offset.
+ * Tests that the default open of resource files serves the bytes of the whole-file read from any offset and as a whole.
  */
 final class ResourceFilesTest {
     private static final @NotNull String PATH = "notes/first.txt";
@@ -50,6 +50,25 @@ final class ResourceFilesTest {
     }
 
 
+    /**
+     * Creates an input that gives the contents through channels only.
+     */
+    private static @NotNull ResourceInput createInput(long size) {
+        ResourceInput contents = ResourceInput.of(CONTENTS);
+
+        return new ResourceInput() {
+            @Override
+            public long getSize() {
+                return size;
+            }
+
+            @Override
+            public @NotNull ReadableByteChannel openChannel(long offset) throws IOException {
+                return contents.openChannel(offset);
+            }
+        };
+    }
+
     private static byte @NotNull [] readAll(@NotNull ReadableByteChannel channel) throws IOException {
         try (InputStream input = Channels.newInputStream(channel)) {
             return input.readAllBytes();
@@ -65,6 +84,17 @@ final class ResourceFilesTest {
         Assertions.assertEquals("456789", new String(readAll(input.openChannel(OFFSET)), StandardCharsets.US_ASCII));
         Assertions.assertEquals(0, readAll(input.openChannel(CONTENTS.length)).length);
         Assertions.assertThrows(IOException.class, () -> new OneFile().open("missing.txt"));
+    }
+
+    @Test
+    void read_all_bytes_should_give_the_contents_from_memory_and_from_a_channel() throws IOException {
+        ResourceInput memory = ResourceInput.of(CONTENTS);
+        ResourceInput channels = createInput(CONTENTS.length);
+
+        Assertions.assertArrayEquals(CONTENTS, memory.readAllBytes());
+        Assertions.assertArrayEquals(CONTENTS, channels.readAllBytes());
+        Assertions.assertThrows(IOException.class, () -> createInput(CONTENTS.length + 1).readAllBytes(), "the file ends before its size");
+        Assertions.assertThrows(IOException.class, () -> createInput(Integer.MAX_VALUE + 1L).readAllBytes(), "the size does not fit an array");
     }
 
     @Test

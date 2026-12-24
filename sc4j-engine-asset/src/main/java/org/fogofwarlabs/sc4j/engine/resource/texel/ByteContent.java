@@ -12,7 +12,7 @@ import java.lang.foreign.MemorySegment;
  * from their file each time ({@link #readInto}). The bytes never change; every read gives the same bytes.
  * <p>
  * {@link #readInto} may run on several threads at once and any number of times, for example to read a level again after its texture was
- * released. Contents of one file share the file through {@link ContentReadContext#getShared}, so a read of several layers of one file reads
+ * released. Contents of one file share the file through {@link ContentReadContext#openShared}, so a read of several layers of one file reads
  * the file once per context. A mod implements its own contents for a storage of its own.
  */
 public interface ByteContent {
@@ -39,7 +39,7 @@ public interface ByteContent {
 
     /**
      * Creates a {@link ByteContent} instance of a range of a resource file, read from the file at each read ({@link ResourceFiles#open}). The
-     * reads of one context open the file once ({@link ContentReadContext#getShared}).
+     * reads of one context open the file once ({@link ContentReadContext#openShared}).
      *
      * @param files  the files that hold the file, open while the content is read
      * @param path   the path of the file

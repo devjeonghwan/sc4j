@@ -46,4 +46,14 @@ final class ArrayResourceInput implements ResourceInput {
 
         return Channels.newChannel(new ByteArrayInputStream(this.contents, (int) offset, this.contents.length - (int) offset));
     }
+
+    /**
+     * Reads the whole file. The caller does not change the returned array.
+     *
+     * @return the file contents, the array the input keeps
+     */
+    @Override
+    public byte @NotNull [] readAllBytes() {
+        return this.contents;
+    }
 }

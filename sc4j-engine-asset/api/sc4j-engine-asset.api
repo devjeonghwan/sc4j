@@ -18,6 +18,7 @@ public interface org.fogofwarlabs.sc4j.engine.resource.ResourceFiles {
 public interface org.fogofwarlabs.sc4j.engine.resource.ResourceInput {
   public abstract java.nio.channels.ReadableByteChannel openChannel(long) throws java.io.IOException;
   public abstract long getSize();
+  public default byte[] readAllBytes() throws java.io.IOException;
   public static org.fogofwarlabs.sc4j.engine.resource.ResourceInput of(byte[]);
 }
 
@@ -454,6 +455,7 @@ public interface org.fogofwarlabs.sc4j.engine.resource.texel.ContentReadContext 
   public abstract <T> T getShared(java.lang.Object, java.util.concurrent.Callable<T>) throws java.io.IOException;
   public abstract java.lang.foreign.Arena getArena();
   public abstract void close();
+  public default org.fogofwarlabs.sc4j.engine.resource.ResourceInput openShared(org.fogofwarlabs.sc4j.engine.resource.ResourceFiles, java.lang.String) throws java.io.IOException;
   public static org.fogofwarlabs.sc4j.engine.resource.texel.ContentReadContext open();
 }
 

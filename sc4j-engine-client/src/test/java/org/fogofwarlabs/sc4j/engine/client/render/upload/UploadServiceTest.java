@@ -17,7 +17,8 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Tests that the upload service prepares in the background, commits on the commit thread or the render thread, commits a finished preparation
- * without waiting, keeps the staged bytes under its limit, and frees the staging of cancelled and failed uploads.
+ * without waiting, keeps the staged bytes under its limit, drops the shared values of a preparation at its end, and frees the staging of
+ * cancelled and failed uploads.
  */
 final class UploadServiceTest {
     private static final int MAXIMUM_ARRAY_LAYERS = 2048;
@@ -52,8 +53,8 @@ final class UploadServiceTest {
     }
 
     /**
-     * Stages a number of bytes, records the thread of its preparation, the staged bytes of the service at its start and its staging memory, and
-     * fails after staging if asked.
+     * Stages a number of bytes, records the thread of its preparation, the staged bytes of the service at its start, its context and its staging
+     * memory, and fails after staging if asked.
      */
     private static final class FakePreparation implements GpuPreparation<FakeResource> {
         private final long bytes;
@@ -62,6 +63,7 @@ final class UploadServiceTest {
         private volatile @Nullable UploadService service;
         private volatile @Nullable String prepareThread;
         private volatile long stagedAtStart;
+        private volatile @Nullable PrepareContext context;
         private volatile @Nullable MemorySegment staging;
         private final @NotNull AtomicInteger closedCount;
 
@@ -89,6 +91,7 @@ final class UploadServiceTest {
             this.prepareThread = Thread.currentThread().getName();
             this.stagedAtStart = known != null ? known.getStatistics().getStagedBytes() : -1;
 
+            this.context = context;
             this.staging = context.allocateStaging(this.bytes);
 
             if (this.failure != null) {
@@ -335,6 +338,25 @@ final class UploadServiceTest {
             Assertions.assertEquals(0, uploads.getStatistics().getStagedBytes());
             Assertions.assertThrows(IllegalStateException.class, queued::await);
             Assertions.assertTrue(uploads.isIdle());
+        }
+    }
+
+    @Test
+    void preparation_end_should_drop_the_shared_values_and_keep_the_staging_until_the_commit() throws Exception {
+        try (DirectWorkService work = new DirectWorkService();
+             UploadService uploads = UploadService.open(new RecordingGraphicsDevice(false, MAXIMUM_ARRAY_LAYERS), work.getRoot(),
+                                                        UploadSettings.createDefault())) {
+            FakePreparation preparation = FakePreparation.of(SMALL_BYTES);
+            PendingUpload<FakeResource> upload = uploads.submit(preparation, UploadPriority.NEEDED);
+            PrepareContext context = preparation.context;
+
+            Assertions.assertEquals(UploadState.PREPARED, upload.getState());
+            Assertions.assertNotNull(context);
+            Assertions.assertThrows(IllegalStateException.class, () -> context.getShared("file", Object::new));
+            Assertions.assertTrue(isStagingAlive(preparation));
+
+            Assertions.assertTrue(uploads.commitOnRenderThread(SECOND_NANOSECONDS));
+            Assertions.assertFalse(isStagingAlive(preparation));
         }
     }
 

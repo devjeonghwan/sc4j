@@ -344,7 +344,7 @@ registration.registerResourceProvider(assets);
 - 자기 저장소를 가진 모드는 자기 파일(`ResourceFiles`) 위에 같은 로더로 `ResourceProvider`를 구현합니다.
 - `load`와 `contains`는 여러 스레드에서 동시에 돌므로(예를 들어 업로드 준비에서) 공급자는 스레드 안전해야 합니다. 어떻게 막을지는 공급자가 고릅니다. 예를 들어 아카이브 하나를 한 번에 한 스레드만 읽게 할 수 있습니다.
 - 모드는 팩을 연 직후 자기 타입과 역할을 더합니다. 첫 읽기 뒤에는 `addType`과 `addLayerRole`이 실패합니다.
-- `ResourceFiles.open(path)`는 파일을 어느 위치에서든 읽도록 엽니다: `ResourceInput.getSize()`와 `openChannel(offset)`, 부를 때마다 채널 하나, 어느 스레드에서든. 기본 구현은 파일 전체를 읽습니다(`read`). 위치를 잡을 수 있는 파일은 이를 덮어씁니다.
+- `ResourceFiles.open(path)`는 파일을 어느 위치에서든 읽도록 엽니다: `ResourceInput.getSize()`와 `openChannel(offset)`, 부를 때마다 채널 하나, 어느 스레드에서든. 기본 구현은 파일 전체를 읽습니다(`read`). 위치를 잡을 수 있는 파일은 이를 덮어씁니다. `readAllBytes()`는 파일 전체를 줍니다.
 - 팩 소스는 폴더 파일과 압축하지 않고 저장한 zip, jar 항목에서 위치를 잡습니다. 압축된 항목은 처음부터 차례로 읽으므로, 큰 파일의 일부 읽기는 jar가 그 파일을 압축하지 않고 저장(STORED)할 때만 빠릅니다. 파일마다 저장 방식은 모드의 빌드가 고릅니다.
 - 대화상자 정의처럼 엔진이 읽지 않는 파일은 클라이언트가 직접 읽는 원본 파일(`ResourceTypes.FILE`)입니다.
 - `RawFile`은 내용을 사본(`getContents()`)이나 복사 없는 읽기 전용 뷰(`getContentBuffer()`, `openStream()`)로 줍니다.
@@ -353,7 +353,7 @@ registration.registerResourceProvider(assets);
 - 선택 리소스는 `provider.contains(type, key)`로 확인합니다. 기본 구현은 리소스를 읽고 `ResourceNotFoundException`이면 `false`를 답하며, 다른 읽기 실패는 그대로 던집니다. `PackAssets`는 읽지 않고 자기 매니페스트로 답합니다.
 - 스프라이트 시트는 레이아웃과 레이어입니다: `SpriteLayout`은 프레임 상자, 앵커, 프레임(`SpriteFrame`, 상자 기준 사각형과 아틀라스 안 자리)을 가지고, 각 `SheetLayer`는 역할(`LayerRole`)과 그 텍셀(`LayerStorage`)입니다.
 - 엔진 역할은 `LayerRoles.COLOR`, `TEAM_MASK`, `SHADOW`입니다. 모드는 자기 역할을 선언하고(`new LayerRole("glow", RoleKind.SCALAR)`) 첫 읽기 전에 팩에 더합니다(`pack.addLayerRole(GLOW)`).
-- 텍셀은 압축하지 않은 것(`PixelStorage`: 팔레트 인덱스, 8비트 값, RGBA 색)이나 블록 압축(`BlockStorage`)입니다. 레벨마다 `ByteContent`이며, 메모리에 있거나 쓸 때마다 읽는 파일 범위입니다.
+- 텍셀은 압축하지 않은 것(`PixelStorage`: 팔레트 인덱스, 8비트 값, RGBA 색)이나 블록 압축(`BlockStorage`)입니다. 레벨마다 `ByteContent`이며, 메모리에 있거나 쓸 때마다 읽는 파일 범위입니다(`ByteContent.ofResource`). `ContentReadContext.openShared(files, path)`는 파일을 컨텍스트마다 한 번 열어, 파일을 파싱하는 로더와 레벨 읽기가 같은 파일을 함께 씁니다.
 - 통 그림에서 프레임을 자르는 로더는 `SpriteSheetBuilder`로 시트를 만듭니다: 요청하면 프레임을 보이는 상자로 자르고, 같은 프레임은 한 번만 저장하고, `AtlasPacker`로 배치합니다.
 - 모드의 프레임별 값은 레이아웃의 `FrameProperty` 값입니다(`SpriteLayout.Builder.setValue`, `layout.getValues(property)`).
 

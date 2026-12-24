@@ -629,6 +629,8 @@ public final class UploadService implements AutoCloseable {
         try {
             context  = new UploadPrepareContext(this.device);
             prepared = upload.getPreparation().prepare(context);
+
+            context.endReads();
         } catch (IOException exception) {
             failure = exception;
         } catch (RuntimeException exception) {

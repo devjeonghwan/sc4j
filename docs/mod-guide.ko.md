@@ -383,9 +383,9 @@ registration.getGameDefinition()
 
 #### 2.2.1 표준 규칙 세트에서 시작
 
-- `StandardRuleset.define(builder)`는 엔진의 표준 시스템을 정해진 순서로 등록합니다: 공간 색인, 길 찾기, 이동, 충돌, 시야, 경제, 요구 조건, 전투, 투사체, 집결 지점, 생산, 연구, 건설, 채집, 명령, 트리거, 컴퓨터 플레이어, 애니메이션.
+- `StandardRuleset.define(builder)`는 엔진의 표준 시스템을 정해진 순서로 등록합니다: 공간 색인, 길 찾기, 이동, 충돌, 시야, 경제, 요구 조건, 전투, 투사체, 집결 지점, 생산, 연구, 건설, 채집, 명령, 트리거 변수, 트리거, 컴퓨터 플레이어, 애니메이션.
 - 틱 단계(컴퓨터 플레이어, 명령, 건설, 생산, 연구, 이동, 충돌, 투사체, 시야, 트리거, 애니메이션), 풀 용량, `StandardOrders`의 엔진 행동, 시작 자원 초기화도 등록합니다.
-- `StandardRulesetSettings`는 여러 부분이 함께 쓰는 것을 줍니다: 풀, 이동 모델, 요구 조건, 건설 거리, 도착과 집단 도착, 자원 탐색 범위, 컴퓨터 설정과 결정 간격, 트리거 간격과 타이머, 추가 트리거, 맵의 트리거를 찾는 방법, 시작 자원.
+- `StandardRulesetSettings`는 여러 부분이 함께 쓰는 것을 줍니다: 풀, 이동 모델, 요구 조건, 건설 거리, 도착과 집단 도착, 자원 탐색 범위, 컴퓨터 설정과 결정 간격, 트리거 간격과 타이머, 추가 트리거와 트리거 변수, 맵의 트리거와 변수를 찾는 방법, 시작 자원.
 - 모드 자신의 행동(`addBehaviors`)과 커맨드(`StandardCommands.Builder.addCommand`, id는 `StandardCommands.FIRST_MOD_ID`부터)도 받습니다.
 - 모드는 호출 뒤에 어느 부분이든 키로 바꿉니다: `useSystem(CombatSystem.KEY, ...)`은 자리를 유지하고, 단계는 키를 가리킵니다.
 
@@ -398,7 +398,7 @@ registration.getGameDefinition()
   - 커맨드는 `setTickRate`로 이를 바꾸며, 바뀌는 틱은 모든 기계에서 같습니다. 상태 해시와 스냅샷에 들어갑니다.
   - 클라이언트는 명목 틱 속도로 게임 시간을 보여 줍니다.
 - 개체 종류와 그 풀 용량: `setPoolCapacity(Unit.KIND, 400)`, `setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, 800)`([3.4절](#34-게임-모델-개체와-풀)).
-- `useSystem(KEY, factory)`로 자리마다 시스템 하나. 엔진의 것은 `Standard*` 클래스입니다: 공간 색인, 길 찾기, 이동, 충돌, 시야, 경제, 채집, 요구 조건, 전투, 투사체, 생산, 연구, 건설, 집결 지점, 명령, 트리거, 컴퓨터 플레이어, 애니메이션. 어느 것이든 같은 인터페이스의 클래스로 바꿀 수 있습니다.
+- `useSystem(KEY, factory)`로 자리마다 시스템 하나. 엔진의 것은 `Standard*` 클래스입니다: 공간 색인, 길 찾기, 이동, 충돌, 시야, 경제, 채집, 요구 조건, 전투, 투사체, 생산, 연구, 건설, 집결 지점, 명령, 트리거 변수, 트리거, 컴퓨터 플레이어, 애니메이션. 어느 것이든 같은 인터페이스의 클래스로 바꿀 수 있습니다.
 - 이벤트 리스너(`addEventListeners`)와 순서대로의 틱 단계(`addTickPhase`).
 - 게임을 하는 맵(`setMaps(MapSource)`, 예를 들어 `MapCatalog`).
 - 맵을 새 게임에 넣는 방법(`setMapPopulator`, 기본값 `StandardMapPopulator`).
@@ -456,6 +456,7 @@ registration.getGameDefinition()
   - `dealDamage(target, amount, credit)`는 `DamageCredit`(또는 `null`)을 받습니다. 제거 이벤트가 싣는 공적과 같습니다.
 - 투사체: `launch`는 `Projectile` 또는 `null`을 돌려줍니다. `launch(weapon, source, x, y)`는 지점으로 날립니다(선택, `UnsupportedOperationException`). `remove(projectile)`는 명중 없이 끝냅니다. `findWeapon`, `findSourceUnit`, `findSourcePlayer`, `findTargetUnit`는 날고 있는 투사체를 읽습니다.
 - 게임 안에 있지만 맵 밖에 있는 유닛(`Unit.isInWorld()`가 false)은 공격하지도, 투사체를 쏘지도, 표적이 되지도 않습니다.
+- 플레이어는 유닛이 선 땅의 어느 부분이든 시야에 들면 그 유닛을 봅니다: 위치의 맵 칸이나 경계와 겹치는 맵 칸(`isUnitVisible`).
 - 경제는 플레이어마다 자원 양(`setAmount`, `spend`, `refund`)과 용량을 가집니다. `setCapacityLimit(player, kind, faction, limit)`는 용량의 상한을 정하고, 제공 용량은 상한까지만 셉니다(`getCapacityProvided`, `hasCapacityFor`). 양이 바뀔 때마다 `ResourceAmountChangedEvent`(플레이어, 종류, 이전 양과 지금 양)를 냅니다. `spend`와 `refund`는 비용의 양을 모두 바꾼 뒤 첫 이벤트를 냅니다.
 - 채집은 자원 컨테이너가 가진 것과 일꾼이 나르는 것을 가집니다: 자원 종류와 양, `UnitFilter`를 받는 `findResourceContainer(kind, x, y, range, filter)`, `findDropOff`, `isInReach`, `getGatherTarget`. 구현마다 탐색이 유닛을 방문하는 순서를 정하고, 맵 밖의 유닛은 채집에서 빠집니다.
   - 변경은 맵 채우기 `setResources`와 일꾼 행동의 단계 `setCarried`, `setGatherTarget`, `gather`, `deliver(worker, dropOff)`이며, `gather`와 `deliver`는 `ResourcesGatheredEvent`와 `ResourcesDeliveredEvent`를 냅니다.
@@ -583,10 +584,11 @@ registration.getGameDefinition()
 #### 2.2.7 플레이어와 결과
 
 - `game.getRelations()`(`PlayerRelations`)는 플레이어끼리의 관계입니다: `isAlly`, `isEnemy`, `sharesVision`, 그리고 `PlayerSet`인 `getAllies`/`getEnemies`/`getVisionRecipients`.
-- 게임은 설정에서 관계를 정하고(같은 팀: 시야를 나누는 동맹, 다른 팀과 팀 없는 슬롯: 적, 중립 슬롯: 중립), 트리거나 모드의 규칙이 `setRelation`과 `setSharedVision`으로 바꿉니다.
+- 게임은 설정에서 관계를 정하고(같은 팀: 시야를 나누는 동맹, 다른 팀과 팀 없는 슬롯: 적, 중립 슬롯과 관전 슬롯: 중립), 트리거나 모드의 규칙이 `setRelation`과 `setSharedVision`으로 바꿉니다.
 - 한 쌍의 변경마다 `PlayerRelationChangedEvent`(플레이어, 다른 플레이어, 변경 뒤의 관계와 시야 공유)로 알리며, 설정의 관계는 알리지 않습니다.
 - 전투, 시야, 트리거, 컴퓨터 플레이어가 관계를 읽으며, 사본을 가진 시스템은 없습니다.
 - `game.getOutcome()`(`GameOutcome`)은 플레이어마다 `PlayerOutcome`, `decide(player, outcome)`, `isGameOver()`를 가지며, 각 결정은 `PlayerOutcomeDecidedEvent`로 알립니다.
+  - 게임은 모든 참가자의 결과가 정해지면 끝납니다. 참가자는 사람이나 컴퓨터가 하는 슬롯(`ControllerKind.isPlaying()`)이며, 중립 슬롯과 관전 슬롯은 아닙니다.
 - 플레이어를 맡은 참가자가 네트워크 게임을 떠나면 게임은 모든 기계가 합의한 틱에 `PlayerDepartedEvent`를 듣고, 리플레이도 다시 듣습니다. 엔진은 아무것도 정하지 않으며 게임의 리스너가 정합니다(예: `decide(player, PlayerOutcome.DEFEAT)`).
   - 게임이 필요한 리스너는 초기화기에서 더합니다(`GameDefinition.Builder.addInitializer`, `game.getEvents().addListener(...)`). [`ExampleRules`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/rules/ExampleRules.java)가 이렇게 떠난 플레이어를 패배시킵니다.
 
@@ -680,9 +682,24 @@ registration.getGameDefinition()
 
 - 표준 규칙 세트의 트리거 시스템은 설정 자신의 트리거(`addTriggers`) 뒤에 게임 맵의 트리거(`StandardMapData`)를 돌립니다.
 - 게임의 결과에서 결정하며, `game.getOutcome().isGameOver()`와 `game.getOutcome().getOutcome(player)`(`VICTORY`, `DEFEAT`, `DRAW`)가 루프를 끝냅니다.
-- `Trigger`는 플레이어, 자기 타입 필드를 가진 `TriggerCondition`과 `TriggerAction` 객체, 반복 여부를 가집니다.
-- 엔진 조건(`engine.trigger.condition`): `ConstantCondition`, `ElapsedTimeCondition`, `UnitCountCondition`(플레이어, 유닛 타입, 태그, `WorldRegion`의 `TriggerUnitFilter`. 영역이 있으면 유닛이 그 안에 있는지 알려 줌), `OpponentsDefeatedCondition`, `TimerCondition`, `ResourceAmountCondition`.
-- 엔진 행동(`engine.trigger.action`): `OutcomeAction`(`GameOutcome`의 승리, 패배, 무승부. JSON `victory`, `defeat`, `draw`), `DisplayTextAction`, `SetTimerAction`, `WaitAction`, `RepeatTriggerAction`, `CreateUnitsAction`, `RemoveUnitsAction`, `GiveUnitsAction`(모두 `UnitLifecycle`을 거침), `MoveRegionAction`, `SetRelationAction`(`PlayerRelations`).
+- `Trigger`는 플레이어(몇 슬롯, 또는 `forAllPlayers`로 모든 참가자), 자기 타입 필드를 가진 `TriggerCondition`과 `TriggerAction` 객체, 반복 여부를 가집니다.
+- 엔진 조건(`engine.trigger.condition`): `ConstantCondition`, `ElapsedTimeCondition`, `UnitCountCondition`(플레이어, 유닛 타입, 태그, `WorldRegion`의 `TriggerUnitFilter`. 영역이 있으면 유닛이 그 안에 있는지 알려 줌), `OpponentsDefeatedCondition`, `TimerCondition`, `ResourceAmountCondition`, `VariableCondition`.
+- 엔진 행동(`engine.trigger.action`): `OutcomeAction`(`GameOutcome`의 승리, 패배, 무승부. JSON `victory`, `defeat`, `draw`), `DisplayTextAction`, `SetTimerAction`, `PauseTimerAction`, `WaitAction`, `RepeatTriggerAction`, `SetVariableAction`, `SetResourceAction`(`EconomySystem`), `CreateUnitsAction`, `RemoveUnitsAction`(`RemovalCause`를 가짐. JSON `remove-units`, `kill-units`), `GiveUnitsAction`(모두 `UnitLifecycle`을 거침), `OrderUnitsAction`(`OrderSystem.assignOrder`. 영역의 중심을 겨누거나 대상이 없음), `MoveRegionAction`, `SetRelationAction`(`PlayerRelations`).
+- 필터의 유닛에 하는 행동은 엔진의 것도 모드의 것도 `UnitAction`을 상속합니다: `apply(context, unit)`을 구현하면 `UnitAction`이 풀 순서로 제한까지 유닛마다 부르며, 그동안 유닛이 게임을 떠나도 이어집니다.
+- 조건에서는 `Comparison`이 값을 양과 비교하고, 행동에서는 `ValueOperation`(`SET`, `ADD`, `SUBTRACT`)이 값을 양만큼 바꿉니다.
+
+플레이어:
+
+- `PlayerSelector`는 조건이나 행동의 플레이어를 고릅니다: `CURRENT`(트리거가 도는 플레이어), `ALL`(참가자 전원), `ALLIES`와 `ENEMIES`(현재 관계에 따름), `NEUTRAL`, `ofSlot(index)`, `ofTeam(team)`.
+- 모드는 `selects(context, player)`를 구현해 다른 플레이어를 고릅니다: `PlayerSelector leader = (context, player) -> player == ranking.findLeader(context.getGame())`.
+- 모든 조건과 행동은 고른 플레이어마다 일합니다: 수와 양은 합치고, 결과, 메시지, 유닛, 자원 양은 각자에게 갑니다. `GiveUnitsAction`의 대상처럼 받는 쪽은 고른 첫 플레이어입니다.
+- 고른 플레이어가 게임에 없는 조건은 성립하지 않습니다.
+
+변수:
+
+- `TriggerVariable`은 웨이브 번호나 스위치처럼 트리거가 두는 `int`입니다: 이름, `TriggerVariableScope`(`GAME`: 값 하나, `PLAYER`: 플레이어마다 값 하나), 시작 값.
+- `game.getSystem(TriggerVariables.KEY)`가 값을 가지며 해시와 스냅샷에 들어갑니다. 시스템, 커맨드, 화면이 여기서 읽습니다: `get(variable)`, `get(player, variable)`, 시뮬레이션에서는 `set`.
+- 표준 규칙 세트는 `StandardRulesetSettings.Builder.addVariables`의 변수 다음에 맵의 변수(`setMapVariables`, 기본값은 `StandardMapData.getVariables()`)를 받습니다.
 
 컨텍스트와 타이머:
 
@@ -690,6 +707,7 @@ registration.getGameDefinition()
 - 게임 자신의 트리거 시스템은 `getGame`과 `getCurrentPlayer`만 구현합니다. 엔진 타이머와 메시지의 조건과 행동(`requireTimers`, `requireMessages`)은 그것이 없는 컨텍스트에서 실패합니다.
 - 표준 트리거 시스템은 `setTimerCount`개의 표준 타이머(`StandardTriggerTimers`, 틱 단위)나 게임 자신의 `TriggerTimers`(`setTimers`, 예를 들어 게임 자신의 메모리에 있어 함께 해시와 스냅샷에 들어가는 타이머)를 가지며, `setInterval`을 가집니다.
 - 타이머는 게임 초 같은 자기 시간 단위로 셉니다: `countDown(ticks)`의 틱을 변환하고, 지난 시간을 그 단위로 줍니다(`getElapsedTime(game)`, 기본값은 게임 틱). `ElapsedTimeCondition`이 이를 비교하고, `TimerCondition`과 `SetTimerAction`도 같은 단위를 씁니다.
+- 멈춘 타이머(`setPaused`, `PauseTimerAction`)는 다시 갈 때까지 시간을 유지하며, 시간을 정해도 다시 가지 않습니다.
 - 대기는 게임의 대기 단위로 셉니다(`setWaitUnit`, 간격의 틱을 변환하는 `TriggerWaitUnit`, 기본값은 틱).
   - 시스템은 갱신마다 모든 대기를 `TriggerContext.getWaitCountdown()`만큼 한 번 줄이고, `WaitAction`은 그 단위로 기다립니다.
   - `TriggerWait.WITHOUT_EXPIRY`의 대기는 게임이 끝낼 때까지 이어집니다.
@@ -704,7 +722,9 @@ registration.getGameDefinition()
 - 실행 중인 트리거의 대기는 `TriggerWait`입니다(`getWait()`): `StandardRunningTrigger`에서는 자기 것이고, 게임 자신의 실행 중인 트리거에서는 한 플레이어의 모든 트리거처럼 트리거보다 넓은 소유자가 함께 쓰는 것일 수 있습니다.
   - `canStartWait()`은 대기 행동이 지금 대기를 시작할 수 있는지 알려 주므로, 소유자의 대기는 다른 트리거의 대기 행동을 막습니다.
   - 시스템은 함께 쓰는 대기를 한 번만 줄입니다(`attach`에서 각 대기를 동일성으로 한 번 받음).
-- 게임 자신의 조건이나 행동은 인터페이스를 구현한 클래스이며, 맵 형식이 이름으로 읽고 씁니다: `JsonTriggerTypes.createStandardBuilder().addCondition("switch", fields -> new SwitchCondition(fields.getInt("switch", 0)), writer)`에서 writer는 `SwitchCondition`의 필드를 쓰고 다른 조건은 거절합니다. 그다음 `new JsonMapLoader(schema, types, sections)`입니다.
+- 게임 자신의 조건이나 행동은 인터페이스를 구현한 클래스이며, 맵 형식이 이름으로 읽고 씁니다: `JsonTriggerTypes.createStandardBuilder().addCondition("daytime", fields -> new DaytimeCondition(fields.getInt("hour", 0)), writer)`에서 writer는 `DaytimeCondition`의 필드를 쓰고 다른 조건은 거절합니다. 그다음 `new JsonMapLoader(schema, types, sections)`입니다.
+  - 게임 자신의 플레이어 선택자도 같은 방법으로 맵 형식에 넣으며(`addPlayerSelector`), 모든 조건과 행동이 받습니다.
+  - reader와 writer는 모드의 절 같은 맵의 데이터를 `fields.findMapData(key)`와 `requireMapData(key)`로 얻습니다.
 
 영역:
 
@@ -895,8 +915,9 @@ sink.submit(player, train, train.create(game, building, type));
 
 #### 2.4.3 맵 형식
 
-- JSON 파일 하나(`"format": "sc4j-map"`, 버전 1): 이름, 타일셋, `grid`(`shape` `square`나 `isometric`, `cellWidth`, `cellHeight`, `columns`, `rows`, `walkDivisions`), 범례(`passable` 이동 계층, `buildable`, `elevation`)를 가진 한 글자 코드의 지형 행, 중립 슬롯, 시작 위치, 유닛, 자원 용기, 위치, 승리 규칙, 트리거(이름으로 정한 조건과 행동 타입).
+- JSON 파일 하나(`"format": "sc4j-map"`, 버전 1): 이름, 타일셋, `grid`(`shape` `square`나 `isometric`, `cellWidth`, `cellHeight`, `columns`, `rows`, `walkDivisions`), 범례(`passable` 이동 계층, `buildable`, `elevation`)를 가진 한 글자 코드의 지형 행, 중립 슬롯, 시작 위치, 유닛, 자원 용기, 위치, 트리거 변수, 승리 규칙, 트리거(이름으로 정한 조건, 행동, 플레이어 선택자 타입).
 - 필드: [`JsonMapLoader`](../sc4j-engine-sim/src/main/java/org/fogofwarlabs/sc4j/engine/map/format/json/JsonMapLoader.java)의 Javadoc.
+- 아무도 읽지 않는 필드는 파일의 모든 객체에서 오류이므로, 잘못 쓴 이름은 그 위치와 함께 알려 줍니다.
 - `terrain.tiles`(선택)는 코드 옆에 셀마다의 최종 타일을 저장합니다: 격자 행마다 문자열 하나, 열마다 숫자 하나이고 사이에 공백을 둡니다.
   - 규칙은 코드와 범례만 읽고, 숫자는 그림만 고릅니다.
   - 숫자는 맵의 타일셋에서 그림의 번호이며, 팩 타일셋의 그림에서는 `행 * 열 수 + 열`입니다. 손으로 셀을 바꾸려면 그 숫자를 바꿉니다.
@@ -925,8 +946,26 @@ sink.submit(player, train, train.create(game, building, type));
   - `create-units` 행동은 `unitType`과 `location`을 정합니다.
   - `move-location` 행동은 `destination`과 중심을 둘 유닛의 유닛 필터를 정합니다.
   - `set-relation` 행동은 `otherPlayer`와 `relation`(`ally`, `neutral`, `enemy`)을 정합니다.
+  - `order-units` 행동은 `order`(명령 타입의 콘텐츠 id)를 정하고, 한 자리를 겨누는 명령이면 `destination`도 정합니다.
+  - `set-variable`, `set-resource`, `set-timer`는 `operation`을 받습니다: `set`(기본값), `add`, `subtract`.
+  - 플레이어(`player`, `otherPlayer`, `targetPlayer`)는 슬롯 번호, 이름(기본값인 `"current"`, `"all"`, `"allies"`, `"enemies"`, `"neutral"`), 또는 `type`과 그 필드를 가진 객체입니다(`{"type": "team", "team": 1}`).
+- `variables`는 트리거가 두는 수를 선언합니다: `name`, `scope`(기본값 `game` 또는 `player`), 시작 값인 `value`. 조건과 행동이 이름으로 가리킵니다.
+
+```json
+"variables": [{"name": "wave"}, {"name": "kills", "scope": "player"}],
+"triggers": [
+  {"players": [0], "repeating": true,
+   "conditions": [{"type": "timer", "timer": 1, "comparison": "exactly", "amount": 0}],
+   "actions": [
+     {"type": "set-variable", "variable": "wave", "operation": "add", "amount": 1},
+     {"type": "order-units", "player": "enemies", "order": "my-mod:attack-move", "destination": "gate"},
+     {"type": "set-timer", "timer": 1, "amount": 1200}
+   ]}
+]
+```
+
 - 모드는 자기 최상위 필드를 절로 더합니다: `new JsonMapSections.Builder().addSection("decorations", reader, writer).build()`를 `JsonMapLoader`와 `JsonMapWriter`에 넘깁니다.
-  - reader는 엔진 필드 뒤, 맵을 만들기 전에 돕니다: 데이터를 `MapModel.Builder.set(MapDataKey, value)`로 두고 지형을 바꿀 수 있습니다(장식 아래 통행 `TerrainGrid.setPassable`, `setBuildable`).
+  - reader는 엔진 필드 뒤, 트리거 전에 돌며 트리거의 reader가 그 데이터를 쓸 수 있습니다: 데이터를 `MapModel.Builder.set(MapDataKey, value)`로 두고 지형을 바꿀 수 있습니다(장식 아래 통행 `TerrainGrid.setPassable`, `setBuildable`).
   - writer는 맵에서 절의 JSON 값을 돌려주고, 뺄 때는 `null`입니다.
 - 맵은 `new JsonMapWriter(types, sections).write(map, file)`로 씁니다. `JsonMapLoader`가 같은 맵으로 다시 읽습니다. 승리 규칙은 트리거로 쓰고 콘텐츠 설정은 쓰지 않습니다.
   - 쓰는 범례는 맵을 읽은 범례입니다(`StandardMapData.getLegend()`). 절은 파일을 읽을 때 지형을 다시 바꿉니다.
@@ -1002,6 +1041,7 @@ private static void copySeeds(ModContext context) throws IOException {
 - 모드의 로딩 씬은 `LoadingScene`을 상속해 화면을 그립니다. 그래픽이 바뀐 뒤처럼 열린 씬을 덮으면(`cover`) 그 씬을 준비하고 작업을 진행시키며, 씬이 아무것도 넣지 않을 때까지 다시 준비한 뒤 스스로 걷힙니다. 그래서 씬은 아직 읽어야 할 것만 넣습니다. `findLoadedScene`, `advanceLoading`, `finishLoading`, `cancelLoading`으로 어느 씬이 로딩하는지, 작업을 어떻게 돌리는지, 그 뒤에 무엇이 오는지, 다른 씬이 대신 로딩하거나 로딩 씬이 닫힐 때 작업을 끝내는지를 바꿉니다.
 - 자기 그리기 조절이 있는 씬은 갱신에서 `client.skipFrame()`을 부릅니다: 그 프레임은 그리지도, 내보내지도, 속도를 맞추지도 않으며, 다음 프레임은 창 이벤트를 받고 바로 돕니다(마지막 프레임은 항상 그림).
 - 창 입력은 `client.getDoublePresses()`로 누름을 짝짓고 `client.readInputTime()`으로 시각을 찍습니다(`setInputClock`으로 플랫폼의 틱 시계 같은 다른 시계를 정함).
+- 한 버튼을 `setTimeLimit` 밀리초 안에, 가로와 세로로 각각 `setDistanceLimit` 픽셀 안에서 두 번 누르면 두 번 누름(double press)입니다. `client.getDoublePresses().setDistanceLimit(0)`은 같은 픽셀을 요구합니다.
 - 클라이언트 전체 입력 처리기(`client.addInputHandler(handler)`, `removeInputHandler`, `InputHandler`)는 더한 순서대로 레이어와 씬보다 먼저 모든 입력 이벤트를 논리 단위의 포인터로 봅니다.
   - `true`를 돌려주는 처리기는 이벤트를 가져가 경로를 끝냅니다: 뒤의 처리기, 레이어, 레이어 드래그, 씬은 보지 못합니다.
   - `false`를 돌려주는 처리기는 입력을 따라가기만 합니다. 예를 들어 포인터와 버튼 상태, 클라이언트 전체 단축키, 게임이 기록하는 키 상태입니다.
@@ -1034,7 +1074,8 @@ private static void copySeeds(ModContext context) throws IOException {
 위젯:
 
 - 툴킷은 먼저 코드로 만듭니다. 위젯 기반은 하나입니다: `Widget`(id, 이름, 경계, 표시, 사용 가능, 호버, 누름, 포커스, 텍스트, 정렬, 단축키, 기본과 취소 표시)과 `Layout`(`GridLayout`, `LinearLayout`, 또는 자체 경계)을 가진 `Container`.
-- 컨트롤: `Panel`, `Label`, `Button`(누를 때 실행, 선택, 고정, 사용 불가, 아이콘), `CheckBox`, `ListBox`, `ComboBox`, `TextInput`, `ScrollBar`, `Slider`, `TabBar`, `TabPane`, `ScrollPane`, `KeyCaptureField`. `ui.model`의 모델 위에서 동작합니다.
+- 컨트롤: `Panel`, `Label`, `Button`(누를 때 실행, 선택, 고정, 사용 불가, 아이콘), `CheckBox`, `ListBox`, `TableBox`, `ComboBox`, `TextInput`, `ScrollBar`, `Slider`, `TabBar`, `TabPane`, `ScrollPane`, `KeyCaptureField`. `ui.model`의 모델 위에서 동작합니다.
+- `ListBox`(글)와 `TableBox`(열, 선택적 머리글)는 `ListWidget`이며 같은 규칙을 따릅니다: 누르기나 키가 선택한 행을 바꾸면 `onChanged`, 이미 선택된 행을 두 번 누르면 `onActivated`. 빈 곳과 머리글은 둘 다 일으키지 않고, Enter는 기본 위젯의 몫입니다. 위젯은 입력을 처리하는 동안 `getModifiers()`와 함께 `UiLayer.isDoublePress()`를 읽습니다.
 - `Slider`는 최솟값과 최댓값 사이의 정수를 간격 단위로 가집니다(`setRange`, `setStep`). `TabBar`는 탭 하나를 고르고, `TabPane`은 막대 아래에 고른 탭의 페이지를 보여 줍니다(`addTab`). `ScrollPane`은 내용을 스크롤하고(`getContent`, `setContentHeight`, `setStep`) 자식이 거는 클립을 자기 경계 안에 두며, 포커스를 받은 내용 위젯이 보이게 스크롤합니다. `KeyCaptureField`는 누르기나 Enter 뒤에 기다리다가 다음 키 누름을 수정 키와 함께 자기 키로 받습니다(`getCapturedKey`). Escape는 기다림을 멈추고 Backspace는 키를 지웁니다.
 - 모양은 다른 컨트롤처럼 스타일 키입니다: `Slider.SKIN`, `Slider.THUMB_WIDTH`, `Slider.TRACK_HEIGHT`, `TabBar.SKIN`, `TabBar.STYLE`, `TabPane.BAR_HEIGHT`, `ScrollPane.BAR_WIDTH`, `KeyCaptureField.SKIN`, `KeyCaptureField.TEXT_INSET`.
 - 위젯에는 이 코드 API만 있으며 대화상자 파일을 모릅니다.
@@ -1079,7 +1120,7 @@ private static void copySeeds(ModContext context) throws IOException {
 동작:
 
 - 레이어마다 `LayerController`(`layer.getController()`)가 있으며, 코드로 만든 레이어와 파일로 만든 레이어에서 같습니다.
-- `bind(widget)`, `bind(id)`, `bind(name)`(타입 지정: `bind(id, ComboBox.class)`), `bindAll()`은 `onActivated`, `onChanged`(사용자가 바꾼 값: 체크 상자, 목록, 콤보 상자, 스크롤 막대, 슬라이더, 탭 막대, 스크롤 창, 텍스트 입력, 키 입력 칸), `onHovered` 처리기를 가진 바인딩을 돌려줍니다. `onCancelled`는 취소 위젯이 없을 때의 Escape를 받습니다.
+- `bind(widget)`, `bind(id)`, `bind(name)`(타입 지정: `bind(id, ComboBox.class)`), `bindAll()`은 `onActivated`, `onChanged`(사용자가 바꾼 값: 체크 상자, 목록, 표, 콤보 상자, 스크롤 막대, 슬라이더, 탭 막대, 스크롤 창, 텍스트 입력, 키 입력 칸), `onHovered` 처리기를 가진 바인딩을 돌려줍니다. `onCancelled`는 취소 위젯이 없을 때의 Escape를 받습니다. 둘 다 없는 레이어는 모달이 아니면 Escape를 아래 레이어에 넘깁니다.
 - `get(id, Button.class)`와 `get(name, Button.class)`는 타입이 정해진 접근을 줍니다.
 - 위젯 바인딩은 위젯이 레이어를 떠나면 끝납니다.
 - `replaceWidget`은 바뀌는 트리가 떠나고 대신하는 트리가 들어오는 것입니다: 바뀌는 트리의 위젯 바인딩은 끝나고, id와 이름 바인딩은 대신하는 위젯에 남습니다.
@@ -1125,6 +1166,7 @@ private static void copySeeds(ModContext context) throws IOException {
 모습:
 
 - 모습은 데이터입니다: `Theme`은 `StyleKey`별 값(글꼴, 색, 크기, 상자, `ButtonStyle`, 위젯 클래스마다의 `WidgetSkin`)을 가지며, 테마가 정하지 않은 키는 엔진의 수수한 모습을 줍니다.
+- 스킨은 얇은 테두리와 선을 `FieldSkinUtils.drawFrame`과 `drawLine`으로 그립니다: 온전한 픽셀 위에 놓이고, 표면이 축소되어도 적어도 한 픽셀 두께를 유지합니다. `Canvas.drawRectangle`은 정확한 사각형을 그립니다.
 - 게임 자신의 모습은 위젯 하위 클래스가 아니라 테마와 스킨입니다.
 - `ThemeTable`은 진영마다 테마를 고릅니다.
 - 콘텐츠 그림은 `IconCatalog`(`IconKind`, `HudIcons`)에 있으며, 진영의 테마는 용량 아이콘 같은 그 진영의 아이콘을 가집니다.
@@ -1277,7 +1319,7 @@ HUD 위젯:
 - 목격 기억이 정해지면 화면은 시점 플레이어의 `SightingMemory` 하나를 두고(`screen.findSightingMemory()`) 게임 틱마다 그 뒤에 갱신합니다. 시점 플레이어가 바뀌면 새 기억을 시작하고, 모든 유닛을 보는 시점은 기억을 두지 않습니다. 시야 밖의 기억된 유닛에 내린 커맨드는 그 유닛을 본 위치를 표적으로 삼습니다.
 - 화면은 기억을 월드 뷰에 줍니다(`WorldLayer.setSightingMemory(memory)`, 아무것도 하지 않는 기본 메서드). 엔진 유닛 레이어(`UnitLayer`, `UnitSpriteLayer`)는 유닛이 게임을 떠났거나 시야 밖인 기억을 유닛 아래에 그립니다: 타입의 모양, 또는 본 때 재생하던 클립의 스프라이트를 그때의 프레임과 방향으로, 본 위치에 주인의 색으로. 그 위의 안개 레이어가 이를 어둡게 합니다.
 - 기억은 게임의 로컬 스냅샷 부분입니다(`game.getLocalParts()`): 복원은 그 틱의 기억을 되돌리고, 스냅샷에 시점 플레이어의 기억이 없으면 복원된 시야부터 다시 시작합니다.
-- `SightingMemory`(패키지 `visibility`)는 한 플레이어의 시뮬레이션 평범한 객체이며 `new SightingMemory.Builder().build(game, player)`로 만듭니다. `update(visibility)`는 플레이어가 보는 유닛을 더하거나 새로 고치고, 본 위치가 다시 시야에 든 기억이나 시간이 다한 기억을 지웁니다. `setUnitFilter(filter)`는 기억할 유닛을(기본은 `UnitTag.STRUCTURE` 타입의 유닛), `setDuration(ticks)`는 얼마나 기억할지를(기본은 끝없이) 정합니다. `Sighting`은 본 때의 타입, 주인, 위치, 경계와 모습(비주얼 타입, 애니메이션 종류, 비주얼 프레임, 방향)을 가집니다(`hasTag(tag)`와 `findMovementLayer()`는 타입을 읽습니다). 기억은 `LocalSnapshotContributor`라서 부착 때 등록한 시스템이나 `game.getLocalParts()`에 더한 클라이언트 부분은 이를 스냅샷의 로컬 구역에 둡니다. 시뮬레이션은 이를 읽지 않습니다.
+- `SightingMemory`(패키지 `visibility`)는 한 플레이어의 시뮬레이션 평범한 객체이며 `new SightingMemory.Builder().build(game, player)`로 만듭니다. `update(visibility)`는 플레이어가 보는 유닛을 더하거나 새로 고치고, 본 자리의 어느 부분이든 다시 시야에 든 기억이나 시간이 다한 기억을 지웁니다. `setUnitFilter(filter)`는 기억할 유닛을(기본은 `UnitTag.STRUCTURE` 타입의 유닛), `setDuration(ticks)`는 얼마나 기억할지를(기본은 끝없이) 정합니다. `Sighting`은 본 때의 타입, 주인, 위치, 경계와 모습(비주얼 타입, 애니메이션 종류, 비주얼 프레임, 방향)을 가집니다(`hasTag(tag)`와 `findMovementLayer()`는 타입을 읽습니다). 기억은 `LocalSnapshotContributor`라서 부착 때 등록한 시스템이나 `game.getLocalParts()`에 더한 클라이언트 부분은 이를 스냅샷의 로컬 구역에 둡니다. 시뮬레이션은 이를 읽지 않습니다.
 
 부분:
 
@@ -1376,6 +1418,7 @@ HUD 위젯:
 - 로딩(`StandardLoadingScene`): 모습의 로딩 그림 위에 맵 이름과 플레이어를 텍스트로 보여 줍니다. 다음 씬을 준비하고(`prepare`) 그 작업의 진행을 막대로 보여 줍니다. 게임과 리플레이 씬은 여기서 게임을 만들거나 리플레이를 읽습니다. 네트워크 게임 씬은 방이 게임을 만들었으므로 그 뒤에 열리고 이 기계의 준비를 보고합니다.
 - 게임(`StandardGameScene`): 생산 대기열 패널을 가진, 컴퓨터 플레이어와의 로컬 게임. 게임 메뉴는 게임을 멈추고 저장 버튼을 가집니다. `/speed`, `/pause`, `/resume`, `/leave`가 커맨드입니다. 게임은 실행의 첫 리플레이 형식으로 리플레이를 기록합니다.
 - 결과(`StandardOutcomeScene`): 모습의 결과 그림 위에 승리, 패배, 무승부와 게임 시간, 저장된 리플레이 이름. 계속은 메인 메뉴로 돌아갑니다.
+- 저장, 리플레이, 방 목록의 행을 두 번 누르면 목록의 주 버튼처럼 열거나 참가합니다.
 - 저장: 불러오기는 저장 게임을 나열하고(`GameFileListScene.createSaveList`) 그 하나를 `StandardGameScene`에서 이어 합니다([2.8.1절](#281-리플레이와-저장-형식)).
 - 리플레이: 메인 메뉴가 저장된 리플레이를 최근 녹화부터 나열하고, `StandardReplayScene`이 로딩 씬 뒤에 하나를 재생합니다. 모든 유닛을 보여 주며 시작하고, 리플레이 패널의 플레이어 버튼이 플레이어들의 시야를 차례로 거쳐 다시 돌아오며, 뒤로 탐색한 새 게임도 같은 플레이어의 시야를 유지합니다.
   - 명령은 `SessionCommands`와 같은 모양의 `ReplayCommands`입니다: `/seek <time>`, `/view [all|next|<player>]`(`GameView.setViewedPlayer`), 첫 선택 유닛을 `CameraFollow`(프레임마다 `update()`)로 화면 가운데에 두다가 유닛이 게임을 떠나면 멈추는 `/follow [off]`.
@@ -1384,7 +1427,7 @@ HUD 위젯:
 - 옵션(`StandardOptionsPopup`): 모드의 게임 내 옵션, 그 뒤에 매니페스트가 `engineSettings`에 나열한 엔진 설정. 소리와 음악 음량, 인터페이스 크기, 화면 모드, 수직 동기화, 프레임 제한, 게임 속도, 스크롤 속도는 선택 목록으로 보입니다([2.11.4절](#2114-엔진-설정)).
 - 로컬 네트워크(`LanScene`, `RoomScene`): 맵을 골라 방을 열고, 목록의 방이나 입력한 주소에 참가하고, 진영 선택, 준비, 시작, 방 채팅. 게임은 채팅과 `/whisper`를 가진 `NetworkGameScene`에서 합니다([2.9.4절](#294-방과-로비)). `--join <host:port>`로 시작한 실행은 그 방을 엽니다.
 - Beacon.Link(`LinkScene`): 필터(검색, 지연 시간, 인원, 닫힌 방)가 있는 인터넷 방 목록, 비밀번호를 건 공개 또는 비공개 방 열기, 목록의 방 참가. 방 안은 같은 `RoomScene`입니다. `--join beaconlink:<방 id>`로 실행하면 노드에 닿은 검색이 그 방을 찾는 대로 참가합니다. 채팅, 친구, 접속 상태는 런처에 있습니다.
-- 알림(`StandardNotifications`): 유닛 준비, 건설 완료, 공격받음, 대기를 시작한 생산자를 모습의 소리와 함께 알립니다.
+- 알림(`StandardNotifications`): 유닛 준비, 건설 완료, 공격받음, 대기를 시작한 생산자를 모습의 소리와 함께 알리고, 트리거가 플레이어에게 보낸 메시지(`TriggerMessageSentEvent`)를 소리 없이 그대로 보여 줍니다.
 
 자체 클라이언트:
 
@@ -1970,6 +2013,7 @@ community.joinChannel("my-mod").say("Hello");
 - 접속 상태: `getSelf()`, `setStatus(PlayerStatus)`(`AVAILABLE`, `AWAY`, `IN_ROOM`, `IN_GAME`), `setAwayText`(최대 32 UTF-8 바이트), `setAppearOffline`.
   - `getPresence(player)`는 플레이어의 연결들을 합친 `PlayerPresence`를 줍니다: 이름과 태그, 상태, 모드 id와 버전, `canPlayTogether()`, 채널들(`getChannels()`, 없으면 빈 목록), 자리 비움 문구, 지연 추정, 기기 수.
 - 채팅: `joinChannel(name)`(동시에 최대 4개, 모든 모드가 함께 씀)은 `ChatChannel`을 돌려줍니다: `say`, `emote`(최대 255 UTF-8 바이트. 다섯 줄 연속 뒤에는 초당 한 줄), `getLines()`, `getMembers()`, `leave()`. `listChannels()`.
+  - 참가한 채널은 내용 없이 시작합니다. 홈 노드가 자신이 가진 구성원과 최근 줄로 답하면 `isLoaded()`가 `true`가 됩니다. 그 전에 들어온 것은 이 첫 내용이고, 그 뒤에 들어온 것은 새것입니다.
 - 귓속말: `whisper(player, text)`. 결과(`DELIVERED`, `NOT_ONLINE`)는 리스너에게 갑니다.
 - 친구와 무시한 플레이어: `addFriend`, `removeFriend`(친구 최대 16명), `ignore`, `unignore`, `isIgnored`.
   - 목록은 계정이 가집니다. 무시한 플레이어의 줄과 귓속말은 버려지며, 모드는 그들의 방을 숨깁니다.
@@ -1978,7 +2022,7 @@ community.joinChannel("my-mod").say("Hello");
 그 밖의 부분:
 
 - `BeaconLinkSession.signOutOtherDevices()`는 계정의 다른 연결을 끝냅니다.
-- `ChannelChat`(`beaconlink.chat`, `sc4j-beaconlink-chat`)이 채널 채팅을 돌립니다.
+- `ChannelChat`(`beaconlink.chat`, `sc4j-beaconlink-chat`)이 채널 채팅을 돌립니다. 로그는 채널의 첫 내용을 참가 알림 없이 받고 그 줄들을 지난 줄(`ChatEntry.isBacklog()`)로 표시하며, 세션 자신의 플레이어는 알리지 않습니다.
 - `CommunityText`는 커뮤니티 텍스트를 텍스트 키(`community.*`, `getTranslationKey()`)로 정하고 자기 카탈로그(`community.properties`, `_ko`, `_zh`. 다른 언어는 영어)에서 읽습니다.
 - 커뮤니티 화면은 방 필터 `RoomFilter`(`engine.app.lobby`, `sc4j-engine`), 위젯 `ChatLogBox`와 `TableBox`(`engine.client.ui`, `sc4j-engine-client`), 연 맵 목록 `RecentMaps`(`engine.map.storage`, `sc4j-engine-sim`)를 씁니다.
 - 전송 형식: [프로토콜 참조](beaconlink/protocol.ko.md). 노드 실행: [운영자 가이드](beaconlink/operator.ko.md).

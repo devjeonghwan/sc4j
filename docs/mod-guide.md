@@ -383,9 +383,9 @@ Example: [`ExampleRules`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/ex
 
 #### 2.2.1 Start from the standard ruleset
 
-- `StandardRuleset.define(builder)` registers the engine's standard systems in their canonical order: spatial index, path finding, movement, collision, visibility, economy, requirements, combat, projectiles, rally points, production, research, construction, harvest, orders, triggers, computer players, animations.
+- `StandardRuleset.define(builder)` registers the engine's standard systems in their canonical order: spatial index, path finding, movement, collision, visibility, economy, requirements, combat, projectiles, rally points, production, research, construction, harvest, orders, trigger variables, triggers, computer players, animations.
 - It also registers the tick phases (computer players, orders, construction, production, research, movement, collision, projectiles, visibility, triggers, animations), the pool capacities, the engine behaviors of the `StandardOrders` and an initializer of the start resources.
-- `StandardRulesetSettings` gives what several parts share: pools, motion model, requirements, build reach, arrival and group arrival, resource search range, computer settings and decision interval, trigger interval and timers, extra triggers, how a map's triggers are found, start resources.
+- `StandardRulesetSettings` gives what several parts share: pools, motion model, requirements, build reach, arrival and group arrival, resource search range, computer settings and decision interval, trigger interval and timers, extra triggers and trigger variables, how a map's triggers and variables are found, start resources.
 - It also takes the mod's own behaviors (`addBehaviors`) and commands (`StandardCommands.Builder.addCommand`, ids from `StandardCommands.FIRST_MOD_ID`).
 - The mod replaces any part after the call by key: `useSystem(CombatSystem.KEY, ...)` keeps the position, and phases name keys.
 
@@ -398,7 +398,7 @@ Example: [`ExampleRules`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/ex
   - A command changes it with `setTickRate` at the tick it runs at on every machine; it is part of the state hash and the snapshot.
   - Clients show game time by the nominal tick rate.
 - The entity kinds and their pool capacities: `setPoolCapacity(Unit.KIND, 400)`, `setPoolCapacity(StandardOrderSystem.QUEUED_ORDERS, 800)` ([section 3.4](#34-the-game-model-entities-and-pools)).
-- One system per slot with `useSystem(KEY, factory)`. The engine's are the `Standard*` classes: spatial index, path finding, movement, collision, visibility, economy, harvest, requirements, combat, projectiles, production, research, construction, rally points, orders, triggers, computer players, animations. Any can be replaced by a class of the same interface.
+- One system per slot with `useSystem(KEY, factory)`. The engine's are the `Standard*` classes: spatial index, path finding, movement, collision, visibility, economy, harvest, requirements, combat, projectiles, production, research, construction, rally points, orders, trigger variables, triggers, computer players, animations. Any can be replaced by a class of the same interface.
 - Event listeners (`addEventListeners`) and tick phases in order (`addTickPhase`).
 - The maps the games are played on (`setMaps(MapSource)`, for example a `MapCatalog`).
 - How a map is put into a new game (`setMapPopulator`, default `StandardMapPopulator`).
@@ -456,6 +456,7 @@ Roles:
   - `dealDamage(target, amount, credit)` takes a `DamageCredit` (or `null`), the same credit the removal events carry.
 - Projectiles: `launch` returns the `Projectile` or `null`; `launch(weapon, source, x, y)` flies at a point (optional, `UnsupportedOperationException`); `remove(projectile)` ends one without a hit; `findWeapon`, `findSourceUnit`, `findSourcePlayer`, `findTargetUnit` read one in flight.
 - Units in the game off the map (`Unit.isInWorld()` false) neither attack, launch nor are targets.
+- A player sees a unit when any part of its ground is in sight: the map cell of its position or any map cell its bounds overlap (`isUnitVisible`).
 - Economy holds each player's amounts (`setAmount`, `spend`, `refund`) and capacities; `setCapacityLimit(player, kind, faction, limit)` caps a capacity, and the provided capacity counts up to it (`getCapacityProvided`, `hasCapacityFor`). Every change of an amount publishes `ResourceAmountChangedEvent` (player, kind, previous and new amount); `spend` and `refund` change every amount of the cost before the first event.
 - Harvest holds what containers hold and workers carry: resource kinds and amounts, `findResourceContainer(kind, x, y, range, filter)` with a `UnitFilter`, `findDropOff`, `isInReach`, `getGatherTarget`; each implementation names the order its searches visit units in, and units off the map take no part.
   - Its changes are the map fill `setResources` and the trip steps of the worker behaviors: `setCarried`, `setGatherTarget`, `gather`, `deliver(worker, dropOff)`; `gather` and `deliver` publish `ResourcesGatheredEvent` and `ResourcesDeliveredEvent`.
@@ -583,10 +584,11 @@ Listeners and counts:
 #### 2.2.7 Players and outcome
 
 - `game.getRelations()` (`PlayerRelations`) says how players treat each other: `isAlly`, `isEnemy`, `sharesVision`, and `getAllies`/`getEnemies`/`getVisionRecipients` as `PlayerSet`s.
-- The game sets them from the setup (one team: allies sharing vision; other teams and slots without team: enemies; neutral slots: neutral), and triggers or the mod's rules change them with `setRelation` and `setSharedVision`.
+- The game sets them from the setup (one team: allies sharing vision; other teams and slots without team: enemies; neutral and observer slots: neutral), and triggers or the mod's rules change them with `setRelation` and `setSharedVision`.
 - Each change of a pair is announced with `PlayerRelationChangedEvent` (the player, the other player, the relation and the shared vision after it); the setup's relations are not.
 - Combat, visibility, triggers and computer players read them; no system keeps a copy.
 - `game.getOutcome()` (`GameOutcome`) holds each player's `PlayerOutcome`, `decide(player, outcome)` and `isGameOver()`; each decision is announced with `PlayerOutcomeDecidedEvent`.
+  - The game is over when every participant is decided: the slots a person or a computer plays (`ControllerKind.isPlaying()`), not a neutral or an observer slot.
 - When the participant who plays a player leaves a network game, the game hears `PlayerDepartedEvent` at the tick every machine agreed on, and a replay hears it again; the engine decides nothing, a listener of the game does (such as `decide(player, PlayerOutcome.DEFEAT)`).
   - A listener that needs the game is added by an initializer (`GameDefinition.Builder.addInitializer`, `game.getEvents().addListener(...)`), as [`ExampleRules`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/rules/ExampleRules.java) defeats a leaver.
 
@@ -680,9 +682,24 @@ Example: [`ExampleGames`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/ex
 
 - The standard ruleset's trigger system runs the triggers of the game's map (`StandardMapData`) after the settings' own (`addTriggers`).
 - It decides in the game's outcome; `game.getOutcome().isGameOver()` and `game.getOutcome().getOutcome(player)` (`VICTORY`, `DEFEAT`, `DRAW`) end the loops.
-- A `Trigger` holds its players, `TriggerCondition` and `TriggerAction` objects with their own typed fields, and whether it repeats.
-- Engine conditions (`engine.trigger.condition`): `ConstantCondition`, `ElapsedTimeCondition`, `UnitCountCondition` (a `TriggerUnitFilter` of player, unit type, tag and `WorldRegion`; with a region it tells whether units are in it), `OpponentsDefeatedCondition`, `TimerCondition`, `ResourceAmountCondition`.
-- Engine actions (`engine.trigger.action`): `OutcomeAction` (victory, defeat or draw in `GameOutcome`; JSON `victory`, `defeat`, `draw`), `DisplayTextAction`, `SetTimerAction`, `WaitAction`, `RepeatTriggerAction`, `CreateUnitsAction`, `RemoveUnitsAction`, `GiveUnitsAction` (all through `UnitLifecycle`), `MoveRegionAction` and `SetRelationAction` (`PlayerRelations`).
+- A `Trigger` holds its players (some slots, or every participant with `forAllPlayers`), `TriggerCondition` and `TriggerAction` objects with their own typed fields, and whether it repeats.
+- Engine conditions (`engine.trigger.condition`): `ConstantCondition`, `ElapsedTimeCondition`, `UnitCountCondition` (a `TriggerUnitFilter` of players, unit type, tag and `WorldRegion`; with a region it tells whether units are in it), `OpponentsDefeatedCondition`, `TimerCondition`, `ResourceAmountCondition`, `VariableCondition`.
+- Engine actions (`engine.trigger.action`): `OutcomeAction` (victory, defeat or draw in `GameOutcome`; JSON `victory`, `defeat`, `draw`), `DisplayTextAction`, `SetTimerAction`, `PauseTimerAction`, `WaitAction`, `RepeatTriggerAction`, `SetVariableAction`, `SetResourceAction` (`EconomySystem`), `CreateUnitsAction`, `RemoveUnitsAction` (with a `RemovalCause`; JSON `remove-units`, `kill-units`), `GiveUnitsAction` (all through `UnitLifecycle`), `OrderUnitsAction` (`OrderSystem.assignOrder`, aimed at the center of a region or at nothing), `MoveRegionAction` and `SetRelationAction` (`PlayerRelations`).
+- An action on the units of a filter extends `UnitAction`, the engine's and a mod's alike: it implements `apply(context, unit)`, which `UnitAction` calls for each unit in pool order up to the limit, also when units leave the game meanwhile.
+- `Comparison` compares a value with an amount in a condition, `ValueOperation` (`SET`, `ADD`, `SUBTRACT`) changes a value by an amount in an action.
+
+Players:
+
+- A `PlayerSelector` names the players of a condition or action: `CURRENT` (whose triggers run), `ALL` (the participants), `ALLIES` and `ENEMIES` (by the current relations), `NEUTRAL`, `ofSlot(index)`, `ofTeam(team)`.
+- A mod names others by implementing `selects(context, player)`: `PlayerSelector leader = (context, player) -> player == ranking.findLeader(context.getGame())`.
+- Every condition and action works on each selected player: counts and amounts are summed, an outcome, a message, units or a resource amount go to each. A receiver, such as the target of `GiveUnitsAction`, is the first selected player.
+- A condition whose selector names no player of the game does not hold.
+
+Variables:
+
+- A `TriggerVariable` is an `int` the triggers keep, such as a wave counter or a switch: a name, a `TriggerVariableScope` (`GAME`: one value, `PLAYER`: one value per player) and a start value.
+- `game.getSystem(TriggerVariables.KEY)` holds the values, hashed and snapshotted; any system, command or HUD reads them there: `get(variable)`, `get(player, variable)`, and `set` for the simulation.
+- The standard ruleset takes the variables of `StandardRulesetSettings.Builder.addVariables`, then those of the map (`setMapVariables`, by default `StandardMapData.getVariables()`).
 
 Context and timers:
 
@@ -690,6 +707,7 @@ Context and timers:
 - A game's own trigger system implements only `getGame` and `getCurrentPlayer`; the engine timer and message conditions and actions (`requireTimers`, `requireMessages`) fail on a context without them.
 - The standard trigger system has `setTimerCount` standard timers (`StandardTriggerTimers`, in ticks) or the game's own `TriggerTimers` (`setTimers`, for example timers in the game's own memory, hashed and snapshotted with it), and `setInterval`.
 - Timers count in their own time unit, such as game seconds: they convert the ticks of `countDown(ticks)` and give the elapsed time in that unit (`getElapsedTime(game)`, game ticks by default), which `ElapsedTimeCondition` compares; `TimerCondition` and `SetTimerAction` use the same unit.
+- A paused timer (`setPaused`, `PauseTimerAction`) keeps its time until it is resumed; setting it does not resume it.
 - Waits count in the game's wait unit (`setWaitUnit`, a `TriggerWaitUnit` that converts the ticks of the interval, ticks by default).
   - The system counts every wait down once per update by `TriggerContext.getWaitCountdown()`, and `WaitAction` waits in that unit.
   - A wait of `TriggerWait.WITHOUT_EXPIRY` runs until the game ends it.
@@ -704,7 +722,9 @@ Records and running triggers:
 - The wait of a running trigger is a `TriggerWait` (`getWait()`): its own in `StandardRunningTrigger`, or, in the game's own running triggers, one that an owner wider than the trigger shares, such as all triggers of a player.
   - `canStartWait()` tells whether a wait action can start a wait now, so the owner's wait blocks the wait actions of its other triggers.
   - The system counts a shared wait down once (it takes each wait once at attach, by identity).
-- A game's own condition or action is a class implementing the interface; its map format reads and writes it by name: `JsonTriggerTypes.createStandardBuilder().addCondition("switch", fields -> new SwitchCondition(fields.getInt("switch", 0)), writer)`, where the writer writes the fields of a `SwitchCondition` and declines other conditions, then `new JsonMapLoader(schema, types, sections)`.
+- A game's own condition or action is a class implementing the interface; its map format reads and writes it by name: `JsonTriggerTypes.createStandardBuilder().addCondition("daytime", fields -> new DaytimeCondition(fields.getInt("hour", 0)), writer)`, where the writer writes the fields of a `DaytimeCondition` and declines other conditions, then `new JsonMapLoader(schema, types, sections)`.
+  - A game's own player selector joins the map format the same way (`addPlayerSelector`), and every condition and action takes it.
+  - Readers and writers reach the data of the map, such as a mod section, with `fields.findMapData(key)` and `requireMapData(key)`.
 
 Regions:
 
@@ -895,8 +915,9 @@ Example: [`ExampleMaps`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/exa
 
 #### 2.4.3 Map format
 
-- One JSON file (`"format": "sc4j-map"`, version 1): name, tileset, `grid` (`shape` `square` or `isometric`, `cellWidth`, `cellHeight`, `columns`, `rows`, `walkDivisions`), terrain rows of one-character codes with a legend (`passable` movement layers, `buildable`, `elevation`), neutral slot, start locations, units, resource containers, locations, victory rule, triggers (condition and action types by name).
+- One JSON file (`"format": "sc4j-map"`, version 1): name, tileset, `grid` (`shape` `square` or `isometric`, `cellWidth`, `cellHeight`, `columns`, `rows`, `walkDivisions`), terrain rows of one-character codes with a legend (`passable` movement layers, `buildable`, `elevation`), neutral slot, start locations, units, resource containers, locations, trigger variables, victory rule, triggers (condition, action and player selector types by name).
 - Fields: the Javadoc of [`JsonMapLoader`](../sc4j-engine-sim/src/main/java/org/fogofwarlabs/sc4j/engine/map/format/json/JsonMapLoader.java).
+- A field that nothing reads is an error in every object of the file, so a misspelled name is reported with its place.
 - `terrain.tiles` (optional) stores the final tile of every cell beside the codes: one string per grid row with one number per column, spaces between them.
   - The rules read only the codes and their legend; the numbers only choose the pictures.
   - A number is the index of the picture in the map's tileset, `row * columns + column` in the picture of a pack's tileset. To change a cell by hand, change its number.
@@ -925,8 +946,26 @@ Example: [`ExampleMaps`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/exa
   - A `create-units` action names its `unitType` and `location`.
   - A `move-location` action names its `destination` and the unit filter of the unit it centers on.
   - A `set-relation` action names its `otherPlayer` and `relation` (`ally`, `neutral`, `enemy`).
+  - An `order-units` action names its `order` (the content id of an order type) and, for an order aimed at a place, its `destination`.
+  - `set-variable`, `set-resource` and `set-timer` take an `operation`: `set` (the default), `add` or `subtract`.
+  - A player (`player`, `otherPlayer`, `targetPlayer`) is a slot index, a name (`"current"`, the default, `"all"`, `"allies"`, `"enemies"`, `"neutral"`) or an object with a `type` and its fields (`{"type": "team", "team": 1}`).
+- `variables` declares the numbers the triggers keep: `name`, `scope` (`game`, the default, or `player`) and `value`, the start value. Conditions and actions name them.
+
+```json
+"variables": [{"name": "wave"}, {"name": "kills", "scope": "player"}],
+"triggers": [
+  {"players": [0], "repeating": true,
+   "conditions": [{"type": "timer", "timer": 1, "comparison": "exactly", "amount": 0}],
+   "actions": [
+     {"type": "set-variable", "variable": "wave", "operation": "add", "amount": 1},
+     {"type": "order-units", "player": "enemies", "order": "my-mod:attack-move", "destination": "gate"},
+     {"type": "set-timer", "timer": 1, "amount": 1200}
+   ]}
+]
+```
+
 - A mod adds its own top-level fields as sections: `new JsonMapSections.Builder().addSection("decorations", reader, writer).build()`, passed to `JsonMapLoader` and `JsonMapWriter`.
-  - The reader runs after the engine fields, before the map is built: it stores its data with `MapModel.Builder.set(MapDataKey, value)` and may change the terrain, such as the passability under a decoration (`TerrainGrid.setPassable`, `setBuildable`).
+  - The reader runs after the engine fields and before the triggers, whose readers may use its data: it stores its data with `MapModel.Builder.set(MapDataKey, value)` and may change the terrain, such as the passability under a decoration (`TerrainGrid.setPassable`, `setBuildable`).
   - The writer returns the section's JSON value from the map, or `null` to leave it out.
 - Write maps with `new JsonMapWriter(types, sections).write(map, file)`; `JsonMapLoader` reads the file back into an equal map. Victory rules are written as triggers; content settings are not written.
   - The written legend is the legend the map was read with (`StandardMapData.getLegend()`); the sections change the terrain again when the file is read.
@@ -1002,6 +1041,7 @@ Example: an own client in the [example client package](../mods/example-client/sr
 - A mod's own loading scene extends `LoadingScene` and draws it. Covering an open scene (`cover`), for example after its graphics changed, it prepares that scene, advances its tasks, prepares it again until it queues none, and takes itself off; a scene therefore queues only what it still has to load. `findLoadedScene`, `advanceLoading`, `finishLoading` and `cancelLoading` change which scene loads, how its tasks run, what follows and whether its tasks end when another scene loads in its place or the loading scene closes.
 - A scene with a draw throttle of its own calls `client.skipFrame()` in its update: that frame is neither drawn nor presented nor paced, and the next frame polls the window events and runs at once (the last frame is always drawn).
 - The window input pairs presses with `client.getDoublePresses()` and stamps them with `client.readInputTime()` (`setInputClock` sets another clock, for example the platform's tick clock).
+- Two presses of a button within `setTimeLimit` milliseconds and `setDistanceLimit` pixels of each other across and down are a double press; `client.getDoublePresses().setDistanceLimit(0)` needs the same pixel.
 - Client-wide input handlers (`client.addInputHandler(handler)`, `removeInputHandler`, an `InputHandler`) see every input event before the layers and the scene, in the order they were added, the pointer in logical units.
   - A handler that returns `true` takes the event and ends its route: no later handler, layer, layer drag or scene sees it.
   - One that returns `false` only follows the input, for example the pointer and button state, client-wide hotkeys or the key states a game records.
@@ -1034,7 +1074,8 @@ Example: an own client in the [example client package](../mods/example-client/sr
 Widgets:
 
 - The toolkit is built in code first. One widget base: `Widget` (id, name, bounds, shown, enabled, hover, press, focus, text, alignment, hotkey, default and cancel flags) and `Container` with a `Layout` (`GridLayout`, `LinearLayout`, or own bounds).
-- Controls: `Panel`, `Label`, `Button` (press-activated, selected, latched, unavailable, icon), `CheckBox`, `ListBox`, `ComboBox`, `TextInput`, `ScrollBar`, `Slider`, `TabBar`, `TabPane`, `ScrollPane`, `KeyCaptureField`, over the models of `ui.model`.
+- Controls: `Panel`, `Label`, `Button` (press-activated, selected, latched, unavailable, icon), `CheckBox`, `ListBox`, `TableBox`, `ComboBox`, `TextInput`, `ScrollBar`, `Slider`, `TabBar`, `TabPane`, `ScrollPane`, `KeyCaptureField`, over the models of `ui.model`.
+- `ListBox` (texts) and `TableBox` (columns, optional header) are `ListWidget`s and share one contract: `onChanged` when a press or a key changes the selected row, `onActivated` when a double press hits the row that is already selected. Empty space and the header do neither, and Enter stays with the default widget. A widget reads `UiLayer.isDoublePress()` beside `getModifiers()` while it handles input.
 - `Slider` holds a whole number between a minimum and a maximum in steps (`setRange`, `setStep`). `TabBar` selects one of its tabs, and `TabPane` shows the page of the selected tab under its bar (`addTab`). `ScrollPane` scrolls its content (`getContent`, `setContentHeight`, `setStep`), keeps the clips its children set within its bounds, and scrolls a focused widget of its content into view. `KeyCaptureField` waits after a press or Enter and takes the next key press with its modifiers as its key (`getCapturedKey`); Escape stops the wait, Backspace clears the key.
 - Their looks are style keys like those of the other controls: `Slider.SKIN`, `Slider.THUMB_WIDTH`, `Slider.TRACK_HEIGHT`, `TabBar.SKIN`, `TabBar.STYLE`, `TabPane.BAR_HEIGHT`, `ScrollPane.BAR_WIDTH`, `KeyCaptureField.SKIN`, `KeyCaptureField.TEXT_INSET`.
 - Widgets have only this code API; they know no dialog file.
@@ -1079,7 +1120,7 @@ Presses and hover:
 Behavior:
 
 - Each layer has a `LayerController` (`layer.getController()`), the same for layers built in code and from files.
-- `bind(widget)`, `bind(id)`, `bind(name)` (typed: `bind(id, ComboBox.class)`) or `bindAll()` return a binding with `onActivated`, `onChanged` (a value the user changed: check box, list, combo box, scroll bar, slider, tab bar, scroll pane, text input, key capture field) and `onHovered` handlers; `onCancelled` hears Escape without a cancel widget.
+- `bind(widget)`, `bind(id)`, `bind(name)` (typed: `bind(id, ComboBox.class)`) or `bindAll()` return a binding with `onActivated`, `onChanged` (a value the user changed: check box, list, table, combo box, scroll bar, slider, tab bar, scroll pane, text input, key capture field) and `onHovered` handlers; `onCancelled` hears Escape without a cancel widget. A layer without either leaves Escape to the layers below, unless it is modal.
 - `get(id, Button.class)` and `get(name, Button.class)` give typed access.
 - A widget binding ends when the widget leaves the layer.
 - `replaceWidget` is the replaced tree leaving and the replacement's tree joining: the widget bindings of the replaced tree end, while id and name bindings hold for the replacement.
@@ -1125,6 +1166,7 @@ Control kinds of a game:
 Look:
 
 - Look is data: a `Theme` holds values by `StyleKey` (font, colours, sizes, boxes, `ButtonStyle`s and the `WidgetSkin` of each widget class); keys a theme does not set give the plain engine look.
+- A skin draws thin frames and lines with `FieldSkinUtils.drawFrame` and `drawLine`: they lie on whole pixels and stay at least one pixel thick when the surface is scaled down. `Canvas.drawRectangle` draws the exact rectangle.
 - A game's own look is its theme and skins, never a widget subclass.
 - `ThemeTable` chooses a theme per faction.
 - Content pictures live in an `IconCatalog` (`IconKind`, `HudIcons`); a faction's theme holds its faction's icons, for example its capacity icons.
@@ -1277,7 +1319,7 @@ Viewed player:
 - With a sighting memory set, the screen keeps one `SightingMemory` for the viewed player (`screen.findSightingMemory()`) and updates it after each game tick. A new viewed player starts a new memory; a view of every unit keeps none. A command on a remembered unit out of sight targets the position where it was seen.
 - The screen sets the memory on the world view (`WorldLayer.setSightingMemory(memory)`, a default method that does nothing). The engine unit layers (`UnitLayer`, `UnitSpriteLayer`) draw, under the units, each sighting whose unit left the game or is out of sight: the shape of its type, or the sprite of the clip it played when seen at its frame and heading, at the seen position in the owner's colour. The fog layer over them dims them.
 - The memory is a local snapshot part of the game (`game.getLocalParts()`): a restore brings back the memory of that tick, or starts it again from the restored sight when the snapshot holds no memory of the viewed player.
-- `SightingMemory` (package `visibility`) is a plain object of the simulation for one player, made with `new SightingMemory.Builder().build(game, player)`. `update(visibility)` adds or refreshes the units the player sees and drops each remembered unit whose seen position is in sight again, or whose time ran out. `setUnitFilter(filter)` chooses the remembered units (by default those of a `UnitTag.STRUCTURE` type), `setDuration(ticks)` how long they stay (by default without end). A `Sighting` keeps the type, owner, position, bounds and look when seen: visual type, animation kind, visual frame and heading (`hasTag(tag)` and `findMovementLayer()` read the type). The memory is a `LocalSnapshotContributor`, so a system that registers it at attach, or a client part added to `game.getLocalParts()`, keeps it in the local section of the snapshot; the simulation never reads it.
+- `SightingMemory` (package `visibility`) is a plain object of the simulation for one player, made with `new SightingMemory.Builder().build(game, player)`. `update(visibility)` adds or refreshes the units the player sees and drops each remembered unit when any part of its seen ground is in sight again or its time ran out. `setUnitFilter(filter)` chooses the remembered units (by default those of a `UnitTag.STRUCTURE` type), `setDuration(ticks)` how long they stay (by default without end). A `Sighting` keeps the type, owner, position, bounds and look when seen: visual type, animation kind, visual frame and heading (`hasTag(tag)` and `findMovementLayer()` read the type). The memory is a `LocalSnapshotContributor`, so a system that registers it at attach, or a client part added to `game.getLocalParts()`, keeps it in the local section of the snapshot; the simulation never reads it.
 
 Parts:
 
@@ -1376,6 +1418,7 @@ Scenes:
 - Loading (`StandardLoadingScene`): the map name and the players as text over the look's loading picture. It prepares the next scene (`prepare`) and shows the progress of its tasks as a bar; the game and replay scenes create their game or read their replay there; the network game scene, whose game the room created, opens after it and then reports this machine ready.
 - Game (`StandardGameScene`): a local game against the computer players with the production queue panel. The game menu pauses the game and has Save; `/speed`, `/pause`, `/resume` and `/leave` are its commands. The game records its replay in the run's first replay format.
 - Outcome (`StandardOutcomeScene`): victory, defeat or draw, the game time and the stored replay's name over the look's outcome picture; Continue returns to the main menu.
+- A double press on a row of the save, replay and room lists opens or joins it, as the list's main button does.
 - Saves: Load lists the saved games (`GameFileListScene.createSaveList`) and goes on with one in a `StandardGameScene` ([section 2.8.1](#281-replay-and-save-formats)).
 - Replays: the main menu lists the stored replays, newest recording first, and `StandardReplayScene` plays one back after the loading scene. It starts with every unit shown; the replay panel's player button steps through the players' sights and back, and the new game of a seek back keeps the same player's sight.
   - Its commands are `ReplayCommands`, shaped like `SessionCommands`: `/seek <time>`, `/view [all|next|<player>]` (`GameView.setViewedPlayer`) and `/follow [off]`, which keeps the first selected unit in the center through a `CameraFollow` (`update()` each frame) until the unit leaves the game.
@@ -1384,7 +1427,7 @@ Scenes:
 - Options (`StandardOptionsPopup`): the mod's in-game options, then the engine settings its manifest lists in `engineSettings`; sound and music volume, interface size, display mode, vertical sync, frame limit, game speed and scroll speed show as lists of choices ([section 2.11.4](#2114-engine-settings)).
 - Local network (`LanScene`, `RoomScene`): host a room on a map, join a listed room or a typed address, choose a faction, ready, start, room chat. The game plays in `NetworkGameScene`, with chat and `/whisper` ([section 2.9.4](#294-rooms-and-lobbies)). A run with `--join <host:port>` opens the room.
 - Beacon.Link (`LinkScene`): the room list of the internet with a filter (search, latency, players, closed rooms), host a public or private room with a password, join a listed room. The room itself is the same `RoomScene`. A run with `--join beaconlink:<room id>` joins the room once a search that reaches a node finds it. Chat, friends and presence stay in the launcher.
-- Notifications (`StandardNotifications`): unit ready, construction done, under attack and a producer that starts waiting, with the look's sounds.
+- Notifications (`StandardNotifications`): unit ready, construction done, under attack and a producer that starts waiting, with the look's sounds, and the messages triggers send to the player (`TriggerMessageSentEvent`), as they are and without a sound.
 
 Own client:
 
@@ -1970,6 +2013,7 @@ The default client leaves community channels, whispers and friends to the launch
 - Presence: `getSelf()`, `setStatus(PlayerStatus)` (`AVAILABLE`, `AWAY`, `IN_ROOM`, `IN_GAME`), `setAwayText` (at most 32 UTF-8 bytes), `setAppearOffline`.
   - `getPresence(player)` gives a `PlayerPresence` merged over the player's connections: name and tag, status, mod id and version, `canPlayTogether()`, channels (`getChannels()`, empty for none), away text, latency estimate, device count.
 - Chat: `joinChannel(name)` (at most 4 at once, shared by all mods) returns a `ChatChannel`: `say`, `emote` (at most 255 UTF-8 bytes; one line per second after a burst of five), `getLines()`, `getMembers()`, `leave()`; `listChannels()`.
+  - A joined channel starts without content; `isLoaded()` turns `true` once a home node answered with the members and recent lines it held. What comes in before belongs to that first content, what comes in later is new.
 - Whispers: `whisper(player, text)`; the outcome (`DELIVERED`, `NOT_ONLINE`) goes to the listeners.
 - Friends and ignored players: `addFriend`, `removeFriend` (at most 16 friends), `ignore`, `unignore`, `isIgnored`.
   - The account owns the list; ignored players' lines and whispers are dropped, and the mod hides their rooms.
@@ -1978,7 +2022,7 @@ The default client leaves community channels, whispers and friends to the launch
 Other parts:
 
 - `BeaconLinkSession.signOutOtherDevices()` ends the account's other connections.
-- `ChannelChat` (`beaconlink.chat`, `sc4j-beaconlink-chat`) runs the channel chat.
+- `ChannelChat` (`beaconlink.chat`, `sc4j-beaconlink-chat`) runs the channel chat. Its log takes a channel's first content without join notices and with its lines as backlog (`ChatEntry.isBacklog()`), and never announces the session's own player.
 - `CommunityText` names the community texts by text key (`community.*`, `getTranslationKey()`) and reads them from its catalog (`community.properties`, `_ko`, `_zh`; English for other languages).
 - Community screens use the room filter `RoomFilter` (`engine.app.lobby`, `sc4j-engine`), the widgets `ChatLogBox` and `TableBox` (`engine.client.ui`, `sc4j-engine-client`) and the hosted map list `RecentMaps` (`engine.map.storage`, `sc4j-engine-sim`).
 - Wire: [protocol reference](beaconlink/protocol.md); running a node: [operator guide](beaconlink/operator.md).

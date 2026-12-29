@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.engine.mod.room;
 
-import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkNetwork;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
@@ -15,8 +14,8 @@ import org.fogofwarlabs.sc4j.engine.content.definition.PlayerProperties;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.file.GameFileStart;
+import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
@@ -38,6 +37,7 @@ import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
@@ -551,10 +551,10 @@ final class ModRoomLockstepTest {
         scenario.getRoomRules().setMemberKind(ControllerKind.COMPUTER);
 
         try (RoomSession<NetworkAddress> host = scenario.host(LanNetwork.open(NetworkAddress.parse(LOOPBACK, ANY_PORT)), null,
-                                                                 RoomGameScenario.PLAYER_COUNT, "host", scenario.getSettings(), NetworkClock.SYSTEM);
+                                                              RoomGameScenario.PLAYER_COUNT, "host", scenario.getSettings(), NetworkClock.SYSTEM);
              RoomSession<NetworkAddress> joiner = scenario.join(LanNetwork.open(NetworkAddress.parse(LOOPBACK, ANY_PORT)),
-                                                                   RoomJoin.direct(host.getNetwork().getLocalAddress(), RoomGameScenario.NO_PASSWORD),
-                                                                   "joiner", scenario.getSettings(), NetworkClock.SYSTEM)) {
+                                                                RoomJoin.direct(host.getNetwork().getLocalAddress(), RoomGameScenario.NO_PASSWORD),
+                                                                "joiner", scenario.getSettings(), NetworkClock.SYSTEM)) {
             Runnable poll = () -> {
                 RoomGameScenario.pollRoom(host);
                 RoomGameScenario.pollRoom(joiner);

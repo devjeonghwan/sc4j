@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.engine.mod.room;
 
-import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkNetwork;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomDirectory;
@@ -28,6 +27,7 @@ import org.fogofwarlabs.sc4j.engine.session.SessionKind;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
 import org.fogofwarlabs.sc4j.net.LinkConditions;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
@@ -216,10 +216,10 @@ final class ModRoomRollbackTest {
         scenario.getRoomRules().setMemberKind(ControllerKind.COMPUTER);
 
         try (RoomSession<NetworkAddress> host = scenario.host(LanNetwork.open(NetworkAddress.parse(LOOPBACK, ANY_PORT)), null,
-                                                                 RoomGameScenario.PLAYER_COUNT, "host", settings, NetworkClock.SYSTEM);
+                                                              RoomGameScenario.PLAYER_COUNT, "host", settings, NetworkClock.SYSTEM);
              RoomSession<NetworkAddress> joiner = scenario.join(LanNetwork.open(NetworkAddress.parse(LOOPBACK, ANY_PORT)),
-                                                                   RoomJoin.direct(host.getNetwork().getLocalAddress(), RoomGameScenario.NO_PASSWORD),
-                                                                   "joiner", joinerSettings, NetworkClock.SYSTEM)) {
+                                                                RoomJoin.direct(host.getNetwork().getLocalAddress(), RoomGameScenario.NO_PASSWORD),
+                                                                "joiner", joinerSettings, NetworkClock.SYSTEM)) {
             Runnable poll = () -> {
                 RoomGameScenario.pollRoom(host);
                 RoomGameScenario.pollRoom(joiner);

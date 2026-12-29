@@ -16,7 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Reads a tileset definition of a pack: its PNG picture of tiles in a grid into a {@link TileGraphics} of the given size and
+ * Reads a tileset definition of a pack: its picture of tiles in a grid into a {@link TileGraphics} of the given size and
  * {@link TileShape}, tile {@code row * columns + column} the grid cell at that row and column, and its tile codes into a
  * {@link TilesetLegend}.
  */
@@ -48,7 +48,7 @@ final class PackTilesetUtils {
      * @param source         the pack files
      * @param definitionPath the pack path of the tileset definition
      * @return the tile graphics
-     * @throws IOException if a file cannot be read, the picture is not a PNG of whole tiles or a field is invalid
+     * @throws IOException if a file cannot be read, the picture does not have whole tiles or a field is invalid
      */
     static @NotNull TileGraphics readGraphics(@NotNull ResourceFiles source, @NotNull String definitionPath) throws IOException {
         JsonObjectReader definition = JsonObjectReader.parse(source.read(definitionPath), definitionPath);

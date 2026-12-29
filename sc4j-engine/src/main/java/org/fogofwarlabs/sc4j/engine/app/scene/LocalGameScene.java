@@ -140,7 +140,8 @@ public abstract class LocalGameScene extends SessionScene {
      * stays open and uses it from its next {@link #update}; it is prepared again each time its tasks finished until it queues none. A
      * {@link SceneSwitcher} does not call it. The default queues none.
      * <p>
-     * Queues one task that creates the game, or loads the saved game ({@link GameFileLibrary#readSave}), for the next open, or none once the scene has its game.
+     * Queues one task that creates the game, or loads the saved game ({@link GameFileLibrary#readSave}), for the next open, or none once the scene
+     * has its game.
      *
      * @param loading the loading service of the loading scene
      */
@@ -164,34 +165,13 @@ public abstract class LocalGameScene extends SessionScene {
     }
 
     /**
-     * Closes the scene's session, then its game ({@link Game#close()}) and a prepared game the scene did not open.
-     */
-    @Override
-    public void close() {
-        Game current = this.game;
-        Game prepared = this.preparedGame;
-
-        this.preparedGame = null;
-
-        super.close();
-
-        if (current != null) {
-            current.close();
-        }
-
-        if (prepared != null) {
-            prepared.close();
-        }
-    }
-
-    /**
      * Opens the scene and loads what it shows. A switcher calls it before the next {@link #update} each time it switches to the scene or covers a
      * scene with it, also when the scene is already open.
      * <p>
-     * Takes the game the preparation created ({@link #prepare}), or creates the game or loads the saved game ({@link GameFileLibrary#readSave}) when the
-     * scene was not prepared, and creates its session ({@link #createSession}) with the replay recorder, sets the game speed of the run's engine
-     * settings, opens the screen and shows the game's description ({@link StandardClient#describe}) as a message. The session and the
-     * game of an earlier open are closed.
+     * Takes the game the preparation created ({@link #prepare}), or creates the game or loads the saved game ({@link GameFileLibrary#readSave}) when
+     * the scene was not prepared, and creates its session ({@link #createSession}) with the replay recorder, sets the game speed of the run's engine
+     * settings, opens the screen and shows the game's description ({@link StandardClient#describe}) as a message. The session and the game of an
+     * earlier open are closed.
      *
      * @param context the client's shared services
      * @throws IOException if the saved game cannot be read, does not fit the games of the mod or its state does not restore
@@ -201,13 +181,21 @@ public abstract class LocalGameScene extends SessionScene {
         StandardClient standard = this.getStandard();
         Game previous = this.game;
         Game created = this.takeGame(context);
+        GameSession started;
+
+        try {
+            started = this.createSession(context, created);
+        } catch (RuntimeException exception) {
+            created.close();
+
+            throw exception;
+        }
 
         this.game = created;
 
-        GameSession started = this.createSession(context, created);
         GameFileStart recordingStart = new GameFileStart.Builder(created).addMember(standard.getMemberName(), started.getLocalPlayer())
-                                                                           .setRecordingMillis(System.currentTimeMillis())
-                                                                           .build();
+                                                                         .setRecordingMillis(System.currentTimeMillis())
+                                                                         .build();
         GameRecording startedRecording = standard.createRecording(recordingStart);
 
         if (startedRecording != null) {
@@ -334,5 +322,26 @@ public abstract class LocalGameScene extends SessionScene {
         }
 
         return current;
+    }
+
+    /**
+     * Closes the scene's session, then its game ({@link Game#close()}) and a prepared game the scene did not open.
+     */
+    @Override
+    public void close() {
+        Game current = this.game;
+        Game prepared = this.preparedGame;
+
+        this.preparedGame = null;
+
+        super.close();
+
+        if (current != null) {
+            current.close();
+        }
+
+        if (prepared != null) {
+            prepared.close();
+        }
     }
 }

@@ -4,8 +4,6 @@ import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.LogSink;
 import org.fogofwarlabs.sc4j.base.log.Logging;
 import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
-import org.fogofwarlabs.sc4j.manifest.version.ReleaseState;
-import org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.mod.test.TestModHost;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
@@ -19,6 +17,8 @@ import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseState;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus;
 import org.fogofwarlabs.sc4j.testmod.BaseLibrary;
 import org.fogofwarlabs.sc4j.testmod.ExampleMod;
 import org.fogofwarlabs.sc4j.testmod.LayeredMod;
@@ -104,10 +104,24 @@ final class ModHostTest {
         }
     }
 
-    private static @NotNull SettingValues readOptions(@NotNull Mod mod, @NotNull Path directory, @NotNull String @NotNull ... arguments) throws ManifestException, ModException, IOException, SettingValuesException { try (ModHost host = TestModHost.open(parseManifest(MANIFEST), mod, directory, arguments)) { return host.readLaunchOptions(); } }
-
     private static @NotNull ModManifest parseManifest(@NotNull String manifest) throws ManifestException {
         return ModManifestReader.parse(manifest.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static @NotNull SettingValues readLaunchOptions(@NotNull Mod mod, @NotNull Path directory,
+                                                            @NotNull String @NotNull ... arguments) throws ManifestException,
+                                                                                                                   ModException,
+                                                                                                                   IOException,
+                                                                                                                   SettingValuesException {
+        try (ModHost host = TestModHost.open(parseManifest(MANIFEST), mod, directory, arguments)) {
+            return host.readLaunchOptions();
+        }
+    }
+
+    private static void openInstalled(@NotNull Path jar, @NotNull Path directory) throws IOException, ModException, SettingValuesException {
+        try (JarModSource source = JarModSource.read(jar)) {
+            ModHost.open(source, TestModHost.createOptions(directory).build()).close();
+        }
     }
 
 
@@ -277,17 +291,18 @@ final class ModHostTest {
         };
 
         try (ModHost host = TestModHost.open(parseManifest(MANIFEST), declaring, directory)) {
-            SettingValues options = readOptions(declaring, directory, "--frames", "120", "--hidden", "--screenshot", "shot.png");
+            SettingValues options = readLaunchOptions(declaring, directory, "--frames", "120", "--hidden", "--screenshot", "shot.png");
             LaunchRequest request = new LaunchRequest.Builder().setOptions(options).build();
 
             Assertions.assertEquals(120, request.getOptions().get(FRAMES.getKey()));
             Assertions.assertTrue(request.getOptions().get(HIDDEN.getKey()));
             Assertions.assertEquals("shot.png", request.getOptions().get(SCREENSHOT.getKey()));
             Assertions.assertFalse(host.readLaunchOptions().get(HIDDEN.getKey()), "an option not given keeps its default");
-            Assertions.assertEquals(60, readOptions(declaring, directory, "-f", "60", "-h").get(FRAMES.getKey()), "an alias stands for its option");
-            Assertions.assertThrows(ModException.class, () -> readOptions(declaring, directory, "--frames", "0"), "a value fails its check");
-            Assertions.assertThrows(ModException.class, () -> readOptions(declaring, directory, "--speed", "2"), "no such option");
-            Assertions.assertThrows(ModException.class, () -> readOptions(declaring, directory, "--frames"), "an option without its value");
+            Assertions.assertEquals(60, readLaunchOptions(declaring, directory, "-f", "60", "-h").get(FRAMES.getKey()),
+                                    "an alias stands for its option");
+            Assertions.assertThrows(ModException.class, () -> readLaunchOptions(declaring, directory, "--frames", "0"), "a value fails its check");
+            Assertions.assertThrows(ModException.class, () -> readLaunchOptions(declaring, directory, "--speed", "2"), "no such option");
+            Assertions.assertThrows(ModException.class, () -> readLaunchOptions(declaring, directory, "--frames"), "an option without its value");
             Assertions.assertTrue(LaunchRequest.CLIENT.getOptions().getSchema().getDefinitions().isEmpty());
         }
 
@@ -335,7 +350,8 @@ final class ModHostTest {
                            TestJarUtils.createEntries(LAYERED_MANIFEST.formatted(EngineVersion.CURRENT, LayeredMod.class.getName()),
                                                       LayeredMod.class));
 
-        try (ModHost host = ModHost.open(JarModSource.read(layeredJar), TestModHost.createOptions(directory).build())) {
+        try (JarModSource source = JarModSource.read(layeredJar);
+             ModHost host = ModHost.open(source, TestModHost.createOptions(directory).build())) {
             Path layers = Path.of(host.getRun().getContext().getFiles().getFile(LayeredMod.LAYERS_FILE).getLocation());
 
             Assertions.assertEquals(List.of("mod:layered", "mod:base"), Files.readAllLines(layers, StandardCharsets.UTF_8));
@@ -345,15 +361,13 @@ final class ModHostTest {
                            TestJarUtils.createEntries(BASE_MANIFEST.formatted("1.1.0", EngineVersion.CURRENT, ExampleMod.class.getName()),
                                                       ExampleMod.class, BaseLibrary.class));
 
-        ModException outdated = Assertions.assertThrows(ModException.class, () -> ModHost.open(JarModSource.read(layeredJar),
-                                                                                               TestModHost.createOptions(directory).build()));
+        ModException outdated = Assertions.assertThrows(ModException.class, () -> openInstalled(layeredJar, directory));
 
         Assertions.assertTrue(outdated.getMessage().contains("the installed version is 1.1.0"), outdated.getMessage());
 
         Files.delete(install.getModsDirectory().resolve("base.jar"));
 
-        ModException missing = Assertions.assertThrows(ModException.class, () -> ModHost.open(JarModSource.read(layeredJar),
-                                                                                              TestModHost.createOptions(directory).build()));
+        ModException missing = Assertions.assertThrows(ModException.class, () -> openInstalled(layeredJar, directory));
 
         Assertions.assertTrue(missing.getMessage().contains("which is not installed"), missing.getMessage());
     }

@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
-import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
@@ -45,6 +44,7 @@ import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.net.lobby.FolderLobbyMaps;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps;
 import org.fogofwarlabs.sc4j.engine.rules.StandardCommands;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -70,6 +70,10 @@ final class LanClientScenario implements AutoCloseable {
      * The loopback address every network of the scenario binds.
      */
     static final @NotNull String LOOPBACK = "127.0.0.1";
+    /**
+     * The port with which the system chooses a free one.
+     */
+    static final int ANY_PORT = 0;
 
     private static final long FRAME_MILLIS = 16L;
     private static final long WAIT_SECONDS = 60L;
@@ -319,7 +323,8 @@ final class LanClientScenario implements AutoCloseable {
     private @NotNull BeaconLink openBeaconLink(@NotNull ClientSetup setup, @NotNull ModIdentity identity) {
         ClientConfiguration configuration = new ClientConfiguration.Builder().setRetryMillis(NODE_RETRY_MILLIS).build();
         ClientBeaconLink link = new ClientBeaconLink(setup, ParticipantIdentity.of(identity), configuration,
-                                                     NetworkAddress.parse(LOOPBACK, 0).toSocketAddress(), ProtocolClock.SYSTEM, new DirectWorkService().getRoot());
+                                                     NetworkAddress.ofLoopback(ANY_PORT).toSocketAddress(), ProtocolClock.SYSTEM,
+                                                     new DirectWorkService().getRoot());
 
         this.beaconLinks.add(link);
 

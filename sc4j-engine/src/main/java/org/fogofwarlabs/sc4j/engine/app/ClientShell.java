@@ -45,7 +45,7 @@ import java.util.concurrent.TimeUnit;
  * <p>
  * The host measures each pass in the client's profile ({@link SceneClient#getProfile()}); the shell times the present in its
  * {@value #PRESENT_SECTION} section and sets the profile's budget to the frame time of the frame limit in effect, none without a limit. A pass
- * that only waited for window events (minimized) is not counted.
+ * that draws no frame (minimized) is not counted; it updates the scenes and waits a short time for window events.
  */
 public final class ClientShell implements HostApplication {
     /**
@@ -128,6 +128,7 @@ public final class ClientShell implements HostApplication {
 
     private final @NotNull SceneClient client;
     private final @NotNull ProfileSection presentSection;
+
     private final @NotNull ClientUserPrompt prompt;
 
     private ClientShell(@NotNull ClientHost host, @NotNull ClientDisplay display, @NotNull WindowInput input, @NotNull SceneClient client,
@@ -138,7 +139,8 @@ public final class ClientShell implements HostApplication {
 
         this.client         = client;
         this.presentSection = client.getPresentSection();
-        this.prompt         = prompt;
+
+        this.prompt = prompt;
     }
 
     /**
@@ -165,9 +167,9 @@ public final class ClientShell implements HostApplication {
 
 
     /**
-     * Called when the user closes the window.
+     * Called when the window was asked to close, before the next frame. The current scene decides ({@link ClientScene#handleCloseRequest}).
      *
-     * @return {@code true} if the scene keeps the window open, {@code false} to close it
+     * @return {@code true} to keep the window open, for example to ask the player first, {@code false} to end the loop
      */
     @Override
     public boolean handleCloseRequest() {
@@ -177,9 +179,10 @@ public final class ClientShell implements HostApplication {
     /**
      * Runs one frame: input, simulation, drawing and presenting.
      * <p>
-     * The window first steps aside for a waiting question of the mod or comes back after its answer. The window events were polled before; the client runs its frame on the framebuffer, which the window presents unless the scene skipped
-     * the frame ({@link SceneClient#skipFrame}). While the window has no framebuffer (minimized) the frame waits for window events and draws
-     * nothing.
+     * The window first steps aside for a waiting question of the mod or comes back after its answer ({@link ClientUserPrompt#update}). The window
+     * events were polled before; the client runs its frame on the framebuffer, which the window presents unless the scene skipped the frame
+     * ({@link SceneClient#skipFrame}). While the window has no framebuffer (minimized) the client runs its frame without drawing, and the frame then
+     * waits shortly for window events.
      *
      * @return what the frame did
      * @throws IOException if the frame cannot read or write a file it needs
@@ -194,13 +197,12 @@ public final class ClientShell implements HostApplication {
         this.prompt.update(window);
 
         if (width <= 0 || height <= 0) {
-            // The client goes on without drawing: a network game waits for this player.
-            FrameResult hidden = this.client.runFrame(this.readTime(), 0, 0);
+            FrameResult result = this.client.runFrame(this.readTime(), width, height);
 
             this.host.waitEvents(MINIMIZED_WAIT_SECONDS);
             this.client.getProfile().cancelFrame();
 
-            return hidden;
+            return result;
         }
 
         int limit = this.display.getAppliedFrameLimit();

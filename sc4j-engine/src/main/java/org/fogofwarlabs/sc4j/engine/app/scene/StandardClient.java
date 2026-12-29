@@ -16,7 +16,6 @@ import org.fogofwarlabs.sc4j.engine.file.GameFileLibrary;
 import org.fogofwarlabs.sc4j.engine.file.GameFileStart;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
-import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
@@ -68,7 +67,7 @@ public class StandardClient implements AutoCloseable {
         this.games  = games;
         this.look   = look;
 
-        this.texts   = new AppTexts(client.getRun().getContext());
+        this.texts = new AppTexts(client.getRun().getContext());
 
         this.menu = null;
     }
@@ -242,7 +241,8 @@ public class StandardClient implements AutoCloseable {
     public @NotNull RoomSessionFactory createRoomSessionFactory(@NotNull NetworkGameSettings settings) {
         ModRun run = this.client.getRun();
 
-        return new RoomSessionFactory(this.client.getWork(), NetworkClock.SYSTEM, run.getIdentity(), this.games, settings, run.getReplays().findWritingFormat());
+        return new RoomSessionFactory(this.client.getWork(), NetworkClock.SYSTEM, run.getIdentity(), this.games, settings,
+                                      run.getReplays().findWritingFormat());
     }
 
     /**

@@ -27,8 +27,8 @@ import java.util.List;
  * Holds what a loaded mod's run is given: the mod's context, the mod identity computed for the run, the definition of the mod's games and the
  * games the engine creates from it, the provider of its resources, the formats of its replays and saved games created with the run's
  * identity, the values of its in-game options, and the services of the run. The mod host creates it once the mod is loaded and hands it to the
- * mod's client, headless tasks and tools; what to start is the separate {@link LaunchRequest}. The replays and the saved
- * games of the mod are listed, stored and read through one {@link GameFileLibrary} each ({@link #getReplays()}, {@link #getSaves()}).
+ * mod's client, headless tasks and tools; what to start is the separate {@link LaunchRequest}. The replays and the saved games of the mod are
+ * listed, stored and read through one {@link GameFileLibrary} each ({@link #getReplays()}, {@link #getSaves()}).
  * <p>
  * The run's settings ({@link ModContext#getSettings()}: the mod's pre-run settings and the engine's) and its options may change while it runs,
  * for example on the mod's options screen. The engine saves what changed in the mod's files by itself ({@link #saveChangedSettings}): the
@@ -200,8 +200,8 @@ public final class ModRun {
 
 
     /**
-     * Opens the rooms of the local network for the run's games, at the address of the engine setting {@link EngineSettings#LAN_BIND_ADDRESS} (every interface
-     * while it is empty) and the engine's port ({@link LanNetwork#DEFAULT_PORT}). They need no permission of the user.
+     * Opens the rooms of the local network for the run's games, at the address of the engine setting {@link EngineSettings#LAN_BIND_ADDRESS} (every
+     * interface while it is empty) and the engine's port ({@link LanNetwork#DEFAULT_PORT}). They need no permission of the user.
      *
      * @return the room network, which the caller updates and closes
      */

@@ -106,7 +106,7 @@ final class FolderPackSource implements PackSource {
         LocalFile file = this.root.getFile(PackSource.checkPath(path));
 
         if (!file.exists()) {
-            throw Exceptions.newIOException("The pack {0} has no file {1}.", this.root, path);
+            throw Exceptions.newIOException("The pack {0} has no file {1}.", this.getLocation(), path);
         }
 
         return new FileInput(file, file.getSize());

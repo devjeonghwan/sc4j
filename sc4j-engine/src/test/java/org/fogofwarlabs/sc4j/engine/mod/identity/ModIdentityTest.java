@@ -32,7 +32,11 @@ final class ModIdentityTest {
     private static final @NotNull String DATA_ENTRY = "data/units.json";
     private static final @NotNull String RULES_ENTRY = "data/rules.json";
 
-    private static byte @NotNull [] computeDigest(@NotNull Path jar) throws IOException { try (ModJar opened = ModJar.open(jar)) { return ModContentDigestUtils.compute(opened); } }
+    private static byte @NotNull [] computeDigest(@NotNull Path jar) throws IOException {
+        try (ModJar opened = ModJar.open(jar)) {
+            return ModContentDigestUtils.compute(opened);
+        }
+    }
 
     private static @NotNull ModIdentity createIdentity(@NotNull Path jar, @NotNull List<byte[]> identityData) throws IOException, ManifestException {
         ModManifest manifest = ModManifestReader.read(jar).getManifest();

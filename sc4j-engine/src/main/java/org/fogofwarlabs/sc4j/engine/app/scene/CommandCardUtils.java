@@ -34,8 +34,9 @@ import java.util.Locale;
  * the order buttons move ({@code M}), stop ({@code S}), attack ({@code A}, an attack-move on a point), patrol ({@code P}), hold position
  * ({@code H}) for units that are not buildings, gather ({@code G}) for workers, and in a game with a cargo system load ({@code L}) and unload
  * ({@code U}) for units that carry units; what the requirements let the selection train, build or research; rally ({@code R}) for producers
- * and cancel; the right press of {@link StandardSmartAction}; and the texts of the standard orders in the selection panel. A game whose content
- * lacks a standard order type or whose command stream lacks the order or cancel command has no default command card.
+ * and cancel; the right press of {@link StandardSmartAction}; and the texts of the standard orders in the selection panel. A standard order the
+ * content does not declare and a standard command the game's command stream does not have leave out their buttons. A game whose content has no
+ * {@code move} order type or whose command stream has no order command has no default command card.
  */
 public final class CommandCardUtils {
     private static final @NotNull Logger LOGGER = Logger.of(CommandCardUtils.class);
@@ -54,7 +55,7 @@ public final class CommandCardUtils {
     }
 
     /**
-     * Creates the order buttons of the standard orders the content declares.
+     * Creates the order buttons of the standard orders the content declares. Without the attack order the attack button gives the attack-move.
      *
      * @param orders the standard order types
      * @param texts  the engine texts of the run's locale
@@ -88,10 +89,10 @@ public final class CommandCardUtils {
                                                                          @NotNull AppTexts texts) {
         List<OrderButton> buttons = new ArrayList<>(createOrderButtons(orders, texts));
         CargoSystem cargo = game.findSystem(CargoSystem.KEY);
-        OrderType load = orders.findType(StandardOrder.LOAD);
-        OrderType unload = orders.findType(StandardOrder.UNLOAD);
 
         if (cargo != null) {
+            OrderType load = orders.findType(StandardOrder.LOAD);
+            OrderType unload = orders.findType(StandardOrder.UNLOAD);
             UnitFilter containers = unit -> cargo.getCapacity(unit) > 0;
 
             if (load != null) {
@@ -145,30 +146,31 @@ public final class CommandCardUtils {
     }
 
     /**
-     * Creates the default command card of a game from the standard orders its content declares and the standard commands of its command stream.
-     * A game without the {@code move} order type or without the order command has no card, which is logged.
+     * Creates the default command card of a game from the standard orders its content declares and the standard commands of its command stream. A
+     * game without card is logged with what it lacks.
      *
      * @param game     the game
      * @param commands the command types of the game's command stream by id
      * @param names    the shown names of the content
      * @param locale   the run's locale
      * @param hotkeys  the hotkeys of the content, rally and cancel buttons, for example {@link #createHotkeys()} with the game's keys
-     * @return the created {@link CommandCardSetup} instance, or {@code null} if the content has no {@code move} order type or the command stream no order command
+     * @return the created {@link CommandCardSetup} instance, or {@code null} if the content has no {@code move} order type or the command stream no
+     *         order command
      */
     public static @Nullable CommandCardSetup create(@NotNull Game game, @NotNull CommandRegistry<? extends CommandType<?>> commands,
                                                     @NotNull ContentNames names, @NotNull Locale locale, @NotNull CommandHotkeys hotkeys) {
         StandardOrders orders = StandardOrders.find(game.getContentDefinition());
 
-        IssueOrderCommandType order = find(commands, StandardCommands.ORDER_ID, IssueOrderCommandType.class);
-
         if (orders == null) {
-            LOGGER.warning("The command card is empty: the content has no order type named {0}.", StandardOrder.MOVE.getName());
+            LOGGER.warning("NO COMMAND CARD: the content has no order type named {0}.", StandardOrder.MOVE.getName());
 
             return null;
         }
 
+        IssueOrderCommandType order = find(commands, StandardCommands.ORDER_ID, IssueOrderCommandType.class);
+
         if (order == null) {
-            LOGGER.warning("The command card is empty: the command id {0} is no order command.", StandardCommands.ORDER_ID);
+            LOGGER.warning("NO COMMAND CARD: the command stream has no order command with id {0}.", StandardCommands.ORDER_ID);
 
             return null;
         }

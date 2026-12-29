@@ -25,10 +25,9 @@ import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Holds what a mod host prepared for a mod's run: the validated manifest and pre-run settings, the mod's own files, the current locale, the
- * mod's own arguments, a logger, a translator for texts shown to the player, the starter of new runs of the runtime and the work scope of the
- * run. The mod receives it in
- * {@link Mod#load}, and every part of the run reaches it through {@link ModRun#getContext()}.
+ * Holds what a mod host prepared for a mod's run: the validated manifest and pre-run settings, the mod's files, network and permissions, the current
+ * locale, the mod's own arguments, a logger, a translator for texts shown to the player, the starter of new runs of the runtime and the work scope of
+ * the run. The mod receives it in {@link Mod#load}, and every part of the run reaches it through {@link ModRun#getContext()}.
  * <p>
  * The locale starts as the user's and may change while the run lasts ({@link #setLocale}); the engine application texts
  * ({@link org.fogofwarlabs.sc4j.engine.app.AppTexts}) read it when they are read, and the engine scenes follow its changes ({@link LocaleListener}):
@@ -52,6 +51,7 @@ public final class ModContext {
 
     private final @NotNull ModManifest manifest;
     private final @NotNull SettingValues settings;
+
     private final @NotNull ModFiles files;
     private final @NotNull NetworkAccess network;
     private final @NotNull PermissionStore permissions;
@@ -69,30 +69,31 @@ public final class ModContext {
     /**
      * Creates a {@link ModContext} instance; only the mod host creates it ({@link ModHost}).
      *
-     * @param manifest          the validated manifest
-     * @param settings          the validated pre-run settings
-     * @param files             the mod's files
-     * @param network           the mod's access to sockets of its own
-     * @param permissions       the questions to the user about places outside the mod's folder and the network
-     * @param prompt            asks before a website opens
-     * @param locale            the user's locale, the first current locale
-     * @param arguments         the mod's own arguments
-     * @param logger            the logger of the mod
-     * @param translator        the translator of the run
-     * @param runtimeStarter    the starter of new runs of the runtime with the mod
-     * @param work              the work scope of the run, which the mod host closes after the mod
+     * @param manifest       the validated manifest
+     * @param settings       the validated pre-run settings
+     * @param files          the mod's files
+     * @param network        the mod's access to sockets of its own
+     * @param permissions    what the user decided about places outside the mod's folder and the network
+     * @param prompt         asks before a website opens
+     * @param locale         the user's locale, the first current locale
+     * @param arguments      the mod's own arguments
+     * @param logger         the logger of the mod
+     * @param translator     the translator of the run
+     * @param runtimeStarter the starter of new runs of the runtime with the mod
+     * @param work           the work scope of the run, which the mod host closes after the mod
      */
     @ApiStatus.Internal
-    public ModContext(@NotNull ModManifest manifest, @NotNull SettingValues settings, @NotNull ModFiles files,
-                      @NotNull NetworkAccess network, @NotNull PermissionStore permissions,
-                      @NotNull UserPrompt prompt, @NotNull Locale locale, @NotNull ProgramArguments arguments,
+    public ModContext(@NotNull ModManifest manifest, @NotNull SettingValues settings,
+                      @NotNull ModFiles files, @NotNull NetworkAccess network, @NotNull PermissionStore permissions, @NotNull UserPrompt prompt,
+                      @NotNull Locale locale, @NotNull ProgramArguments arguments,
                       @NotNull Logger logger, @NotNull Translator translator, @NotNull RuntimeStarter runtimeStarter, @NotNull WorkScope work) {
-        this.manifest          = manifest;
-        this.settings          = settings;
-        this.files             = files;
-        this.network           = network;
-        this.permissions       = permissions;
-        this.prompt            = prompt;
+        this.manifest = manifest;
+        this.settings = settings;
+
+        this.files       = files;
+        this.network     = network;
+        this.permissions = permissions;
+        this.prompt      = prompt;
 
         this.locale          = locale;
         this.localeListeners = new ArrayList<>();
@@ -124,8 +125,8 @@ public final class ModContext {
     }
 
     /**
-     * Returns the mod's files: its storage folder (in-game options, maps, replays, saved games, caches), which is its own, and by absolute path any other
-     * place, which the user allows when it is first used.
+     * Returns the mod's files: its storage folder (in-game options, maps, replays, saved games, caches), which is its own, and by absolute path any
+     * other place, which the user allows when it is first used.
      *
      * @return the mod's files
      */
@@ -134,8 +135,8 @@ public final class ModContext {
     }
 
     /**
-     * Returns the mod's access to sockets of its own, which the user allows when it is first used. Rooms on the local network and on Beacon.Link need none
-     * ({@link ModRun#createLanRooms()}).
+     * Returns the mod's access to sockets of its own, which the user allows when it is first used. Rooms on the local network
+     * ({@link ModRun#createLanRooms()}) and on Beacon.Link ({@link ModServices#findBeaconLink()}) need no permission.
      *
      * @return the mod's access to the network
      */
@@ -144,8 +145,8 @@ public final class ModContext {
     }
 
     /**
-     * Returns the permissions of the run, to ask ahead or to read what the user decided. Files and sockets check them by themselves. A required mod shares
-     * those of the running mod.
+     * Returns the permissions of the run, to ask ahead or to read what the user decided. Files and sockets check them by themselves. A required mod
+     * shares those of the running mod.
      *
      * @return the permissions of the run
      */
@@ -248,8 +249,8 @@ public final class ModContext {
 
 
     /**
-     * Asks the user to open a website: the launcher shows the whole address, and the user's browser opens it after he confirms. Every call asks. The future
-     * completes on the blocking lane of the run, like those of the file windows ({@link ModFiles#chooseFile}).
+     * Asks the user to open a website: the launcher shows the whole address, and the user's browser opens it once the user confirms. Every call asks.
+     * The future completes on the blocking lane of the run, like those of the file windows ({@link ModFiles#chooseFile}).
      *
      * @param address the {@code http} or {@code https} address, without a user name
      * @return the future of whether the address was opened, {@code false} also if the run has no window

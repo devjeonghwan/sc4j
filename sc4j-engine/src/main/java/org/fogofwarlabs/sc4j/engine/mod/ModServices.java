@@ -3,17 +3,16 @@ package org.fogofwarlabs.sc4j.engine.mod;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
-import org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 
 /**
- * Holds the optional services the process offers a mod's run: its Beacon.Link, the status of the engine's check for a newer SC4J release and the script
- * inspector.
- * A service the run does not offer is absent; nothing of a service is opened before the mod asks it.
+ * Holds the optional services the process offers a mod's run: its Beacon.Link, the status of the engine's check for a newer SC4J release and the
+ * script inspector. A service the run does not offer is absent; nothing of a service is opened before the mod asks it.
  */
 public final class ModServices {
     private static final @NotNull Logger LOGGER = Logger.of(ModServices.class);
@@ -29,6 +28,7 @@ public final class ModServices {
     public static final class Builder {
         private @Nullable BeaconLink beaconLink;
         private @Nullable ReleaseStatus releaseStatus;
+
         private @Nullable ScriptInspector scriptInspector;
         private int scriptInspectorPort;
 
@@ -36,8 +36,9 @@ public final class ModServices {
          * Creates a {@link Builder} instance without services.
          */
         public Builder() {
-            this.beaconLink          = null;
-            this.releaseStatus       = null;
+            this.beaconLink    = null;
+            this.releaseStatus = null;
+
             this.scriptInspector     = null;
             this.scriptInspectorPort = 0;
         }
@@ -139,7 +140,9 @@ public final class ModServices {
     public synchronized @Nullable ScriptInspector findScriptInspector() {
         if (this.scriptInspector != null && !this.scriptInspector.isRunning()) {
             try {
-                LOGGER.info("SCRIPT INSPECTOR: port {0}", this.scriptInspector.start(this.scriptInspectorPort));
+                int port = this.scriptInspector.start(this.scriptInspectorPort);
+
+                LOGGER.info("SCRIPT INSPECTOR: port {0}", port);
             } catch (IOException exception) {
                 LOGGER.warning("SCRIPT INSPECTOR: port {0} cannot be used: {1}", this.scriptInspectorPort, exception.getMessage());
                 this.scriptInspector = null;

@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.app;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.permission.PermissionDeniedException;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioBus;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
@@ -23,9 +26,11 @@ import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.engine.mod.ModFiles;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
-import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PictureCodecs;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.settings.*;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
@@ -47,11 +52,13 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 /**
  * Tests the scene flow of an engine-only client without a window: scene switches and the last frame, pointer input at a display scale,
- * scene render passes, frame limits and display overrides, skipped frames, saved settings, text composition and dropped files, client-wide
- * input handlers, bus volumes, the input script of the launch request and the pointer clip of a running drag.
+ * scene render passes, frame limits and display overrides, skipped and hidden frames, the frame lane, saved settings, text composition and dropped
+ * files, saved frames, client-wide input handlers, bus volumes, input scripts and the pointer clip of a running drag.
  */
 final class SceneClientTest {
     private static final int RED = 0xFF0000FF;
@@ -89,6 +96,9 @@ final class SceneClientTest {
     private static final int CHANGED_OPTION_VOLUME = 40;
     private static final @NotNull SettingKey<Integer> OPTION_VOLUME = SettingKey.of("musicVolume", Integer.class);
     private static final @NotNull SettingKey<Boolean> OPTION_ENABLED = SettingKey.of("music", Boolean.class);
+
+    private static final @NotNull String INSTALL_FOLDER = "install";
+    private static final @NotNull String CONTENTS = "contents";
 
     private static final int TEXT_LIMIT = 16;
     private static final float TEXT_INPUT_SIZE = 40;
@@ -232,7 +242,11 @@ final class SceneClientTest {
                 }
                 case COMPOSITION_COMMITTED -> this.events.add("committed " + event.getText());
                 case COMPOSITION_CANCELED -> this.events.add("canceled");
-                case FILES_DROPPED -> this.events.add("dropped " + event.getFiles().stream().map(file -> file.getName()).toList() + " at " + (int) event.getX() + "," + (int) event.getY());
+                case FILES_DROPPED -> {
+                    List<String> names = event.getFiles().stream().map(LocalFile::getName).toList();
+
+                    this.events.add("dropped " + names + " at " + (int) event.getX() + "," + (int) event.getY());
+                }
                 default -> {
                     return false;
                 }
@@ -460,6 +474,14 @@ final class SceneClientTest {
 
             return taken != null && event.getKey() == taken;
         };
+    }
+
+    private static void runToTheEnd(@NotNull SceneClient client) throws IOException {
+        long time = 0;
+
+        while (client.runFrame(time, LOGICAL_WIDTH, LOGICAL_HEIGHT) != FrameResult.LAST) {
+            time += FRAME_TIME;
+        }
     }
 
 
@@ -895,7 +917,7 @@ final class SceneClientTest {
             ModRun run = host.getRun();
             SettingValues settings = run.getContext().getSettings();
 
-            file = new SettingValuesFile(InstallLayout.of(storage.toAbsolutePath()).getModLayout(run.getIdentity().getModId()).getSettingsFile());
+            file = new SettingValuesFile(ClientLaunchScenario.getModLayout(storage).getSettingsFile());
             client.start(started -> new RecordingScene("menu", RED, new ArrayList<>()));
             client.runFrame(FRAME_TIME, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
@@ -984,6 +1006,162 @@ final class SceneClientTest {
         Assertions.assertFalse(method.isEnabled(), "the closed client disables text input");
         Assertions.assertEquals(List.of("changed " + COMPOSED, "changed " + COMPOSED, "committed " + COMPOSED, "canceled",
                                         "dropped [game.rep] at " + (int) POINTER_X + "," + (int) POINTER_Y), events);
+    }
+
+    @Test
+    void dropped_files_and_folders_may_be_read(@TempDir @NotNull Path directory) throws ModException, IOException {
+        Path folder = Files.createDirectories(directory.resolve("dropped"));
+        Path file = Files.writeString(directory.resolve("dropped.map"), CONTENTS);
+        Path neighbour = Files.writeString(directory.resolve("other.map"), CONTENTS);
+        List<InputEvent> drops = new ArrayList<>();
+        ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+        Files.writeString(folder.resolve("inside.map"), CONTENTS);
+
+        try (ModHost host = ClientLaunchScenario.openHost(directory.resolve(INSTALL_FOLDER), List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            client.addInputHandler(drops::add);
+            ((HeadlessHostWindow) client.getDisplay().getWindow()).dropFiles(List.of(file, folder));
+
+            LocalFile dropped = drops.getFirst().getFiles().getFirst();
+
+            Assertions.assertEquals(CONTENTS, dropped.readText());
+            Assertions.assertEquals(CONTENTS, drops.getFirst().getFolders().getFirst().getFile("inside.map").readText());
+            Assertions.assertThrows(PermissionDeniedException.class, () -> dropped.writeText(""));
+            Assertions.assertThrows(PermissionDeniedException.class,
+                                    () -> host.getRun().getContext().getFiles().getFile(neighbour.toString()).readText());
+        }
+
+        Assertions.assertEquals(1, drops.size());
+    }
+
+    @Test
+    void a_drop_leaves_out_relative_paths_and_files_of_sc4j(@TempDir @NotNull Path directory) throws ModException, IOException {
+        Path install = Files.createDirectories(directory.resolve(INSTALL_FOLDER));
+        Path own = Files.writeString(install.resolve("settings.json"), CONTENTS);
+        Path file = Files.writeString(directory.resolve("dropped.map"), CONTENTS);
+        List<String> drops = new ArrayList<>();
+        ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+        try (ModHost host = ClientLaunchScenario.openHost(install, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            HeadlessHostWindow window = (HeadlessHostWindow) client.getDisplay().getWindow();
+
+            client.addInputHandler(event -> drops.add(event.getFiles().stream().map(LocalFile::getName).toList() + " " + event.getFolders().size()));
+            window.dropFiles(List.of(Path.of("relative.map"), own, install));
+
+            Assertions.assertEquals(List.of(), drops, "a drop of nothing the mod may read is no event");
+
+            window.dropFiles(List.of(Path.of("relative.map"), own, install, file));
+        }
+
+        Assertions.assertEquals(List.of("[dropped.map] 0"), drops);
+    }
+
+    @Test
+    void capture_frame_saves_the_next_drawn_frame(@TempDir @NotNull Path directory) throws ModException, IOException {
+        ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+
+        try (ModHost host = ClientLaunchScenario.openHost(directory.resolve(INSTALL_FOLDER), List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            ModFiles files = host.getRun().getContext().getFiles();
+            LocalFile own = files.getFile("shots/frame.png");
+
+            client.start(started -> new RecordingScene("menu", RED, new ArrayList<>()));
+
+            CompletableFuture<LocalFile> saved = client.captureFrame(own);
+            CompletableFuture<LocalFile> denied = client.captureFrame(files.getFile(directory.resolve("frame.png").toString()));
+
+            client.runFrame(FRAME_TIME, 0, 0);
+
+            Assertions.assertFalse(saved.isDone() || denied.isDone(), "a frame without drawing is no picture");
+
+            client.runFrame(FRAME_TIME * 2, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+
+            PixelStorage picture = PictureCodecs.STANDARD.read(saved.join().readAllBytes());
+            CompletionException failure = Assertions.assertThrows(CompletionException.class, denied::join);
+
+            Assertions.assertEquals(own, saved.join());
+            Assertions.assertEquals(ClientLaunchScenario.WIDTH, picture.getWidth());
+            Assertions.assertEquals(ClientLaunchScenario.HEIGHT, picture.getHeight());
+            Assertions.assertInstanceOf(PermissionDeniedException.class, failure.getCause());
+        }
+
+        Assertions.assertFalse(Files.exists(directory.resolve("frame.png")));
+    }
+
+    @Test
+    void a_shot_of_a_script_of_the_mod_is_saved_where_the_mod_may_write(@TempDir @NotNull Path directory) throws ModException, IOException {
+        Path outside = directory.resolve("outside.png");
+        ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+        try (ModHost host = ClientLaunchScenario.openHost(directory.resolve(INSTALL_FOLDER), List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            client.start(started -> new SquareScene(0, 0));
+            client.runInputScript(InputScript.parse(List.of("shot inside.png", "shot " + outside, "exit")));
+            runToTheEnd(client);
+
+            Assertions.assertTrue(host.getRun().getContext().getFiles().getFile("inside.png").exists());
+        }
+
+        Assertions.assertFalse(Files.exists(outside));
+    }
+
+    @Test
+    void a_shot_of_a_script_of_the_launch_request_is_saved_where_the_script_says(@TempDir @NotNull Path directory) throws ModException, IOException {
+        Path outside = directory.resolve("outside.png");
+        Path script = Files.write(directory.resolve("script.txt"), List.of("shot " + outside, "exit"));
+        LaunchRequest request = new LaunchRequest.Builder().setInputScript(script).build();
+        ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+        try (ModHost host = ClientLaunchScenario.openHost(directory.resolve(INSTALL_FOLDER), List.of());
+             SceneClient client = new SceneClient(host.getRun(), request, canvas, new AudioMixer(new SilentAudioDevice(() -> 0)))) {
+            client.start(started -> new SquareScene(0, 0));
+            runToTheEnd(client);
+        }
+
+        Assertions.assertTrue(Files.exists(outside));
+    }
+
+    @Test
+    void a_client_without_a_framebuffer_is_updated_without_drawing(@TempDir @NotNull Path storage) throws ModException, IOException {
+        List<String> events = new ArrayList<>();
+        ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            client.start(started -> new ThrottledScene(events));
+
+            Assertions.assertEquals(FrameResult.SKIPPED, client.runFrame(FRAME_TIME, 0, 0));
+            Assertions.assertEquals(FrameResult.SKIPPED, client.runFrame(FRAME_TIME * 2, 0, 0));
+            Assertions.assertEquals(FrameResult.PRESENTED, client.runFrame(FRAME_TIME * 3, LOGICAL_WIDTH, LOGICAL_HEIGHT));
+
+            client.requestQuit();
+
+            Assertions.assertEquals(FrameResult.LAST, client.runFrame(FRAME_TIME * 4, 0, 0));
+        }
+
+        Assertions.assertEquals(List.of("update 16", "update 32", "update 48", "draw", "update 64"), events);
+    }
+
+    @Test
+    void the_frame_lane_runs_its_tasks_in_order_before_the_scenes(@TempDir @NotNull Path storage) throws ModException, IOException {
+        List<String> events = new ArrayList<>();
+        ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            WorkScope scope = client.getWork().openChild("scene");
+
+            client.start(started -> new RecordingScene("menu", RED, events));
+            client.getFrameLane().execute(() -> events.add("first"));
+            client.getFrameLane(scope).execute(() -> events.add("dropped"));
+            client.getFrameLane().execute(() -> events.add("second"));
+            scope.close();
+            client.runFrame(FRAME_TIME, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+        }
+
+        Assertions.assertEquals(List.of("menu open", "first", "second", "menu update 16", "menu close"), events);
     }
 
     @Test

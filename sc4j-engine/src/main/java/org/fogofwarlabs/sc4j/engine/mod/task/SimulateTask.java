@@ -137,12 +137,12 @@ public final class SimulateTask implements HeadlessTask {
      */
     @Override
     public void run(@NotNull ModRun run, @NotNull LaunchRequest request) throws ModException {
-        ProgramOptions arguments = run.getContext().getArguments().parseOptions(NAME, VALUE_OPTIONS, Set.of());
+        ProgramOptions options = run.getContext().getArguments().parseOptions(NAME, VALUE_OPTIONS, Set.of());
         ModGames games = run.requireGames();
-        MapReference map = TaskOutputUtils.requireMap(NAME, games, arguments.find(MAP_OPTION));
-        long seed = arguments.readLong(SEED_OPTION, DEFAULT_SEED);
-        int tickLimit = arguments.readInt(TICKS_OPTION, DEFAULT_TICK_LIMIT, 0, Integer.MAX_VALUE);
-        LocalFile recordFile = arguments.findSaveFile(RECORD_OPTION);
+        MapReference map = TaskOutputUtils.requireMap(NAME, games, options.find(MAP_OPTION));
+        long seed = options.readLong(SEED_OPTION, DEFAULT_SEED);
+        int tickLimit = options.readInt(TICKS_OPTION, DEFAULT_TICK_LIMIT, 0, Integer.MAX_VALUE);
+        LocalFile recordFile = options.findSaveFile(RECORD_OPTION);
 
         GameSetup setup = games.createSetup(map, seed);
 
@@ -159,8 +159,8 @@ public final class SimulateTask implements HeadlessTask {
             }
 
             try {
-                TaskOutputUtils.writeTickHashes(arguments.findSaveFile(TICK_HASHES_OPTION), tickHashes);
-                TaskOutputUtils.writeOutcome(arguments.findSaveFile(OUTCOME_OPTION), game);
+                TaskOutputUtils.writeTickHashes(options.findSaveFile(TICK_HASHES_OPTION), tickHashes);
+                TaskOutputUtils.writeOutcome(options.findSaveFile(OUTCOME_OPTION), game);
 
                 if (recordFile != null && recording != null) {
                     recordFile.write(recording.write());

@@ -9,7 +9,9 @@ import java.util.*;
 import java.util.function.Function;
 
 /**
- * Holds the options of a program, for example a task or a tool, parsed from its arguments ({@link ProgramArguments#parseOptions}).
+ * Holds the options of a program, for example a task or a tool, parsed from its arguments ({@link ProgramArguments#parseOptions}): options with a
+ * value ({@code --map Crossing} as two arguments) and flags ({@code --rollback}), each given at most once. An argument the program does not know is
+ * refused.
  */
 public final class ProgramOptions {
     /**
@@ -137,7 +139,7 @@ public final class ProgramOptions {
      * @throws ModException if the value is no path
      */
     public @Nullable LocalFile findFile(@NotNull String option) throws ModException {
-        return this.find(option, this.arguments::getFile);
+        return this.findPlace(option, this.arguments::getFile);
     }
 
     /**
@@ -148,7 +150,7 @@ public final class ProgramOptions {
      * @throws ModException if the value is no path
      */
     public @Nullable LocalFile findSaveFile(@NotNull String option) throws ModException {
-        return this.find(option, this.arguments::getSaveFile);
+        return this.findPlace(option, this.arguments::getSaveFile);
     }
 
     /**
@@ -159,7 +161,7 @@ public final class ProgramOptions {
      * @throws ModException if the value is no path
      */
     public @Nullable LocalFolder findFolder(@NotNull String option) throws ModException {
-        return this.find(option, this.arguments::getFolder);
+        return this.findPlace(option, this.arguments::getFolder);
     }
 
     /**
@@ -170,10 +172,10 @@ public final class ProgramOptions {
      * @throws ModException if the value is no path
      */
     public @Nullable LocalFolder findSaveFolder(@NotNull String option) throws ModException {
-        return this.find(option, this.arguments::getSaveFolder);
+        return this.findPlace(option, this.arguments::getSaveFolder);
     }
 
-    private <T> @Nullable T find(@NotNull String option, @NotNull Function<@NotNull String, @NotNull T> place) throws ModException {
+    private <T> @Nullable T findPlace(@NotNull String option, @NotNull Function<@NotNull String, @NotNull T> factory) throws ModException {
         String text = this.values.get(option);
 
         if (text == null) {
@@ -181,7 +183,7 @@ public final class ProgramOptions {
         }
 
         try {
-            return place.apply(text);
+            return factory.apply(text);
         } catch (IllegalArgumentException exception) {
             throw ModException.create(exception, "The option {0} of {1} has an invalid path: {2}", option, this.name, text);
         }

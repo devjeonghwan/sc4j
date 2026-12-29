@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.mod;
 
-import java.time.Duration;
-
 import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.jetbrains.annotations.NotNull;
+
+import java.time.Duration;
 
 /**
  * Follows a run that a tool started ({@link RuntimeStarter}).

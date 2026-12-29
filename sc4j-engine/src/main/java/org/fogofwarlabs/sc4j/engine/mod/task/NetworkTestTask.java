@@ -386,13 +386,13 @@ public final class NetworkTestTask implements HeadlessTask {
      */
     @Override
     public void run(@NotNull ModRun run, @NotNull LaunchRequest request) throws ModException {
-        ProgramOptions arguments = run.getContext().getArguments().parseOptions(NAME, VALUE_OPTIONS, Set.of(ROLLBACK_FLAG));
+        ProgramOptions options = run.getContext().getArguments().parseOptions(NAME, VALUE_OPTIONS, Set.of(ROLLBACK_FLAG));
         ModGames games = run.requireGames();
-        MapReference map = TaskOutputUtils.requireMap(NAME, games, arguments.find(MAP_OPTION));
-        long seed = arguments.readLong(SEED_OPTION, DEFAULT_SEED);
-        int ticks = arguments.readInt(TICKS_OPTION, DEFAULT_TICKS, 1, Integer.MAX_VALUE);
-        SessionRules rules = arguments.has(ROLLBACK_FLAG) ? SessionRules.TICK_STAMPED_DEFAULTS
-                                                          : SessionRules.turnBased(new TurnSchedule(TICKS_PER_TURN, LATENCY_TURNS));
+        MapReference map = TaskOutputUtils.requireMap(NAME, games, options.find(MAP_OPTION));
+        long seed = options.readLong(SEED_OPTION, DEFAULT_SEED);
+        int ticks = options.readInt(TICKS_OPTION, DEFAULT_TICKS, 1, Integer.MAX_VALUE);
+        SessionRules rules = options.has(ROLLBACK_FLAG) ? SessionRules.TICK_STAMPED_DEFAULTS
+                                                        : SessionRules.turnBased(new TurnSchedule(TICKS_PER_TURN, LATENCY_TURNS));
 
         NetworkAddress loopback = NetworkAddress.ofLoopback(NetworkAddress.ANY_PORT);
         List<Long> tickHashes;
@@ -400,7 +400,7 @@ public final class NetworkTestTask implements HeadlessTask {
         try (LanNetwork host = LanNetwork.open(loopback);
              LanNetwork guest = LanNetwork.open(loopback)) {
             tickHashes = play(run, host, guest, host.getLocalAddress(), map, seed, ticks, rules, NetworkClock.SYSTEM);
-            TaskOutputUtils.writeTickHashes(arguments.findSaveFile(TICK_HASHES_OPTION), tickHashes);
+            TaskOutputUtils.writeTickHashes(options.findSaveFile(TICK_HASHES_OPTION), tickHashes);
         } catch (IOException exception) {
             throw ModException.create(exception, "The task {0} failed: {1}", NAME, exception.getMessage());
         }

@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.mod;
 
-import java.io.IOException;
-import java.util.List;
-
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.jetbrains.annotations.NotNull;
+
+import java.io.IOException;
+import java.util.List;
 
 /**
  * Starts the runtime again with the running mod, such as a mod tool that shows a map it packed. The mod gives only its own arguments; the engine sets

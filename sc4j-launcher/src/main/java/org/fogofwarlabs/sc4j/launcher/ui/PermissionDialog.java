@@ -15,7 +15,7 @@ import java.util.List;
 
 /**
  * Asks whether a mod may have permissions: the mod, one line for each permission and the box to allow them for always. Several permissions
- * have a box each. Deny is the default button ({@link QuestionDialog}).
+ * have a box each. Enter and Escape deny ({@link QuestionDialog}).
  */
 public final class PermissionDialog {
     /**
@@ -48,8 +48,8 @@ public final class PermissionDialog {
         List<Permission> permissions = prompt.getPermissions();
         VBox lines = LayoutUtils.createColumn(Spacing.M);
         List<Node> below = new ArrayList<>();
-        Button deny = ButtonUtils.createButton(texts.get("prompt.deny"), ButtonRole.PRIMARY);
-        Button allow = ButtonUtils.createButton(texts.get("prompt.allow"), ButtonRole.SECONDARY);
+        Button deny = ButtonUtils.createButton(texts.get("prompt.deny"), ButtonRole.SECONDARY);
+        Button allow = ButtonUtils.createButton(texts.get("prompt.allow"), ButtonRole.PRIMARY);
 
         this.choices = new ArrayList<>(permissions.size());
         this.always  = new CheckBox(texts.get("prompt.always"));

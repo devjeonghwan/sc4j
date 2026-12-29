@@ -22,7 +22,7 @@ import java.util.Set;
 
 /**
  * Builds the content of the window of a question a mod asks: who asks, what it is about and the two buttons. It fills the window, whose title
- * bar shows the title. The refusing button is the default one and answers Enter and Escape. What the mod wrote lies in a scroll area of limited
+ * bar shows the title. The refusing button has the focus and answers Enter and Escape. What the mod wrote lies in a scroll area of limited
  * height, so that the buttons are always on the screen.
  * <p>
  * No button and no key does anything before {@link #start} and for {@value #DELAY_MILLISECONDS} milliseconds after it, since a click or key
@@ -96,7 +96,7 @@ public final class QuestionDialog {
     public QuestionDialog(@NotNull String title, @NotNull PromptRequester requester, @NotNull Region question, @NotNull List<@NotNull Node> below,
                           @NotNull Button refuse, @NotNull Button accept) {
         VBox body = PanelUtils.createPanelBody(PromptViewUtils.createRequester(requester), new QuestionArea(question));
-        HBox footer = PanelUtils.createPanelFooter(accept, LayoutUtils.createGrowingSpacer(), refuse);
+        HBox footer = PanelUtils.createPanelFooter(LayoutUtils.createGrowingSpacer(), refuse, accept);
 
         this.title  = title;
         this.refuse = refuse;
@@ -112,10 +112,17 @@ public final class QuestionDialog {
         this.root.setPrefWidth(WIDTH);
         this.root.getStyleClass().add(STYLE_CLASS);
 
-        refuse.setDefaultButton(true);
         refuse.setCancelButton(true);
         refuse.setDisable(true);
         accept.setDisable(true);
+
+        // A key arrives here when the focused control does not use it.
+        this.root.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.ENTER) {
+                event.consume();
+                refuse.fire();
+            }
+        });
 
         // The filters of the scene see every key and click before the controls do.
         this.root.sceneProperty().addListener((property, before, scene) -> {

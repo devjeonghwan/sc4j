@@ -138,8 +138,8 @@ final class PromptPresenter implements RunPrompts.View {
 
     private void openWebsite(@NotNull RunPrompt.Website question) {
         LauncherTexts texts = this.controller.getTexts();
-        Button cancel = ButtonUtils.createButton(texts.get("link.cancel"), ButtonRole.PRIMARY);
-        Button open = ButtonUtils.createButton(texts.get("link.open"), ButtonRole.SECONDARY);
+        Button cancel = ButtonUtils.createButton(texts.get("link.cancel"), ButtonRole.SECONDARY);
+        Button open = ButtonUtils.createButton(texts.get("link.open"), ButtonRole.PRIMARY);
 
         QuestionDialog view = new QuestionDialog(texts.get("prompt.website.title"), question.getRequester(),
                                                  PromptViewUtils.createAddress(question.getAddress()), List.of(), cancel, open);

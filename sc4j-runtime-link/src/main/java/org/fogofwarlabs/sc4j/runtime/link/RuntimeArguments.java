@@ -16,7 +16,7 @@ import java.util.*;
  * sc4j-runtime --mod <jar> [--install <dir>] [--settings <json>] [--storage <dir>] [--log <dir>]
  *              [--account <dir>] [--seeds <file>] [--seed <host:port>]... [--peers <file>] [--no-port-mapping]
  *              [--launcher-link <file>] [--translation-preset <id>] [--translation-device automatic|cpu] [--language <tag>]
- *              [--allow <permission>]... [--script-inspector <port>] [--started-by-mod]
+ *              [--allow <permission>]... [--started-by-mod]
  *              [--task <name>] [--replay <file>] [--join <address>|beaconlink:<room id>] [--input-script <file>] [--tool <id>]
  *              [-- <mod, task or tool arguments>]
  *}
@@ -57,7 +57,6 @@ public final class RuntimeArguments {
                                                   --allow <permission>       a permission of the mod for this run (repeatable): network,
                                                                              read-file=<file>, write-file=<file>, read-folder=<dir> or
                                                                              write-folder=<dir>; all answers every question with yes
-                                                  --script-inspector <port>  the port of the script debugger, 0 for a free one (default: none)
                                                   --started-by-mod           a mod started the run: the paths after -- are not the user's
                                                   --task <name>              run a headless task of the mod, such as simulate, play-replay or network-test
                                                   --replay <file>            play a replay (passed to the client or the task)
@@ -74,10 +73,6 @@ public final class RuntimeArguments {
      * The option that gives the mod a permission, or answers every question for one with yes.
      */
     public static final @NotNull String ALLOW_OPTION = "--allow";
-    /**
-     * The option that opens the debugger of the mod's scripts.
-     */
-    public static final @NotNull String SCRIPT_INSPECTOR_OPTION = "--script-inspector";
 
     private static final @NotNull String MOD_OPTION = "--mod";
     private static final @NotNull String INSTALL_OPTION = "--install";
@@ -105,7 +100,6 @@ public final class RuntimeArguments {
 
     private static final @NotNull String ALLOW_ALL = "all";
     private static final char PERMISSION_SEPARATOR = '=';
-    private static final int MAXIMUM_PORT = 65535;
 
     /**
      * Builds {@link RuntimeArguments} instances.
@@ -137,7 +131,6 @@ public final class RuntimeArguments {
 
         private final @NotNull List<@NotNull Permission> allowed;
         private boolean everythingAllowed;
-        private int scriptInspectorPort;
         private boolean startedByMod;
 
         private @Nullable String task;
@@ -171,10 +164,9 @@ public final class RuntimeArguments {
             this.translationDevice = null;
             this.language          = null;
 
-            this.allowed             = new ArrayList<>();
-            this.everythingAllowed   = false;
-            this.scriptInspectorPort = -1;
-            this.startedByMod        = false;
+            this.allowed           = new ArrayList<>();
+            this.everythingAllowed = false;
+            this.startedByMod      = false;
 
             this.task        = null;
             this.replay      = null;
@@ -390,18 +382,6 @@ public final class RuntimeArguments {
         }
 
         /**
-         * Sets the port of the debugger of the mod's scripts ({@code --script-inspector}).
-         *
-         * @param scriptInspectorPort the port of this computer, {@code 0} for a free one, or {@code -1} for none
-         * @return this instance for chaining
-         */
-        public @NotNull Builder setScriptInspectorPort(int scriptInspectorPort) {
-            this.scriptInspectorPort = scriptInspectorPort;
-
-            return this;
-        }
-
-        /**
          * Sets whether a mod started the run ({@code --started-by-mod}): the paths after {@code --} are not the user's.
          *
          * @param startedByMod whether a mod started the run
@@ -542,7 +522,7 @@ public final class RuntimeArguments {
                 case MOD_OPTION, INSTALL_OPTION, SETTINGS_OPTION, STORAGE_OPTION, LOG_OPTION,
                      ACCOUNT_OPTION, SEEDS_OPTION, SEED_OPTION, PEERS_OPTION,
                      LAUNCHER_LINK_OPTION, TRANSLATION_PRESET_OPTION, TRANSLATION_DEVICE_OPTION, LANGUAGE_OPTION,
-                     ALLOW_OPTION, SCRIPT_INSPECTOR_OPTION,
+                     ALLOW_OPTION,
                      TASK_OPTION, REPLAY_OPTION, JOIN_OPTION, INPUT_SCRIPT_OPTION, TOOL_OPTION -> {
                     if (index + 1 >= arguments.length) {
                         throw Exceptions.newIllegalArgumentException("The option {0} needs a value.", argument);
@@ -579,7 +559,6 @@ public final class RuntimeArguments {
                     builder.addAllowed(parsePermission(value));
                 }
             }
-            case SCRIPT_INSPECTOR_OPTION -> builder.setScriptInspectorPort(parsePort(value));
             case TASK_OPTION -> builder.setTask(value);
             case REPLAY_OPTION -> builder.setReplay(parsePath(option, value));
             case JOIN_OPTION -> builder.setJoin(value);
@@ -633,21 +612,6 @@ public final class RuntimeArguments {
                                                      "write-folder=<dir> or all, not {1}.", ALLOW_OPTION, value);
     }
 
-    private static int parsePort(@NotNull String value) {
-        try {
-            int port = Integer.parseInt(value);
-
-            if (port >= 0 && port <= MAXIMUM_PORT) {
-                return port;
-            }
-        } catch (NumberFormatException exception) {
-            // Refused below, like a number outside the range.
-        }
-
-        throw Exceptions.newIllegalArgumentException("The option {0} takes a port from 0 to {1}, not {2}.",
-                                                     SCRIPT_INSPECTOR_OPTION, MAXIMUM_PORT, value);
-    }
-
     private static @NotNull Path parsePath(@NotNull String option, @NotNull String value) {
         try {
             return Path.of(value);
@@ -689,7 +653,6 @@ public final class RuntimeArguments {
 
     private final @NotNull List<@NotNull Permission> allowed;
     private final boolean everythingAllowed;
-    private final int scriptInspectorPort;
     private final boolean startedByMod;
 
     private final @Nullable String task;
@@ -725,10 +688,9 @@ public final class RuntimeArguments {
         this.translationDevice = builder.translationDevice;
         this.language          = builder.language;
 
-        this.allowed             = List.copyOf(builder.allowed);
-        this.everythingAllowed   = builder.everythingAllowed;
-        this.scriptInspectorPort = builder.scriptInspectorPort;
-        this.startedByMod        = builder.startedByMod;
+        this.allowed           = List.copyOf(builder.allowed);
+        this.everythingAllowed = builder.everythingAllowed;
+        this.startedByMod      = builder.startedByMod;
 
         this.task        = builder.task;
         this.replay      = builder.replay;
@@ -866,13 +828,6 @@ public final class RuntimeArguments {
     }
 
     /**
-     * @return the port of the debugger of the mod's scripts ({@code --script-inspector}), {@code 0} for a free one, or {@code -1} for none
-     */
-    public int getScriptInspectorPort() {
-        return this.scriptInspectorPort;
-    }
-
-    /**
      * @return {@code true} if a mod started the run ({@code --started-by-mod}), {@code false} if the user or the launcher did
      */
     public boolean isStartedByMod() {
@@ -966,10 +921,6 @@ public final class RuntimeArguments {
 
         if (this.everythingAllowed) {
             addOption(arguments, ALLOW_OPTION, ALLOW_ALL);
-        }
-
-        if (this.scriptInspectorPort >= 0) {
-            addOption(arguments, SCRIPT_INSPECTOR_OPTION, this.scriptInspectorPort);
         }
 
         if (this.startedByMod) {

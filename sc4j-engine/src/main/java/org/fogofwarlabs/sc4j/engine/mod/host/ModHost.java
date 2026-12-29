@@ -26,7 +26,6 @@ import org.fogofwarlabs.sc4j.engine.mod.task.NetworkGameTask;
 import org.fogofwarlabs.sc4j.engine.mod.task.NetworkTestTask;
 import org.fogofwarlabs.sc4j.engine.mod.task.PlayReplayTask;
 import org.fogofwarlabs.sc4j.engine.mod.task.SimulateTask;
-import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.install.ModLayout;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
@@ -67,8 +66,8 @@ import java.util.*;
  * <li>close the registration, build the game definition, create the mod's games, read the mod's in-game options, resolved for the run's
  * player locale, from its options file and compute the mod identity;</li>
  * <li>create the mod's replay and save formats with the identity and the run's services: its Beacon.Link
- * ({@link ModHostOptions#findBeaconLinkFactory()}), its release status ({@link ModHostOptions#findReleaseStatus()}) and its script inspector
- * ({@link ModHostOptions#getScriptInspectorPort()}), and hand everything to the {@link ModRun}.</li>
+ * ({@link ModHostOptions#findBeaconLinkFactory()}) and its release status ({@link ModHostOptions#findReleaseStatus()}), and hand everything to
+ * the {@link ModRun}.</li>
  * </ol>
  * Then the caller asks for a launch ({@link #launch}: a headless task, or the run's client on the engine's {@link ClientShell}) or a tool
  * ({@link #runTool}), and {@link #close} shuts down in the reverse order of the boot. A failed boot releases what it opened before it throws.
@@ -180,7 +179,7 @@ public final class ModHost implements AutoCloseable {
         }
 
         ModRun run = new ModRun(context, identity, gameDefinition, games, registration.findResourceProvider(), replayFormats, saveFormats,
-                                optionValues, settingsStore, optionsFile, createServices(options, identity, work));
+                                optionValues, settingsStore, optionsFile, createServices(options, identity));
 
         shutdownSteps.push(run::saveChangedSettings);
 
@@ -393,13 +392,11 @@ public final class ModHost implements AutoCloseable {
         }
     }
 
-    private static @NotNull ModServices createServices(@NotNull ModHostOptions options, @NotNull ModIdentity identity, @NotNull WorkScope work) {
+    private static @NotNull ModServices createServices(@NotNull ModHostOptions options, @NotNull ModIdentity identity) {
         ModHostOptions.BeaconLinkFactory beaconLinkFactory = options.findBeaconLinkFactory();
-        int inspectorPort = options.getScriptInspectorPort();
 
         return new ModServices.Builder().setBeaconLink(beaconLinkFactory == null ? null : beaconLinkFactory.create(identity))
                                         .setReleaseStatus(options.findReleaseStatus())
-                                        .setScriptInspector(inspectorPort < 0 ? null : new ScriptInspector(identity.getModId(), work), inspectorPort)
                                         .build();
     }
 

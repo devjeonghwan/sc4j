@@ -1563,7 +1563,7 @@ machine.run("main.js", "log('hello');");
 - `setDebuggable(true)`의 스크립트 머신은 QuickJS의 디버그 빌드로 돌며, 메모리, 연료, 상태 해시가 릴리즈 빌드와 다릅니다.
 - `machine.findDebugger()`는 그 `ScriptDebugger`를 줍니다: 중단점, 단계 실행, 프레임, 범위, 값(`ScriptDebugValue`)을 가진 일시 정지. 자세한 것은 Javadoc에 있습니다.
 - DevTools 검사기(`org.fogofwarlabs.sc4j.engine.script.inspector`): `ScriptInspector`는 Chrome DevTools Protocol의 `Runtime`과 `Debugger` 도메인으로 디버그 가능한 머신(`ScriptMachineSettings.Builder.setDebuggable(true)`)에 Chrome과 Edge DevTools의 콘솔과 디버거를 줍니다.
-- `--script-inspector <port>`로 시작한 실행에는 검사기가 있습니다: `run.getServices().findScriptInspector()`가 처음 부를 때 시작해서 주며, 옵션이 없거나 포트를 쓸 수 없으면 `null`입니다. 포트에 닿는 쪽은 게임 안에서 코드를 돌릴 수 있으므로, 실행하는 사용자가 정합니다.
+- 모드가 실행의 작업 범위로 검사기를 만들고(`new ScriptInspector(name, context.getWork())`) `start(port)`로 포트에서 시작합니다. 포트를 쓸 수 없으면 `IOException`을 던집니다. 권한은 필요 없습니다. 포트에 닿는 쪽은 스크립트 머신 안에서 코드를 돌릴 수 있으므로, 시작 옵션처럼 사용자가 요청할 때만 시작하세요.
 - 실행이 끝날 때까지 `127.0.0.1`에서만 듣고(포트 `0`은 빈 포트를 고름. 로그와 `findFrontendUrl()`이 `devtools://` 주소를 줌), 루프백 호스트와, 출처 없음, `devtools://`, 올바른 포트의 `http://127.0.0.1`/`http://localhost` 출처만 받습니다.
 - 모드는 한 번에 대상 하나를 붙입니다(`attach(ScriptInspectorTarget)`, `detach(target)`):
   - 대상의 이름과 디버거;
@@ -3002,7 +3002,6 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | `--translation-device automatic\|cpu` | 그 프리셋 모델의 장치(기본값: `automatic`) |
 | `--language <tag>` | 사용자의 언어, 예를 들어 `en`이나 `ko`(기본값: 시스템의 것) |
 | `--allow <permission>` | 이 실행에서 모드에 허용(반복 가능): `network`, `read-file=<file>`, `write-file=<file>`, `read-folder=<dir>`, `write-folder=<dir>`, `all`([2.17.7절](#2177-런처-없이-실행)) |
-| `--script-inspector <port>` | 이 컴퓨터의 이 포트에 모드 스크립트의 디버거를 엶([2.7.5절](#275-디버깅과-devtools)) |
 | `--task <name>` | 모드의 헤드리스 태스크를 돌림([4.3절](#43-기본-헤드리스-태스크)) |
 | `--replay <file>` | 리플레이를 재생(클라이언트나 태스크에 넘김) |
 | `--join <host:port>\|beaconlink:<room id>` | 게임에 참가(클라이언트나 태스크에 넘김) |
@@ -3091,7 +3090,6 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | 모드가 방을 위해 직접 연 `LanNetwork`와 `LanRoomDirectory` | `ModRun.createLanRooms()` (`LanRoomNetwork`) |
 | `LanRoomDirectory.findBroadcastTargets(port)`, `getQueryTargets()` | `NetworkAccess.getInterfaces()`, `LocalInterface.getBroadcastAddresses()` |
 | `catalog.ReleaseStatus`, `ReleaseState` | `manifest.version.ReleaseStatus`, `ReleaseState` |
-| `new ScriptInspector(...).start()` | `--script-inspector <port>`와 `ModServices.findScriptInspector()` |
 | `Path`를 주는 `PlatformFonts.findFont(names)`, `getFolders()` | 글꼴의 내용을 주는 `findFont(names)`, `hasFont(names)` |
 | `engine.map.storage.RecentMaps` | `base.file.RecentItems` |
 

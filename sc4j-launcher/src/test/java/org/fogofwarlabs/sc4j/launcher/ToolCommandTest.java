@@ -153,7 +153,7 @@ final class ToolCommandTest {
         InstallLayout install = InstallLayout.of(directory);
         Output ran = new Output();
         List<RuntimeCommand> started = new ArrayList<>();
-        List<String> arguments = List.of("--allow", "read-folder=maps", "--script-inspector", "9339", "example", "echo", "--allow", "all");
+        List<String> arguments = List.of("--allow", "read-folder=maps", "example", "echo", "--allow", "all");
 
         writeMod(install, "example.jar", "example", EngineVersion.CURRENT.toString(), ECHO_TOOLS);
         writeRuntime(install);
@@ -168,7 +168,6 @@ final class ToolCommandTest {
 
         Assertions.assertEquals(List.of(Permission.ofReadFolder(Path.of("maps").toAbsolutePath().toString())), passed.getAllowed());
         Assertions.assertFalse(passed.isEverythingAllowed());
-        Assertions.assertEquals(9339, passed.getScriptInspectorPort());
         Assertions.assertEquals(List.of("--allow", "all"), passed.getModArguments());
         Assertions.assertFalse(passed.isStartedByMod());
     }

@@ -66,7 +66,6 @@ final class RuntimeArgumentsTest {
         Assertions.assertNull(arguments.findLanguage());
         Assertions.assertEquals(List.of(), arguments.getAllowed());
         Assertions.assertFalse(arguments.isEverythingAllowed());
-        Assertions.assertEquals(-1, arguments.getScriptInspectorPort());
         Assertions.assertFalse(arguments.isStartedByMod());
         Assertions.assertNull(arguments.findTask());
         Assertions.assertEquals(List.of(), arguments.getModArguments());
@@ -107,7 +106,7 @@ final class RuntimeArgumentsTest {
         Path folder = Path.of("maps").toAbsolutePath();
         RuntimeArguments arguments = RuntimeArguments.parse(new String[]{
                 "--mod", "a.jar", "--allow", "network", "--allow", "read-folder=maps", "--allow", "write-folder=" + folder.resolve("a=b"),
-                "--allow", "read-file=x.dat", "--allow", "write-file=saves/../y.dat", "--allow", "all", "--script-inspector", "9229",
+                "--allow", "read-file=x.dat", "--allow", "write-file=saves/../y.dat", "--allow", "all",
                 "--started-by-mod", "--tool", "check", "--", "--allow", "network"
         });
 
@@ -117,7 +116,6 @@ final class RuntimeArgumentsTest {
                                         Permission.ofReadFile(Path.of("x.dat").toAbsolutePath().toString()),
                                         Permission.ofWriteFile(Path.of("y.dat").toAbsolutePath().toString())), arguments.getAllowed());
         Assertions.assertTrue(arguments.isEverythingAllowed());
-        Assertions.assertEquals(9229, arguments.getScriptInspectorPort());
         Assertions.assertTrue(arguments.isStartedByMod());
         Assertions.assertEquals(List.of("--allow", "network"), arguments.getModArguments());
 
@@ -126,20 +124,14 @@ final class RuntimeArgumentsTest {
         Assertions.assertEquals(arguments.toArguments(), read.toArguments());
         Assertions.assertEquals(arguments.getAllowed(), read.getAllowed());
         Assertions.assertTrue(read.isEverythingAllowed());
-        Assertions.assertEquals(9229, read.getScriptInspectorPort());
         Assertions.assertTrue(read.isStartedByMod());
     }
 
     @Test
-    void parse_should_reject_permissions_and_ports_of_another_form() {
+    void parse_should_reject_permissions_of_another_form() {
         for (String permission : List.of("", "network=x", "read-file", "read-folder=", "READ_FILE=x", "files", "All")) {
             Assertions.assertThrows(IllegalArgumentException.class,
                                     () -> RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--allow", permission}), permission);
-        }
-
-        for (String port : List.of("", "-1", "65536", "a")) {
-            Assertions.assertThrows(IllegalArgumentException.class,
-                                    () -> RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--script-inspector", port}), port);
         }
 
         Assertions.assertThrows(IllegalArgumentException.class,

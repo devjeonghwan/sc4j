@@ -1563,7 +1563,7 @@ Budgets:
 - A script machine of `setDebuggable(true)` runs the debug build of QuickJS, whose memory, fuel and state hash differ from those of the release build.
 - `machine.findDebugger()` gives its `ScriptDebugger`: breakpoints, stepping, pauses with frames, scopes and values (`ScriptDebugValue`); their Javadoc describes them.
 - The DevTools inspector (`org.fogofwarlabs.sc4j.engine.script.inspector`): `ScriptInspector` gives Chrome and Edge DevTools a console and a debugger on a debuggable machine (`ScriptMachineSettings.Builder.setDebuggable(true)`) through the `Runtime` and `Debugger` domains of the Chrome DevTools Protocol.
-- A run started with `--script-inspector <port>` has one: `run.getServices().findScriptInspector()` starts it at the first call and gives it, `null` without the option or if the port cannot be used. The user of the run decides so, since whoever reaches the port runs code in the game.
+- The mod creates one with the run's work scope (`new ScriptInspector(name, context.getWork())`) and starts it on a port with `start(port)`, which throws an `IOException` if the port cannot be used. It needs no permission. Start it only when the user asks for it, such as with a launch option, since whoever reaches the port runs code in the script machine.
 - It listens on `127.0.0.1` only until the run ends (port `0` picks a free one; the log and `findFrontendUrl()` give the `devtools://` address) and accepts only loopback hosts and no origin, `devtools://` or `http://127.0.0.1`/`http://localhost` with a valid port.
 - The mod attaches one target at a time (`attach(ScriptInspectorTarget)`, `detach(target)`):
   - its name and its debugger;
@@ -3002,7 +3002,6 @@ A mod that registers its games has these tasks; a mod that registers only its pl
 | `--translation-device automatic\|cpu` | the device of that preset's model (default: `automatic`) |
 | `--language <tag>` | the user's language, such as `en` or `ko` (default: the system's) |
 | `--allow <permission>` | allow the mod for this run (repeatable): `network`, `read-file=<file>`, `write-file=<file>`, `read-folder=<dir>`, `write-folder=<dir>` or `all` ([section 2.17.7](#2177-run-without-the-launcher)) |
-| `--script-inspector <port>` | open the debugger of the mod's scripts on this port of this computer ([section 2.7.5](#275-debugging-and-devtools)) |
 | `--task <name>` | run a headless task of the mod ([section 4.3](#43-default-headless-tasks)) |
 | `--replay <file>` | play a replay (passed to the client or the task) |
 | `--join <host:port>\|beaconlink:<room id>` | join a game (passed to the client or the task) |
@@ -3091,7 +3090,6 @@ Files, network and the run:
 | `LanNetwork` and `LanRoomDirectory` opened by the mod for its rooms | `ModRun.createLanRooms()` (`LanRoomNetwork`) |
 | `LanRoomDirectory.findBroadcastTargets(port)`, `getQueryTargets()` | `NetworkAccess.getInterfaces()`, `LocalInterface.getBroadcastAddresses()` |
 | `catalog.ReleaseStatus`, `ReleaseState` | `manifest.version.ReleaseStatus`, `ReleaseState` |
-| `new ScriptInspector(...).start()` | `ModServices.findScriptInspector()` with `--script-inspector <port>` |
 | `PlatformFonts.findFont(names)` as `Path`, `getFolders()` | `findFont(names)` as the bytes of the font, `hasFont(names)` |
 | `engine.map.storage.RecentMaps` | `base.file.RecentItems` |
 

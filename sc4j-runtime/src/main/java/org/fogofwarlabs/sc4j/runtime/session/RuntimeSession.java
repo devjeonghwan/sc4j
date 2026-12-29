@@ -381,7 +381,6 @@ public final class RuntimeSession {
                                                                      ? null
                                                                      : identity -> this.createBeaconLink(beaconLinkSetup, identity, work))
                                                .setReleaseStatus(toolId == null ? this.createReleaseStatus(work) : null)
-                                               .setScriptInspectorPort(this.commandLine.getScriptInspectorPort())
                                                .setClientPlatform(new LwjglPlatform(new FfmpegVideoDecoder(), work))
                                                .build();
         ModHost host = openHost(source, options);

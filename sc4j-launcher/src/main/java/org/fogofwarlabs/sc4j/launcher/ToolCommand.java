@@ -26,7 +26,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 /**
  * Runs the launcher command {@code tool [<options>] [<mod id> [<tool id> [<arguments>...]]]}: the mod tools that installed mods declare in
@@ -35,9 +34,8 @@ import java.util.Set;
  * Without a mod id it lists the tools of every installed mod with their descriptions; with a mod id only the tools of that mod. With a tool
  * id it runs the tool inside the mod's run in a runtime process of its own ({@link #createCommand}) that shares the standard input, output
  * and error of the launcher and works in the caller's current folder, and returns the tool's exit status. The options say what the tool may
- * do besides using what its arguments name ({@link RuntimeArguments#ALLOW_OPTION}) and open the debugger of its scripts
- * ({@link RuntimeArguments#SCRIPT_INSPECTOR_OPTION}). A mod that is not installed, a mod with an error and an unknown tool are refused with a
- * short message.
+ * do besides using what its arguments name ({@link RuntimeArguments#ALLOW_OPTION}). A mod that is not installed, a mod with an error and an
+ * unknown tool are refused with a short message.
  */
 final class ToolCommand {
     /**
@@ -48,9 +46,7 @@ final class ToolCommand {
     /**
      * The usage of the command.
      */
-    static final @NotNull String USAGE = "tool [--allow <permission>]... [--script-inspector <port>] [<mod id> [<tool id> [<arguments>...]]]";
-
-    private static final @NotNull Set<@NotNull String> RUN_OPTIONS = Set.of(RuntimeArguments.ALLOW_OPTION, RuntimeArguments.SCRIPT_INSPECTOR_OPTION);
+    static final @NotNull String USAGE = "tool [--allow <permission>]... [<mod id> [<tool id> [<arguments>...]]]";
 
     private static final int OPTION_WORDS = 2;
     private static final int MOD_ID_ARGUMENT = 0;
@@ -227,7 +223,7 @@ final class ToolCommand {
     private static int countOptionWords(@NotNull List<@NotNull String> words) {
         int count = 0;
 
-        while (count < words.size() && RUN_OPTIONS.contains(words.get(count))) {
+        while (count < words.size() && words.get(count).equals(RuntimeArguments.ALLOW_OPTION)) {
             count += OPTION_WORDS;
         }
 

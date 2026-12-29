@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.engine.script.inspector;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.base.permission.ClosedToMods;
 import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.jetbrains.annotations.NotNull;
@@ -19,7 +18,7 @@ import java.util.regex.Pattern;
  * Gives Chrome and Edge DevTools a console and a debugger on a script machine: a server on {@code 127.0.0.1} that speaks the {@code Runtime}
  * and {@code Debugger} domains of the Chrome DevTools Protocol ({@link InspectorServer}, {@link InspectorSession}).
  * <p>
- * Whoever reaches the port runs code in the machine, so the runtime starts the server ({@link #start}) only when the user asks for it.
+ * Whoever reaches the port runs code in the machine, so a mod starts the server ({@link #start}) only when the user asks for it.
  * <p>
  * The host attaches the target it exposes ({@link #attach}): a debuggable machine with its script files and execution contexts
  * ({@link ScriptInspectorTarget}). The inspector serves one target at a time; attaching another one leaves the previous one. Console code of
@@ -31,7 +30,7 @@ import java.util.regex.Pattern;
  * {@link #stop}. The server's accept loop, connections and session writers run on the blocking lane of a child scope of the inspector's work
  * scope, which {@link #stop} closes.
  */
-@OpenToMods("The user opened it with --script-inspector.")
+@OpenToMods("Only this computer reaches the server, and its code runs only in the script machine.")
 public final class ScriptInspector {
     /**
      * The address the server listens on.
@@ -84,9 +83,8 @@ public final class ScriptInspector {
      * Creates a {@link ScriptInspector} instance whose server does not run.
      *
      * @param name the name of the inspector, which DevTools shows for the server
-     * @param work the work scope the server's scope opens in, such as the script runtime's
+     * @param work the work scope the server's scope opens in, such as the script runtime's or the run's
      */
-    @ClosedToMods("ModServices.findScriptInspector() gives the one the run was started with.")
     public ScriptInspector(@NotNull String name, @NotNull WorkScope work) {
         this.name = name;
         this.work = work;
@@ -192,7 +190,6 @@ public final class ScriptInspector {
      * @throws IOException           if the server cannot listen on the port
      * @throws IllegalStateException if the inspector's work scope is closed
      */
-    @ClosedToMods("ModServices.findScriptInspector() gives the one the run was started with.")
     public int start(int port) throws IOException {
         synchronized (this.lock) {
             InspectorServer current = this.server;

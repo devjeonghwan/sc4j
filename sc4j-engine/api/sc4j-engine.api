@@ -1116,14 +1116,12 @@ public final class org.fogofwarlabs.sc4j.engine.mod.ModServices {
   public org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink findBeaconLink();
   public org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus findReleaseStatus();
   public static final org.fogofwarlabs.sc4j.engine.mod.ModServices NONE;
-  public synchronized org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector findScriptInspector();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.mod.ModServices$Builder {
   public org.fogofwarlabs.sc4j.engine.mod.ModServices build();
   public org.fogofwarlabs.sc4j.engine.mod.ModServices$Builder setBeaconLink(org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink);
   public org.fogofwarlabs.sc4j.engine.mod.ModServices$Builder setReleaseStatus(org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus);
-  public org.fogofwarlabs.sc4j.engine.mod.ModServices$Builder setScriptInspector(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector, int);
   public org.fogofwarlabs.sc4j.engine.mod.ModServices$Builder();
 }
 
@@ -1199,7 +1197,6 @@ public final class org.fogofwarlabs.sc4j.engine.mod.host.ModHost implements java
 
 public final class org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions {
   public boolean isArgumentsTyped();
-  public int getScriptInspectorPort();
   public java.lang.ClassLoader getParentClassLoader();
   public java.util.List<java.lang.String> getArguments();
   public java.util.Locale getLocale();
@@ -1235,7 +1232,6 @@ public final class org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder 
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setPermissions(org.fogofwarlabs.sc4j.base.permission.PermissionStore);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setReleaseStatus(org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setRuntimeStarter(org.fogofwarlabs.sc4j.engine.mod.RuntimeStarter);
-  public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setScriptInspectorPort(int);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setSettings(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setTranslator(org.fogofwarlabs.sc4j.translate.Translator);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setUserPrompt(org.fogofwarlabs.sc4j.engine.client.host.ClientUserPrompt);

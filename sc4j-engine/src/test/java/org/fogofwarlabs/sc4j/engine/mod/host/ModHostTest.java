@@ -110,9 +110,9 @@ final class ModHostTest {
 
     private static @NotNull SettingValues readLaunchOptions(@NotNull Mod mod, @NotNull Path directory,
                                                             @NotNull String @NotNull ... arguments) throws ManifestException,
-                                                                                                                   ModException,
-                                                                                                                   IOException,
-                                                                                                                   SettingValuesException {
+                                                                                                           ModException,
+                                                                                                           IOException,
+                                                                                                           SettingValuesException {
         try (ModHost host = TestModHost.open(parseManifest(MANIFEST), mod, directory, arguments)) {
             return host.readLaunchOptions();
         }

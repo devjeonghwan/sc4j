@@ -29,7 +29,7 @@ final class FileReadChannel implements SeekableByteChannel {
      * @throws IOException if the file cannot be opened
      */
     FileReadChannel(@NotNull Path path) throws IOException {
-        this.file = new RandomAccessFile(path.toFile(), "r");
+        this.file  = new RandomAccessFile(path.toFile(), "r");
         this.block = new byte[0];
 
         this.open = true;

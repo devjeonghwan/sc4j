@@ -117,8 +117,8 @@ final class ModHostPermissionsTest {
     private void createFolderLink(@NotNull Path link, @NotNull Path target) throws IOException, InterruptedException {
         if (OperatingSystemUtils.isCurrentSystemWindows()) {
             new ProcessBuilder("cmd", "/c", "mklink", "/J", link.toString(), target.toString()).redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                                                                                                 .start()
-                                                                                                 .waitFor();
+                                                                                               .start()
+                                                                                               .waitFor();
         } else {
             Files.createSymbolicLink(link, target);
         }

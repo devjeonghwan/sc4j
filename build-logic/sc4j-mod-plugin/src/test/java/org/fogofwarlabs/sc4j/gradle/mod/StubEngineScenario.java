@@ -37,16 +37,16 @@ final class StubEngineScenario {
     private static final @NotNull String CHECK_CLASS = "org/fogofwarlabs/sc4j/check/ModCheckMain";
     private static final @NotNull String CHECK_SOURCE = """
                                                         package org.fogofwarlabs.sc4j.check;
-
+                                                        
                                                         import java.nio.file.Files;
                                                         import java.nio.file.Path;
                                                         import java.util.zip.ZipFile;
-
+                                                        
                                                         public final class ModCheckMain {
                                                             public static void main(String[] args) throws Exception {
                                                                 try (ZipFile jar = new ZipFile(args[2])) {
                                                                     boolean refused = jar.getEntry("%s") != null;
-
+                                                        
                                                                     System.out.println("%s" + String.join(" ", args).substring(args[0].length() + args[1].length() + 2));
                                                                     Files.writeString(Path.of(args[1]), refused ? "refused" : "");
                                                                     System.exit(refused ? 1 : 0);
@@ -57,7 +57,7 @@ final class StubEngineScenario {
     private static final @NotNull String RUNTIME_CLASS = "org/fogofwarlabs/sc4j/runtime/RuntimeMain";
     private static final @NotNull String RUNTIME_SOURCE = """
                                                           package org.fogofwarlabs.sc4j.runtime;
-
+                                                          
                                                           public final class RuntimeMain {
                                                               public static void main(String[] args) {
                                                                   System.out.println("%s" + String.join(" ", args));

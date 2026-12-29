@@ -24,7 +24,7 @@ public final class PermissionDeniedException extends IOException {
      * @return the created {@link PermissionDeniedException} instance
      */
     public static @NotNull PermissionDeniedException create(@NotNull Permission permission, @NotNull String message,
-                                                             @Nullable Object @NotNull ... arguments) {
+                                                            @Nullable Object @NotNull ... arguments) {
         return new PermissionDeniedException(permission, Exceptions.format(message, arguments));
     }
 

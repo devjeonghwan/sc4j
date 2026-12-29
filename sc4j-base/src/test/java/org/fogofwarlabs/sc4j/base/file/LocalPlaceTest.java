@@ -1,19 +1,10 @@
 package org.fogofwarlabs.sc4j.base.file;
 
 import org.fogofwarlabs.sc4j.base.io.LinkTestUtils;
-import org.fogofwarlabs.sc4j.base.permission.Permission;
-import org.fogofwarlabs.sc4j.base.permission.PermissionDeniedException;
-import org.fogofwarlabs.sc4j.base.permission.PermissionPrompt;
-import org.fogofwarlabs.sc4j.base.permission.PermissionStatus;
-import org.fogofwarlabs.sc4j.base.permission.PermissionStore;
-import org.fogofwarlabs.sc4j.base.permission.RecordingPermissionPrompt;
+import org.fogofwarlabs.sc4j.base.permission.*;
 import org.fogofwarlabs.sc4j.base.work.NoWaitSection;
 import org.jetbrains.annotations.NotNull;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.function.Executable;
@@ -27,12 +18,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 
 /**
  * Tests which permission each use of a file or folder needs, also through links, and what the user is asked for it.

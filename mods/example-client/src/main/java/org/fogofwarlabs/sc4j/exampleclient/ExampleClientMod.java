@@ -15,11 +15,7 @@ import org.fogofwarlabs.sc4j.engine.pack.PackContent;
 import org.fogofwarlabs.sc4j.engine.pack.PackContentReader;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets;
-import org.fogofwarlabs.sc4j.engine.rules.StandardCommands;
-import org.fogofwarlabs.sc4j.engine.rules.StandardOrder;
-import org.fogofwarlabs.sc4j.engine.rules.StandardOrders;
-import org.fogofwarlabs.sc4j.engine.rules.StandardRuleset;
-import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
+import org.fogofwarlabs.sc4j.engine.rules.*;
 import org.fogofwarlabs.sc4j.exampleclient.client.ExampleClientFactory;
 import org.jetbrains.annotations.NotNull;
 

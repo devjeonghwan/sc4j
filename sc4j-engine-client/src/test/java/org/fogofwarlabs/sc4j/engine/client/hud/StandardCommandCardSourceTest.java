@@ -276,7 +276,7 @@ final class StandardCommandCardSourceTest {
         Unit building = placeBuilding(game.getSystem(ConstructionSystem.KEY), worker, content);
 
         Assertions.assertTrue(game.getSystem(ProductionSystem.KEY).enqueue(game.getPlayerActions().getRequest(player), keep, content.getKeeper(),
-                                                                          OrderTarget.NONE).isAllowed());
+                                                                           OrderTarget.NONE).isAllowed());
         Assertions.assertNull(source.findCancelAction());
         Assertions.assertFalse(getLabels(source.createButtons(player, List.of(keep), CARD_CELLS)).contains(CANCEL_LABEL));
         Assertions.assertTrue(source.createButtons(player, List.of(building), CARD_CELLS).isEmpty());

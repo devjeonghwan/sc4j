@@ -1,30 +1,14 @@
 package org.fogofwarlabs.sc4j.tools.api;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.check.AccessMark;
-import org.fogofwarlabs.sc4j.check.ClassSummary;
-import org.fogofwarlabs.sc4j.check.ClassTable;
-import org.fogofwarlabs.sc4j.check.MemberSummary;
-import org.fogofwarlabs.sc4j.check.ModAccess;
+import org.fogofwarlabs.sc4j.check.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.lang.classfile.Attributes;
 import java.lang.classfile.ClassModel;
 import java.lang.constant.MethodTypeDesc;
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.SortedSet;
-import java.util.TreeMap;
-import java.util.TreeSet;
+import java.util.*;
 import java.util.regex.Pattern;
 
 /**
@@ -142,8 +126,8 @@ final class OutsideScan {
 
             String place = type.getName().replace('/', '.');
             String signature = this.classes.get(type.getName()).findAttribute(Attributes.signature())
-                                                               .map(attribute -> attribute.signature().stringValue())
-                                                               .orElse(null);
+                                           .map(attribute -> attribute.signature().stringValue())
+                                           .orElse(null);
             String refused = this.findRefused(signature);
 
             if (refused != null) {

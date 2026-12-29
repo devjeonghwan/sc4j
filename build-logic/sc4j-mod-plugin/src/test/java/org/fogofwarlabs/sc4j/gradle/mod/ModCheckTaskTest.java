@@ -35,21 +35,21 @@ final class ModCheckTaskTest {
                                                         plugins {
                                                             id 'org.fogofwarlabs.sc4j.mod'
                                                         }
-
+                                                        
                                                         allprojects {
                                                             version = '1.0.0'
-
+                                                        
                                                             repositories {
                                                                 maven {
                                                                     url = rootProject.file('engine')
                                                                 }
                                                             }
                                                         }
-
+                                                        
                                                         sc4jMod {
                                                             install = file('install')
                                                         }
-
+                                                        
                                                         dependencies {
                                                             compileOnly project(':base-mod')
                                                             compileOnly project(':library')

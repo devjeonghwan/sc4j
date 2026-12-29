@@ -35,7 +35,7 @@ final class OutsideToolTest {
                                                    import java.util.function.Supplier;
                                                    import org.fogofwarlabs.sc4j.base.permission.ClosedToMods;
                                                    import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
-
+                                                   
                                                    """;
 
     private static @NotNull Path getLocation(@NotNull Class<?> type) {
@@ -110,18 +110,18 @@ final class OutsideToolTest {
                                                   private static final boolean DELETED = new File("a").delete();
                                                   private static int count = 1;
                                               }
-
+                                          
                                               private void remove() { new File("a").delete(); }
-
+                                          
                                               public void delete() { new File("a").delete(); }
                                               public void deleteLater() { this.remove(); }
                                               public Runnable createDeletion() { return () -> new File("a").delete(); }
                                               public int count() { return Holder.count; }
                                               public void callLibrary() { org.example.library.Native.call(); }
-
+                                          
                                               @OpenToMods("Deletes only what is its own.") public void deleteOwn() { this.remove(); }
                                               @ClosedToMods("Deletes everything.") public void deleteAll() { this.remove(); }
-
+                                          
                                               public void callOwn() { this.deleteOwn(); }
                                               public void callAll() { this.deleteAll(); }
                                               public String describe(Object value) { return value.getClass().getMethods().length + Path.of("a").getFileName().toString(); }
@@ -164,11 +164,11 @@ final class OutsideToolTest {
                 OPEN_PACKAGE + ".Places", """
                                           public final class Places<T> {
                                               public final List<? extends Path> all = null;
-
+                                          
                                               public Map<String, Path[]> getNamed(int count, T value) { return null; }
                                               public <P extends Comparable<Path>> void add(P place) { }
                                               public Map<String, T> getOthers() { return null; }
-
+                                          
                                               @ClosedToMods("Gives places.") public List<Path> getClosed() { return null; }
                                               List<Path> getInside() { return null; }
                                           }

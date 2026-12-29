@@ -181,7 +181,7 @@ public final class PlayerActions {
     public @NotNull ActionVerdict checkOrder(@NotNull ActionRequest request, @NotNull Unit unit,
                                              @NotNull OrderType orderType, @NotNull OrderTarget target, boolean queued) {
         return unit.findOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED
-                                                      : this.orders.checkOrder(request.getPreview(), unit, orderType, target, queued);
+                                                       : this.orders.checkOrder(request.getPreview(), unit, orderType, target, queued);
     }
 
     /**
@@ -195,7 +195,7 @@ public final class PlayerActions {
      */
     public @NotNull ActionVerdict checkTraining(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UnitType type) {
         return producer.findOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED
-                                                          : this.production.enqueue(request.getPreview(), producer, type, OrderTarget.NONE);
+                                                           : this.production.enqueue(request.getPreview(), producer, type, OrderTarget.NONE);
     }
 
     /**
@@ -209,7 +209,7 @@ public final class PlayerActions {
      */
     public @NotNull ActionVerdict checkResearch(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull TechType tech) {
         return producer.findOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED
-                                                          : this.research.startResearch(request.getPreview(), producer, tech);
+                                                           : this.research.startResearch(request.getPreview(), producer, tech);
     }
 
     /**
@@ -223,7 +223,7 @@ public final class PlayerActions {
      */
     public @NotNull ActionVerdict checkUpgrade(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UpgradeType upgrade) {
         return producer.findOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED
-                                                          : this.research.startUpgrade(request.getPreview(), producer, upgrade);
+                                                           : this.research.startUpgrade(request.getPreview(), producer, upgrade);
     }
 
     /**
@@ -442,7 +442,7 @@ public final class PlayerActions {
      */
     public @NotNull ActionVerdict train(@NotNull ActionRequest request, @NotNull Unit producer, @NotNull UnitType type) {
         return producer.findOwner() != request.getPlayer() ? ActionVerdict.NOT_OWNED
-                                                          : this.production.enqueue(request, producer, type, OrderTarget.NONE);
+                                                           : this.production.enqueue(request, producer, type, OrderTarget.NONE);
     }
 
     /**

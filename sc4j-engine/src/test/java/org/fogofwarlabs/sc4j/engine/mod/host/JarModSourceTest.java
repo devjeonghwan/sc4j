@@ -38,22 +38,22 @@ final class JarModSourceTest {
      */
     private static final @NotNull String ENTRY_SOURCE = """
                                                         package example;
-
+                                                        
                                                         import org.fogofwarlabs.sc4j.engine.mod.*;
-
+                                                        
                                                         public final class %s implements Mod {
                                                             static {
                                                                 Thread.currentThread().setName("initialized");
                                                             }
-
+                                                        
                                                             @Override
                                                             public void load(ModContext context, ModRegistration registration) {
                                                             }
-
+                                                        
                                                             @Override
                                                             public void close() {
                                                             }
-
+                                                        
                                                             public static void act() throws Exception {
                                                                 %s;
                                                             }

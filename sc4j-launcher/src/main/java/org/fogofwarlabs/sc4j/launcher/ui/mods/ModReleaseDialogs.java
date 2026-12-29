@@ -269,21 +269,21 @@ public final class ModReleaseDialogs {
             version.setDisable(true);
             shown.runWork(this.lane, this.texts.get("mods.install.downloading"), cancelled,
                           progress -> this.installer.download(release, installed, replaced, progress), jar -> {
-                ModInstallResult result = this.installer.install(release, jar, this.catalog.get(), replaced);
-                String jarName = result.findJarName();
+                        ModInstallResult result = this.installer.install(release, jar, this.catalog.get(), replaced);
+                        String jarName = result.findJarName();
 
-                if (jarName == null) {
-                    shown.showMessage(this.texts.format("mods.install.refused", this.describe(result.getIssues())));
+                        if (jarName == null) {
+                            shown.showMessage(this.texts.format("mods.install.refused", this.describe(result.getIssues())));
 
-                    return;
-                }
+                            return;
+                        }
 
-                this.shell.closeDialog(shown);
-                this.changed.accept(jarName);
-            }, this::describe, () -> {
-                action.setDisable(false);
-                version.setDisable(false);
-            });
+                        this.shell.closeDialog(shown);
+                        this.changed.accept(jarName);
+                    }, this::describe, () -> {
+                        action.setDisable(false);
+                        version.setDisable(false);
+                    });
         });
 
         this.shell.showDialog(shown);

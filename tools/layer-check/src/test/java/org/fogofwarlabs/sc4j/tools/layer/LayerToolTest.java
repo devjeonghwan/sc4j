@@ -21,7 +21,7 @@ final class LayerToolTest {
     private static final @NotNull String LAYERS = """
                                                   # from the lowest up
                                                   values: math state.snapshot
-
+                                                  
                                                   core: game
                                                   systems: order path
                                                   """;

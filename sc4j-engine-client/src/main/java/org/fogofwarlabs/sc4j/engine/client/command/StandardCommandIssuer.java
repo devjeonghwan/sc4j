@@ -311,7 +311,7 @@ public class StandardCommandIssuer implements CommandIssuer {
         }
 
         CommandAction action = event.findButton() == PointerButton.LEFT ? pending
-                                                                       : event.findButton() == PointerButton.RIGHT ? this.defaultAction : null;
+                                                                        : event.findButton() == PointerButton.RIGHT ? this.defaultAction : null;
 
         if (action == null || pending == null && this.selection.isEmpty()) {
             return false;

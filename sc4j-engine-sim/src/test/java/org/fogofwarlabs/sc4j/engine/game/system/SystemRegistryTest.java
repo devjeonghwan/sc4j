@@ -27,9 +27,9 @@ final class SystemRegistryTest {
 
     private static final @NotNull SystemKey<GameSystem> DEFAULTED = SystemKey.of("defaulted", GameSystem.class, PlainDefault::new);
     private static final @NotNull SystemKey<GameSystem> CLOSING_DEFAULTED = SystemKey.of("closing defaulted", GameSystem.class,
-                                                                                          ClosingDefault::new);
+                                                                                         ClosingDefault::new);
     private static final @NotNull SystemKey<GameSystem> STATEFUL_DEFAULTED = SystemKey.of("stateful defaulted", GameSystem.class,
-                                                                                           StatefulDefault::new);
+                                                                                          StatefulDefault::new);
 
     /**
      * Records its creation and attach in a shared log and resolves the first system when attached.

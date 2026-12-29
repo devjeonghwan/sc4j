@@ -8,7 +8,10 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 import org.fogofwarlabs.sc4j.launcher.app.PromptRequester;
 import org.jetbrains.annotations.NotNull;
@@ -18,19 +21,24 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Builds the window of a question a mod asks: who asks, what it is about and the two buttons. The refusing button is the default one and
- * answers Enter and Escape. What the mod wrote lies in a scroll area of limited height, so that the buttons are always on the screen.
+ * Builds the content of the window of a question a mod asks: who asks, what it is about and the two buttons. It fills the window, whose title
+ * bar shows the title. The refusing button is the default one and answers Enter and Escape. What the mod wrote lies in a scroll area of limited
+ * height, so that the buttons are always on the screen.
  * <p>
  * No button and no key does anything before {@link #start} and for {@value #DELAY_MILLISECONDS} milliseconds after it, since a click or key
  * meant for the game may still come. A key held down since then stays without effect until it is released.
  */
 public final class QuestionDialog {
     private static final long DELAY_MILLISECONDS = 700;
+
+    private static final double WIDTH = 480;
     private static final double MAXIMUM_QUESTION_HEIGHT = 280;
+
+    private static final @NotNull String STYLE_CLASS = "question-window";
 
     /**
      * Scrolls the question once it is taller than {@value #MAXIMUM_QUESTION_HEIGHT} pixels. A lower one is shown whole: its lines wrap at the
-     * width of the dialog, which a plain scroll pane does not ask for.
+     * width of the window, which a plain scroll pane does not ask for.
      */
     private static final class QuestionArea extends ScrollPane {
         /**
@@ -67,9 +75,10 @@ public final class QuestionDialog {
     }
 
 
-    private final @NotNull ModalDialog dialog;
+    private final @NotNull String title;
     private final @NotNull Button refuse;
     private final @NotNull Button accept;
+    private final @NotNull VBox root;
 
     private final @NotNull Set<@NotNull KeyCode> heldKeys;
     private boolean ready;
@@ -77,7 +86,7 @@ public final class QuestionDialog {
     /**
      * Creates a {@link QuestionDialog} instance.
      *
-     * @param title     the title
+     * @param title     the title of the window
      * @param requester the mod that asks
      * @param question  what the question is about, which may be long
      * @param below     what stays visible under it
@@ -86,23 +95,30 @@ public final class QuestionDialog {
      */
     public QuestionDialog(@NotNull String title, @NotNull PromptRequester requester, @NotNull Region question, @NotNull List<@NotNull Node> below,
                           @NotNull Button refuse, @NotNull Button accept) {
-        this.dialog = new ModalDialog(title, ModalDialog.Width.WIDE);
+        VBox body = PanelUtils.createPanelBody(PromptViewUtils.createRequester(requester), new QuestionArea(question));
+        HBox footer = PanelUtils.createPanelFooter(accept, LayoutUtils.createGrowingSpacer(), refuse);
+
+        this.title  = title;
         this.refuse = refuse;
         this.accept = accept;
+        this.root   = new VBox(body, footer);
 
         this.heldKeys = EnumSet.noneOf(KeyCode.class);
         this.ready    = false;
 
-        this.dialog.addContent(PromptViewUtils.createRequester(requester), new QuestionArea(question));
-        this.dialog.addContent(below.toArray(Node[]::new));
-        this.dialog.setButtons(List.of(accept), null, refuse);
+        body.getChildren().addAll(below);
+        VBox.setVgrow(body, Priority.ALWAYS);
 
+        this.root.setPrefWidth(WIDTH);
+        this.root.getStyleClass().add(STYLE_CLASS);
+
+        refuse.setDefaultButton(true);
         refuse.setCancelButton(true);
         refuse.setDisable(true);
         accept.setDisable(true);
 
         // The filters of the scene see every key and click before the controls do.
-        this.dialog.getRoot().sceneProperty().addListener((property, before, scene) -> {
+        this.root.sceneProperty().addListener((property, before, scene) -> {
             if (scene != null) {
                 scene.addEventFilter(KeyEvent.ANY, this::filterKey);
                 scene.addEventFilter(MouseEvent.ANY, this::filterClick);
@@ -111,10 +127,17 @@ public final class QuestionDialog {
     }
 
     /**
-     * @return the dialog
+     * @return the title of the window
      */
-    public @NotNull ModalDialog getDialog() {
-        return this.dialog;
+    public @NotNull String getTitle() {
+        return this.title;
+    }
+
+    /**
+     * @return the content that fills the window
+     */
+    public @NotNull VBox getRoot() {
+        return this.root;
     }
 
     /**

@@ -27,7 +27,7 @@ import java.util.Objects;
  * minimized while a mod runs. Closing the window refuses.
  */
 final class PromptPresenter implements RunPrompts.View {
-    private static final @NotNull String WINDOW_TITLE = "SC4J";
+    private static final double ICON_SIZE = 64;
 
     private static final @NotNull String PATTERN_PREFIX = "*.";
     private static final @NotNull String ALL_FILES_PATTERN = "*.*";
@@ -141,16 +141,18 @@ final class PromptPresenter implements RunPrompts.View {
         Button cancel = ButtonUtils.createButton(texts.get("link.cancel"), ButtonRole.PRIMARY);
         Button open = ButtonUtils.createButton(texts.get("link.open"), ButtonRole.SECONDARY);
 
+        QuestionDialog view = new QuestionDialog(texts.get("prompt.website.title"), question.getRequester(),
+                                                 PromptViewUtils.createAddress(question.getAddress()), List.of(), cancel, open);
+
         cancel.setOnAction(event -> this.prompts.answerWebsite(question, false));
         open.setOnAction(event -> this.prompts.answerWebsite(question, true));
 
-        this.openQuestion(new QuestionDialog(texts.get("link.title"), question.getRequester(), PromptViewUtils.createAddress(question.getAddress()),
-                                             List.of(), cancel, open), () -> this.prompts.answerWebsite(question, false));
+        this.openQuestion(view, () -> this.prompts.answerWebsite(question, false));
     }
 
     private void openQuestion(@NotNull QuestionDialog dialog, @NotNull Runnable refuse) {
         // Closing the window counts as a button: Alt+F4 may be meant for the game.
-        this.openStage(dialog.getDialog().getRoot(), () -> {
+        this.openStage(dialog.getTitle(), dialog.getRoot(), () -> {
             if (dialog.isReady()) {
                 refuse.run();
             }
@@ -162,7 +164,8 @@ final class PromptPresenter implements RunPrompts.View {
      * Opens the file window of the system over a small window that names the mod, which keeps it above a full screen game.
      */
     private void openFiles(@NotNull RunPrompt.Files question) {
-        Stage owner = this.openStage(PanelUtils.createPanelBody(PromptViewUtils.createRequester(question.getRequester())),
+        Stage owner = this.openStage(this.controller.getTexts().get("app.title"),
+                                     PanelUtils.createPanelBody(PromptViewUtils.createRequester(question.getRequester())),
                                      () -> this.prompts.answerFiles(question, List.of()));
 
         // The file window blocks this call until it closes; the owner is laid out first, and the run may end meanwhile.
@@ -205,12 +208,13 @@ final class PromptPresenter implements RunPrompts.View {
         };
     }
 
-    private @NotNull Stage openStage(@NotNull Parent root, @NotNull Runnable refuse) {
+    private @NotNull Stage openStage(@NotNull String title, @NotNull Parent root, @NotNull Runnable refuse) {
         Stage opened = new Stage();
         Scene scene = new Scene(root);
 
         ThemeUtils.apply(scene, this.controller.getTexts().getLanguage());
-        opened.setTitle(WINDOW_TITLE);
+        opened.setTitle(title);
+        opened.getIcons().setAll(ThemeUtils.loadImage(ThemeUtils.SC4J_LOGO, ICON_SIZE, ThemeUtils.getImageScale()));
         opened.setScene(scene);
         opened.setResizable(false);
         opened.setAlwaysOnTop(true);

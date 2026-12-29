@@ -9,7 +9,7 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
-import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import org.fogofwarlabs.sc4j.base.permission.Permission;
 import org.fogofwarlabs.sc4j.launcher.app.PromptRequester;
@@ -41,7 +41,7 @@ final class PermissionDialogTest {
     private static final class OpenDialog {
         private final @NotNull List<@NotNull String> answers;
         private final @NotNull PermissionDialog dialog;
-        private final @NotNull StackPane root;
+        private final @NotNull VBox root;
 
         private OpenDialog(@NotNull String modName, @NotNull List<@NotNull Permission> permissions) {
             PromptRequester requester = new PromptRequester("example", modName, "owner/example");
@@ -49,7 +49,7 @@ final class PermissionDialogTest {
             this.answers = new ArrayList<>();
             this.dialog  = new PermissionDialog(TEXTS, new RunPrompt.Permissions(requester, permissions),
                                                 (allowed, always) -> this.answers.add(allowed + " " + always));
-            this.root    = this.dialog.getDialog().getDialog().getRoot();
+            this.root    = this.dialog.getDialog().getRoot();
 
             ThemeUtils.apply(new Scene(this.root, SCENE_WIDTH, SCENE_HEIGHT), UiLanguage.ENGLISH);
             this.root.applyCss();

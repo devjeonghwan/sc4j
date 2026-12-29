@@ -15,8 +15,8 @@ import java.util.List;
 
 /**
  * Holds the systems of one game: the registered ones in registration order, and the defaults of keys without registration
- * ({@link SystemKey#hasDefault()}), each created when its key is looked up the first time. The count and the positions cover the registered
- * systems only.
+ * ({@link SystemKey#hasDefault()}), each created when its key is looked up the first time. The count and the positions cover only the
+ * registered systems.
  * <p>
  * A lookup by key is one array read by the key's lookup position, so a system may also look another one up in the tick.
  */
@@ -25,6 +25,9 @@ public final class SystemSet {
     private final @NotNull GameSystem @NotNull [] systems;
     private @Nullable GameSystem @NotNull [] systemsByLookup;
 
+    /**
+     * The defaults created before the systems are attached, in creation order.
+     */
     private final @NotNull List<@NotNull GameSystem> unattachedDefaults;
 
     private @Nullable Game game;
@@ -112,7 +115,6 @@ public final class SystemSet {
      */
     public <S extends GameSystem> @Nullable S find(@NotNull SystemKey<S> key) {
         int position = key.getLookupPosition();
-
         S system = position < this.systemsByLookup.length ? key.getType().cast(this.systemsByLookup[position]) : null;
 
         return system != null ? system : this.addDefault(key);
@@ -158,8 +160,8 @@ public final class SystemSet {
 
     /**
      * Attaches every system to its game: the defaults looked up so far, then the registered systems in registration order. A failure of a
-     * system's attach ends the attach; the systems attached up to it,
-     * the failed one included, are counted ({@link #getAttachedCount()}).
+     * system's attach ends the attach; the registered systems attached up to it, the failed one included, are counted
+     * ({@link #getAttachedCount()}).
      *
      * @param game the game the systems belong to
      * @throws IllegalStateException if the systems are already attached
@@ -184,7 +186,9 @@ public final class SystemSet {
     }
 
     /**
-     * Creates the default of a key and attaches it once the game attaches its systems.
+     * Creates the default of a key and attaches it, at once or with the other systems if they are not attached yet.
+     *
+     * @return the created default, or {@code null} if the key has none
      */
     private <S extends GameSystem> @Nullable S addDefault(@NotNull SystemKey<S> key) {
         S system = key.createDefault();

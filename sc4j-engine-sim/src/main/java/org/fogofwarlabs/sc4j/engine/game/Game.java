@@ -746,11 +746,11 @@ public final class Game implements SnapshotSubject, AutoCloseable {
      * @return {@code failure} with the close failures added as suppressed, or the first close failure if there was none, else {@code null}
      */
     private @Nullable Throwable closeAttachedSystems(@Nullable Throwable failure) {
-        List<GameSystem> closed = new ArrayList<>();
+        List<GameSystem> closedSystems = new ArrayList<>();
         Throwable result = failure;
 
         for (int index = this.systems.getAttachedCount() - 1; index >= 0; index--) {
-            result = closeAttachedSystem(this.systems.get(index), closed, result);
+            result = closeAttachedSystem(this.systems.get(index), closedSystems, result);
         }
 
         return result;
@@ -1417,8 +1417,7 @@ public final class Game implements SnapshotSubject, AutoCloseable {
 
     /**
      * Computes the shared state hash with the hash of each of its parts, in the order of the shared state hash: {@code clock}, {@code random},
-     * {@code content}, {@code relations}, {@code outcome}, {@code events} and {@code terrain} (for a game with terrain), then {@code pool
-     * <kind name>} for each
+     * {@code content}, {@code relations}, {@code outcome}, {@code events} and {@code terrain} (for a game with terrain), then {@code pool <kind name>} for each
      * {@link StateScope#SHARED} pool, {@code lifecycle} and the registered name of each shared registered part. After {@code content} come its
      * tables and their shared columns, each hashed alone as the shared state hash holds it: {@code content <kind name>} for the type table of
      * each content kind, then {@code content player <kind name>} for each player table, each table followed by
@@ -1785,11 +1784,13 @@ public final class Game implements SnapshotSubject, AutoCloseable {
     }
 
     /**
-     * Closes the game after its last tick: every system that implements {@link AutoCloseable}, in reverse attach order and each object once. A
-     * closed game runs no further tick; its state stays readable as far as its systems keep it. A second close does nothing.
+     * Closes every system that implements {@link AutoCloseable}, in reverse attach order and each object once. The caller runs no tick
+     * afterwards; the state stays readable as far as the systems keep it. A second close does nothing.
+     * <p>
+     * A system that fails to close does not keep the others open: the first failure is thrown after all of them, the later ones added as
+     * suppressed.
      *
-     * @throws IllegalStateException if a system fails to close with a checked exception; every other system is closed, and a runtime exception or an
-     *                               error of the first failing system is thrown as it is, later failures suppressed
+     * @throws IllegalStateException if the first failure is a checked exception; a runtime exception or an error is thrown as it is
      */
     @Override
     public void close() {

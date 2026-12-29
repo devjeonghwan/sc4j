@@ -17,10 +17,11 @@ import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.*;
 import org.fogofwarlabs.sc4j.engine.rules.StandardOrder;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrders;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.StandardRequirementSystem;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirements;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.StandardRequirementSystem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -196,7 +197,8 @@ final class StandardBuildStrategyTest {
 
     private @NotNull ComputerContext createContext(@NotNull Game game, int capacityMargin) {
         StandardRulesetSettings settings = this.scenario.createSettings().build();
-        ComputerSettings computer = new ComputerSettings.Builder(settings.getOrders().getType(StandardOrder.GATHER), settings.getOrders().getType(StandardOrder.ATTACK_MOVE))
+        StandardOrders orders = settings.getOrders();
+        ComputerSettings computer = new ComputerSettings.Builder(orders.getType(StandardOrder.GATHER), orders.getType(StandardOrder.ATTACK_MOVE))
                 .setCapacityMargin(capacityMargin)
                 .build();
 

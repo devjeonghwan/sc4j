@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.map;
 
-import org.fogofwarlabs.sc4j.engine.content.type.DataKey;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
+import org.fogofwarlabs.sc4j.engine.content.type.DataKey;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.map.grid.SquareGridTopology;

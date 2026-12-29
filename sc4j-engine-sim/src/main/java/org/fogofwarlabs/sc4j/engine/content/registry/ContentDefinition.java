@@ -121,7 +121,7 @@ public final class ContentDefinition implements ContentSchema {
     }
 
     /**
-     * Finds the position of a kind in {@link #getKinds()} by an array read.
+     * Finds the position of a kind in {@link #getKinds()} with one array read.
      *
      * @param kind the kind
      * @return the position, or {@link #NO_KIND} if the kind is not registered

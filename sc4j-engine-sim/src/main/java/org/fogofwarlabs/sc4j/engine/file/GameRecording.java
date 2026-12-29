@@ -10,7 +10,7 @@ import org.jetbrains.annotations.NotNull;
  */
 public interface GameRecording extends TickRecorder {
     /**
-     * Writes the file of the game recorded so far.
+     * Writes the file of the game recorded so far. May be called from another thread than the one that runs the ticks, also while a tick runs.
      *
      * @return the file contents in the format that created the recording
      */

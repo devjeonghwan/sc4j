@@ -21,7 +21,7 @@ import java.util.Locale;
  * first format is the one new files are written in.
  * <p>
  * Every way of storing takes the contents of a file ({@link #store}); the extension of the file is the one of the format that recognizes the
- * contents. A file is written whole or not at all. Copying and deleting are done on the file itself ({@link GameFileEntry#getFile()}).
+ * contents. A write that fails leaves the folder as it was. Copying and deleting are done on the file itself ({@link GameFileEntry#getFile()}).
  * <p>
  * The library holds no state besides its folder and formats, so any thread may use it and several may serve one folder.
  */
@@ -35,6 +35,10 @@ public final class GameFileLibrary {
 
     private static final @NotNull DateTimeFormatter NAME_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.ROOT);
     private static final char EXTENSION_SEPARATOR = '.';
+    /**
+     * The characters that separate the parts of a path on any system.
+     */
+    private static final @NotNull String PATH_SEPARATORS = "/\\:";
 
     private static final @NotNull Comparator<GameFileEntry> NEWEST_FIRST = Comparator.comparing(GameFileEntry::getRecordingTime).reversed()
                                                                                      .thenComparing(entry -> entry.getFile().getName());
@@ -47,6 +51,22 @@ public final class GameFileLibrary {
      */
     public static @NotNull String createName(@NotNull Instant recordingTime) {
         return NAME_PREFIX + NAME_TIME.format(recordingTime.atZone(ZoneId.systemDefault()));
+    }
+
+    /**
+     * Reads the recording time of written contents: the time their header holds, else the current time, also when the format cannot read the
+     * header back.
+     */
+    private static @NotNull Instant readRecordingTime(@NotNull GameFileFormat<?> format, byte @NotNull [] contents) {
+        long recordingMillis;
+
+        try {
+            recordingMillis = format.readSummary(contents).getRecordingMillis();
+        } catch (IOException | RuntimeException exception) {
+            recordingMillis = GameFileSummary.NO_RECORDING_TIME;
+        }
+
+        return recordingMillis != GameFileSummary.NO_RECORDING_TIME ? Instant.ofEpochMilli(recordingMillis) : Instant.now();
     }
 
 
@@ -107,8 +127,8 @@ public final class GameFileLibrary {
                 if (entry != null) {
                     entries.add(entry);
                 }
-            } catch (IOException exception) {
-                LOGGER.warning("GAME FILE SKIPPED: {0} ({1})", file, exception.getMessage());
+            } catch (IOException | RuntimeException exception) {
+                LOGGER.warning("GAME FILE SKIPPED: {0} ({1})", file, exception);
             }
         }
 
@@ -142,9 +162,12 @@ public final class GameFileLibrary {
      */
     public @NotNull LocalFile store(byte @NotNull [] contents) throws IOException {
         GameFileFormat<?> format = this.requireFormat(contents);
-        LocalFile file = this.folder.getFreeFile(createName(readRecordingTime(format, contents)) + EXTENSION_SEPARATOR + format.getFileExtension());
+        String name = createName(readRecordingTime(format, contents)) + EXTENSION_SEPARATOR + format.getFileExtension();
+        LocalFile file = this.folder.getFreeFile(name);
 
-        file.write(contents);
+        while (!file.writeNew(contents)) {
+            file = this.folder.getFreeFile(name);
+        }
 
         return file;
     }
@@ -260,27 +283,10 @@ public final class GameFileLibrary {
     }
 
     private @NotNull LocalFile getNamedFile(@NotNull String baseName, @NotNull String ending) {
-        LocalFile file = this.folder.getFile(baseName + ending);
-
-        if (baseName.isBlank() || !this.folder.equals(file.findFolder())) {
+        if (baseName.isBlank() || baseName.chars().anyMatch(character -> PATH_SEPARATORS.indexOf(character) >= 0)) {
             throw Exceptions.newIllegalArgumentException("Not the name of a file directly in {0}: {1}", this.folder, baseName);
         }
 
-        return file;
-    }
-
-    /**
-     * Reads the recording time of written contents; a format that cannot read its own header back counts as one without a time.
-     */
-    private static @NotNull Instant readRecordingTime(@NotNull GameFileFormat<?> format, byte @NotNull [] contents) {
-        long recordingMillis;
-
-        try {
-            recordingMillis = format.readSummary(contents).getRecordingMillis();
-        } catch (IOException | RuntimeException exception) {
-            recordingMillis = GameFileSummary.NO_RECORDING_TIME;
-        }
-
-        return recordingMillis != GameFileSummary.NO_RECORDING_TIME ? Instant.ofEpochMilli(recordingMillis) : Instant.now();
+        return this.folder.getFile(baseName + ending);
     }
 }

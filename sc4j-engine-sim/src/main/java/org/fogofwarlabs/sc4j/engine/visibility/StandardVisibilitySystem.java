@@ -116,6 +116,9 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
     private long @NotNull [] unionWords;
     private final @NotNull List<@NotNull PlayerSet> unionSets;
 
+    /**
+     * The detectors of the running phase in pool order, with their detection ranges.
+     */
     private final @NotNull UnitList detectors;
     private int @NotNull [] detectorRanges;
 
@@ -194,11 +197,11 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
         int width = Math.max(1, Math.ceilDiv(registrar.getPlayerCount(), Integer.SIZE));
         ColumnKey<IntColumn> declared = ColumnKey.ofInts(DETECTING_COLUMN_NAME, width, 0, ColumnReset.ON_ALLOCATE);
 
+        this.detectingKey = declared;
+
         registrar.addColumn(Unit.KIND, CLOAKED);
         registrar.addColumn(Unit.KIND, CONCEALED);
         registrar.addColumn(Unit.KIND, declared);
-
-        this.detectingKey = declared;
     }
 
     /**
@@ -544,12 +547,12 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
         this.collectDetectors(pool);
 
         for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
-            int index = unit.getIndex();
+            this.clearDetectingPlayers(unit.getIndex());
 
             if (channel.isListened()) {
                 this.askListeners(channel, unit);
-            } else {
-                this.setDetectingPlayers(index, this.cloaked.get(index) ? this.findDetectingPlayers(unit) : requireAttached(this.noPlayers));
+            } else if (this.cloaked.get(unit.getIndex())) {
+                this.detect(unit);
             }
         }
     }
@@ -734,20 +737,45 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
         }
     }
 
+    /**
+     * Keeps the vision recipients of the owners of every collected detector whose detection range reaches a cloaked unit.
+     */
+    private void detect(@NotNull Unit unit) {
+        PlayerRelations attachedRelations = requireAttached(this.relations);
+
+        for (int position = 0; position < this.detectors.size(); position++) {
+            Player owner = this.detectors.get(position).getOwner();
+
+            if (owner != null && this.reaches(position, unit)) {
+                this.addDetectingPlayers(unit.getIndex(), attachedRelations.getVisionRecipients(owner));
+            }
+        }
+    }
+
     private boolean isDetecting(int index, @NotNull Player player) {
         int playerIndex = player.getIndex();
         int word = requireAttached(this.detecting).get(index, playerIndex / Integer.SIZE);
 
-        return (word & 1 << playerIndex % Integer.SIZE) != 0;
+        return (word & 1 << (playerIndex % Integer.SIZE)) != 0;
     }
 
-    private void setDetectingPlayers(int index, @NotNull PlayerSet players) {
+    private void clearDetectingPlayers(int index) {
         IntColumn column = requireAttached(this.detecting);
 
         for (int position = 0; position < column.getWidth(); position++) {
-            long word = position / 2 < this.wordCount ? players.getWord(position / 2) : 0L;
+            column.set(index, position, 0);
+        }
+    }
 
-            column.set(index, position, (int) (word >>> position % 2 * Integer.SIZE));
+    private void addDetectingPlayers(int index, @NotNull PlayerSet players) {
+        IntColumn column = requireAttached(this.detecting);
+        int width = Math.min(column.getWidth(), Math.ceilDiv(players.getPlayerCount(), Integer.SIZE));
+
+        for (int position = 0; position < width; position++) {
+            int shift = position * Integer.SIZE;
+            int word = (int) (players.getWord(shift / PlayerSet.WORD_SIZE) >>> (shift % PlayerSet.WORD_SIZE));
+
+            column.set(index, position, column.get(index, position) | word);
         }
     }
 
@@ -768,7 +796,17 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
             this.concealed.set(index, concealedUnit);
         }
 
-        this.setDetectingPlayers(index, event.getDetectingPlayers());
+        this.addDetectingPlayers(index, event.getDetectingPlayers());
+    }
+
+    /**
+     * Checks whether the detection range of a collected detector reaches the position of a unit.
+     */
+    private boolean reaches(int position, @NotNull Unit unit) {
+        Unit detector = this.detectors.get(position);
+
+        return IntegerMathUtils.isWithinDistance(unit.getPositionX(), unit.getPositionY(), detector.getPositionX(), detector.getPositionY(),
+                                                 this.detectorRanges[position]);
     }
 
     /**
@@ -780,11 +818,9 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
         PlayerSet found = requireAttached(this.noPlayers);
 
         for (int position = 0; position < this.detectors.size(); position++) {
-            Unit detector = this.detectors.get(position);
-            Player owner = detector.getOwner();
+            Player owner = this.detectors.get(position).getOwner();
 
-            if (owner == null || !IntegerMathUtils.isWithinDistance(unit.getPositionX(), unit.getPositionY(), detector.getPositionX(),
-                                                                    detector.getPositionY(), this.detectorRanges[position])) {
+            if (owner == null || !this.reaches(position, unit)) {
                 continue;
             }
 

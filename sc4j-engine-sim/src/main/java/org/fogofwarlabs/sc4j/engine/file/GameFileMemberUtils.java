@@ -15,8 +15,14 @@ import java.util.List;
 
 /**
  * Writes and reads the session members of a game file, the same way in a replay and in a saved game.
+ * <p>
+ * Layout: the number of members (two bytes), then each member's name ({@link DataOutput#writeUTF}) and slot index (two bytes,
+ * {@value #OBSERVER_SLOT} for an observer).
  */
 public final class GameFileMemberUtils {
+    /**
+     * The slot index of a member that observes.
+     */
     private static final int OBSERVER_SLOT = -1;
 
     /**
@@ -35,8 +41,8 @@ public final class GameFileMemberUtils {
             PlayerSlot slot = player == null ? null : findSlot(setup, player.getIndex());
 
             if (player != null && slot == null) {
-                throw Exceptions.newIllegalArgumentException("The member {0} plays the player {1}, which has no slot in the setup.", member.getName(),
-                                                             player);
+                throw Exceptions.newIllegalArgumentException("The member {0} plays the player {1}, which has no slot in the setup.",
+                                                             member.getName(), player);
             }
 
             members.add(new GameFileSummary.Member(member.getName(), slot));
@@ -81,7 +87,8 @@ public final class GameFileMemberUtils {
             PlayerSlot slot = slotIndex == OBSERVER_SLOT ? null : findSlot(setup, slotIndex);
 
             if (slotIndex != OBSERVER_SLOT && slot == null) {
-                throw Exceptions.newIOException("The member {0} of the game file plays the slot {1}, which the setup does not have.", name, slotIndex);
+                throw Exceptions.newIOException("The member {0} of the game file plays the slot {1}, which the setup does not have.",
+                                                name, slotIndex);
             }
 
             members.add(new GameFileSummary.Member(name, slot));

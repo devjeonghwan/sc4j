@@ -45,9 +45,9 @@ import java.util.List;
  * Works on any walk {@link GridTopology}. Every movement layer with pathing ({@link UnitLayerRules#hasPathing}) has its own clearance, and a unit
  * paths over the clearance of its type's layer. A cell is blocked by terrain the layer does not pass ({@link GameTerrain#isPassable}) and by the
  * bounds of placed obstacles ({@link UnitLayerRules#isObstacle}). Terrain changes are read as they are heard ({@link TerrainChangeListener});
- * obstacles are read at the first path query of each tick and of each pause between two ticks; a unit in the game off the map ({@link
- * Unit#isInWorld()}) is no obstacle. A unit on a
- * layer without pathing has no path, reaches every point, has room everywhere and walks straight anywhere.
+ * obstacles are read at the first path query of each tick and of each pause between two ticks; a unit in the game off the map
+ * ({@link Unit#isInWorld()}) is no obstacle. A unit on a layer without pathing has no path, reaches every point, has room everywhere and walks
+ * straight anywhere.
  * <p>
  * A path is an A* search from the unit's cell to the destination's cell, where a cell narrower than the unit costs more, string pulled into
  * at most {@value #WAYPOINT_CAPACITY} waypoints. A unit on a blocked cell starts from the nearest free cell. A destination on a structure stays
@@ -55,8 +55,8 @@ import java.util.List;
  * ends when the unit arrives there. A destination whose nearest free cell lies in another component is not reachable. A path update that leaves
  * the unit without a path publishes {@link PathFailedEvent}.
  * <p>
- * Within one tick, a unit whose search matches an earlier search (same destination, layer, component and size) reuses that path: straight to
- * its first waypoint if the unit can walk there, else after a search to that waypoint.
+ * Within one tick, a unit whose search matches the last one (same destination, layer, component and size) reuses that path: straight to its
+ * first waypoint if the unit can walk there, else after a search to that waypoint. A change of the terrain or the obstacles ends the reuse.
  * <p>
  * A unit keeps its path while the destination stays and it can walk straight to its current waypoint. It moves on to the next waypoint within
  * half a cell of the current one, or within {@value #LOOKAHEAD_CELLS} cells of it if it can walk straight to the next one. A destination that
@@ -837,8 +837,8 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
     }
 
     /**
-     * Brings the clearance of every layer up to date before a query reads it: the structures as of the first query of the tick, the terrain as of
-     * now. A change drops the shared path, which was searched on the earlier clearance.
+     * Brings the clearance of every layer up to date before a query reads it: the structures as of the first query of the tick or pause, the
+     * terrain as of now. A change drops the shared path, which was searched on the earlier clearance.
      */
     private void updateClearances() {
         this.updateStructures();

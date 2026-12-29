@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.*;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -32,6 +33,25 @@ final class StandardRequirementSystemTest {
         @Override
         public @NotNull RequirementResult test(@NotNull RequirementContext context) {
             return context.getActorType() == context.getType() ? StandardRequirementResult.MET : StandardRequirementResult.WRONG_ACTOR;
+        }
+    }
+
+    /**
+     * Makes everything unavailable while it is locked and leaves the other checks to the declared requirements.
+     */
+    private static final class LockableRequirementSystem extends StandardRequirementSystem {
+        private boolean locked;
+
+        private LockableRequirementSystem(@NotNull DeclarativeRequirements requirements) {
+            super(requirements);
+
+            this.locked = false;
+        }
+
+        @Override
+        public <T extends ContentType> @NotNull RequirementResult check(@NotNull RequirementAction<T> action, @NotNull T type,
+                                                                        @NotNull Player player, @Nullable Unit actor) {
+            return this.locked ? StandardRequirementResult.UNAVAILABLE : super.check(action, type, player, actor);
         }
     }
 
@@ -191,6 +211,22 @@ final class StandardRequirementSystemTest {
     }
 
     @Test
+    void a_mod_adds_a_check_of_its_own_before_the_declared_requirements() {
+        LockableRequirementSystem system = new LockableRequirementSystem(new DeclarativeRequirements.Builder()
+                                                                                 .requireBuild(this.soldier, Requirement.allOf(
+                                                                                         new CompletedUnitCondition(this.barracks)))
+                                                                                 .build());
+        Game game = this.createGame(system);
+        Player player = game.getPlayer(PLAYER);
+
+        Assertions.assertInstanceOf(MissingUnitResult.class, system.check(RequirementAction.BUILD_UNIT, this.soldier, player, null));
+
+        system.locked = true;
+
+        Assertions.assertEquals(StandardRequirementResult.UNAVAILABLE, system.check(RequirementAction.BUILD_UNIT, this.soldier, player, null));
+    }
+
+    @Test
     void attach_should_reject_a_requirement_of_an_unregistered_type() {
         DeclarativeRequirements requirements = new DeclarativeRequirements.Builder()
                 .requireBuild(new UnitType(ContentId.of("test", "unregistered")), Requirement.allOf())
@@ -200,7 +236,11 @@ final class StandardRequirementSystemTest {
     }
 
     private @NotNull Game createGame(@NotNull DeclarativeRequirements requirements) {
-        GameDefinition built = this.definition.useSystem(RequirementSystem.KEY, context -> new StandardRequirementSystem(requirements)).build();
+        return this.createGame(new StandardRequirementSystem(requirements));
+    }
+
+    private @NotNull Game createGame(@NotNull StandardRequirementSystem system) {
+        GameDefinition built = this.definition.useSystem(RequirementSystem.KEY, context -> system).build();
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(PLAYER, ControllerKind.HUMAN, Team.of(0), 0, null))
                 .build();

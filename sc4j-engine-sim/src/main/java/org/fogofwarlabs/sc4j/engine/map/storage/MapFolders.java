@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.map.storage;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
+import org.fogofwarlabs.sc4j.base.io.LocalPathUtils;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.jetbrains.annotations.NotNull;
@@ -17,7 +18,6 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -103,13 +103,11 @@ public final class MapFolders {
     }
 
     /**
-     * Checks whether a folder is a symbolic link or a junction, which a search does not enter.
+     * Checks whether a folder is a symbolic link or a junction, which a search does not enter; one that cannot be read counts as a link.
      */
     private static boolean isLink(@NotNull LocalFolder folder) {
         try {
-            BasicFileAttributes attributes = Files.readAttributes(Path.of(folder.getLocation()), BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-
-            return attributes.isSymbolicLink() || attributes.isOther();
+            return LocalPathUtils.isLink(Path.of(folder.getLocation()));
         } catch (IOException exception) {
             return true;
         }
@@ -314,7 +312,7 @@ public final class MapFolders {
                     LOGGER.debug("MAP FOLDERS: the partial file {0} is skipped: {1}", file, exception.getMessage());
                 }
             }
-        } catch (IOException exception) {
+        } catch (IOException | RuntimeException exception) {
             LOGGER.debug("MAP FOLDERS: {0} skipped: {1}", folder, exception.getMessage());
         }
 
@@ -371,7 +369,9 @@ public final class MapFolders {
         }
 
         try {
-            if (!folder.equals(folder.getFile(fileName).findFolder())) {
+            LocalFile file = folder.getFile(fileName);
+
+            if (!file.getName().equals(fileName) || !folder.equals(file.findFolder())) {
                 throw Exceptions.newIOException("The map file name {0} is not a name inside the save folder.", fileName);
             }
         } catch (IllegalArgumentException exception) {

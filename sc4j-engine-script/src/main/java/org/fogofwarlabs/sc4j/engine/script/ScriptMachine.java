@@ -41,7 +41,7 @@ import java.util.Map;
  * of its entries in their order. A number reaches the host as an {@link Integer} when it is integral in the range of an {@code int} and not
  * {@code -0}, else as a {@link Double}; the host may also pass a {@link Short}, {@link Byte}, {@link Long} (exact up to 2<sup>53</sup>),
  * {@link Float}, {@code int[]} or {@code double[]}. The results of {@link #evaluate} and {@link #call}, the arguments that a host function
- * reads with {@link ScriptCall#getPlainValue} and the plain values of the debugger are such values; a script value that is none, such as a
+ * reads with {@link ScriptCall#findPlainValue} and the plain values of the debugger are such values; a script value that is none, such as a
  * function or an object with a getter, is refused with a {@code TypeError}.
  * <p>
  * Thread: every call runs on the machine's own thread, whose stack holds the native stack of the Wasm code; a deep recursion ends with the
@@ -303,7 +303,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
         this.handlePools       = new ArrayList<>();
         this.concurrentHandles = true;
 
-        DeterministicRandom givenRandom = settings.getRandom();
+        DeterministicRandom givenRandom = settings.findRandom();
 
         this.random    = givenRandom != null ? givenRandom : PcgRandom.factory().create(settings.getSeed());
         this.ownRandom = givenRandom == null;
@@ -828,7 +828,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     }
 
     /**
-     * Reads a borrowed value as a host value by the value rule of the class ({@link ScriptCall#getPlainValue}).
+     * Reads a borrowed value as a host value by the value rule of the class ({@link ScriptCall#findPlainValue}).
      *
      * @param value   the value
      * @param subject what the value is, the start of the message of a refusal
@@ -1824,8 +1824,8 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
      */
     private long throwScriptError(@NotNull ScriptException exception) {
         MachineInstance target = this.current;
-        ScriptErrorType type = ScriptErrorType.findType(exception.getErrorName());
-        String errorMessage = exception.getErrorMessage();
+        ScriptErrorType type = ScriptErrorType.findType(exception.findErrorName());
+        String errorMessage = exception.findErrorMessage();
         String message = type != null && errorMessage != null ? errorMessage : String.valueOf(exception.getMessage());
         byte[] bytes = message.getBytes(StandardCharsets.UTF_8);
         long address = this.writeText(bytes);

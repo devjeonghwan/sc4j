@@ -138,7 +138,7 @@ final class GlfwClientHostTest {
 
             Assertions.assertEquals(FRAME_LIMIT, application.frames);
             Assertions.assertEquals(FRAME_LIMIT, application.begunFrames);
-            Assertions.assertNull(window.getDisplayMode());
+            Assertions.assertNull(window.findDisplayMode());
         }
     }
 
@@ -154,6 +154,38 @@ final class GlfwClientHostTest {
 
             Assertions.assertEquals(CLOSING_FRAME, application.frames);
             Assertions.assertTrue(window.isCloseRequested());
+        }
+    }
+
+    @Test
+    void a_yielding_window_should_free_the_pointer_and_keep_its_pointer_mode() {
+        Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
+
+        try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
+            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+
+            window.setPointerMode(PointerMode.HIDDEN);
+            window.setYielding(true);
+
+            Assertions.assertEquals(GLFW.GLFW_CURSOR_NORMAL, GLFW.glfwGetInputMode(window.getHandle(), GLFW.GLFW_CURSOR));
+
+            window.setYielding(false);
+
+            Assertions.assertEquals(GLFW.GLFW_CURSOR_HIDDEN, GLFW.glfwGetInputMode(window.getHandle(), GLFW.GLFW_CURSOR));
+        }
+    }
+
+    @Test
+    void cancel_close_request_should_take_the_request_back() {
+        Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
+
+        try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
+            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).build());
+
+            window.requestClose();
+            window.cancelCloseRequest();
+
+            Assertions.assertFalse(window.isCloseRequested());
         }
     }
 

@@ -358,7 +358,7 @@ public class ComboBox extends TextWidget {
      * Opens the list above the box if it does not fit below on the layer's surface and there is more room above, below the box otherwise.
      */
     private void openList() {
-        UiLayer layer = this.getLayer();
+        UiLayer layer = this.findLayer();
 
         if (layer == null || layer.getSurfaceHeight() <= 0) {
             this.model.setOpen(true);

@@ -75,11 +75,11 @@ final class HostModRegistrationTest {
         HostModRegistration registration = createRegistration();
         ResourceProvider provider = new EmptyProvider();
 
-        Assertions.assertNull(registration.getResourceProvider());
+        Assertions.assertNull(registration.findResourceProvider());
 
         registration.registerResourceProvider(provider);
 
-        Assertions.assertSame(provider, registration.getResourceProvider());
+        Assertions.assertSame(provider, registration.findResourceProvider());
         Assertions.assertThrows(IllegalStateException.class, () -> registration.registerResourceProvider(new EmptyProvider()));
 
         HostModRegistration closed = createRegistration();
@@ -116,7 +116,7 @@ final class HostModRegistrationTest {
         registration.registerClient(client);
         registration.registerHeadlessTask(task);
 
-        Assertions.assertSame(client, registration.getClient());
+        Assertions.assertSame(client, registration.findClient());
         Assertions.assertEquals(Map.of("check-map", task), registration.getTasks());
         Assertions.assertThrows(IllegalStateException.class, () -> registration.registerClient(client));
         Assertions.assertThrows(IllegalStateException.class, () -> registration.registerHeadlessTask(createTask("check-map")));

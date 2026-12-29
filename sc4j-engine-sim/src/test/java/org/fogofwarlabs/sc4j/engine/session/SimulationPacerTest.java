@@ -143,7 +143,7 @@ final class SimulationPacerTest {
 
         pacer.setGameClock(clock);
 
-        Assertions.assertSame(clock, pacer.getGameClock());
+        Assertions.assertSame(clock, pacer.findGameClock());
         Assertions.assertEquals(TickRate.ofMilliseconds(NOMINAL_MILLISECONDS), pacer.getTickRate(), "the pacer takes the clock's tick rate");
 
         int ran = pacer.update(ELAPSED_MILLISECONDS, () -> {
@@ -259,7 +259,7 @@ final class SimulationPacerTest {
         pacer.setOwedTimePolicy(OwedTimePolicy.withinLagLimit(LAG_LIMIT_MILLISECONDS));
         pacer.setUntimedTicks(untimed);
 
-        Assertions.assertSame(untimed, pacer.getUntimedTicks());
+        Assertions.assertSame(untimed, pacer.findUntimedTicks());
         Assertions.assertEquals(0, pacer.update(LIVE_MILLISECONDS / 2, () -> true), "a timed tick waits for its time");
 
         untimed.untimed = true;

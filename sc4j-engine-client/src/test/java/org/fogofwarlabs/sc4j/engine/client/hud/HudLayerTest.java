@@ -216,7 +216,7 @@ final class HudLayerTest {
          * @return the player whose resources a session without local player shows, or {@code null} for none
          */
         @Override
-        public @Nullable Player getViewedPlayer() {
+        public @Nullable Player findViewedPlayer() {
             return this.viewedPlayer;
         }
 
@@ -326,7 +326,7 @@ final class HudLayerTest {
     void a_game_fills_the_hud_roles_with_parts_of_its_own_that_the_screen_works_and_the_layout_places() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameSession session = skirmish.getSession();
-        Player player = session.getLocalPlayer();
+        Player player = session.findLocalPlayer();
         OrderAction move = new OrderAction(session.getGame(), new IssueOrderCommandType(COMMAND_ID), skirmish.getScenario().getMove(), true);
         EmptyFont font = new EmptyFont();
         List<String> chat = new ArrayList<>();
@@ -354,7 +354,7 @@ final class HudLayerTest {
             Assertions.assertTrue(replaced.closed, "the HUD closes a part it replaces");
             Assertions.assertEquals(StandardHudLayout.COMMAND_COLUMNS * StandardHudLayout.COMMAND_ROWS, commands.getCellCount(),
                                     "the command display takes the layout's grid");
-            Assertions.assertInstanceOf(SelectionPanel.class, hud.getSelectionDisplay(), "the roles the game leaves keep the engine parts");
+            Assertions.assertInstanceOf(SelectionPanel.class, hud.findSelectionDisplay(), "the roles the game leaves keep the engine parts");
 
             screen.setCommands(List.of(new CommandButton("Move", Key.M, move)), move);
             screen.update(UPDATE_MILLISECONDS);
@@ -363,7 +363,7 @@ final class HudLayerTest {
 
             List<Widget> children = hud.getChildren();
 
-            Assertions.assertSame(player, resources.getViewedPlayer());
+            Assertions.assertSame(player, resources.findViewedPlayer());
             Assertions.assertEquals(List.of("Move"), commands.getButtons().stream().map(CommandButton::getLabel).toList());
             Assertions.assertEquals(UPDATE_MILLISECONDS, minimap.updatedMilliseconds, "the screen moves the minimap's time on");
             Assertions.assertEquals(List.of("Hello."), console.getLines());
@@ -392,7 +392,7 @@ final class HudLayerTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameSession session = skirmish.getSession();
         GameView view = skirmish.getView();
-        Player player = session.getLocalPlayer();
+        Player player = session.findLocalPlayer();
         OrderAction move = new OrderAction(session.getGame(), new IssueOrderCommandType(COMMAND_ID), skirmish.getScenario().getMove(), true);
         GameResources resources = new GameResources();
         GameCommands commands = new GameCommands();
@@ -401,7 +401,7 @@ final class HudLayerTest {
 
         skirmish.runTicks(TICKS);
 
-        Unit unit = view.getUnits().stream().filter(candidate -> candidate.getOwner() == player).findFirst().orElseThrow();
+        Unit unit = view.getUnits().stream().filter(candidate -> candidate.findOwner() == player).findFirst().orElseThrow();
 
         try (GameScreen screen = SkirmishSessionScenario.createScreen(session, view, new ImageCanvas(WIDTH, HEIGHT),
                                                                       new UiLayerStack(), new EmptyFont())) {
@@ -414,7 +414,7 @@ final class HudLayerTest {
 
             Assertions.assertEquals(List.of("Move"), commands.getButtons().stream().map(CommandButton::getLabel).toList(),
                                     "a command display set later shows the source's buttons");
-            Assertions.assertSame(player, resources.getViewedPlayer(), "a resource display set later shows the viewed player");
+            Assertions.assertSame(player, resources.findViewedPlayer(), "a resource display set later shows the viewed player");
         }
     }
 }

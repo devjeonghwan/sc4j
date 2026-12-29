@@ -150,8 +150,8 @@ final class ScriptMachineTest {
             ScriptException exception = Assertions.assertThrows(ScriptException.class, () -> machine.call("fail"));
 
             Assertions.assertEquals("TypeError: bad value", exception.getMessage());
-            Assertions.assertNotNull(exception.getScriptStack());
-            Assertions.assertTrue(exception.getScriptStack().contains("fail.js"), exception.getScriptStack());
+            Assertions.assertNotNull(exception.findScriptStack());
+            Assertions.assertTrue(exception.findScriptStack().contains("fail.js"), exception.findScriptStack());
             Assertions.assertThrows(ScriptException.class, () -> machine.evaluate("broken.js", "function ("));
             Assertions.assertThrows(ScriptException.class, () -> machine.call("missing"));
         }
@@ -168,8 +168,8 @@ final class ScriptMachineTest {
             String reported = String.valueOf(machine.call("report", 7));
 
             Assertions.assertEquals("plain", exception.getMessage());
-            Assertions.assertNotNull(exception.getScriptStack());
-            Assertions.assertTrue(exception.getScriptStack().startsWith("    at fail (throw.js:2:"), exception.getScriptStack());
+            Assertions.assertNotNull(exception.findScriptStack());
+            Assertions.assertTrue(exception.findScriptStack().startsWith("    at fail (throw.js:2:"), exception.findScriptStack());
             Assertions.assertTrue(reported.startsWith("    at fail (throw.js:2:") && reported.contains("at report (throw.js:4:"), reported);
             Assertions.assertNull(machine.evaluate("<test>", "try { fail(8); } catch (e) { hostStack(7) }"));
         }

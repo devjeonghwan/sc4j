@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
@@ -92,7 +93,7 @@ final class StandardReplaySceneTest {
 
         try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
             StandardClient standard = scenario.getStandard();
-            StandardReplayScene scene = new StandardReplayScene(standard, replay);
+            StandardReplayScene scene = new StandardReplayScene(standard, LocalFile.of(replay));
             StandardLoadingScene loading = new StandardLoadingScene(standard, "Replay", List.of(), scene);
             LoadingService service = loading.getLoading();
 
@@ -100,7 +101,7 @@ final class StandardReplaySceneTest {
             scenario.runFrame(0);
             scenario.runFrame(0);
 
-            Assertions.assertEquals(standard.getTexts().get(AppText.LOADING_REPLAY), service.getTitle(), "the prepared scene queued its replay");
+            Assertions.assertEquals(standard.getTexts().get(AppText.LOADING_REPLAY), service.findTitle(), "the prepared scene queued its replay");
 
             scenario.runFrame(0);
 
@@ -108,7 +109,7 @@ final class StandardReplaySceneTest {
 
             scenario.runFrame(0);
 
-            Assertions.assertSame(scene, scenario.getClient().getScenes().getPendingScene(), "the player is created while the loading scene shows");
+            Assertions.assertSame(scene, scenario.getClient().getScenes().findPendingScene(), "the player is created while the loading scene shows");
 
             scenario.runFrame(0);
 
@@ -136,7 +137,7 @@ final class StandardReplaySceneTest {
 
             Assertions.assertNotNull(followed, "the player button follows a playing player");
             Assertions.assertEquals(scenario.getContent().getWardens().getId().getName(), scene.getViewedPlayerName());
-            Assertions.assertNull(scene.getScreen().getView().getLocalPlayer(), "the replay keeps no local player");
+            Assertions.assertNull(scene.getScreen().getView().findLocalPlayer(), "the replay keeps no local player");
         }
     }
 
@@ -243,7 +244,7 @@ final class StandardReplaySceneTest {
             scenario.press(Key.ESCAPE);
             scenario.runFrame(FRAME_MILLISECONDS);
 
-            UiLayer menu = scenario.getClient().getLayers().getTop();
+            UiLayer menu = scenario.getClient().getLayers().findTop();
 
             Assertions.assertNotNull(menu);
             Assertions.assertFalse(menu.getController().get(SessionScene.SAVE_ID, Widget.class).isEnabled(), "save is disabled");

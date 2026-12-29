@@ -26,7 +26,7 @@ final class ThemeTest {
 
         Assertions.assertEquals(TEXT_COLOR, theme.getColor(Widget.TEXT_COLOR));
         Assertions.assertEquals(PADDING, theme.getSize(Tooltip.PADDING));
-        Assertions.assertEquals(Widget.FRAME_COLOR.getDefaultValue(), theme.getColor(Widget.FRAME_COLOR));
+        Assertions.assertEquals(Widget.FRAME_COLOR.findDefaultValue(), theme.getColor(Widget.FRAME_COLOR));
         Assertions.assertSame(Theme.EMPTY.get(Button.SKIN), theme.get(Button.SKIN), "an unset skin is the engine's plain skin");
         Assertions.assertNull(theme.find(Widget.FONT));
         Assertions.assertThrows(IllegalStateException.class, () -> theme.get(GAME_COLOR), "a key without default needs a value");
@@ -38,7 +38,7 @@ final class ThemeTest {
         Theme derived = base.toBuilder().clear(Widget.TEXT_COLOR).build();
 
         Assertions.assertEquals(TEXT_COLOR, base.getColor(Widget.TEXT_COLOR), "a derived theme leaves its base");
-        Assertions.assertEquals(Widget.TEXT_COLOR.getDefaultValue(), derived.getColor(Widget.TEXT_COLOR));
+        Assertions.assertEquals(Widget.TEXT_COLOR.findDefaultValue(), derived.getColor(Widget.TEXT_COLOR));
         Assertions.assertEquals(TEXT_COLOR, derived.getColor(GAME_COLOR));
     }
 

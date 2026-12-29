@@ -56,7 +56,7 @@ final class SessionPartsTest {
         Assertions.assertSame(this.local, this.roster.getLocal().getPeer());
         Assertions.assertEquals(1, this.roster.indexOf(this.remote));
         Assertions.assertEquals(-1, this.roster.indexOf(new LockstepPeer(2)), "another instance of the same number takes no part");
-        Assertions.assertSame(this.player, this.roster.getPlayer(this.remote));
+        Assertions.assertSame(this.player, this.roster.findPlayer(this.remote));
         Assertions.assertTrue(this.roster.getParticipant(2).isObserver());
         Assertions.assertThrows(IllegalArgumentException.class, () -> SessionRoster.of(List.of(this.local, this.local),
                                                                                        Arrays.asList(this.player, null), this.local));
@@ -73,7 +73,7 @@ final class SessionPartsTest {
         Assertions.assertEquals(TICKS_PER_TURN, turnBased.getHashInterval());
         Assertions.assertFalse(turnBased.isAllowed(InputMode.ROLLBACK));
         Assertions.assertEquals(SessionKind.TICK_STAMPED, tickStamped.getKind());
-        Assertions.assertNull(tickStamped.getTurnSchedule());
+        Assertions.assertNull(tickStamped.findTurnSchedule());
         Assertions.assertTrue(tickStamped.getHashSchedule().isHashTick(HASH_INTERVAL));
         Assertions.assertThrows(IllegalArgumentException.class, () -> SessionRules.tickStamped(1, EnumSet.noneOf(InputMode.class), 1, 1));
     }

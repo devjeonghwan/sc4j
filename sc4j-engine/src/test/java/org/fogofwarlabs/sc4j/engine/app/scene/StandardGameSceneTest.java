@@ -109,7 +109,7 @@ final class StandardGameSceneTest {
     }
 
     private static @NotNull List<@NotNull String> readCommandLabels(@NotNull SessionScene scene) {
-        CommandDisplay card = scene.getScreen().getHud().getCommandDisplay();
+        CommandDisplay card = scene.getScreen().getHud().findCommandDisplay();
 
         Assertions.assertNotNull(card, "the HUD shows a command card");
 
@@ -136,7 +136,7 @@ final class StandardGameSceneTest {
             UnitView otherDepot = scene.getScreen().getView().getUnitView(scenario.findUnit(scene, otherSlot, findDepotType(content, otherSlot)));
             Camera camera = scene.getScreen().getCamera();
 
-            Assertions.assertSame(scene.getSession().getGame().getPlayer(personSlot), scene.getScreen().getView().getLocalPlayer());
+            Assertions.assertSame(scene.getSession().getGame().getPlayer(personSlot), scene.getScreen().getView().findLocalPlayer());
             Assertions.assertTrue(isShown(camera, ownDepot.getX(), ownDepot.getY()), "the person's depot is shown");
             Assertions.assertFalse(isShown(camera, otherDepot.getX(), otherDepot.getY()), "the other player's depot is not shown");
             Assertions.assertFalse(isShown(camera, camera.getMapWidth() / HALF, camera.getMapHeight() / HALF), "the camera left the middle");
@@ -163,10 +163,10 @@ final class StandardGameSceneTest {
             select(scene, keep);
             scenario.runFrame(GameSceneScenario.TICK_MILLISECONDS);
 
-            ProductionQueuePanel panel = Assertions.assertInstanceOf(ProductionQueuePanel.class, scene.getScreen().getHud().getQueueDisplay());
+            ProductionQueuePanel panel = Assertions.assertInstanceOf(ProductionQueuePanel.class, scene.getScreen().getHud().findQueueDisplay());
             float[] second = findSlot(scene.getScreen(), panel, 1);
 
-            Assertions.assertNotNull(panel.getCancelAction(), "the panel cancels through the command card");
+            Assertions.assertNotNull(panel.findCancelAction(), "the panel cancels through the command card");
 
             scenario.click(second[0], second[1]);
             scenario.runFrame(2 * GameSceneScenario.TICK_MILLISECONDS);
@@ -225,7 +225,7 @@ final class StandardGameSceneTest {
             scenario.press(Key.ESCAPE);
             scenario.runFrame(GameSceneScenario.TICK_MILLISECONDS);
 
-            UiLayer menu = scenario.getClient().getLayers().getTop();
+            UiLayer menu = scenario.getClient().getLayers().findTop();
 
             Assertions.assertNotNull(menu);
             Assertions.assertTrue(scene.getPacer().isPaused(), "the open menu pauses the game");
@@ -233,7 +233,7 @@ final class StandardGameSceneTest {
             scenario.click(menu, SessionScene.OPTIONS_ID);
             scenario.runFrame(GameSceneScenario.TICK_MILLISECONDS);
 
-            UiLayer popup = scenario.getClient().getLayers().getTop();
+            UiLayer popup = scenario.getClient().getLayers().findTop();
 
             Assertions.assertNotNull(popup);
             Assertions.assertNotSame(menu, popup, "the options open over the menu");
@@ -261,7 +261,7 @@ final class StandardGameSceneTest {
             time += GameSceneScenario.TICK_MILLISECONDS;
             scenario.runFrame(time);
 
-            UiLayer menu = scenario.getClient().getLayers().getTop();
+            UiLayer menu = scenario.getClient().getLayers().findTop();
 
             Assertions.assertNotNull(menu);
 
@@ -288,7 +288,7 @@ final class StandardGameSceneTest {
             GameFileListScene saves = Assertions.assertInstanceOf(GameFileListScene.class, scenario.getScene());
 
             Assertions.assertEquals(List.of(saved.substring(SAVED_MESSAGE.length())),
-                                    saves.getEntries().stream().map(entry -> entry.getPath().getFileName().toString()).toList());
+                                    saves.getEntries().stream().map(entry -> entry.getFile().getName()).toList());
 
             scenario.press(Key.ENTER);
             time += GameSceneScenario.TICK_MILLISECONDS;
@@ -308,7 +308,7 @@ final class StandardGameSceneTest {
 
             Assertions.assertNotSame(session, resumed);
             Assertions.assertEquals(SAVE_TICK, resumed.getGame().getClock().getTick());
-            Assertions.assertSame(resumed.getGame().getPlayer(GameSceneScenario.PERSON_SLOT), resumed.getLocalPlayer());
+            Assertions.assertSame(resumed.getGame().getPlayer(GameSceneScenario.PERSON_SLOT), resumed.findLocalPlayer());
             Assertions.assertArrayEquals(expected, runTicks(resumed, LATER_TICK_COUNT));
 
             loaded.leave();

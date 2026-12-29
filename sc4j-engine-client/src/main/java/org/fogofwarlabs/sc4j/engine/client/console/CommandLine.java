@@ -104,7 +104,7 @@ public class CommandLine {
                 return true;
             }
             case COMPOSITION_CHANGED -> {
-                TextComposition changed = event.getComposition();
+                TextComposition changed = event.findComposition();
 
                 this.composition = changed != null ? changed.getText() : "";
 

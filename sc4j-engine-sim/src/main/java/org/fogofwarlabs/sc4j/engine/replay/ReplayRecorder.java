@@ -24,9 +24,15 @@ import java.util.function.LongSupplier;
  * recorded so far.
  * <p>
  * A recording starts at the game's tick when the recorder is created, from the setup or from a start snapshot. The recorder encodes each
- * command's payload when the command runs. It is used on the game's thread.
+ * command's payload when the command runs. It is used on the game's thread; only {@link #createReplay()} may be called from any thread, also while a
+ * tick runs.
  */
 public final class ReplayRecorder implements TickRecorder {
+    /**
+     * Guards the commands, the checkpoints and the end tick, which the game's thread writes and any thread reads for a replay.
+     */
+    private final @NotNull Object lock;
+
     private final @NotNull SessionIdentity identity;
     private final @NotNull GameSetup setup;
 
@@ -61,6 +67,8 @@ public final class ReplayRecorder implements TickRecorder {
         if (checkpointInterval < 0) {
             throw Exceptions.newIllegalArgumentException("Invalid replay checkpoint interval: {0}", checkpointInterval);
         }
+
+        this.lock = new Object();
 
         this.identity = identity;
         this.setup    = setup;
@@ -117,11 +125,16 @@ public final class ReplayRecorder implements TickRecorder {
             throw Exceptions.newIllegalStateException("The replay recorder records tick {0}, its next tick is {1}.", tick, this.endTick);
         }
 
-        if (this.checkpointSchedule.isHashTick(tick)) {
-            this.checkpoints.add(new StateCheckpoint(tick, tickHash.getAsLong()));
-        }
+        // Computes the hash outside the lock, so that a tick that stalls in it does not hold up a replay.
+        StateCheckpoint checkpoint = this.checkpointSchedule.isHashTick(tick) ? new StateCheckpoint(tick, tickHash.getAsLong()) : null;
 
-        this.endTick++;
+        synchronized (this.lock) {
+            if (checkpoint != null) {
+                this.checkpoints.add(checkpoint);
+            }
+
+            this.endTick++;
+        }
     }
 
     /**
@@ -165,7 +178,11 @@ public final class ReplayRecorder implements TickRecorder {
                                                          this.payload.getLength(), type.getId());
         }
 
-        this.commands.add(new RecordedCommand(this.endTick - 1, player.getIndex(), type, this.payload.toByteArray()));
+        RecordedCommand recorded = new RecordedCommand(this.endTick - 1, player.getIndex(), type, this.payload.toByteArray());
+
+        synchronized (this.lock) {
+            this.commands.add(recorded);
+        }
     }
 
     /**
@@ -174,7 +191,9 @@ public final class ReplayRecorder implements TickRecorder {
      * @return the created {@link EngineReplay} instance
      */
     public @NotNull EngineReplay createReplay() {
-        return new EngineReplay(this.identity, this.setup, this.members, this.recordingMillis, this.startSnapshot, this.endTick, this.commands,
-                                this.checkpoints);
+        synchronized (this.lock) {
+            return new EngineReplay(this.identity, this.setup, this.members, this.recordingMillis, this.startSnapshot, this.endTick,
+                                    this.commands, this.checkpoints);
+        }
     }
 }

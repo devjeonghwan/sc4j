@@ -129,7 +129,7 @@ final class ReplayPanelTest {
     }
 
     private static @NotNull UiLayer layerOf(@NotNull ReplayPanel panel) {
-        UiLayer layer = panel.getLayer();
+        UiLayer layer = panel.findLayer();
 
         if (layer != null) {
             return layer;

@@ -89,7 +89,7 @@ final class StandardOutcomeSceneTest {
             }
 
             StandardGameScene scene = Assertions.assertInstanceOf(StandardGameScene.class, scenario.getScene());
-            Game game = scene.getGame();
+            Game game = scene.findGame();
 
             Assertions.assertSame(loading.getNext(), scene);
             Assertions.assertNotNull(game);

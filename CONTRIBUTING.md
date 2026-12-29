@@ -13,13 +13,14 @@ Run the commands as in the [README](README.md#quick-start).
 
 | Path | Contents |
 |---|---|
-| `sc4j-base` | exceptions, logging, work service, binary, file, JSON and text helpers, session identity |
+| `sc4j-base` | exceptions, logging, work service, binary, JSON and text helpers, files and permissions, session identity |
 | `sc4j-install` | install layout, files of each owner (mod, launcher, Beacon.Link, translation), installation records |
-| `sc4j-mod-manifest` | mod manifest `sc4j-mod.json`, settings, versions |
+| `sc4j-mod-manifest` | mod manifest `sc4j-mod.json`, settings, versions, release status |
+| `sc4j-mod-check` | the check of a mod's class files before any of them loads: what the JDK, the engine and the marks open to mods |
 | `sc4j-engine-core` | fixed-point math, players |
 | `sc4j-engine-asset` | resource models, typed resource provider, standard data pack resources |
 | `sc4j-engine-sim` | game, units, state hash and snapshots, terrain, map grid, content, default systems, orders, commands, computer players, triggers, pack content, maps, lockstep and rollback, replays, saved games |
-| `sc4j-net` | network layer without the simulation: datagram links and ports, local network, room key tag, reliable stream, payload transfer, room directory |
+| `sc4j-net` | network layer without the simulation: datagram links and ports, local network, rooms, sockets of a mod's own, room key tag, reliable stream, payload transfer, room directory |
 | `sc4j-net-nat` | port mapping (PCP, NAT-PMP, UPnP) and the read-only firewall check |
 | `sc4j-engine-net` | network game layer: lockstep transport, room and lobby, headless network game |
 | `sc4j-engine-client` | platform contracts, headless platform, host, scenes, input, render API, projections, UI toolkit, HUD, console, camera, world view, audio, video |
@@ -33,13 +34,13 @@ Run the commands as in the [README](README.md#quick-start).
 | `sc4j-translate` | the translation contract that mods see: translator, request with its context (text kind, description, glossary), translation, status |
 | `sc4j-translate-service` | chat translation: model presets and their download, the Index-Translate-2B preset (llama.cpp through llama-java, GPU or CPU), the NLLB presets (SentencePiece, CTranslate2), the fastText language identifier, the service and its cache |
 | `sc4j-translate-link` | the translation service on the launcher link: the launcher's service for its runtimes, the runtime's translator that sends to it |
-| `sc4j-catalog` | published data: GitHub releases, the check for a newer release, the mod catalog; used by the launcher, the runtime and mods |
+| `sc4j-catalog` | published data: GitHub releases, the check for a newer release, the mod catalog; used by the launcher and the runtime |
 | `sc4j-beaconlink-protocol`, `-peer`, `-node`, `sc4j-beaconlink` | Beacon.Link wire protocol, peer library, headless node, client |
 | `sc4j-beaconlink-api`, `sc4j-beaconlink-chat` | Beacon.Link and community interfaces; channel chat and community texts (no simulation) |
 | [`build-logic/`](build-logic/) | build conventions and the mod Gradle plugin |
 | [`mods/example/`](mods/example/) | the example mod on the engine's default client |
 | [`mods/example-client/`](mods/example-client/) | the example mod with its own client |
-| [`tools/`](tools/) | `api-check` (API listings), `determinism-check` (a mod's games compared across runtime processes), `windows-manifest` (UTF-8 code page of the Windows programs) |
+| [`tools/`](tools/) | `api-check` (API listings, marks of members that reach outside), `layer-check` (package layers), `determinism-check` (a mod's games compared across runtime processes), `windows-manifest` (UTF-8 code page of the Windows programs) |
 | [`docs/`](docs/README.md) | guides and references |
 | [`licenses/`](licenses/) | third-party licence texts |
 
@@ -47,7 +48,7 @@ Run the commands as in the [README](README.md#quick-start).
 
 | Command | Runs |
 |---|---|
-| `.\gradlew.bat build` | compile, unit tests (`test`) and `check`: API listings, determinism checks, the example mod's games across runtime processes (`determinismCheck`), mod name check |
+| `.\gradlew.bat build` | compile, unit tests (`test`) and `check`: API listings, the marks for mods (`checkOutside`), package layers (`layerCheck`), determinism checks, the example mod's games across runtime processes (`determinismCheck`), mod name check |
 | `.\gradlew.bat :sc4j-engine-sim:test` | the tests of one module |
 | `.\gradlew.bat :mods:example:test --tests org.fogofwarlabs.sc4j.example.ExampleModTest` | one test class |
 | `.\gradlew.bat :sc4j-runtime:distributionTest` | builds and unpacks the user package and starts its runtime headless |
@@ -88,6 +89,7 @@ Follow the surrounding code and these rules.
 - Engine modules name no mod. The mods in `mods/` name no other game.
 - Simulation code is deterministic ([determinism](docs/mod-guide.md#31-determinism-shared-and-local-state) in the mod author guide).
 - An engine API change updates its listings ([API policy](docs/api-policy.md#6-updating-the-listings)).
+- A public member that reaches files, the network, other programs or native code is marked `@OpenToMods` or `@ClosedToMods` ([API policy](docs/api-policy.md#22-elements-closed-to-mods)).
 - Test classes are `<Subject>Test`. Test methods have `snake_case` names that say what they check.
 
 ## Commits and pull requests
@@ -101,7 +103,7 @@ Follow the surrounding code and these rules.
 - Behavior changes come with tests.
 - Commit no build output, local paths or game data.
 - New assets need a licence that allows redistribution in a mod. Put the licence files and a notice next to them and add an entry to [NOTICE](NOTICE).
-- CI runs the tests, the determinism check and the mod name check on Windows, Linux and macOS, on Linux also the API checks, the Javadoc, the simulation determinism check and the mod plugin tests, and checks the QuickJS build on Windows and Linux for every pull request into `main` or `develop`. A merge needs the check `test` to pass.
+- CI runs the tests, the determinism check and the mod name check on Windows, Linux and macOS, on Linux also the API checks, the checks of the marks and the package layers, the Javadoc, the simulation determinism check and the mod plugin tests, and checks the QuickJS build on Windows and Linux for every pull request into `main` or `develop`. A merge needs the check `test` to pass.
 
 ## Releases
 

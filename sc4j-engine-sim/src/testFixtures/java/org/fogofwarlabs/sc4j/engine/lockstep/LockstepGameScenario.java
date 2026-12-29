@@ -268,8 +268,8 @@ public final class LockstepGameScenario {
     private static @Nullable Unit findUnit(@NotNull Game game, @NotNull Player owner) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            if (unit.getOwner() == owner) {
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
+            if (unit.findOwner() == owner) {
                 return unit;
             }
         }

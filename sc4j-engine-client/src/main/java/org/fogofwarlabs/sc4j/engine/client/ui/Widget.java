@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.ui;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
@@ -11,7 +13,6 @@ import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.nio.file.Path;
 import java.util.List;
 
 /**
@@ -146,7 +147,7 @@ public abstract class Widget {
     /**
      * @return the widget's name, or {@code null} for a widget without name
      */
-    public final @Nullable String getName() {
+    public final @Nullable String findName() {
         return this.name;
     }
 
@@ -162,14 +163,14 @@ public abstract class Widget {
     /**
      * @return the container the widget is a child of, or {@code null} for the root of a tree
      */
-    public final @Nullable Container getParent() {
+    public final @Nullable Container findParent() {
         return this.parent;
     }
 
     /**
      * @return the layer at the root of the widget's tree, or {@code null} if the tree is not in a layer
      */
-    public final @Nullable UiLayer getLayer() {
+    public final @Nullable UiLayer findLayer() {
         Widget root = this;
 
         while (root.parent != null) {
@@ -183,7 +184,7 @@ public abstract class Widget {
      * @return the theme of the widget's layer, or {@link Theme#EMPTY} if the tree is not in a layer
      */
     public @NotNull Theme getTheme() {
-        UiLayer layer = this.getLayer();
+        UiLayer layer = this.findLayer();
 
         return layer != null ? layer.getTheme() : Theme.EMPTY;
     }
@@ -274,11 +275,11 @@ public abstract class Widget {
      * @param visible {@code true} to show the widget and its children
      */
     public final void setVisible(boolean visible) {
-        UiLayer layer = this.getLayer();
+        UiLayer layer = this.findLayer();
 
         this.visible = visible;
 
-        if (!visible && layer != null && layer.getPressed() == this) {
+        if (!visible && layer != null && layer.findPressed() == this) {
             layer.cancelPress();
         }
     }
@@ -320,7 +321,7 @@ public abstract class Widget {
      *
      * @return the hotkey, or {@code null} for none
      */
-    public @Nullable Key getHotkey() {
+    public @Nullable Key findHotkey() {
         return null;
     }
 
@@ -557,7 +558,7 @@ public abstract class Widget {
      * layer reports nothing.
      */
     protected final void reportChanged() {
-        UiLayer layer = this.getLayer();
+        UiLayer layer = this.findLayer();
 
         if (layer != null) {
             layer.getController().reportChanged(this);
@@ -644,12 +645,13 @@ public abstract class Widget {
     }
 
     /**
-     * Takes files dropped onto the widget.
+     * Takes files and folders dropped onto the widget. At least one of the lists is not empty.
      *
-     * @param files the dropped files in the platform's order; never empty
-     * @return {@code true} if the widget took the files, {@code false} to let the layer handle them
+     * @param files   the dropped files in the platform's order
+     * @param folders the dropped folders in the platform's order
+     * @return {@code true} if the widget took the drop, {@code false} to let the layer handle it
      */
-    public boolean handleFilesDropped(@NotNull List<@NotNull Path> files) {
+    public boolean handleFilesDropped(@NotNull List<@NotNull LocalFile> files, @NotNull List<@NotNull LocalFolder> folders) {
         return false;
     }
 

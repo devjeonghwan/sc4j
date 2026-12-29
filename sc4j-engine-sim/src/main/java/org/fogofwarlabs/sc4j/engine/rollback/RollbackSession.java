@@ -229,7 +229,7 @@ public final class RollbackSession implements NetworkSession {
         this.rules     = rules;
         this.clock     = game.getClock();
 
-        this.outgoing   = new CommandTurnWriter(roster.getLocal().getPlayer());
+        this.outgoing   = new CommandTurnWriter(roster.getLocal().findPlayer());
         this.timeline   = timeline;
         this.departures = new DepartureLog(roster, simulation, departureListener);
         this.hashes     = new HashExchange(roster, rules.getHashSchedule(),
@@ -239,7 +239,7 @@ public final class RollbackSession implements NetworkSession {
         this.stamper    = new LocalInputStamper(transport, this.outgoing, commands, roster.getLocal(), rules, canSnapshot, policy,
                                                 new DelayContext(rules, costModel, this.clock.getTickRate(),
                                                                  LocalInputStamper.clamp(policy.chooseInitial(rules), rules, canSnapshot)));
-        this.timeSync   = new TimeSync(roster, this.departures, transport.getPeerTiming());
+        this.timeSync   = new TimeSync(roster, this.departures, transport.findPeerTiming());
 
         this.inputs             = wrapper.wrap(sessionInputs);
         this.recordedInputs     = (recorded, tick, sink) -> this.requireRecordingSlot().submitTo(sink);
@@ -320,8 +320,8 @@ public final class RollbackSession implements NetworkSession {
      * @return the transport's waiting state of the confirmed ticks, or {@code null} for a transport that never drops a participant
      */
     @Override
-    public @Nullable WaitingState getWaitingState() {
-        return this.transport.getWaitingState();
+    public @Nullable WaitingState findWaitingState() {
+        return this.transport.findWaitingState();
     }
 
     /**
@@ -502,7 +502,7 @@ public final class RollbackSession implements NetworkSession {
         this.stamper.stamp(tick, this.clock.getTickRate(), this.timeSync.getWorstRoundTripMillis());
         this.receiveConfirmedInputs();
 
-        if (this.timeline.isDirty() || this.transport.getLocalDeparture() != null) {
+        if (this.timeline.isDirty() || this.transport.findLocalDeparture() != null) {
             return false;
         }
 
@@ -530,7 +530,7 @@ public final class RollbackSession implements NetworkSession {
      */
     @Override
     public boolean update() {
-        if (this.left || this.transport.getLocalDeparture() != null) {
+        if (this.left || this.transport.findLocalDeparture() != null) {
             return false;
         }
 
@@ -742,7 +742,7 @@ public final class RollbackSession implements NetworkSession {
      * reads it.
      */
     private boolean isHashRead(int tick) {
-        TickRecorder recorder = this.timeline.getSimulation().getRecorder();
+        TickRecorder recorder = this.timeline.getSimulation().findRecorder();
 
         return this.hashes.isHashTick(tick) || (recorder != null && recorder.isHashTick(tick));
     }

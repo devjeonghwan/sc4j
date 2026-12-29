@@ -32,7 +32,7 @@ import java.util.Locale;
  * <li>{@code scroll N}: the mouse wheel turns by {@code N} steps, positive away from the user, at the pointer;</li>
  * <li>{@code shot FILE}: the next drawn frame is saved as a PNG; the following steps run on a later frame, once the frame is saved
  * ({@link Sink#isCapturePending});</li>
- * <li>{@code exit}: the client closes as when its window is closed.</li>
+ * <li>{@code exit}: the client closes without a question to the player.</li>
  * </ul>
  */
 public final class InputScript {
@@ -128,9 +128,9 @@ public final class InputScript {
         /**
          * Saves the next drawn frame to the requested PNG file.
          *
-         * @param file the PNG the next drawn frame is saved to
+         * @param file the PNG file the next drawn frame is saved to, as the script names it
          */
-        void captureNext(@NotNull Path file);
+        void captureNext(@NotNull String file);
 
         /**
          * Returns whether the frame a {@link #captureNext} call asked for is not saved yet. The default is a sink that saves no later than the
@@ -143,7 +143,7 @@ public final class InputScript {
         }
 
         /**
-         * Closes the client as the window's close button does.
+         * Closes the client without a question to the player.
          */
         void exit();
     }
@@ -401,7 +401,7 @@ public final class InputScript {
                 }
                 case SCROLL_STEP -> sink.onWheelScrolled(Double.parseDouble(argument));
                 case SHOT_STEP -> {
-                    sink.captureNext(Path.of(argument));
+                    sink.captureNext(argument);
 
                     return;
                 }

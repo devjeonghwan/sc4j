@@ -215,14 +215,14 @@ public final class CommandButton {
     /**
      * @return the line the button's tooltip shows under the label and the cost, or {@code null} for none
      */
-    public @Nullable StyledText getDescription() {
+    public @Nullable StyledText findDescription() {
         return this.description;
     }
 
     /**
      * @return the hotkey that presses the button, or {@code null} for none
      */
-    public @Nullable Hotkey getHotkey() {
+    public @Nullable Hotkey findHotkey() {
         return this.hotkey;
     }
 

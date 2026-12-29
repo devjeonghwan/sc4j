@@ -2,8 +2,15 @@ package org.fogofwarlabs.sc4j.engine.app;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
+import org.fogofwarlabs.sc4j.base.permission.Permission;
+import org.fogofwarlabs.sc4j.base.permission.PermissionStore;
+import org.fogofwarlabs.sc4j.base.work.WorkLane;
+import org.fogofwarlabs.sc4j.base.work.WorkQueue;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioBus;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
@@ -27,22 +34,25 @@ import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.engine.mod.ModFiles;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.profile.Profile;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileSection;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
+import org.fogofwarlabs.sc4j.engine.resource.graphics.PngCodec;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.LongSupplier;
 
@@ -62,18 +72,21 @@ import java.util.function.LongSupplier;
  * presents frames in between with {@link #presentFrame}; a scene with a draw throttle of its own skips the drawing and the present of a frame
  * with {@link #skipFrame}. A scene asks the client to end with {@link #requestQuit}; the frame that follows is the last.
  * <p>
+ * Work that finished on another thread comes back to the scenes on the frame lane ({@link #getFrameLane()}). While the window is minimized the frames
+ * go on without drawing.
+ * <p>
  * The window input stamps button presses with the client's input clock ({@link #readInputTime}, the Java virtual machine's monotonic clock
  * unless a scene sets another, {@link #setInputClock}) and pairs them into double presses with the client's detector
  * ({@link #getDoublePresses}).
  * <p>
- * An input script ({@link InputScript}, the launch request's {@link LaunchRequest#getInputScript()} or {@link #runInputScript}) feeds input
+ * An input script ({@link InputScript}, the launch request's {@link LaunchRequest#findInputScript()} or {@link #runInputScript}) feeds input
  * events through the same route each frame; the keys it holds down count as down for {@link #isKeyDown}, with those of the window.
  * <p>
  * The client connects the window's input method and file drops to the scenes: the composition events of the input method
  * ({@link InputEvent#isCompositionEvent}) go to the layers when one takes text ({@link UiLayerStack#isTakingText}), else to the current scene
  * when it takes text ({@link ClientScene#isTakingText}) and the layers pass the keys on; a composition that nothing shows is cancelled. Text
  * input is enabled only while a layer or the scene takes text; otherwise keys reach the scenes as plain keys. Dropped files arrive as one
- * {@link InputEvent.Type#FILES_DROPPED} event at the pointer, routed like a press.
+ * {@link InputEvent.Type#FILES_DROPPED} event at the pointer, routed like a press; the mod may read them for the rest of the run.
  * <p>
  * Scenes work in logical units only: each frame makes the interface surface ({@link UiSurface}) of the framebuffer at the client's display scale
  * ({@link #setDisplayScale}), fitted to the logical area the current scene and the open layers need and the engine minimum
@@ -127,7 +140,12 @@ public final class SceneClient implements AutoCloseable {
     private static final int GREEN_OFFSET = 1;
     private static final int BLUE_OFFSET = 2;
     private static final int OPAQUE_ARGB = 0xFF000000;
-    private static final @NotNull String PNG_FORMAT = "png";
+    private static final @NotNull String CAPTURE_TASK_NAME = "save-frame";
+
+    /**
+     * The time of a frame after which no further task of the frame lane starts.
+     */
+    private static final @NotNull Duration FRAME_WORK_BUDGET = Duration.ofMillis(4);
 
     /**
      * Logs the switches of the client's scenes.
@@ -261,7 +279,7 @@ public final class SceneClient implements AutoCloseable {
         private float pointerX;
         private float pointerY;
 
-        private @Nullable Path pendingShot;
+        private @Nullable CompletableFuture<?> pendingShot;
 
         private ScriptRoute() {
             this.heldKeys = EnumSet.noneOf(Key.class);
@@ -384,11 +402,15 @@ public final class SceneClient implements AutoCloseable {
         /**
          * Saves the next drawn frame to the requested PNG file.
          *
-         * @param file the PNG the next drawn frame is saved to
+         * @param file the PNG file the next drawn frame is saved to, as the script names it
          */
         @Override
-        public void captureNext(@NotNull Path file) {
-            this.pendingShot = file;
+        public void captureNext(@NotNull String file) {
+            // The user named the file in a script of the command line; a script of the mod writes where the mod may.
+            LocalFile target = SceneClient.this.inputScriptTyped ? LocalFile.of(Path.of(file).toAbsolutePath().normalize())
+                                                                 : SceneClient.this.run.getContext().getFiles().getFile(file);
+
+            this.pendingShot = SceneClient.this.captureFrame(target);
         }
 
         /**
@@ -398,60 +420,57 @@ public final class SceneClient implements AutoCloseable {
          */
         @Override
         public boolean isCapturePending() {
-            return this.pendingShot != null;
+            return this.pendingShot != null && !this.pendingShot.isDone();
         }
 
         /**
-         * Closes the client as the window's close button does.
+         * Closes the client without a question to the player.
          */
         @Override
         public void exit() {
             SceneClient.this.requestQuit();
         }
+    }
 
-        /**
-         * Saves the drawn frame as the PNG file a {@code shot} step asked for, if one did, opaque and rows top first; parent folders are created.
-         *
-         * @param width  the framebuffer width in pixels
-         * @param height the framebuffer height in pixels
-         * @throws IOException if the file cannot be written
-         */
-        private void saveShot(int width, int height) throws IOException {
-            Path file = this.pendingShot;
+    /**
+     * Saves one drawn frame as a PNG file, opaque and with the rows top first.
+     */
+    private static final class FrameCapture {
+        private static @NotNull PixelStorage toPicture(@NotNull ByteBuffer pixels, int width, int height) {
+            int[] colors = new int[width * height];
 
-            if (file == null) {
+            for (int pixel = 0; pixel < colors.length; pixel++) {
+                int offset = pixel * RGBA_BYTES;
+
+                colors[pixel] = OPAQUE_ARGB | Byte.toUnsignedInt(pixels.get(offset)) << Short.SIZE |
+                                Byte.toUnsignedInt(pixels.get(offset + GREEN_OFFSET)) << Byte.SIZE |
+                                Byte.toUnsignedInt(pixels.get(offset + BLUE_OFFSET));
+            }
+
+            return PixelStorage.ofRgba(width, height, colors);
+        }
+
+
+        private final @NotNull LocalFile file;
+        private final @NotNull CompletableFuture<@NotNull LocalFile> saved;
+
+        private FrameCapture(@NotNull LocalFile file) {
+            this.file  = file;
+            this.saved = new CompletableFuture<>();
+        }
+
+        private void save(@NotNull ByteBuffer pixels, int width, int height) {
+            try {
+                this.file.write(PngCodec.write(toPicture(pixels, width, height)));
+            } catch (IOException | RuntimeException exception) {
+                LOGGER.warning("FRAME NOT SAVED: {0}: {1}", this.file, exception.getMessage());
+                this.saved.completeExceptionally(exception);
+
                 return;
             }
 
-            this.pendingShot = null;
-
-            ByteBuffer pixels = ByteBuffer.allocateDirect(Math.multiplyExact(Math.multiplyExact(width, height), RGBA_BYTES));
-            BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-
-            SceneClient.this.device.getWindowTarget().readPixels(WINDOW_COLOR_TARGET, 0, 0, width, height, pixels);
-
-            for (int row = 0; row < height; row++) {
-                for (int column = 0; column < width; column++) {
-                    int offset = (row * width + column) * RGBA_BYTES;
-                    int color = OPAQUE_ARGB | Byte.toUnsignedInt(pixels.get(offset)) << Short.SIZE |
-                                Byte.toUnsignedInt(pixels.get(offset + GREEN_OFFSET)) << Byte.SIZE |
-                                Byte.toUnsignedInt(pixels.get(offset + BLUE_OFFSET));
-
-                    image.setRGB(column, row, color);
-                }
-            }
-
-            Path parent = file.toAbsolutePath().getParent();
-
-            if (parent != null) {
-                Files.createDirectories(parent);
-            }
-
-            if (!ImageIO.write(image, PNG_FORMAT, file.toFile())) {
-                throw Exceptions.newIOException("No PNG writer for {0}", file);
-            }
-
-            LOGGER.info("INPUT SCRIPT SHOT: {0}", file.toAbsolutePath());
+            LOGGER.info("FRAME SAVED: {0}", this.file);
+            this.saved.complete(this.file);
         }
     }
 
@@ -499,6 +518,10 @@ public final class SceneClient implements AutoCloseable {
     private final @NotNull ScriptRoute scriptRoute;
 
     private final @NotNull List<@NotNull FrameListener> frameListeners;
+    private final @NotNull List<@NotNull FrameCapture> captures;
+
+    private final @NotNull WorkQueue frameQueue;
+    private final @NotNull WorkLane frameLane;
 
     private final @NotNull Profile profile;
     private final @NotNull ProfileSection updateSection;
@@ -518,11 +541,18 @@ public final class SceneClient implements AutoCloseable {
 
     private @Nullable InputScript inputScript;
     private long inputScriptFrame;
+    private boolean inputScriptTyped;
 
     private @NotNull DisplayScale displayScale;
     private @Nullable UiSurface surface;
     private int width;
     private int height;
+
+    /**
+     * The size of the last framebuffer that had pixels.
+     */
+    private int framebufferWidth;
+    private int framebufferHeight;
 
     /**
      * The clip the client set on the window for the running drag, or {@code null} while no drag clips the pointer.
@@ -549,6 +579,7 @@ public final class SceneClient implements AutoCloseable {
      * @param audio   the audio mixer of the scenes' sounds
      * @throws IllegalArgumentException if the run's settings hold no engine settings
      */
+    @OpenToMods("The window of the game itself.")
     public SceneClient(@NotNull ModRun run, @NotNull LaunchRequest request, @NotNull ImageCanvas canvas, @NotNull AudioMixer audio) {
         this(new HeadlessPlatform(), run, request, canvas, audio);
     }
@@ -571,6 +602,7 @@ public final class SceneClient implements AutoCloseable {
      * @param cursor   the surface that shows the window's pointer, closed by the caller
      * @throws IllegalArgumentException if the run's settings hold no engine settings
      */
+    @OpenToMods("The window of the game itself.")
     public SceneClient(@NotNull ClientPlatform platform, @NotNull ModRun run, @NotNull LaunchRequest request, @NotNull ClientDisplay display,
                        @NotNull Canvas canvas, @NotNull AudioMixer audio, @NotNull CursorSurface cursor) {
         this(platform, run, request, display, false, display.getWindow().getGraphicsDevice(), canvas, audio, cursor);
@@ -602,6 +634,10 @@ public final class SceneClient implements AutoCloseable {
         this.scriptRoute   = new ScriptRoute();
 
         this.frameListeners = new CopyOnWriteArrayList<>();
+        this.captures       = new ArrayList<>();
+
+        this.frameQueue = new WorkQueue();
+        this.frameLane  = this.frameQueue.getLane(this.work);
 
         // The engine's sections in the order of a frame.
         Profile frames = new Profile(PROFILE_LOOP_NAME, Profile.DEFAULT_REPORT_INTERVAL);
@@ -625,11 +661,15 @@ public final class SceneClient implements AutoCloseable {
 
         this.inputScript      = null;
         this.inputScriptFrame = 0;
+        this.inputScriptTyped = false;
 
         this.displayScale = DisplayScale.ONE;
         this.surface      = null;
         this.width        = canvas.getWidth();
         this.height       = canvas.getHeight();
+
+        this.framebufferWidth  = canvas.getWidth() > 0 ? canvas.getWidth() : UiSurface.MINIMUM_WIDTH;
+        this.framebufferHeight = canvas.getHeight() > 0 ? canvas.getHeight() : UiSurface.MINIMUM_HEIGHT;
 
         this.dragClip   = null;
         this.windowClip = null;
@@ -673,6 +713,26 @@ public final class SceneClient implements AutoCloseable {
      */
     public @NotNull WorkScope getWork() {
         return this.work;
+    }
+
+    /**
+     * Returns the lane of the frame thread, for work that finished on another thread: its tasks run in the update of a frame, before the scenes, also
+     * while the window is minimized. A task the frame thread waits for never runs.
+     *
+     * @return the lane, whose waiting tasks are dropped when the client closes
+     */
+    public @NotNull WorkLane getFrameLane() {
+        return this.frameLane;
+    }
+
+    /**
+     * Returns the lane of the frame thread for the work of a scene ({@link #getFrameLane()}).
+     *
+     * @param scope the scope of the tasks
+     * @return the lane, whose waiting tasks are dropped when the scope closes
+     */
+    public @NotNull WorkLane getFrameLane(@NotNull WorkScope scope) {
+        return this.frameQueue.getLane(scope);
     }
 
     /**
@@ -870,7 +930,7 @@ public final class SceneClient implements AutoCloseable {
     /**
      * @return the interface surface of the current frame, or {@code null} before the first frame
      */
-    public @Nullable UiSurface getSurface() {
+    public @Nullable UiSurface findSurface() {
         return this.surface;
     }
 
@@ -914,7 +974,7 @@ public final class SceneClient implements AutoCloseable {
 
 
     /**
-     * Creates the first scene with the mod's factory and opens it; the input script of the launch request ({@link LaunchRequest#getInputScript()})
+     * Creates the first scene with the mod's factory and opens it; the input script of the launch request ({@link LaunchRequest#findInputScript()})
      * runs from the first frame on ({@link #runInputScript}).
      *
      * @param factory the mod's factory of the first scene
@@ -923,15 +983,16 @@ public final class SceneClient implements AutoCloseable {
      * @throws IllegalArgumentException if a step of the input script is malformed
      * @throws IllegalStateException    if the client was started already
      */
+    @OpenToMods("Reads the input script the user typed.")
     public void start(@NotNull ClientFactory factory) throws ModException, IOException {
-        if (this.scenes.getScene() != null) {
+        if (this.scenes.findScene() != null) {
             throw Exceptions.newIllegalStateException("The client was started already.");
         }
 
-        Path inputScriptFile = this.request.getInputScript();
+        Path inputScriptFile = this.request.findInputScript();
 
         if (inputScriptFile != null) {
-            this.runInputScript(InputScript.load(inputScriptFile));
+            this.startInputScript(InputScript.load(inputScriptFile), true);
         }
 
         this.scenes.start(factory.createFirstScene(this));
@@ -942,14 +1003,25 @@ public final class SceneClient implements AutoCloseable {
      * and hands their events to {@link #handleInput} as window input. A {@code wait} step counts the frames the client draws; a skipped frame
      * ({@link #skipFrame}) does not count. Pointer steps place the script's pointer, where its button and wheel events happen; button presses are
      * paired into double presses by the client's detector at the input clock ({@link #getDoublePresses}, {@link #readInputTime}); a {@code shot}
-     * step saves the next drawn frame as a PNG file and holds the following steps until the file is written, and {@code exit} asks the client to
-     * end ({@link #requestQuit}).
+     * step saves the next drawn frame as a PNG file, a relative path in the mod's storage folder ({@link ModFiles#getFile}), and holds the following
+     * steps until the file is written, and {@code exit} asks the client to end ({@link #requestQuit}).
      *
      * @param inputScript the script, not run yet
      */
     public void runInputScript(@NotNull InputScript inputScript) {
+        this.startInputScript(inputScript, false);
+    }
+
+    /**
+     * Runs an input script from the next frame on.
+     *
+     * @param inputScript the script, not run yet
+     * @param typed       {@code true} if the user named the script on the command line, {@code false} if the mod gave it
+     */
+    private void startInputScript(@NotNull InputScript inputScript, boolean typed) {
         this.inputScript      = inputScript;
         this.inputScriptFrame = 0;
+        this.inputScriptTyped = typed;
     }
 
     /**
@@ -1059,6 +1131,22 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
+     * Saves the next drawn frame as a PNG file. The pixels are read once the frame is drawn; the file is written on the blocking lane of the client's
+     * scope, which also completes the future.
+     *
+     * @param file the file
+     * @return the future of the saved file; it fails with an {@link IOException} if the file cannot be written and is cancelled if the client closes
+     *         before it draws a frame
+     */
+    public @NotNull CompletableFuture<@NotNull LocalFile> captureFrame(@NotNull LocalFile file) {
+        FrameCapture capture = new FrameCapture(file);
+
+        this.captures.add(capture);
+
+        return capture.saved;
+    }
+
+    /**
      * Skips the drawing and the present of the frame that runs, for a scene with a draw throttle of its own that called it in its update: the
      * frame ends after the update ({@link FrameResult#SKIPPED}), the shell presents nothing, polls the window events and runs the next frame at
      * once, without waiting under the frame limit. The window keeps the last presented frame. The request holds for the running frame only; the
@@ -1104,36 +1192,58 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
+     * Asks the current scene whether the window stays open, once the user closes it ({@link ClientScene#handleCloseRequest}).
+     *
+     * @return {@code true} to keep the window open, {@code false} to close it, also after {@link #requestQuit}
+     */
+    boolean handleCloseRequest() {
+        ClientScene scene = this.scenes.findScene();
+
+        return !this.quitRequested && scene != null && scene.handleCloseRequest();
+    }
+
+    /**
      * Runs one frame: runs the steps of the input script that are due ({@link #runInputScript}), applies the requested scene switch, takes the
      * current scene's frame context for the display's frame limit, calls the frame listeners ({@link #addFrameListener}), updates the scenes and
      * draws them, in the logical units of the framebuffer at the client's display scale, lowered where the scenes or the engine minimum need a larger
      * logical area. The current scene's renderer renders its passes first; without one the canvas draws a black background under the scene. A frame
-     * whose update skipped it ({@link #skipFrame}) draws nothing; a drawn frame is saved to the file of a pending {@code shot} step of the input
-     * script. At the end of each frame the run's settings and options that changed are saved ({@link ModRun#saveChangedSettings}); a failure is
-     * logged. The uploads due are committed after the steps of the input script ({@link UploadService#commitOnRenderThread}).
+     * whose update skipped it ({@link #skipFrame}) draws nothing; a drawn frame is saved to the files that wait for it ({@link #captureFrame}). At
+     * the end of each frame the run's settings and options that changed are saved ({@link ModRun#saveChangedSettings}); a failure is logged. The
+     * uploads due are committed after the steps of the input script ({@link UploadService#commitOnRenderThread}), then the tasks of the frame lane
+     * run ({@link #getFrameLane()}).
+     * <p>
+     * A framebuffer without pixels, as a minimized window has, runs everything but the drawing and the input script, at the size of the last
+     * framebuffer that had pixels.
      *
      * @param time              the client time in milliseconds
-     * @param framebufferWidth  the framebuffer width in pixels
-     * @param framebufferHeight the framebuffer height in pixels
-     * @return {@link FrameResult#LAST} once a scene asked the client to end, {@link FrameResult#SKIPPED} if the update skipped the frame, {@link FrameResult#PRESENTED} otherwise
-     * @throws IOException if a scene cannot read a resource it draws or the frame of a {@code shot} step cannot be saved
+     * @param framebufferWidth  the framebuffer width in pixels, {@code 0} while the window is minimized
+     * @param framebufferHeight the framebuffer height in pixels, {@code 0} while the window is minimized
+     * @return {@link FrameResult#LAST} once a scene asked the client to end, {@link FrameResult#SKIPPED} if the frame was not drawn,
+     *         {@link FrameResult#PRESENTED} otherwise
+     * @throws IOException if a scene cannot read a resource it draws
      */
+    @OpenToMods("Writes the picture the input script names.")
     public @NotNull FrameResult runFrame(long time, int framebufferWidth, int framebufferHeight) throws IOException {
         this.time         = time;
         this.frameSkipped = false;
 
+        boolean hidden = framebufferWidth <= 0 || framebufferHeight <= 0;
         UiSurface current;
 
         this.updateSection.begin();
 
         try {
-            this.advanceInputScript(framebufferWidth, framebufferHeight);
+            if (!hidden) {
+                this.advanceInputScript(framebufferWidth, framebufferHeight);
+            }
+
             this.uploads.commitOnRenderThread(this.uploads.getSettings().getFrameCommitBudget().toNanos());
+            this.frameQueue.run(FRAME_WORK_BUDGET);
 
             this.cursor.setScale(this.displayScale.getWholeScale());
             this.scenes.applyPendingScene(time);
 
-            ClientScene scene = this.scenes.getScene();
+            ClientScene scene = this.scenes.findScene();
 
             current = this.placeSurface(framebufferWidth, framebufferHeight);
 
@@ -1153,15 +1263,15 @@ public final class SceneClient implements AutoCloseable {
             this.updateSection.end();
         }
 
-        if (this.frameSkipped && !this.quitRequested) {
+        if (hidden || this.frameSkipped && !this.quitRequested) {
             this.saveChangedSettings();
 
-            return FrameResult.SKIPPED;
+            return this.quitRequested ? FrameResult.LAST : FrameResult.SKIPPED;
         }
 
         this.drawFrame(current);
         this.inputScriptFrame++;
-        this.scriptRoute.saveShot(framebufferWidth, framebufferHeight);
+        this.saveCaptures(framebufferWidth, framebufferHeight);
         this.saveChangedSettings();
 
         return this.quitRequested ? FrameResult.LAST : FrameResult.PRESENTED;
@@ -1176,6 +1286,7 @@ public final class SceneClient implements AutoCloseable {
      *
      * @throws IOException if a scene cannot read a resource it draws
      */
+    @OpenToMods("The window of the game itself.")
     public void presentFrame() throws IOException {
         HostWindow window = this.display.getWindow();
         UiSurface current = this.surface;
@@ -1224,7 +1335,7 @@ public final class SceneClient implements AutoCloseable {
     }
 
     private boolean isSceneTakingText() {
-        ClientScene scene = this.scenes.getScene();
+        ClientScene scene = this.scenes.findScene();
 
         return scene != null && scene.isTakingText();
     }
@@ -1250,7 +1361,7 @@ public final class SceneClient implements AutoCloseable {
         }
 
         HostWindow window = this.display.getWindow();
-        PointerClip current = window.getPointerClip();
+        PointerClip current = window.findPointerClip();
 
         if (applied == null || !applied.equals(current)) {
             this.windowClip = current;
@@ -1284,16 +1395,66 @@ public final class SceneClient implements AutoCloseable {
                               current.toFramebufferX(clip.getRight()), current.toFramebufferY(clip.getBottom()));
     }
 
-    private void dropFiles(@NotNull List<Path> files) {
+    /**
+     * Hands dropped files and folders to the scenes. The drop allows the mod to read them for the rest of the run; a path that no permission can name
+     * and a place of SC4J itself are left out.
+     *
+     * @param paths the dropped paths
+     */
+    private void dropFiles(@NotNull List<Path> paths) {
+        PermissionStore permissions = this.run.getContext().getPermissionStore();
+        List<LocalFile> files = new ArrayList<>();
+        List<LocalFolder> folders = new ArrayList<>();
+
+        for (Path path : paths) {
+            boolean isFolder = Files.isDirectory(path);
+            Permission permission;
+
+            try {
+                permission = isFolder ? Permission.ofReadFolder(path.toString()) : Permission.ofReadFile(path.toString());
+            } catch (IllegalArgumentException exception) {
+                LOGGER.warning("DROP: {0} is left out: {1}", path, exception.getMessage());
+
+                continue;
+            }
+
+            // A place that belongs to SC4J itself is not granted.
+            if (!permissions.grant(permission)) {
+                continue;
+            }
+
+            if (isFolder) {
+                folders.add(LocalFolder.of(path, permissions));
+            } else {
+                files.add(LocalFile.of(path, permissions));
+            }
+        }
+
+        if (files.isEmpty() && folders.isEmpty()) {
+            return;
+        }
+
         HostWindow window = this.display.getWindow();
         float x = (float) (window.getPointerX() * window.getFramebufferWidth() / Math.max(window.getWidth(), 1));
         float y = (float) (window.getPointerY() * window.getFramebufferHeight() / Math.max(window.getHeight(), 1));
 
-        this.handleInput(InputEvent.createFilesDropped(files, x, y));
+        this.handleInput(InputEvent.createFilesDropped(files, folders, x, y));
     }
 
+    /**
+     * Makes the interface surface of a frame.
+     *
+     * @param framebufferWidth  the framebuffer width in pixels
+     * @param framebufferHeight the framebuffer height in pixels
+     * @return the surface of the framebuffer, or of the last one that had pixels if this one has none
+     */
     private @NotNull UiSurface placeSurface(int framebufferWidth, int framebufferHeight) {
-        UiSurface current = UiSurface.of(framebufferWidth, framebufferHeight, this.displayScale)
+        if (framebufferWidth > 0 && framebufferHeight > 0) {
+            this.framebufferWidth  = framebufferWidth;
+            this.framebufferHeight = framebufferHeight;
+        }
+
+        UiSurface current = UiSurface.of(this.framebufferWidth, this.framebufferHeight, this.displayScale)
                                      .fitTo(this.findMinimumWidth(), this.findMinimumHeight());
 
         this.surface = current;
@@ -1304,7 +1465,7 @@ public final class SceneClient implements AutoCloseable {
     }
 
     private void drawFrame(@NotNull UiSurface current) throws IOException {
-        ClientScene scene = this.scenes.getScene();
+        ClientScene scene = this.scenes.findScene();
         FrameRenderer renderer = scene != null ? scene.findFrameRenderer() : null;
 
         this.drawSection.begin();
@@ -1333,6 +1494,26 @@ public final class SceneClient implements AutoCloseable {
         }
     }
 
+    /**
+     * Reads the pixels of the drawn frame and saves them to every file that waits for it.
+     */
+    private void saveCaptures(int framebufferWidth, int framebufferHeight) {
+        if (this.captures.isEmpty()) {
+            return;
+        }
+
+        List<FrameCapture> drawn = List.copyOf(this.captures);
+        ByteBuffer pixels = ByteBuffer.allocateDirect(Math.multiplyExact(Math.multiplyExact(framebufferWidth, framebufferHeight), RGBA_BYTES));
+
+        this.captures.clear();
+        this.device.getWindowTarget().readPixels(WINDOW_COLOR_TARGET, 0, 0, framebufferWidth, framebufferHeight, pixels);
+
+        // The client's scope waits for durable tasks, so the last frame is saved too.
+        for (FrameCapture capture : drawn) {
+            this.work.getBlocking().executeDurable(CAPTURE_TASK_NAME, () -> capture.save(pixels, framebufferWidth, framebufferHeight));
+        }
+    }
+
     private void saveChangedSettings() {
         try {
             this.run.saveChangedSettings();
@@ -1342,14 +1523,14 @@ public final class SceneClient implements AutoCloseable {
     }
 
     private int findMinimumWidth() {
-        ClientScene current = this.scenes.getScene();
+        ClientScene current = this.scenes.findScene();
         int width = Math.max(UiSurface.MINIMUM_WIDTH, current != null ? current.getMinimumWidth() : 0);
 
         return Math.max(width, this.layers.getMinimumWidth());
     }
 
     private int findMinimumHeight() {
-        ClientScene current = this.scenes.getScene();
+        ClientScene current = this.scenes.findScene();
         int height = Math.max(UiSurface.MINIMUM_HEIGHT, current != null ? current.getMinimumHeight() : 0);
 
         return Math.max(height, this.layers.getMinimumHeight());
@@ -1390,9 +1571,10 @@ public final class SceneClient implements AutoCloseable {
     /**
      * Disposes resources: stops taking the window's file drops and composition events and disables text input, then closes the layers, then
      * every scene, then gives the window back its own pointer clip if a drag ran, then ends a session of the profile still running, then closes
-     * the upload service, then stops the music and closes its tracks, then closes the client's work scope, stops following the bound volumes and
-     * the run's settings, and closes an offscreen display the client made.
+     * the upload service, then stops the music and closes its tracks, then cancels the frames that were to be saved and not drawn, then closes the
+     * client's work scope, stops following the bound volumes and the run's settings, and closes an offscreen display the client made.
      */
+    @OpenToMods("The window of the game itself.")
     @Override
     public void close() {
         HostWindow window = this.display.getWindow();
@@ -1407,6 +1589,7 @@ public final class SceneClient implements AutoCloseable {
                 this.profile::endSession,
                 this.uploads::close,
                 this.music::close,
+                () -> this.captures.forEach(capture -> capture.saved.cancel(false)),
                 this.work::close,
                 this::unbindVolumes,
                 () -> this.run.getContext().getSettings().removeListener(this.settingsListener)

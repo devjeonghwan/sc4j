@@ -73,7 +73,7 @@ public final class AudioBus {
     /**
      * @return the bus this bus is under, or {@code null} for the master bus
      */
-    public @Nullable AudioBus getParent() {
+    public @Nullable AudioBus findParent() {
         return this.parent;
     }
 

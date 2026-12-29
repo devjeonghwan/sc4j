@@ -171,7 +171,7 @@ public final class DepartureLog {
         Simulation recorded = this.simulation;
         PeerDepartureListener receiver = this.listener;
 
-        if (recorded != null && this.roster.getPlayer(departure.getPeer()) == null) {
+        if (recorded != null && this.roster.findPlayer(departure.getPeer()) == null) {
             recorded.recordSessionCommand(null, DepartureCommandType.INSTANCE, DepartureCommand.INSTANCE);
         }
 

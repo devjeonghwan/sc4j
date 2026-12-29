@@ -99,14 +99,14 @@ public final class TransferDownload<A> {
     /**
      * @return why the download failed, or {@code null} unless its state is {@link TransferState#FAILED}
      */
-    public @Nullable TransferFailure getFailure() {
+    public @Nullable TransferFailure findFailure() {
         return this.failure;
     }
 
     /**
      * @return the payload the peer announced, also of a download that failed as too large, or {@code null} before the peer accepted the request
      */
-    public @Nullable TransferPayload getPayload() {
+    public @Nullable TransferPayload findPayload() {
         return this.payload;
     }
 

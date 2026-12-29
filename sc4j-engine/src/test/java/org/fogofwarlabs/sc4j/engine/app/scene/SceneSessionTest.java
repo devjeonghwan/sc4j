@@ -60,7 +60,7 @@ final class SceneSessionTest {
             held.open(second, pacer);
 
             Assertions.assertTrue(first.getWork().isClosed(), "the replaced owned session is closed");
-            Assertions.assertSame(second, held.getSession());
+            Assertions.assertSame(second, held.findSession());
 
             held.close();
 
@@ -85,7 +85,7 @@ final class SceneSessionTest {
             held.openShared(shared, pacer);
 
             Assertions.assertTrue(owned.getWork().isClosed(), "the owned session the shared one replaced is closed");
-            Assertions.assertSame(shared, held.getSession());
+            Assertions.assertSame(shared, held.findSession());
 
             held.close();
 

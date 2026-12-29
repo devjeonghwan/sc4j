@@ -144,7 +144,7 @@ final class ViewedPlayerTest {
         GameSession session = skirmish.getSession();
         GameView view = skirmish.getView();
         Game game = session.getGame();
-        Player local = view.getLocalPlayer();
+        Player local = view.findLocalPlayer();
         Player raider = game.getPlayer(RAIDER_SLOT);
         Unit barracks = spawn(game, raider, skirmish.getScenario(), true, HIDDEN_X, HIDDEN_Y);
         StandardSelectionRules rules = new StandardSelectionRules(view);
@@ -153,7 +153,7 @@ final class ViewedPlayerTest {
 
         try (GameScreen screen = SkirmishSessionScenario.createScreen(session, view, new ImageCanvas(WIDTH, HEIGHT), new UiLayerStack(),
                                                                       new EmptyFont())) {
-            ResourceDisplay resources = screen.getHud().getResourceDisplay();
+            ResourceDisplay resources = screen.getHud().findResourceDisplay();
 
             Assertions.assertNotNull(local);
             Assertions.assertNotNull(resources);
@@ -163,20 +163,20 @@ final class ViewedPlayerTest {
 
             Assertions.assertSame(local, view.findViewedPlayer(), "the view starts with the local player's sight");
             Assertions.assertFalse(rules.isListable(barracks), "a unit out of the local player's sight is not listed");
-            Assertions.assertSame(local, resources.getViewedPlayer());
+            Assertions.assertSame(local, resources.findViewedPlayer());
 
             view.setViewedPlayer(raider);
             screen.update(UPDATE_MILLISECONDS);
 
-            Assertions.assertSame(local, view.getLocalPlayer(), "the local player stays");
+            Assertions.assertSame(local, view.findLocalPlayer(), "the local player stays");
             Assertions.assertTrue(rules.isListable(barracks), "the viewed player's sight lists its own unit");
-            Assertions.assertSame(raider, resources.getViewedPlayer(), "the resource display follows the viewed player");
+            Assertions.assertSame(raider, resources.findViewedPlayer(), "the resource display follows the viewed player");
 
             view.setViewedPlayer(null);
             screen.update(UPDATE_MILLISECONDS);
 
             Assertions.assertTrue(rules.isListable(barracks), "without viewed player every unit is seen");
-            Assertions.assertNull(resources.getViewedPlayer());
+            Assertions.assertNull(resources.findViewedPlayer());
         }
     }
 
@@ -220,7 +220,7 @@ final class ViewedPlayerTest {
         GameSession session = skirmish.getSession();
         GameView view = skirmish.getView();
         Game game = session.getGame();
-        Player local = view.getLocalPlayer();
+        Player local = view.findLocalPlayer();
         Player raider = game.getPlayer(RAIDER_SLOT);
 
         Assertions.assertNotNull(local);
@@ -259,7 +259,7 @@ final class ViewedPlayerTest {
             CommandTarget target = screen.pick(transform.toScreenX(seenX + PICK_OFFSET), transform.toScreenY(seenY + PICK_OFFSET));
 
             Assertions.assertNotNull(target);
-            Assertions.assertNull(target.getUnit(), "a command on the remembered structure does not target the hidden unit");
+            Assertions.assertNull(target.findUnit(), "a command on the remembered structure does not target the hidden unit");
             Assertions.assertEquals(seenX, target.getX(), "the target is the seen position");
             Assertions.assertEquals(seenY, target.getY());
 
@@ -287,7 +287,7 @@ final class ViewedPlayerTest {
         GameSession session = skirmish.getSession();
         Simulation simulation = session.getSimulation();
         Game game = session.getGame();
-        Player local = skirmish.getView().getLocalPlayer();
+        Player local = skirmish.getView().findLocalPlayer();
         Player raider = game.getPlayer(RAIDER_SLOT);
         Unit barracks = spawn(game, raider, skirmish.getScenario(), true, HIDDEN_X, HIDDEN_Y);
         StateSnapshotBuffer unseen = new StateSnapshotBuffer();

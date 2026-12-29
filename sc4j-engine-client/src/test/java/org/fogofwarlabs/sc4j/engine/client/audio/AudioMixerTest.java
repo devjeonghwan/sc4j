@@ -409,8 +409,8 @@ final class AudioMixerTest {
             SoundChannels channels = mixer.createChannels(voices, 1, new PriorityChannelPolicy());
 
             Assertions.assertNotNull(channels.play(SoundCue.of(LOW), mixer.createBuffer(createClip(FRAMES)), true, 1.0f, 0.0f));
-            Assertions.assertSame(music, voices.getParent());
-            Assertions.assertSame(mixer.getMasterBus(), music.getParent());
+            Assertions.assertSame(music, voices.findParent());
+            Assertions.assertSame(mixer.getMasterBus(), music.findParent());
             Assertions.assertTrue(mixer.getMasterBus().isMaster());
 
             RecordingVoice voice = device.voices.getFirst();

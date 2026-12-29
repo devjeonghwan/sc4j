@@ -164,7 +164,7 @@ public final class SessionFactory {
     /**
      * Creates a {@link GameSession} instance of a network game whose ticks the game's own network driver runs, without an engine
      * {@link NetworkSession}. The local player's commands go to the game's outgoing sink; the session reports the driver's status
-     * ({@link GameSession#getNetworkStatus()}).
+     * ({@link GameSession#findNetworkStatus()}).
      *
      * @param parent      the parent of the session's work scope
      * @param driver      the game's network driver

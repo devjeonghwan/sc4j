@@ -20,7 +20,7 @@ public final class TargetingMode {
     /**
      * @return the targeted action waiting for its target, or {@code null} if none
      */
-    public @Nullable CommandAction getAction() {
+    public @Nullable CommandAction findAction() {
         return this.action;
     }
 

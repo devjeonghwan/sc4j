@@ -161,6 +161,6 @@ final class LayerControllerTest {
         click(layer, 5, 5);
 
         Assertions.assertEquals(List.of("id OK", "new widget", "id OK"), calls, "the replacement keeps the id and the text; widget bindings end");
-        Assertions.assertEquals(OK_NAME, replacement.getName());
+        Assertions.assertEquals(OK_NAME, replacement.findName());
     }
 }

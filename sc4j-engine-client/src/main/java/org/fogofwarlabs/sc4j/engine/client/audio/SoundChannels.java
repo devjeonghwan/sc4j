@@ -149,7 +149,7 @@ public final class SoundChannels implements AudioBus.Member {
      * @param channel the channel index
      * @return the cue of the channel's last sound, which may have ended, or {@code null} if the channel has played nothing since it was cleared
      */
-    public @Nullable SoundCue getCue(int channel) {
+    public @Nullable SoundCue findCue(int channel) {
         return this.cues[channel];
     }
 

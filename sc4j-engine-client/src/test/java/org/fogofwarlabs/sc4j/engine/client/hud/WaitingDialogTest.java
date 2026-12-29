@@ -80,7 +80,7 @@ final class WaitingDialogTest {
         }
 
         @Override
-        public @NotNull WaitingPeers getWaitingState() {
+        public @NotNull WaitingPeers findWaitingState() {
             return this.waiting;
         }
     }
@@ -172,7 +172,7 @@ final class WaitingDialogTest {
         return new GameScreen.Builder(session, skirmish.getView(), canvas, layers, new FixedFont(), new SquareProjection(),
                                       type -> type.getId().getName(), Locale.ENGLISH)
                 .setWaitingDialog(context -> {
-                    SessionStatus network = context.getSession().getNetworkStatus();
+                    SessionStatus network = context.getSession().findNetworkStatus();
 
                     Assertions.assertNotNull(network);
 
@@ -211,21 +211,21 @@ final class WaitingDialogTest {
         try (GameScreen localScreen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), canvas,
                                                                            new UiLayerStack(), new FixedFont());
              GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, layers, new FixedFont())) {
-            WaitingDialog dialog = screen.getWaitingDialog();
+            WaitingDialog dialog = screen.findWaitingDialog();
 
-            Assertions.assertNull(localScreen.getWaitingDialog(), "a local game has no waiting dialog");
+            Assertions.assertNull(localScreen.findWaitingDialog(), "a local game has no waiting dialog");
             Assertions.assertNotNull(dialog);
 
             screen.addListener(listener);
             dialog.setPeerNames(peer -> peer == remote ? REMOTE_NAME : "");
-            transport.getWaitingState().update(List.of(remote), 0);
+            transport.findWaitingState().update(List.of(remote), 0);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertFalse(dialog.isWaiting(), "an awaited player is not overdue at once");
             Assertions.assertFalse(layers.contains(dialog));
             Assertions.assertEquals(0, dialog.getWidth());
 
-            transport.getWaitingState().update(List.of(remote), LATER_MILLISECONDS);
+            transport.findWaitingState().update(List.of(remote), LATER_MILLISECONDS);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertTrue(dialog.isWaiting());
@@ -255,9 +255,9 @@ final class WaitingDialogTest {
             press(layers, screen, buttonX, buttonY);
 
             Assertions.assertEquals(0, listener.pressCount, "the disabled drop button presses nothing");
-            Assertions.assertEquals(List.of(), transport.getWaitingState().takeDueDrops());
+            Assertions.assertEquals(List.of(), transport.findWaitingState().takeDueDrops());
 
-            transport.getWaitingState().update(List.of(remote), DROPPABLE_MILLISECONDS);
+            transport.findWaitingState().update(List.of(remote), DROPPABLE_MILLISECONDS);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertTrue(dialog.getDropButton().isEnabled());
@@ -266,9 +266,9 @@ final class WaitingDialogTest {
             press(layers, screen, buttonX, buttonY);
 
             Assertions.assertEquals(1, listener.pressCount, "the drop button counts as a button press");
-            Assertions.assertEquals(List.of(remote), transport.getWaitingState().takeDueDrops(), "the press requests the overdue player's drop");
+            Assertions.assertEquals(List.of(remote), transport.findWaitingState().takeDueDrops(), "the press requests the overdue player's drop");
 
-            transport.getWaitingState().clear();
+            transport.findWaitingState().clear();
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertFalse(dialog.isWaiting(), "the dialog goes once nobody is awaited");
@@ -285,14 +285,14 @@ final class WaitingDialogTest {
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
         try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new FixedFont())) {
-            WaitingDialog dialog = screen.getWaitingDialog();
-            Minimap minimap = Assertions.assertInstanceOf(Minimap.class, screen.getHud().getMinimapDisplay());
+            WaitingDialog dialog = screen.findWaitingDialog();
+            Minimap minimap = Assertions.assertInstanceOf(Minimap.class, screen.getHud().findMinimapDisplay());
             Camera camera = screen.getCamera();
 
             Assertions.assertNotNull(dialog);
 
-            transport.getWaitingState().update(List.of(remote), 0);
-            transport.getWaitingState().update(List.of(remote), LATER_MILLISECONDS);
+            transport.findWaitingState().update(List.of(remote), 0);
+            transport.findWaitingState().update(List.of(remote), LATER_MILLISECONDS);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertTrue(dialog.isWaiting());
@@ -338,7 +338,7 @@ final class WaitingDialogTest {
 
         try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT),
                                                                       layers, new FixedFont())) {
-            WaitingDialog dialog = screen.getWaitingDialog();
+            WaitingDialog dialog = screen.findWaitingDialog();
             HudLayer hud = screen.getHud();
 
             Assertions.assertNotNull(dialog);
@@ -356,8 +356,8 @@ final class WaitingDialogTest {
 
             Assertions.assertTrue(area.isPressed());
 
-            transport.getWaitingState().update(List.of(remote), 0);
-            transport.getWaitingState().update(List.of(remote), LATER_MILLISECONDS);
+            transport.findWaitingState().update(List.of(remote), 0);
+            transport.findWaitingState().update(List.of(remote), LATER_MILLISECONDS);
             screen.layOut(WIDTH, HEIGHT);
 
             Assertions.assertTrue(layers.contains(dialog));
@@ -382,12 +382,12 @@ final class WaitingDialogTest {
              GameScreen screen = createScreenOfDialog(session, skirmish, canvas, layers, created)) {
             shown = created.getFirst();
 
-            Assertions.assertNull(localScreen.getWaitingDialog(), "a local session creates no waiting dialog");
+            Assertions.assertNull(localScreen.findWaitingDialog(), "a local session creates no waiting dialog");
             Assertions.assertEquals(1, created.size());
-            Assertions.assertSame(shown, screen.getWaitingDialog());
+            Assertions.assertSame(shown, screen.findWaitingDialog());
 
-            transport.getWaitingState().update(List.of(remote), 0);
-            transport.getWaitingState().update(List.of(remote), LATER_MILLISECONDS);
+            transport.findWaitingState().update(List.of(remote), 0);
+            transport.findWaitingState().update(List.of(remote), LATER_MILLISECONDS);
             screen.layOut(WIDTH, HEIGHT);
 
             Assertions.assertTrue(layers.contains(shown), "the screen shows the game's dialog while the session waits");

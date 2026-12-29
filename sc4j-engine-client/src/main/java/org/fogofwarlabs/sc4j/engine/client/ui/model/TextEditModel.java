@@ -150,7 +150,7 @@ public final class TextEditModel {
     /**
      * @return the input method composition shown at the caret, not part of the text, or {@code null} if none
      */
-    public @Nullable TextComposition getComposition() {
+    public @Nullable TextComposition findComposition() {
         return this.composition;
     }
 

@@ -14,6 +14,7 @@ public final class RuntimeMain {
      * @param arguments the command line; {@code --help} describes it
      */
     public static void main(@NotNull String @NotNull [] arguments) {
+        ConsoleOutputUtils.install();
         System.exit(RuntimeSession.runProcess(arguments));
     }
 

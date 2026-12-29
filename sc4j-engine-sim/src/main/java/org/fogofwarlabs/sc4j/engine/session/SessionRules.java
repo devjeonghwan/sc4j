@@ -104,7 +104,7 @@ public final class SessionRules {
     /**
      * @return the turn timing of a turn-based game, or {@code null} for a tick-stamped game
      */
-    public @Nullable TurnSchedule getTurnSchedule() {
+    public @Nullable TurnSchedule findTurnSchedule() {
         return this.turnSchedule;
     }
 

@@ -33,7 +33,7 @@ import java.util.function.LongSupplier;
  * once per report.
  * <p>
  * A profile holds at most {@value #MAXIMUM_SECTIONS} sections and {@value #MAXIMUM_COUNTERS} counters. Measuring a frame allocates nothing. It
- * is used from the thread of its loop, the one that begins its frames, except {@link #getLastReport()}, which any thread may read.
+ * is used from the thread of its loop, the one that begins its frames, except {@link #findLastReport()}, which any thread may read.
  */
 public final class Profile {
     /**
@@ -60,7 +60,7 @@ public final class Profile {
      * Tests whether a section lies within another section, directly or through its parents.
      */
     private static boolean isWithin(@NotNull ProfileSection section, @NotNull ProfileSection ancestor) {
-        for (ProfileSection parent = section.getParent(); parent != null; parent = parent.getParent()) {
+        for (ProfileSection parent = section.findParent(); parent != null; parent = parent.findParent()) {
             if (parent == ancestor) {
                 return true;
             }
@@ -244,7 +244,7 @@ public final class Profile {
     /**
      * @return the section whose time is no work, such as the wait for the next frame, or {@code null} if all of a frame is work
      */
-    public @Nullable ProfileSection getIdleSection() {
+    public @Nullable ProfileSection findIdleSection() {
         return this.idleSection;
     }
 
@@ -267,7 +267,7 @@ public final class Profile {
     /**
      * @return the last report of an interval or a session, or {@code null} before the first; any thread may read it
      */
-    public @Nullable ProfileReport getLastReport() {
+    public @Nullable ProfileReport findLastReport() {
         return this.lastReport;
     }
 
@@ -340,8 +340,8 @@ public final class Profile {
         ProfileSection existing = this.findSection(name);
 
         if (existing != null) {
-            if (existing.getParent() != parent) {
-                throw Exceptions.newIllegalArgumentException("The section {0} lies within {1}.", name, existing.getParent());
+            if (existing.findParent() != parent) {
+                throw Exceptions.newIllegalArgumentException("The section {0} lies within {1}.", name, existing.findParent());
             }
 
             return existing;
@@ -619,7 +619,7 @@ public final class Profile {
             return;
         }
 
-        ProfileSection parent = section.getParent();
+        ProfileSection parent = section.findParent();
 
         this.frameInclusive[section.getIndex()] += nanoseconds;
         this.frameSelf[section.getIndex()] +=      nanoseconds;

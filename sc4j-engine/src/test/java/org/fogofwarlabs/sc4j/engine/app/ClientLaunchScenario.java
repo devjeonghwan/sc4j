@@ -16,6 +16,8 @@ import org.fogofwarlabs.sc4j.engine.mod.test.TestModHost;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.ModLayout;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
@@ -60,7 +62,8 @@ public final class ClientLaunchScenario {
     private static final char FIRST_GLYPH = '!';
     private static final char LAST_GLYPH = '~';
 
-    private static final @NotNull String MANIFEST_FIELDS = "\"format\": 1, \"id\": \"scenes\", \"name\": {\"en\": \"Scenes\"}," +
+    private static final @NotNull String MOD_ID = "scenes";
+    private static final @NotNull String MANIFEST_FIELDS = "\"format\": 1, \"id\": \"" + MOD_ID + "\", \"name\": {\"en\": \"Scenes\"}," +
                                                            " \"version\": \"1.0.0\", \"engine\": \"" + EngineVersion.CURRENT +
                                                            "\", \"entry\": \"org.example.ScenesMod\"";
     private static final @NotNull String MANIFEST = "{" + MANIFEST_FIELDS + "}";
@@ -108,6 +111,16 @@ public final class ClientLaunchScenario {
         public void close() {
             // The test mod opened nothing.
         }
+    }
+
+    /**
+     * Returns the places of the small test mod in its test install.
+     *
+     * @param folder the folder of the test install
+     * @return the places of the mod
+     */
+    public static @NotNull ModLayout getModLayout(@NotNull Path folder) {
+        return InstallLayout.of(folder.toAbsolutePath()).getModLayout(MOD_ID);
     }
 
     /**

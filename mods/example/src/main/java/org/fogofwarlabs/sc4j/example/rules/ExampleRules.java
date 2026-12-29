@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.production.ConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardConstructionSystem;
 import org.fogofwarlabs.sc4j.engine.production.StandardProductionSystem;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrder;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRuleset;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
 import org.fogofwarlabs.sc4j.example.content.ExampleContent;
@@ -159,7 +160,7 @@ public final class ExampleRules {
         builder.useSystem(CombatSystem.KEY, context -> new StandardCombatSystem.Builder().setMinimumDamage(MINIMUM_DAMAGE).build())
                .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(QUEUE_CAPACITY).build())
                .useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder()
-                       .setBuildOrder(this.content.getOrders().getStandardOrders().getBuild())
+                       .setBuildOrder(this.content.getOrders().getStandardOrders().getType(StandardOrder.BUILD))
                        .setConstructionStartPercent(CONSTRUCTION_START_PERCENT)
                        .build())
                .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(REACH))

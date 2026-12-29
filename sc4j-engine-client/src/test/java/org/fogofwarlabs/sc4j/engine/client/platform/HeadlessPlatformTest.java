@@ -102,7 +102,7 @@ final class HeadlessPlatformTest {
             host.run(window, application);
 
             Assertions.assertEquals(FRAMES, window.getPresentedFrameCount());
-            Assertions.assertEquals(VsyncMode.ON, window.getVsync());
+            Assertions.assertEquals(VsyncMode.ON, window.findVsync());
             Assertions.assertEquals(WIDTH, window.getFramebufferWidth());
             Assertions.assertTrue(window.isFocused());
             Assertions.assertTrue(host.getTime() >= 0);
@@ -150,6 +150,32 @@ final class HeadlessPlatformTest {
             window.post(InputEvent.createButtonPressed(PointerButton.LEFT, 0, WIDTH - 1, 0, false));
 
             Assertions.assertEquals(WIDTH - 1, events.getLast().getX(), "without a clip the pointer moves freely");
+        }
+    }
+
+    @Test
+    void window_keeps_its_clipboard_text_and_records_a_taken_back_close_request_and_yielding() {
+        try (HeadlessClientHost host = new HeadlessPlatform().createHost()) {
+            HeadlessHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).build());
+
+            Assertions.assertNull(window.findClipboardText());
+
+            window.setClipboardText(TITLE);
+
+            Assertions.assertEquals(TITLE, window.findClipboardText());
+
+            window.requestClose();
+
+            Assertions.assertTrue(window.isCloseRequested());
+
+            window.cancelCloseRequest();
+
+            Assertions.assertFalse(window.isCloseRequested());
+            Assertions.assertFalse(window.isYielding());
+
+            window.setYielding(true);
+
+            Assertions.assertTrue(window.isYielding());
         }
     }
 

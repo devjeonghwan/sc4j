@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.mod.room;
 
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
+import org.fogofwarlabs.sc4j.engine.file.GameFileStart;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
-import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
@@ -120,7 +120,7 @@ final class ModRoomInputsWrapperTest {
             this.session   = new RollbackSession(this.simulation, this.wrapper, transports.getTransport(peer), scenario.getCommands(),
                                                  SessionRoster.of(peers, peerPlayers, peer), SessionRules.TICK_STAMPED_DEFAULTS,
                                                  RoomGameScenario.createFixedPolicy(choice), InputPrediction.NO_COMMANDS, null, null);
-            this.recording = scenario.getReplayFormat().createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
+            this.recording = scenario.getReplayFormat().createRecording(GameFileStart.of(game), CHECKPOINT_INTERVAL);
 
             this.simulation.setRecorder(this.recording);
         }

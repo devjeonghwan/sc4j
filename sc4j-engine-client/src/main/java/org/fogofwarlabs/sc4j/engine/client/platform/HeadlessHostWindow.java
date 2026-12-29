@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.platform;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.permission.ClosedToMods;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.cursor.HeadlessCursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.*;
@@ -22,7 +23,7 @@ import java.util.function.LongSupplier;
 /**
  * Holds a window without a screen. It keeps the size of its settings (window coordinates are framebuffer pixels), draws into the picture of
  * an {@link ImageGraphicsDevice}, is always focused and receives its input from the caller ({@link #post}, {@link #dropFiles}).
- * Display modes, vertical sync, pointer modes and clips are recorded and change nothing.
+ * Display modes, vertical sync, pointer modes, clips and yielding are recorded and change nothing.
  */
 public final class HeadlessHostWindow implements HostWindow {
     private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
@@ -108,6 +109,7 @@ public final class HeadlessHostWindow implements HostWindow {
     private double pointerY;
     private @NotNull PointerMode pointerMode;
     private @Nullable PointerClip pointerClip;
+    private boolean yielding;
 
     private @Nullable String clipboardText;
 
@@ -138,6 +140,7 @@ public final class HeadlessHostWindow implements HostWindow {
         this.pointerY    = 0;
         this.pointerMode = PointerMode.NORMAL;
         this.pointerClip = null;
+        this.yielding    = false;
 
         this.clipboardText = null;
 
@@ -169,7 +172,7 @@ public final class HeadlessHostWindow implements HostWindow {
      * @return the display mode last applied with {@link #setDisplayMode}, or {@code null} before the first
      */
     @Override
-    public @Nullable DisplayMode getDisplayMode() {
+    public @Nullable DisplayMode findDisplayMode() {
         return this.displayMode;
     }
 
@@ -219,7 +222,7 @@ public final class HeadlessHostWindow implements HostWindow {
     /**
      * @return the vertical sync mode last set, or {@code null} before the first
      */
-    public @Nullable VsyncMode getVsync() {
+    public @Nullable VsyncMode findVsync() {
         return this.vsync;
     }
 
@@ -338,7 +341,7 @@ public final class HeadlessHostWindow implements HostWindow {
      * @return the text of the window's own clipboard, or {@code null} if it holds no text
      */
     @Override
-    public @Nullable String getClipboardText() {
+    public @Nullable String findClipboardText() {
         return this.clipboardText;
     }
 
@@ -373,7 +376,7 @@ public final class HeadlessHostWindow implements HostWindow {
      * @return the pointer clip last set, applied or not, or {@code null} for none
      */
     @Override
-    public @Nullable PointerClip getPointerClip() {
+    public @Nullable PointerClip findPointerClip() {
         return this.pointerClip;
     }
 
@@ -386,6 +389,23 @@ public final class HeadlessHostWindow implements HostWindow {
     @Override
     public void setPointerClip(@Nullable PointerClip clip) {
         this.pointerClip = clip;
+    }
+
+    /**
+     * @return {@code true} if the window yields to a window of the launcher ({@link #setYielding}), {@code false} otherwise
+     */
+    public boolean isYielding() {
+        return this.yielding;
+    }
+
+    /**
+     * Records whether the window lets a window of the launcher come in front of it; a headless window has no place on a screen.
+     *
+     * @param yielding {@code true} to yield, {@code false} to end it
+     */
+    @Override
+    public void setYielding(boolean yielding) {
+        this.yielding = yielding;
     }
 
     /**
@@ -472,6 +492,7 @@ public final class HeadlessHostWindow implements HostWindow {
      *
      * @param files the dropped files
      */
+    @ClosedToMods("Dropped files may be read; only the user drops them.")
     public void dropFiles(@NotNull List<Path> files) {
         FileDropListener listener = this.fileDropListener;
 
@@ -481,11 +502,20 @@ public final class HeadlessHostWindow implements HostWindow {
     }
 
     /**
-     * Asks the window to close; the host's frame loop ends before its next frame.
+     * Asks the window to close, as its close button does; the host's frame loop ends before its next frame unless the application keeps the
+     * window open ({@link HostApplication#handleCloseRequest}).
      */
     @Override
     public void requestClose() {
         this.closeRequested = true;
+    }
+
+    /**
+     * Takes the request to close the window back; a headless window is never minimized.
+     */
+    @Override
+    public void cancelCloseRequest() {
+        this.closeRequested = false;
     }
 
     /**

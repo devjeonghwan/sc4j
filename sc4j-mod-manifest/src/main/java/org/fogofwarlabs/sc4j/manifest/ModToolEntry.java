@@ -33,7 +33,7 @@ public final class ModToolEntry {
     /**
      * @return the description of the tool ({@code description}), or {@code null} when there is none
      */
-    public @Nullable LocalizedText getDescription() {
+    public @Nullable LocalizedText findDescription() {
         return this.description;
     }
 }

@@ -81,7 +81,7 @@ final class GlfwInputTest {
             Assertions.assertEquals('z', events.get(1).getCodePoint());
             Assertions.assertEquals((float) (WINDOW_X * SCALE), events.get(2).getX());
             Assertions.assertEquals((float) (WINDOW_Y * SCALE), events.get(2).getY());
-            Assertions.assertEquals(PointerButton.RIGHT, events.get(3).getButton());
+            Assertions.assertEquals(PointerButton.RIGHT, events.get(3).findButton());
             Assertions.assertFalse(events.get(3).isDoublePress());
             Assertions.assertTrue(events.get(4).isDoublePress(), "two presses at one time and pixel");
             Assertions.assertEquals(WHEEL_OFFSET, events.get(5).getVerticalOffset());

@@ -259,10 +259,10 @@ final class InspectorObjects {
             }
             case BOOLEAN -> {
                 remote.put("type", "boolean");
-                remote.put("value", value.getPrimitive());
+                remote.put("value", value.findPrimitive());
             }
             case NUMBER -> {
-                double number = value.getPrimitive() instanceof Number primitive ? primitive.doubleValue() : Double.NaN;
+                double number = value.findPrimitive() instanceof Number primitive ? primitive.doubleValue() : Double.NaN;
                 String unserializable = findUnserializableNumber(number);
 
                 remote.put("type", "number");
@@ -277,7 +277,7 @@ final class InspectorObjects {
             }
             case STRING -> {
                 remote.put("type", "string");
-                remote.put("value", value.getPrimitive());
+                remote.put("value", value.findPrimitive());
             }
             default -> {
                 return null;
@@ -405,7 +405,7 @@ final class InspectorObjects {
     private static @Nullable ScriptDebugValue findValue(@NotNull List<ScriptDebugProperty> properties, @NotNull String name) {
         for (ScriptDebugProperty property : properties) {
             if (property.getName().equals(name)) {
-                return property.getValue();
+                return property.findValue();
             }
         }
 
@@ -425,7 +425,7 @@ final class InspectorObjects {
     }
 
     private static void releaseProperty(@NotNull ScriptDebugger debugger, @NotNull ScriptDebugProperty property) {
-        for (ScriptDebugValue value : new ScriptDebugValue[]{property.getValue(), property.getGetter(), property.getSetter()}) {
+        for (ScriptDebugValue value : new ScriptDebugValue[]{property.findValue(), property.findGetter(), property.findSetter()}) {
             if (value != null) {
                 debugger.release(value);
             }
@@ -634,11 +634,11 @@ final class InspectorObjects {
             for (int index = 0; index < pairs.size(); index++) {
                 ScriptDebugProperty name = pairs.get(index);
                 ScriptDebugProperty value = index + 1 < pairs.size() ? pairs.get(index + 1) : null;
-                boolean pair = index % 2 == 0 && value != null && ARRAY_INDEX.matcher(value.getName()).matches() && value.getValue() != null &&
-                               name.getValue() != null && name.getValue().getPrimitive() instanceof String;
+                boolean pair = index % 2 == 0 && value != null && ARRAY_INDEX.matcher(value.getName()).matches() && value.findValue() != null &&
+                               name.findValue() != null && name.findValue().findPrimitive() instanceof String;
 
                 if (pair) {
-                    hostValues.add(new HostValue((String) Objects.requireNonNull(name.getValue().getPrimitive()), value.getValue()));
+                    hostValues.add(new HostValue((String) Objects.requireNonNull(name.findValue().findPrimitive()), value.findValue()));
 
                     index++;
                 } else {
@@ -648,8 +648,8 @@ final class InspectorObjects {
 
             releaseProperties(debugger, parts);
 
-            return new HostObject(text != null && text.getPrimitive() instanceof String description ? description : null, hostValues,
-                                  overflow != null && Boolean.TRUE.equals(overflow.getPrimitive()));
+            return new HostObject(text != null && text.findPrimitive() instanceof String description ? description : null, hostValues,
+                                  overflow != null && Boolean.TRUE.equals(overflow.findPrimitive()));
         } finally {
             debugger.release(described);
         }
@@ -664,7 +664,7 @@ final class InspectorObjects {
         Object found;
 
         try {
-            found = result.isThrown() || !result.getValue().isObject() ? null : debugger.getPlainValue(result.getValue());
+            found = result.isThrown() || !result.getValue().isObject() ? null : debugger.findPlainValue(result.getValue());
         } finally {
             debugger.release(result.getValue());
         }
@@ -717,7 +717,7 @@ final class InspectorObjects {
                 if (property.isAccessor()) {
                     properties.add(new LinkedHashMap<>(Map.of("name", property.getName(), "type", "accessor")));
                 } else {
-                    properties.add(createPropertyPreview(property.getName(), Objects.requireNonNull(property.getValue())));
+                    properties.add(createPropertyPreview(property.getName(), Objects.requireNonNull(property.findValue())));
                 }
             }
 
@@ -818,10 +818,10 @@ final class InspectorObjects {
         descriptor.put("name", property.getName());
 
         if (property.isAccessor()) {
-            descriptor.put("get", this.createRemoteObject(target, Objects.requireNonNull(property.getGetter()), origin, false));
-            descriptor.put("set", this.createRemoteObject(target, Objects.requireNonNull(property.getSetter()), origin, false));
+            descriptor.put("get", this.createRemoteObject(target, Objects.requireNonNull(property.findGetter()), origin, false));
+            descriptor.put("set", this.createRemoteObject(target, Objects.requireNonNull(property.findSetter()), origin, false));
         } else {
-            descriptor.put("value", this.createRemoteObject(target, Objects.requireNonNull(property.getValue()), origin, preview));
+            descriptor.put("value", this.createRemoteObject(target, Objects.requireNonNull(property.findValue()), origin, preview));
             descriptor.put("writable", property.isWritable());
         }
 
@@ -867,7 +867,7 @@ final class InspectorObjects {
 
             debugger.release(json.getValue());
 
-            if (!json.isThrown() && json.getValue().getPrimitive() instanceof String text) {
+            if (!json.isThrown() && json.getValue().findPrimitive() instanceof String text) {
                 remote.put("value", JsonReader.parse(text.getBytes(StandardCharsets.UTF_8)));
             }
         } catch (IOException exception) {
@@ -904,9 +904,9 @@ final class InspectorObjects {
      * @return the exception details
      */
     @NotNull Map<String, Object> createExceptionDetails(@NotNull InspectedTarget target, @NotNull ScriptException exception) {
-        String name = Objects.requireNonNullElse(exception.getErrorName(), ERROR_CLASS);
-        String message = Objects.requireNonNullElse(exception.getErrorMessage(), String.valueOf(exception.getMessage()));
-        String stack = exception.getScriptStack();
+        String name = Objects.requireNonNullElse(exception.findErrorName(), ERROR_CLASS);
+        String message = Objects.requireNonNullElse(exception.findErrorMessage(), String.valueOf(exception.getMessage()));
+        String stack = exception.findScriptStack();
 
         return this.createErrorDetails(target, name, name + ": " + message + (stack == null ? "" : "\n" + stack));
     }

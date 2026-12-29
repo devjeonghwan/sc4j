@@ -781,7 +781,7 @@ public final class ReplayPlayer implements SimulationDriver, AutoCloseable {
         this.end        = start.getEnd();
         this.running    = start.getInputs();
 
-        if (this.pacer.getGameClock() == previousGame.getClock()) {
+        if (this.pacer.findGameClock() == previousGame.getClock()) {
             this.pacer.setGameClock(restarted.getGame().getClock());
         }
 

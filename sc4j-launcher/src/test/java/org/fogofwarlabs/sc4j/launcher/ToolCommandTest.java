@@ -1,12 +1,17 @@
 package org.fogofwarlabs.sc4j.launcher;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.permission.Permission;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.install.runtime.InstalledRuntimeProgram;
 import org.fogofwarlabs.sc4j.install.runtime.RuntimeCommand;
+import org.fogofwarlabs.sc4j.launcher.testmod.ClosedMod;
+import org.fogofwarlabs.sc4j.launcher.testmod.CodeModUtils;
+import org.fogofwarlabs.sc4j.launcher.testmod.OpenMod;
 import org.fogofwarlabs.sc4j.manifest.ModToolEntry;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
+import org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -23,7 +28,8 @@ import java.util.List;
 
 /**
  * Tests the launcher command {@code tool} of {@link ToolCommand}: the tool lists of the mods, the refusal of an unknown mod or tool and of a
- * mod with an error, the command of a tool, and a tool run in a Java process of its own with its arguments and exit status.
+ * mod with an error, the options before the mod id, the command of a tool, and a tool run in a Java process of its own with its arguments and
+ * exit status.
  */
 final class ToolCommandTest {
     private static final @NotNull String MANIFEST = """
@@ -126,8 +132,8 @@ final class ToolCommandTest {
 
         writeRuntime(install);
 
-        RuntimeCommand command = ToolCommand.createCommand(install, "my-mod", jar, new ModToolEntry("script", null), List.of("check", "my folder"),
-                                                           root.resolve("java"), true);
+        RuntimeCommand command = ToolCommand.createCommand(install, "my-mod", jar, new ModToolEntry("script", null), List.of(),
+                                                           List.of("check", "my folder"), root.resolve("java"), true);
 
         Assertions.assertEquals(List.of(java.toString(),
                                         "-XX:-UsePerfData", "-Djava.io.tmpdir=" + runtime + "/.cache/tmp", "-cp", runtime + "/lib/*", "main.Main",
@@ -138,8 +144,50 @@ final class ToolCommandTest {
                                         "--log", userData.resolve("logs").resolve("my-mod").toString(),
                                         "--tool", "script", "--", "check", "my folder"),
                                 command.toArguments());
-        Assertions.assertNull(command.getWorkingDirectory());
+        Assertions.assertNull(command.findWorkingDirectory());
         Assertions.assertEquals(Path.of(runtime + "/.cache/tmp"), command.findTemporaryDirectory());
+    }
+
+    @Test
+    void run_should_pass_the_options_before_the_mod_id_and_no_others(@TempDir @NotNull Path directory) throws IOException {
+        InstallLayout install = InstallLayout.of(directory);
+        Output ran = new Output();
+        List<RuntimeCommand> started = new ArrayList<>();
+        List<String> arguments = List.of("--allow", "read-folder=maps", "--script-inspector", "9339", "example", "echo", "--allow", "all");
+
+        writeMod(install, "example.jar", "example", EngineVersion.CURRENT.toString(), ECHO_TOOLS);
+        writeRuntime(install);
+
+        ran.run(install, arguments, command -> {
+            started.add(command);
+
+            return 0;
+        });
+
+        RuntimeArguments passed = RuntimeArguments.parse(started.getFirst().getArguments().toArray(String[]::new));
+
+        Assertions.assertEquals(List.of(Permission.ofReadFolder(Path.of("maps").toAbsolutePath().toString())), passed.getAllowed());
+        Assertions.assertFalse(passed.isEverythingAllowed());
+        Assertions.assertEquals(9339, passed.getScriptInspectorPort());
+        Assertions.assertEquals(List.of("--allow", "all"), passed.getModArguments());
+        Assertions.assertFalse(passed.isStartedByMod());
+    }
+
+    @Test
+    void run_should_refuse_a_wrong_option_and_a_mod_with_closed_code(@TempDir @NotNull Path directory) throws IOException {
+        InstallLayout install = InstallLayout.of(directory);
+        Output wrongOption = new Output();
+        Output closed = new Output();
+
+        CodeModUtils.writeRuntime(install);
+        CodeModUtils.writeMod(install, "open", OpenMod.class);
+        CodeModUtils.writeMod(install, "closed", ClosedMod.class);
+
+        Assertions.assertEquals(USAGE_STATUS,
+                                wrongOption.run(install, List.of("--allow", "everything", "open", "run"), ToolCommandTest::refuseStart));
+        Assertions.assertTrue(wrongOption.getErrors().contains("everything"), wrongOption.getErrors());
+        Assertions.assertEquals(FAILURE_STATUS, closed.run(install, List.of("closed", "run"), ToolCommandTest::refuseStart));
+        Assertions.assertTrue(closed.getErrors().contains("code.refused"), closed.getErrors());
     }
 
     @Test

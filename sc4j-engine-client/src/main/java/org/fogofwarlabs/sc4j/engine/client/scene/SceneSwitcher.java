@@ -94,7 +94,7 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
     /**
      * @return the current scene, the covering scene while there is one, or {@code null} before the first
      */
-    public @Nullable T getScene() {
+    public @Nullable T findScene() {
         T covering = this.coveringScene;
 
         return covering != null ? covering : this.scene;
@@ -107,7 +107,7 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
      * @throws IllegalStateException if no scene was started
      */
     public @NotNull T requireScene() {
-        T current = this.getScene();
+        T current = this.findScene();
 
         if (current == null) {
             throw Exceptions.newIllegalStateException("The scene switcher has no scene.");
@@ -119,7 +119,7 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
     /**
      * @return the covered scene, or {@code null} if no scene covers the current scene
      */
-    public @Nullable T getCoveredScene() {
+    public @Nullable T findCoveredScene() {
         return this.coveringScene != null ? this.scene : null;
     }
 
@@ -128,7 +128,7 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
      *
      * @return the scene requested next, or {@code null} if none is pending
      */
-    public @Nullable T getPendingScene() {
+    public @Nullable T findPendingScene() {
         return this.pendingScene;
     }
 
@@ -265,7 +265,7 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
      * hands events on to the covered scene itself. If the scene fails to open, the current scene stays uncovered and the listener hears of the
      * failure.
      * <p>
-     * While the covering scene opens, the covered scene is still current ({@link #getScene}) and {@link #getCoveredScene} returns {@code null}.
+     * While the covering scene opens, the covered scene is still current ({@link #findScene}) and {@link #findCoveredScene} returns {@code null}.
      *
      * @param covering the covering scene
      * @return {@code true} if the scene covers the current scene, {@code false} if it failed to open
@@ -318,7 +318,7 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
      * @param time the client time in milliseconds
      */
     public void update(long time) {
-        T current = this.getScene();
+        T current = this.findScene();
 
         if (current != null) {
             current.update(time);
@@ -332,7 +332,7 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
      * @return {@code true} if the scene used the event, {@code false} otherwise
      */
     public boolean handleInput(@NotNull InputEvent event) {
-        T current = this.getScene();
+        T current = this.findScene();
 
         return current != null && current.handleInput(event);
     }
@@ -344,7 +344,7 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
      * @throws IOException if a scene or the transition cannot read a resource it draws
      */
     public void draw(@NotNull S surface) throws IOException {
-        T current = this.getScene();
+        T current = this.findScene();
 
         if (current != null) {
             current.draw(surface);
@@ -390,14 +390,14 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
 
     /**
      * Closes every scene: cancels the running pointer drag and closes the current scene, the covered scene and the retained scene. A requested
-     * scene is dropped without closing after them, so a scene that requested it still finds it requested ({@link #getPendingScene}) while it
+     * scene is dropped without closing after them, so a scene that requested it still finds it requested ({@link #findPendingScene}) while it
      * closes and can close it.
      */
     public void close() {
         this.pointerCapture.cancel();
 
-        T current = this.getScene();
-        T covered = this.getCoveredScene();
+        T current = this.findScene();
+        T covered = this.findCoveredScene();
         T retained = this.retainedScene;
 
         if (current != null) {

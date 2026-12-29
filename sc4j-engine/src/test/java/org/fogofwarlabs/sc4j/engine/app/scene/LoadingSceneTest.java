@@ -193,7 +193,7 @@ final class LoadingSceneTest {
     void loading_scene_over_a_running_game_loads_no_other_game(@TempDir @NotNull Path storage) throws IOException, ModException {
         try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
             StandardGameScene scene = scenario.startGame();
-            Game game = scene.getGame();
+            Game game = scene.findGame();
             CoveringScene loading = new CoveringScene();
 
             scene.prepare(loading.getLoading());
@@ -204,7 +204,7 @@ final class LoadingSceneTest {
             scenario.runFrame(GameSceneScenario.LOADING_FRAMES * GameSceneScenario.TICK_MILLISECONDS);
 
             Assertions.assertSame(scene, scenario.getScene(), "the loading scene uncovers a game that has nothing to load in its first frame");
-            Assertions.assertSame(game, scene.getGame(), "the running game goes on");
+            Assertions.assertSame(game, scene.findGame(), "the running game goes on");
         }
     }
 

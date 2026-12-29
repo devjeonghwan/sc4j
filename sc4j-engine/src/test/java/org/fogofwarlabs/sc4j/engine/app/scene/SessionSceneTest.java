@@ -281,7 +281,7 @@ final class SessionSceneTest {
             scenario.press(Key.ESCAPE);
             scenario.runFrame(GameSceneScenario.TICK_MILLISECONDS);
 
-            UiLayer menu = scenario.getClient().getLayers().getTop();
+            UiLayer menu = scenario.getClient().getLayers().findTop();
 
             Assertions.assertNotNull(menu);
             Assertions.assertFalse(menu.getController().get(SessionScene.SAVE_ID, Widget.class).isEnabled(), "save is disabled");

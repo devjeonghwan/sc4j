@@ -165,7 +165,7 @@ final class ScriptDebuggerTest {
 
         Assertions.assertNotNull(property, name);
 
-        return Objects.requireNonNull(property.getValue()).getPrimitive();
+        return Objects.requireNonNull(property.findValue()).findPrimitive();
     }
 
 
@@ -192,7 +192,7 @@ final class ScriptDebuggerTest {
                 ScriptDebugFrame frame = pause.getFrames().getFirst();
                 List<ScriptDebugScope> scopes = current.getScopes(frame);
 
-                Assertions.assertSame(breakpoint, pause.getBreakpoint());
+                Assertions.assertSame(breakpoint, pause.findBreakpoint());
                 Assertions.assertEquals(FILE_NAME, frame.getFileName());
                 Assertions.assertEquals(List.of(ScriptDebugScope.Type.LOCAL, ScriptDebugScope.Type.CLOSURE, ScriptDebugScope.Type.GLOBAL),
                                         scopes.stream().map(ScriptDebugScope::getType).toList());
@@ -290,7 +290,7 @@ final class ScriptDebuggerTest {
                 ScriptDebugResult thrown = current.evaluate(frame, "missing.name");
 
                 Assertions.assertFalse(doubled.isThrown());
-                Assertions.assertEquals(10.0, doubled.getValue().getPrimitive());
+                Assertions.assertEquals(10.0, doubled.getValue().findPrimitive());
                 Assertions.assertTrue(thrown.isThrown());
                 Assertions.assertTrue(thrown.getValue().getDescription().startsWith("ReferenceError"), thrown.getValue().getDescription());
                 Assertions.assertFalse(current.evaluate(frame, "v = 7").isThrown());
@@ -319,7 +319,7 @@ final class ScriptDebuggerTest {
             debugger.setEnabled(true);
 
             listener.action = (current, pause) -> {
-                exceptions.add(Objects.requireNonNull(pause.getException()).getDescription());
+                exceptions.add(Objects.requireNonNull(pause.findException()).getDescription());
 
                 current.resume();
             };
@@ -436,7 +436,7 @@ final class ScriptDebuggerTest {
         Assertions.assertSame(pause, debugger.findPause());
         Assertions.assertEquals(ScriptPause.Reason.PAUSE_REQUEST, pause.getReason());
         Assertions.assertEquals("spin", frame.getFunctionName());
-        Assertions.assertTrue(((Double) Objects.requireNonNull(count.getValue().getPrimitive())) > 0);
+        Assertions.assertTrue(((Double) Objects.requireNonNull(count.getValue().findPrimitive())) > 0);
 
         AtomicReference<ScriptPause> pauseInPause = new AtomicReference<>();
 
@@ -459,24 +459,24 @@ final class ScriptDebuggerTest {
             ScriptDebugValue object = debugger.evaluate("({ a: 1, b: 'x', get c() { return 3; }, d: [1, 2] })").getValue();
             List<ScriptDebugProperty> properties = debugger.getProperties(object, true);
             ScriptDebugProperty getter = Objects.requireNonNull(findProperty(properties, "c"));
-            ScriptDebugValue array = Objects.requireNonNull(Objects.requireNonNull(findProperty(properties, "d")).getValue());
+            ScriptDebugValue array = Objects.requireNonNull(Objects.requireNonNull(findProperty(properties, "d")).findValue());
             ScriptDebugValue function = debugger.evaluate("(function named(a, b) {})").getValue();
             ScriptDebugResult thrown = debugger.evaluate("throw new TypeError('t')");
 
             Assertions.assertEquals(ScriptDebugValue.Type.OBJECT, object.getType());
             Assertions.assertEquals(List.of("a", "b", "c", "d"), properties.stream().map(ScriptDebugProperty::getName).toList());
             Assertions.assertTrue(getter.isAccessor());
-            Assertions.assertEquals(ScriptDebugValue.Type.FUNCTION, Objects.requireNonNull(getter.getGetter()).getType());
+            Assertions.assertEquals(ScriptDebugValue.Type.FUNCTION, Objects.requireNonNull(getter.findGetter()).getType());
             Assertions.assertEquals(ScriptDebugValue.Subtype.ARRAY, array.getSubtype());
             Assertions.assertEquals(2, array.getLength());
-            Assertions.assertEquals(List.of(1, 2), debugger.getPlainValue(array));
+            Assertions.assertEquals(List.of(1, 2), debugger.findPlainValue(array));
             Assertions.assertEquals(ScriptDebugValue.Type.FUNCTION, function.getType());
             Assertions.assertEquals("named", function.getFunctionName());
-            Assertions.assertEquals(2.0, debugger.evaluate("1 + 1").getValue().getPrimitive());
+            Assertions.assertEquals(2.0, debugger.evaluate("1 + 1").getValue().findPrimitive());
             Assertions.assertTrue(thrown.isThrown());
             Assertions.assertTrue(thrown.getValue().getDescription().startsWith("TypeError: t"), thrown.getValue().getDescription());
             Assertions.assertNotNull(debugger.findPrototype(object));
-            Assertions.assertEquals(3.0, debugger.callFunction("function (n) { return this.a + n; }", object, 2).getValue().getPrimitive());
+            Assertions.assertEquals(3.0, debugger.callFunction("function (n) { return this.a + n; }", object, 2).getValue().findPrimitive());
 
             debugger.release(object);
 
@@ -491,11 +491,11 @@ final class ScriptDebuggerTest {
             ScriptDebugValue scope = debugger.evaluate("({ given: 2 })").getValue();
 
             Assertions.assertFalse(debugger.evaluate(scope, null, "var kept = 5; function twice(n) { return n * 2; }").isThrown());
-            Assertions.assertEquals(12.0, debugger.evaluate(scope, null, "twice(kept) + given").getValue().getPrimitive());
+            Assertions.assertEquals(12.0, debugger.evaluate(scope, null, "twice(kept) + given").getValue().findPrimitive());
             Assertions.assertFalse(debugger.evaluate(scope, null, "assigned = 3").isThrown());
             Assertions.assertNotNull(findProperty(debugger.getProperties(scope, true), "assigned"));
-            Assertions.assertEquals("undefined undefined", debugger.evaluate("typeof kept + ' ' + typeof assigned").getValue().getPrimitive());
-            Assertions.assertEquals(4950.0, debugger.evaluate(scope, null, "counter()").getValue().getPrimitive());
+            Assertions.assertEquals("undefined undefined", debugger.evaluate("typeof kept + ' ' + typeof assigned").getValue().findPrimitive());
+            Assertions.assertEquals(4950.0, debugger.evaluate(scope, null, "counter()").getValue().findPrimitive());
         }
     }
 
@@ -509,7 +509,7 @@ final class ScriptDebuggerTest {
             snapshot.restore(machine);
 
             Assertions.assertThrows(IllegalArgumentException.class, () -> debugger.getProperties(object, true));
-            Assertions.assertEquals(2.0, debugger.evaluate("1 + 1").getValue().getPrimitive());
+            Assertions.assertEquals(2.0, debugger.evaluate("1 + 1").getValue().findPrimitive());
         }
 
         ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
@@ -634,9 +634,9 @@ final class ScriptDebuggerTest {
             listener.action = (current, pause) -> {
                 ScriptDebugFrame frame = pause.getFrames().getFirst();
 
-                Assertions.assertEquals("undefined", current.evaluate(frame, "typeof describe").getValue().getPrimitive());
+                Assertions.assertEquals("undefined", current.evaluate(frame, "typeof describe").getValue().findPrimitive());
                 Assertions.assertFalse(current.evaluate(frame, "describe = 1").isThrown());
-                Assertions.assertEquals(5.0, current.evaluate(frame, "v").getValue().getPrimitive());
+                Assertions.assertEquals(5.0, current.evaluate(frame, "v").getValue().findPrimitive());
 
                 current.resume();
             };
@@ -645,8 +645,8 @@ final class ScriptDebuggerTest {
 
             listener.checkNoFailure();
 
-            Assertions.assertEquals(1.0, debugger.evaluate("describe").getValue().getPrimitive());
-            Assertions.assertEquals("undefined", debugger.evaluate("typeof consoles").getValue().getPrimitive());
+            Assertions.assertEquals(1.0, debugger.evaluate("describe").getValue().findPrimitive());
+            Assertions.assertEquals("undefined", debugger.evaluate("typeof consoles").getValue().findPrimitive());
         }
     }
 
@@ -667,7 +667,7 @@ final class ScriptDebuggerTest {
                 current.resume();
             };
 
-            Assertions.assertEquals(5.0, debugger.evaluate(scope, null, "stop()").getValue().getPrimitive());
+            Assertions.assertEquals(5.0, debugger.evaluate(scope, null, "stop()").getValue().findPrimitive());
 
             listener.checkNoFailure();
 
@@ -675,7 +675,7 @@ final class ScriptDebuggerTest {
 
             Assertions.assertTrue(nested.getFirst().isThrown());
             Assertions.assertTrue(description.contains("earlier evaluation"), description);
-            Assertions.assertEquals(2.0, debugger.evaluate(scope, null, "1 + 1").getValue().getPrimitive());
+            Assertions.assertEquals(2.0, debugger.evaluate(scope, null, "1 + 1").getValue().findPrimitive());
         }
     }
 
@@ -765,7 +765,7 @@ final class ScriptDebuggerTest {
 
             Assertions.assertEquals(ScriptDebugValue.Type.OBJECT, tagged.getType());
             Assertions.assertEquals(ScriptDebugValue.Subtype.NONE, tagged.getSubtype());
-            Assertions.assertEquals(0.0, debugger.evaluate("reads").getValue().getPrimitive());
+            Assertions.assertEquals(0.0, debugger.evaluate("reads").getValue().findPrimitive());
             Assertions.assertEquals(ScriptDebugValue.Subtype.REGEXP, pattern.getSubtype());
             Assertions.assertEquals("/a+/gi", pattern.getDescription());
         }

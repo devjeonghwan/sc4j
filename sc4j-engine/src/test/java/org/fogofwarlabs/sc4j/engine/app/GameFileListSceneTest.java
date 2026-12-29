@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.app;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
@@ -9,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
 import org.fogofwarlabs.sc4j.engine.client.ui.*;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
+import org.fogofwarlabs.sc4j.engine.file.GameFileEntry;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
@@ -112,7 +114,7 @@ final class GameFileListSceneTest {
 
         @Override
         public void onChosen(@NotNull GameFileEntry entry) {
-            this.choices.add(entry.getPath().getFileName() + " " + entry.getSummary().getMapName());
+            this.choices.add(entry.getFile().getName() + " " + entry.getSummary().getMapName());
         }
 
         @Override
@@ -149,7 +151,7 @@ final class GameFileListSceneTest {
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of(new TestReplayFormat()));
              BitmapFont font = ClientLaunchScenario.createFont(canvas);
              SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
-            Path folder = Files.createDirectories(host.getRun().getContext().getFiles().getReplaysDirectory());
+            Path folder = Files.createDirectories(Path.of(host.getRun().getContext().getFiles().getReplaysFolder().getLocation()));
 
             Files.writeString(folder.resolve("b-second.sc4r"), MAGIC + "Ford", StandardCharsets.UTF_8);
             Files.writeString(folder.resolve("a-first.sc4r"), MAGIC + "Hollow", StandardCharsets.UTF_8);
@@ -194,7 +196,7 @@ final class GameFileListSceneTest {
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of(new TestReplayFormat()));
              BitmapFont font = ClientLaunchScenario.createFont(canvas);
              SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
-            Path folder = Files.createDirectories(host.getRun().getContext().getFiles().getReplaysDirectory());
+            Path folder = Files.createDirectories(Path.of(host.getRun().getContext().getFiles().getReplaysFolder().getLocation()));
 
             Files.writeString(folder.resolve("old.sc4r"), MAGIC + OTHER_VERSION_PREFIX + "Ford", StandardCharsets.UTF_8);
 
@@ -217,7 +219,7 @@ final class GameFileListSceneTest {
     void describe_should_name_two_playing_slots_as_one_against_the_other_with_the_game_time() {
         GameFileSummary summary = new GameFileSummary("Ford", 5667, List.of(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null),
                                                                             new PlayerSlot(1, ControllerKind.COMPUTER, Team.NONE, 1, null)));
-        GameFileEntry entry = new GameFileEntry(Path.of("game-7.sc4r"), "test replay", Instant.ofEpochMilli(OLDER_TIME), summary);
+        GameFileEntry entry = new GameFileEntry(LocalFile.of(Path.of("game-7.sc4r")), "test replay", Instant.ofEpochMilli(OLDER_TIME), summary);
 
         Assertions.assertEquals(List.of("Ford", "First vs Second", "4:43", formatDate(OLDER_TIME), "game-7.sc4r"),
                                 GameFileListScene.describe(entry, DESCRIBED_TICK_RATE, slot -> slot.getSlotIndex() == 0 ? "First" : "Second", TEXTS));
@@ -227,7 +229,7 @@ final class GameFileListSceneTest {
     void describe_should_mark_the_map_of_a_file_of_another_version() {
         GameFileSummary summary = new GameFileSummary("Ford", 5667, List.of(), List.of(), GameFileSummary.NO_RECORDING_TIME,
                                                       SessionIdentityMismatch.MOD_VERSION);
-        GameFileEntry entry = new GameFileEntry(Path.of("game-8.sc4r"), "test replay", Instant.ofEpochMilli(OLDER_TIME), summary);
+        GameFileEntry entry = new GameFileEntry(LocalFile.of(Path.of("game-8.sc4r")), "test replay", Instant.ofEpochMilli(OLDER_TIME), summary);
 
         Assertions.assertEquals("Ford (other version)", GameFileListScene.describe(entry, DESCRIBED_TICK_RATE, slot -> "", TEXTS).getFirst());
     }

@@ -2,6 +2,8 @@ package org.fogofwarlabs.sc4j.engine.app.scene;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.engine.animation.effect.SoundEffectListener;
@@ -129,7 +131,7 @@ final class GameSceneScenario implements AutoCloseable {
             this.definition = content.createDefinition(model).build();
             this.commands   = new StandardCommands.Builder().build().getRegistry();
             this.setupCodec = new GameSetupCodec(List.of(content.getWardens(), content.getRaiders()), List.of());
-            this.lobbyMaps  = new FolderLobbyMaps(MapFolders.of(List.of(mapFolder), MapFolders.DOWNLOAD_FOLDER), MAP_EXTENSION);
+            this.lobbyMaps  = new FolderLobbyMaps(MapFolders.of(List.of(LocalFolder.of(mapFolder)), MapFolders.DOWNLOAD_FOLDER), MAP_EXTENSION);
         }
 
         @Override
@@ -517,7 +519,7 @@ final class GameSceneScenario implements AutoCloseable {
      * @return the mod's replay folder
      */
     @NotNull Path getReplaysDirectory() {
-        return this.host.getRun().getContext().getFiles().getReplaysDirectory();
+        return Path.of(this.host.getRun().getContext().getFiles().getReplaysFolder().getLocation());
     }
 
 
@@ -689,7 +691,7 @@ final class GameSceneScenario implements AutoCloseable {
      * @throws ModException if the client refuses the start
      */
     @NotNull StandardReplayScene startReplay(@NotNull Path file) throws IOException, ModException {
-        StandardReplayScene scene = new StandardReplayScene(this.standard, file);
+        StandardReplayScene scene = new StandardReplayScene(this.standard, LocalFile.of(file));
 
         this.client.start(started -> scene);
         this.runFrame(0);
@@ -758,7 +760,7 @@ final class GameSceneScenario implements AutoCloseable {
      * @return the lines, the oldest first
      */
     @NotNull List<@NotNull String> getMessages(@NotNull SessionScene scene) {
-        MessagePanel messages = Assertions.assertInstanceOf(MessagePanel.class, scene.getScreen().getHud().getMessageDisplay());
+        MessagePanel messages = Assertions.assertInstanceOf(MessagePanel.class, scene.getScreen().getHud().findMessageDisplay());
 
         return messages.getConsole().getLines();
     }
@@ -778,7 +780,7 @@ final class GameSceneScenario implements AutoCloseable {
         for (Unit unit : view.getUnits()) {
             UnitView shown = view.getUnitView(unit);
 
-            if (shown.getOwner() == owner && shown.getType() == type) {
+            if (shown.findOwner() == owner && shown.findType() == type) {
                 return unit;
             }
         }

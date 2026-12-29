@@ -67,7 +67,7 @@ final class ScriptErrorTypeTest {
 
             ScriptException exception = Assertions.assertThrows(ScriptException.class, () -> machine.evaluate("<test>", "hostSum('1', 2)"));
 
-            Assertions.assertEquals("TypeError", exception.getErrorName());
+            Assertions.assertEquals("TypeError", exception.findErrorName());
         }
     }
 
@@ -87,16 +87,16 @@ final class ScriptErrorTypeTest {
             ScriptException own = Assertions.assertThrows(ScriptException.class, () -> machine.call("failOwn"));
             ScriptException text = Assertions.assertThrows(ScriptException.class, () -> machine.call("failText"));
 
-            Assertions.assertEquals("RangeError", range.getErrorName());
-            Assertions.assertEquals("range", range.getErrorMessage());
+            Assertions.assertEquals("RangeError", range.findErrorName());
+            Assertions.assertEquals("range", range.findErrorMessage());
             Assertions.assertEquals("RangeError: range", range.getMessage());
-            Assertions.assertEquals("GameError", own.getErrorName());
-            Assertions.assertEquals("own", own.getErrorMessage());
-            Assertions.assertNull(text.getErrorName());
-            Assertions.assertNull(text.getErrorMessage());
+            Assertions.assertEquals("GameError", own.findErrorName());
+            Assertions.assertEquals("own", own.findErrorMessage());
+            Assertions.assertNull(text.findErrorName());
+            Assertions.assertNull(text.findErrorMessage());
             Assertions.assertEquals("text", text.getMessage());
             Assertions.assertEquals("ReferenceError",
-                                    Assertions.assertThrows(ScriptException.class, () -> machine.evaluate("<test>", "missingName")).getErrorName());
+                                    Assertions.assertThrows(ScriptException.class, () -> machine.evaluate("<test>", "missingName")).findErrorName());
         }
     }
 

@@ -120,7 +120,7 @@ final class ProfileTest {
             runFrame(profile, clock, work, frame % SPIKE_EVERY == 0 ? SPIKE_MILLISECONDS : NORMAL_MILLISECONDS);
         }
 
-        ProfileReport report = profile.getLastReport();
+        ProfileReport report = profile.findLastReport();
 
         Assertions.assertNotNull(report, "the interval is over after the last frame");
         Assertions.assertFalse(report.isSession());
@@ -226,7 +226,7 @@ final class ProfileTest {
             runFrame(profile, clock, work, NORMAL_MILLISECONDS);
         }
 
-        Assertions.assertNull(profile.getLastReport());
+        Assertions.assertNull(profile.findLastReport());
         Assertions.assertNull(profile.endSession(), "no session runs");
         Assertions.assertTrue(work.getRecentNanoseconds() > NORMAL_MILLISECONDS * MILLISECOND / 2, "moving average " + work.getRecentNanoseconds());
         Assertions.assertTrue(profile.getRecentFrameNanoseconds() > 0);
@@ -365,7 +365,7 @@ final class ProfileTest {
                                         "  note    session note"), lines.subList(1, lines.size()));
         Assertions.assertEquals("update 2.0/2.0/2.0", report.formatLines().get(2));
         Assertions.assertEquals("note session note", report.formatLines().getLast());
-        Assertions.assertSame(report, profile.getLastReport());
+        Assertions.assertSame(report, profile.findLastReport());
         Assertions.assertEquals(3, source.samples, "the source is sampled at the end of every frame");
     }
 }

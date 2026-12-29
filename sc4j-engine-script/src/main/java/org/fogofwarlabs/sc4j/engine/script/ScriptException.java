@@ -73,21 +73,21 @@ public class ScriptException extends Exception {
     /**
      * @return the name of the thrown error (the {@code name} of the thrown object or of the type a host function gave), or {@code null} if none
      */
-    public @Nullable String getErrorName() {
+    public @Nullable String findErrorName() {
         return this.errorName;
     }
 
     /**
      * @return the own message of the thrown error (its {@code message} or the message a host function gave), or {@code null} if none
      */
-    public @Nullable String getErrorMessage() {
+    public @Nullable String findErrorMessage() {
         return this.errorMessage;
     }
 
     /**
      * @return the script stack of the thrown error (its {@code stack} property), or {@code null} if it has none
      */
-    public @Nullable String getScriptStack() {
+    public @Nullable String findScriptStack() {
         return this.scriptStack;
     }
 }

@@ -14,8 +14,11 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -139,10 +142,10 @@ final class ModManifestReaderTest {
         Assertions.assertEquals(EngineVersion.parse("0.1"), manifest.getEngine());
         Assertions.assertEquals("org.example.ExampleMod", manifest.getEntry());
         Assertions.assertEquals("예제", manifest.getName().get("ko"));
-        Assertions.assertEquals("An example.", manifest.getDescription() == null ? null : manifest.getDescription().get("ko"));
+        Assertions.assertEquals("An example.", manifest.findDescription() == null ? null : manifest.findDescription().get("ko"));
         Assertions.assertEquals(List.of("Fog of War Labs"), manifest.getAuthors());
-        Assertions.assertEquals("MIT", manifest.getLicense());
-        Assertions.assertEquals("https://example.org", manifest.getWebsite());
+        Assertions.assertEquals("MIT", manifest.findLicense());
+        Assertions.assertEquals("https://example.org", manifest.findWebsite());
         Assertions.assertEquals(List.of(ICON_ENTRY, SCREENSHOT_ENTRY), manifest.getImages().getEntries());
 
         List<SettingDefinition<?>> settings = manifest.getSettings().getDefinitions();
@@ -155,18 +158,18 @@ final class ModManifestReaderTest {
         Assertions.assertEquals("gameFolder", folder.getName());
         Assertions.assertTrue(folder.isRequired());
         Assertions.assertEquals(List.of("game.info", "bin/game.exe"), folder.getContainedPaths());
-        Assertions.assertEquals("게임 폴더를 선택하세요.", folder.getMessage() == null ? null : folder.getMessage().get("ko"));
+        Assertions.assertEquals("게임 폴더를 선택하세요.", folder.findMessage() == null ? null : folder.findMessage().get("ko"));
         Assertions.assertEquals(List.of("Example Game"), folder.getUninstallEntries());
         Assertions.assertEquals(List.of("Example Game"), folder.getProgramFolders());
-        Assertions.assertEquals("example-game", folder.getSharedName());
+        Assertions.assertEquals("example-game", folder.findSharedName());
         Assertions.assertFalse(data.isRequired());
         Assertions.assertEquals(List.of(), data.getUninstallEntries());
-        Assertions.assertNull(data.getSharedName());
+        Assertions.assertNull(data.findSharedName());
 
         ChoiceSetting locale = (ChoiceSetting) settings.get(2);
 
-        Assertions.assertNull(locale.getSharedName());
-        Assertions.assertEquals("ko-KR", locale.getDefaultValue());
+        Assertions.assertNull(locale.findSharedName());
+        Assertions.assertEquals("ko-KR", locale.findDefaultValue());
         Assertions.assertEquals(List.of("en-US", "ko-KR"), locale.getOptions());
         Assertions.assertTrue(manifest.checkEngine(EngineVersion.parse("0.1")).isValid());
     }
@@ -224,6 +227,25 @@ final class ModManifestReaderTest {
         Assertions.assertTrue(parseInvalid(VALID_MANIFEST.replace("\"ko\": \"예제\"", "\"Korean\": \"예제\"")).hasProblem(ProblemCode.FIELD_VALUE));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"file:///C:/Windows/System32/calc.exe", "ms-settings:", "C:/a.exe", "example.org", "https://example.com@other.net"})
+    void parse_should_reject_a_website_that_is_no_web_address(@NotNull String website) {
+        ValidationResult result = parseInvalid(VALID_MANIFEST.replace("https://example.org", website));
+
+        Assertions.assertEquals(List.of("website"), result.getProblems().stream().map(ValidationProblem::getSubject).toList());
+        Assertions.assertTrue(result.hasProblem(ProblemCode.FIELD_VALUE), result.describe());
+    }
+
+    @Test
+    void parse_should_reject_a_website_that_is_no_web_address() {
+        for (String website : List.of("example.org", "file:///C:/secret.txt", "ftp://example.org", "https://example.org@other.net", "https://", "a b")) {
+            ValidationResult result = parseInvalid(VALID_MANIFEST.replace("https://example.org", website));
+
+            Assertions.assertEquals(List.of("website"), result.getProblems().stream().map(ValidationProblem::getSubject).toList(), website);
+            Assertions.assertTrue(result.hasProblem(ProblemCode.FIELD_VALUE), website);
+        }
+    }
+
     @Test
     void parse_should_reject_invalid_localized_message() {
         ValidationResult result = parseInvalid(VALID_MANIFEST.replace("\"message\": {\"en\": \"Choose the game folder.\", \"ko\": \"게임 폴더를 선택하세요.\"}",
@@ -261,10 +283,10 @@ final class ModManifestReaderTest {
 
         Assertions.assertEquals(List.of("script", "map-check"), manifest.getTools().stream().map(ModToolEntry::getId).toList());
         Assertions.assertNotNull(script);
-        Assertions.assertNotNull(script.getDescription());
-        Assertions.assertEquals("Runs a script.", script.getDescription().get("en"));
+        Assertions.assertNotNull(script.findDescription());
+        Assertions.assertEquals("Runs a script.", script.findDescription().get("en"));
         Assertions.assertNotNull(mapCheck);
-        Assertions.assertNull(mapCheck.getDescription());
+        Assertions.assertNull(mapCheck.findDescription());
         Assertions.assertNull(manifest.findTool("missing"));
         Assertions.assertEquals(List.of(), ModManifestReader.parse(VALID_MANIFEST.getBytes(StandardCharsets.UTF_8)).getTools());
     }
@@ -370,7 +392,7 @@ final class ModManifestReaderTest {
         Assertions.assertEquals(EngineSettings.SCHEMA.getDefinitions().stream().map(SettingDefinition::getName).toList(),
                                 manifest.getEngineSettings().getDefinitions().stream().map(SettingDefinition::getName).toList());
         Assertions.assertNotNull(runLimit);
-        Assertions.assertEquals(300, runLimit.getDefaultValue(), "the launcher's form and the runtime read the mod's default");
+        Assertions.assertEquals(300, runLimit.findDefaultValue(), "the launcher's form and the runtime read the mod's default");
         Assertions.assertEquals(Map.of(), values.toSavedValues(), "a value equal to its default is not saved");
 
         values.set(EngineSettings.GAME_FRAME_LIMIT, 0);
@@ -402,7 +424,7 @@ final class ModManifestReaderTest {
         Assertions.assertEquals(List.of("gameFolder", "dataDirectory", "locale", "musicVolume", "uiScale"),
                                 listNames(manifest.getLauncherSettings()));
         Assertions.assertNotNull(music);
-        Assertions.assertEquals(70, music.getDefaultValue(), "a shown engine setting has the mod's default");
+        Assertions.assertEquals(70, music.findDefaultValue(), "a shown engine setting has the mod's default");
         Assertions.assertEquals(listNames(manifest.getSettings().merge(EngineSettings.SCHEMA)), listNames(manifest.getRunSettings()),
                                 "the runtime still has every engine setting");
         Assertions.assertEquals(List.of(), listNames(plain.getShownEngineSettings()), "a manifest shows no engine setting by default");
@@ -441,9 +463,27 @@ final class ModManifestReaderTest {
         ModArchive archive = ModManifestReader.read(jar);
 
         Assertions.assertEquals("example-mod", archive.getManifest().getId());
-        Assertions.assertArrayEquals(TestJarUtils.PNG_CONTENTS, archive.getImage(ICON_ENTRY));
-        Assertions.assertArrayEquals(TestJarUtils.PNG_CONTENTS, archive.getImage(SCREENSHOT_ENTRY));
-        Assertions.assertNull(archive.getImage("meta/banner.png"));
+        Assertions.assertArrayEquals(TestJarUtils.PNG_CONTENTS, archive.findImage(ICON_ENTRY));
+        Assertions.assertArrayEquals(TestJarUtils.PNG_CONTENTS, archive.findImage(SCREENSHOT_ENTRY));
+        Assertions.assertNull(archive.findImage("meta/banner.png"));
+    }
+
+    @Test
+    void read_should_leave_an_opened_jar_open(@TempDir @NotNull Path directory) throws IOException, ManifestException {
+        Path path = directory.resolve("example.jar");
+
+        TestJarUtils.write(path, createEntries(true, true));
+
+        try (ModJar jar = ModJar.open(path)) {
+            ModArchive archive = ModManifestReader.read(jar);
+
+            Assertions.assertEquals(path, archive.getPath());
+            Assertions.assertEquals("example-mod", archive.getManifest().getId());
+
+            try (InputStream icon = jar.openEntry(ICON_ENTRY)) {
+                Assertions.assertArrayEquals(TestJarUtils.PNG_CONTENTS, icon.readAllBytes());
+            }
+        }
     }
 
     @Test

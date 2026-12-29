@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.app;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.engine.client.host.ClientHost;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
 import org.fogofwarlabs.sc4j.engine.client.host.WindowSettings;
@@ -45,6 +46,7 @@ public final class ClientDisplay implements AutoCloseable {
      * @return the created {@link ClientDisplay} instance
      * @throws IllegalArgumentException if the settings hold no engine settings
      */
+    @OpenToMods("The window of the game itself.")
     public static @NotNull ClientDisplay createOffscreen(@NotNull ClientPlatform platform, @NotNull SettingValues settings, int width, int height) {
         ClientHost host = platform.createHost();
         HostWindow window = host.createWindow(WindowSettings.builder(OFFSCREEN_TITLE, width, height).build());
@@ -139,6 +141,7 @@ public final class ClientDisplay implements AutoCloseable {
      * @param height the height in logical units of the window's monitor
      * @throws IllegalArgumentException if a size is outside the range of its engine setting
      */
+    @OpenToMods("The window of the game itself.")
     public void setWindowSize(int width, int height) {
         this.sizing = true;
 
@@ -171,7 +174,7 @@ public final class ClientDisplay implements AutoCloseable {
     /**
      * @return the vertical sync a scene set in place of the saved one, or {@code null} without an override
      */
-    public @Nullable VsyncMode getVsyncOverride() {
+    public @Nullable VsyncMode findVsyncOverride() {
         return this.vsyncOverride;
     }
 
@@ -180,6 +183,7 @@ public final class ClientDisplay implements AutoCloseable {
      *
      * @param mode the vertical sync, or {@code null} to return to the saved one
      */
+    @OpenToMods("The window of the game itself.")
     public void setVsyncOverride(@Nullable VsyncMode mode) {
         this.vsyncOverride = mode;
 
@@ -235,7 +239,7 @@ public final class ClientDisplay implements AutoCloseable {
     /**
      * @return the frame limit a scene set in place of the saved ones, or {@code null} without an override
      */
-    public @Nullable Integer getFrameLimitOverride() {
+    public @Nullable Integer findFrameLimitOverride() {
         return this.frameLimitOverride;
     }
 
@@ -285,6 +289,7 @@ public final class ClientDisplay implements AutoCloseable {
     /**
      * Disposes resources: stops following the settings and, for an offscreen display, closes the host it created.
      */
+    @OpenToMods("The window of the game itself.")
     @Override
     public void close() {
         this.settings.removeListener(this.listener);

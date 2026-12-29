@@ -122,7 +122,7 @@ final class InspectorServerTest {
                 Assertions.assertEquals("ws://127.0.0.1:" + port + "/" + id, target.get("webSocketDebuggerUrl"));
                 Assertions.assertEquals("devtools://devtools/bundled/js_app.html?experiments=true&v8only=true&ws=127.0.0.1:" + port + "/" + id,
                                         target.get("devtoolsFrontendUrl"));
-                Assertions.assertEquals(target.get("devtoolsFrontendUrl"), inspector.getFrontendUrl());
+                Assertions.assertEquals(target.get("devtoolsFrontendUrl"), inspector.findFrontendUrl());
             }
         } finally {
             inspector.stop();

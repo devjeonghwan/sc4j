@@ -10,7 +10,7 @@ public interface org.fogofwarlabs.sc4j.engine.mod.test.NetworkGameTaskScenario$H
 }
 
 public final class org.fogofwarlabs.sc4j.engine.mod.test.NetworkGameTaskScenario$TaskOutput {
-  public byte[] getReplay();
+  public byte[] findReplay();
   public java.lang.String getOutcome();
   public java.util.List<java.lang.String> getTickHashes();
 }

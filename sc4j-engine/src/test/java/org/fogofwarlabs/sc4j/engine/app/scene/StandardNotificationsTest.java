@@ -202,7 +202,7 @@ final class StandardNotificationsTest {
             driver.runTick();
 
             UnitView keep = driver.findKeep(scenario);
-            MinimapPings pings = Assertions.assertInstanceOf(Minimap.class, driver.scene.getScreen().getHud().getMinimapDisplay()).getPings();
+            MinimapPings pings = Assertions.assertInstanceOf(Minimap.class, driver.scene.getScreen().getHud().findMinimapDisplay()).getPings();
             int attackTick = driver.getTick();
 
             driver.damage(keep.getUnit());

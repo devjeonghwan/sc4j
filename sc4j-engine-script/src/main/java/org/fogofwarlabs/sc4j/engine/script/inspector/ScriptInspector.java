@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.engine.script.inspector;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.permission.ClosedToMods;
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -17,16 +19,19 @@ import java.util.regex.Pattern;
  * Gives Chrome and Edge DevTools a console and a debugger on a script machine: a server on {@code 127.0.0.1} that speaks the {@code Runtime}
  * and {@code Debugger} domains of the Chrome DevTools Protocol ({@link InspectorServer}, {@link InspectorSession}).
  * <p>
- * The host starts the server ({@link #start}) and attaches the target it exposes ({@link #attach}): a debuggable machine with its script
- * files and execution contexts ({@link ScriptInspectorTarget}). The inspector serves one target at a time; attaching another one leaves the
- * previous one. Console code of DevTools waits in a queue until the host calls {@link #runRequests} on its thread between the calls of the
- * machine, or until a pause of the debugger ({@link InspectorDebugger}); it runs there and its answer goes back on the session's thread. The
- * host sends the log messages and uncaught errors of the target with {@link #sendConsoleMessage} and {@link #sendException}.
+ * Whoever reaches the port runs code in the machine, so the runtime starts the server ({@link #start}) only when the user asks for it.
+ * <p>
+ * The host attaches the target it exposes ({@link #attach}): a debuggable machine with its script files and execution contexts
+ * ({@link ScriptInspectorTarget}). The inspector serves one target at a time; attaching another one leaves the previous one. Console code of
+ * DevTools waits in a queue until the host calls {@link #runRequests} on its thread between the calls of the machine, or until a pause of the
+ * debugger ({@link InspectorDebugger}); it runs there and its answer goes back on the session's thread. The host sends the log messages and
+ * uncaught errors of the target with {@link #sendConsoleMessage} and {@link #sendException}.
  * <p>
  * The host's thread calls {@link #attach}, {@link #detach}, {@link #runRequests} and the send methods; any thread calls {@link #start} and
  * {@link #stop}. The server's accept loop, connections and session writers run on the blocking lane of a child scope of the inspector's work
  * scope, which {@link #stop} closes.
  */
+@OpenToMods("The user opened it with --script-inspector.")
 public final class ScriptInspector {
     /**
      * The address the server listens on.
@@ -81,6 +86,7 @@ public final class ScriptInspector {
      * @param name the name of the inspector, which DevTools shows for the server
      * @param work the work scope the server's scope opens in, such as the script runtime's
      */
+    @ClosedToMods("ModServices.findScriptInspector() gives the one the run was started with.")
     public ScriptInspector(@NotNull String name, @NotNull WorkScope work) {
         this.name = name;
         this.work = work;
@@ -124,7 +130,7 @@ public final class ScriptInspector {
     /**
      * @return the address of the DevTools frontend on the server, or {@code null} if it does not run
      */
-    public @Nullable String getFrontendUrl() {
+    public @Nullable String findFrontendUrl() {
         InspectorServer current = this.server;
 
         return current == null ? null : FRONTEND_URL + HOST + ":" + current.getPort() + "/" + current.getTargetId();
@@ -186,6 +192,7 @@ public final class ScriptInspector {
      * @throws IOException           if the server cannot listen on the port
      * @throws IllegalStateException if the inspector's work scope is closed
      */
+    @ClosedToMods("ModServices.findScriptInspector() gives the one the run was started with.")
     public int start(int port) throws IOException {
         synchronized (this.lock) {
             InspectorServer current = this.server;
@@ -208,7 +215,7 @@ public final class ScriptInspector {
 
             this.server = started;
 
-            LOGGER.info("DEVTOOLS CONSOLE: {0}", this.getFrontendUrl());
+            LOGGER.info("DEVTOOLS CONSOLE: {0}", this.findFrontendUrl());
 
             return started.getPort();
         }
@@ -272,7 +279,7 @@ public final class ScriptInspector {
                 session.onTargetAttached(attached);
             }
 
-            LOGGER.info("DEVTOOLS CONSOLE: {0}: {1}", target.getName(), this.getFrontendUrl());
+            LOGGER.info("DEVTOOLS CONSOLE: {0}: {1}", target.getName(), this.findFrontendUrl());
 
             return true;
         }

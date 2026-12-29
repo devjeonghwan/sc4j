@@ -51,16 +51,6 @@ public interface ModGames extends ModPlaybackGames, RoomGames {
     @NotNull GameSetupCodec getSetupCodec();
 
     /**
-     * Creates a game of a setup in its start state, ready for its first tick.
-     *
-     * @param setup the setup, whose map is one of the mod's
-     * @return the created {@link Game} instance
-     * @throws IllegalArgumentException if the mod has no map of the setup
-     */
-    @Override
-    @NotNull Game createGame(@NotNull GameSetup setup);
-
-    /**
      * Creates the setup of a game of computer players on a map, every playing slot of the map taken.
      *
      * @param map  the map, one of {@link #getMaps()}

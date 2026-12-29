@@ -9,7 +9,7 @@ import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
-import org.fogofwarlabs.sc4j.install.ModFiles;
+import org.fogofwarlabs.sc4j.install.ModLayout;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
 import org.jetbrains.annotations.NotNull;
@@ -70,7 +70,7 @@ public interface ModRegistration {
 
     /**
      * Registers the mod's in-game options: settings of the same model as the pre-run settings, which the mod's options screen changes and the
-     * mod host keeps in the mod's options file ({@link ModFiles#getOptionsFile()}). The run holds their values
+     * mod host keeps in the mod's options file ({@link ModLayout#getOptionsFile()}). The run holds their values
      * ({@link ModRun#getOptions()}). A mod registers at most one schema; its keys differ from the pre-run and engine settings.
      * <p>
      * A run whose options file is missing or holds values that fail the options' checks takes the defaults; a required option without a
@@ -132,7 +132,7 @@ public interface ModRegistration {
     void addIdentityData(byte @NotNull [] data);
 
     /**
-     * Registers the provider of the mod's resources; the mod host hands it to the mod's run ({@link ModRun#getResourceProvider()}). A mod
+     * Registers the provider of the mod's resources; the mod host hands it to the mod's run ({@link ModRun#findResourceProvider()}). A mod
      * registers at most one.
      *
      * @param provider the provider
@@ -144,7 +144,7 @@ public interface ModRegistration {
      * Registers a format of the mod's replays: the engine replay format ({@link EngineReplayFormat}) for a mod without its own, or the mod's
      * own. The mod host creates the format with the run's mod identity, game definition and resources
      * ({@link GameFileContext}) once the registration is closed and hands it to the mod's run
-     * ({@link ModRun#getReplayFormats()}, in registration order); a requested replay is found among them ({@link ReplayRequest#find}). A mod
+     * ({@link ModRun#getReplays()}, in registration order); a requested replay is found among them ({@link ReplayRequest#find}). A mod
      * without replay format plays no replay from the command line.
      *
      * @param factory the factory of the format
@@ -156,7 +156,7 @@ public interface ModRegistration {
      * Registers a format of the mod's saved games: the engine save format ({@link EngineSaveFormat}) for a mod without its own, or the mod's
      * own (one per kind of saved game). The mod host creates the format with the run's mod identity, game definition and resources
      * ({@link GameFileContext}) once the registration is closed and hands it to the mod's run
-     * ({@link ModRun#getSaveFormats()}, in registration order).
+     * ({@link ModRun#getSaves()}, in registration order).
      *
      * @param factory the factory of the format
      * @throws IllegalStateException if the registration is closed

@@ -84,7 +84,7 @@ final class ImageCanvasTest {
         }
 
         @Override
-        public @Nullable SpriteMaterial getFallback() {
+        public @Nullable SpriteMaterial findFallback() {
             return null;
         }
     }

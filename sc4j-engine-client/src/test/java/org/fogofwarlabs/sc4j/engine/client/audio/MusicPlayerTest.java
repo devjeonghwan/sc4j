@@ -118,7 +118,7 @@ final class MusicPlayerTest {
             player.setVolumeSource(volume);
             player.setDucked(true);
 
-            Assertions.assertSame(volume, player.getVolumeSource());
+            Assertions.assertSame(volume, player.findVolumeSource());
             Assertions.assertEquals(VOLUME * MusicPlayer.DEFAULT_DUCKED_LEVEL, bus.getGain(), DELTA, "the ducking multiplies the volume");
 
             volume.setGain(CHANGED_VOLUME);
@@ -141,7 +141,7 @@ final class MusicPlayerTest {
             player.setVolumeSource(null);
             volume.setGain(VOLUME);
 
-            Assertions.assertNull(player.getVolumeSource());
+            Assertions.assertNull(player.findVolumeSource());
             Assertions.assertEquals(0, bus.getGain(), DELTA, "a player that follows no volume keeps its last one");
 
             player.setVolumeSource(volume);

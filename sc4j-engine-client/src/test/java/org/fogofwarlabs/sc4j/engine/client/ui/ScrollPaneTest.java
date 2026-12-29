@@ -291,7 +291,7 @@ final class ScrollPaneTest {
             layer.handleKey(UiKey.TAB);
         }
 
-        Assertions.assertSame(rows.getLast(), layer.getFocused());
+        Assertions.assertSame(rows.getLast(), layer.findFocused());
         Assertions.assertEquals((int) (ROW_COUNT * ROW_HEIGHT - HEIGHT), pane.getScroll(), "the last row's bottom meets the pane's bottom");
 
         layer.setFocused(rows.getFirst());

@@ -63,7 +63,7 @@ public class StandardLoadingScene extends LoadingScene {
     private static @Nullable Faction findPersonFaction(@NotNull List<@NotNull PlayerSlot> players) {
         for (PlayerSlot slot : players) {
             if (slot.getControllerKind() == ControllerKind.HUMAN) {
-                return slot.getFaction();
+                return slot.findFaction();
             }
         }
 
@@ -151,7 +151,7 @@ public class StandardLoadingScene extends LoadingScene {
     }
 
     /**
-     * Finds the scene that loads. The default finds the scene this scene covers ({@link SceneSwitcher#getCoveredScene}).
+     * Finds the scene that loads. The default finds the scene this scene covers ({@link SceneSwitcher#findCoveredScene}).
      * <p>
      * Finds the scene of the game until the loading scene hands over to it.
      *
@@ -182,7 +182,7 @@ public class StandardLoadingScene extends LoadingScene {
 
         SceneSwitcher<SceneClient, Canvas, ClientScene> scenes = this.standard.getClient().getScenes();
 
-        if (scenes.getScene() != this || scenes.getPendingScene() != null) {
+        if (scenes.findScene() != this || scenes.findPendingScene() != null) {
             return;
         }
 
@@ -259,7 +259,7 @@ public class StandardLoadingScene extends LoadingScene {
         font.draw(surface, this.title, (width - font.measure(this.title, this.titleStyle)) * HALF, top, color, this.titleStyle);
         font.draw(surface, this.players, (width - font.measure(this.players)) * HALF, top + titleHeight + LINE_GAP, color);
 
-        String running = this.getLoading().getTitle();
+        String running = this.getLoading().findTitle();
 
         if (running != null) {
             this.taskTitle = running;
@@ -296,7 +296,7 @@ public class StandardLoadingScene extends LoadingScene {
      * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
      * Cancels the tasks of the scene of the game that still run, and closes the scene of the game if the loading scene has not handed over to
-     * it, also when the switch to it is still requested ({@link SceneSwitcher#getPendingScene}) because the switcher closes; a scene of the game
+     * it, also when the switch to it is still requested ({@link SceneSwitcher#findPendingScene}) because the switcher closes; a scene of the game
      * that failed to open is closed already.
      */
     @Override
@@ -307,7 +307,7 @@ public class StandardLoadingScene extends LoadingScene {
 
         super.close();
 
-        boolean waiting = closed == Stage.HANDING_OVER && this.standard.getClient().getScenes().getPendingScene() == this.next;
+        boolean waiting = closed == Stage.HANDING_OVER && this.standard.getClient().getScenes().findPendingScene() == this.next;
 
         if (closed != Stage.LOADING && !waiting) {
             return;

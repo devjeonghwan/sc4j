@@ -4,7 +4,6 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -101,11 +100,11 @@ final class InputScriptTest {
         /**
          * Saves the next drawn frame to the requested PNG file.
          *
-         * @param file the PNG the next drawn frame is saved to
+         * @param file the PNG file the next drawn frame is saved to, as the script names it
          */
         @Override
-        public void captureNext(@NotNull Path file) {
-            this.events.add("shot " + file.getFileName());
+        public void captureNext(@NotNull String file) {
+            this.events.add("shot " + file);
         }
 
         /**
@@ -168,7 +167,7 @@ final class InputScriptTest {
 
     @Test
     void advance_should_hold_the_steps_after_a_shot_until_the_frame_is_saved() {
-        InputScript script = InputScript.parse(List.of("key A", "shot first.png", "key B", "shot second.png", "exit"));
+        InputScript script = InputScript.parse(List.of("key A", "shot first.png", "key B", "shot shots/second.png", "exit"));
         Recorder recorder = new Recorder();
 
         script.advance(0, recorder);
@@ -184,7 +183,7 @@ final class InputScriptTest {
         script.advance(2, recorder);
 
         Assertions.assertEquals(List.of("key A KEY_PRESSED 0", "char a", "key A KEY_RELEASED 0", "shot first.png",
-                                        "key B KEY_PRESSED 0", "char b", "key B KEY_RELEASED 0", "shot second.png"),
+                                        "key B KEY_PRESSED 0", "char b", "key B KEY_RELEASED 0", "shot shots/second.png"),
                                 recorder.events);
         Assertions.assertFalse(script.isFinished());
 

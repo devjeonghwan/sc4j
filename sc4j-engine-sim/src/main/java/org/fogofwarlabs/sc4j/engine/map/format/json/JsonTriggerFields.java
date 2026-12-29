@@ -3,11 +3,7 @@ package org.fogofwarlabs.sc4j.engine.map.format.json;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentKind;
-import org.fogofwarlabs.sc4j.engine.content.type.ContentType;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitTag;
-import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
-import org.fogofwarlabs.sc4j.engine.map.MapDataKey;
+import org.fogofwarlabs.sc4j.engine.content.type.*;
 import org.fogofwarlabs.sc4j.engine.map.MapDataView;
 import org.fogofwarlabs.sc4j.engine.map.WorldRegion;
 import org.fogofwarlabs.sc4j.engine.trigger.*;
@@ -75,7 +71,7 @@ public final class JsonTriggerFields {
      * @param key the key of the extension
      * @return the data, or {@code null} if the map has none of the key
      */
-    public <T> @Nullable T findMapData(@NotNull MapDataKey<T> key) {
+    public <T> @Nullable T findMapData(@NotNull DataKey<T> key) {
         return this.map.find(key);
     }
 
@@ -87,7 +83,7 @@ public final class JsonTriggerFields {
      * @return the data
      * @throws IOException if the map has no data of the key
      */
-    public <T> @NotNull T requireMapData(@NotNull MapDataKey<T> key) throws IOException {
+    public <T> @NotNull T requireMapData(@NotNull DataKey<T> key) throws IOException {
         T data = this.map.find(key);
 
         if (data == null) {

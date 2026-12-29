@@ -84,7 +84,7 @@ public abstract class LoadingScene implements ClientScene {
     }
 
     /**
-     * Finds the scene that loads. The default finds the scene this scene covers ({@link SceneSwitcher#getCoveredScene}).
+     * Finds the scene that loads. The default finds the scene this scene covers ({@link SceneSwitcher#findCoveredScene}).
      *
      * @return the scene, or {@code null} if none loads now, so the loading scene only shows
      */
@@ -95,11 +95,11 @@ public abstract class LoadingScene implements ClientScene {
     private @Nullable ClientScene findCoveredScene() {
         SceneClient current = this.client;
 
-        if (current == null || current.getScenes().getScene() != this) {
+        if (current == null || current.getScenes().findScene() != this) {
             return null;
         }
 
-        return current.getScenes().getCoveredScene();
+        return current.getScenes().findCoveredScene();
     }
 
 

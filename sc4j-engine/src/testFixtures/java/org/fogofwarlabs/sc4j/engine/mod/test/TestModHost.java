@@ -69,7 +69,8 @@ public final class TestModHost {
     }
 
     /**
-     * Boots a mod instance with the options of a test run and the mod's own arguments.
+     * Boots a mod instance with the options of a test run and the mod's own arguments, taken as typed by the user
+     * ({@link ModHostOptions.Builder#setArgumentsTyped}).
      *
      * @param manifest  the validated manifest of the mod
      * @param mod       the mod, not loaded yet
@@ -83,7 +84,8 @@ public final class TestModHost {
     public static @NotNull ModHost open(@NotNull ModManifest manifest, @NotNull Mod mod, @NotNull Path folder, @NotNull String @NotNull ... arguments) throws ModException,
                                                                                                                                                               IOException,
                                                                                                                                                               SettingValuesException {
-        return ModHost.open(InstanceModSource.of(manifest, mod), createOptions(folder).setArguments(List.of(arguments)).build());
+        return ModHost.open(InstanceModSource.of(manifest, mod),
+                            createOptions(folder).setArguments(List.of(arguments)).setArgumentsTyped(true).build());
     }
 
 

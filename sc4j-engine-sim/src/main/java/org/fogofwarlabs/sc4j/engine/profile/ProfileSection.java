@@ -43,7 +43,7 @@ public final class ProfileSection {
     /**
      * @return the section whose time contains this section's time, or {@code null} for a section of the whole frame
      */
-    public @Nullable ProfileSection getParent() {
+    public @Nullable ProfileSection findParent() {
         return this.parent;
     }
 

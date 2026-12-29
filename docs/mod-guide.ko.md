@@ -1370,7 +1370,7 @@ HUD 위젯:
 
 #### 2.5.12 플랫폼과 그리기
 
-- `ClientPlatform`이 모든 장치를 고릅니다: `createHost()`(입력, 커서, 입력기, `getGraphicsDevice()`를 가진 창), `openAudio()`, `getSoundCodecs()`(어디서나 WAV, `LwjglPlatform`에서는 Ogg Vorbis도), `getVideoDecoder()`, `getOutlineFontReader()`, 선택적인 `getExtras()`(`PlatformExtras.findPointerSpeed()`, `findTickClock()`, `findGammaControl(window)`). `HostTickClock.readElapsedTicks()`는 함께 쓰는 마지막 읽기 뒤로 틱 카운터가 얼마나 갔는지 알려 줍니다.
+- `ClientPlatform`이 모든 장치를 고릅니다: `createHost()`(입력, 커서, 입력기, `getGraphicsDevice()`를 가진 창), `openAudio()`, `getSoundCodecs()`(어디서나 WAV, `LwjglPlatform`에서는 Ogg Vorbis도), `getVideoDecoder()`(`LwjglPlatform`에서는 VP8, VP9, AV1 영상과 Vorbis, Opus, FLAC 소리를 담은 WebM과 Matroska), `getOutlineFontReader()`, 선택적인 `getExtras()`(`PlatformExtras.findPointerSpeed()`, `findTickClock()`, `findGammaControl(window)`). `HostTickClock.readElapsedTicks()`는 함께 쓰는 마지막 읽기 뒤로 틱 카운터가 얼마나 갔는지 알려 줍니다.
 - 애플리케이션이 플랫폼을 고릅니다: 데스크톱에서는 `FfmpegVideoDecoder`와 함께 `LwjglPlatform`(OpenGL 컨텍스트 버전은 생성자 옵션, 기본값 3.3), 테스트와 도구에서는 `HeadlessPlatform`.
 - 런타임은 `ModHostOptions.Builder.setClientPlatform`으로 플랫폼을 정하며, 플랫폼 없는 창 실행은 실패합니다.
 - `Canvas`는 인터페이스를 그립니다: 텍스처, `GlyphAtlas`의 `drawDistanceField` 글리프, 도형. 창이나 `RenderTarget`에 그립니다(`begin(target, width, height)`).
@@ -2298,7 +2298,7 @@ registration.registerTool("maps", (run, arguments) -> {
 
 - `SC4J.bat tool <mod id> <tool id> [arguments]`(Linux와 macOS는 `SC4J`, Windows 콘솔은 `SC4J-cli.exe`)는 호출자의 현재 폴더에서 `--tool <tool id> -- <arguments>`로 런타임을 시작합니다.
 - 런타임은 게임처럼 모드를 읽고, 클라이언트 대신 모드가 등록한 `ModTool`(`int run(ModRun, ProgramArguments)`)을 돌립니다.
-- 도구의 인자는 모드의 인자가 아니며(`ModContext.getArguments()`는 비어 있음), 반환값이 종료 상태입니다.
+- 이때 `ModContext.getArguments()`는 도구의 인자이므로, 모드는 `load`에서 모르는 인자를 거부하지 않습니다. 도구의 반환값이 종료 상태입니다.
 - 도구는 런처의 창 없이 돕니다. 인자 밖의 권한은 `tool` 바로 뒤의 `--allow`가 줍니다(`SC4J.bat tool --allow network my-mod upload`, [2.17.7절](#2177-런처-없이-실행)).
 - `tool`은 설치된 모드의 도구를 설명과 함께 나열하고, `tool <mod id>`는 한 모드의 도구를 나열합니다.
 
@@ -2520,7 +2520,7 @@ context.getPermissions().request(permission).thenAcceptAsync(status -> {
 - "항상 허용"은 대답을 모드의 다음 실행에도 남깁니다. 런처의 모드 페이지에서 "권한"을 누르면 그런 권한을 보고 제거할 수 있습니다. 체크하지 않으면 대답은 실행이 끝날 때까지입니다.
 - Enter와 Esc, 창 닫기는 "거부"이고, 거부는 실행이 끝날 때까지입니다. 모드는 다시 물을 수 없습니다. 사용자가 그 뒤에 파일 창에서 고른 장소는 허용됩니다.
 - 모드를 업데이트해도 권한은 남습니다. 모드를 제거하거나 다른 저장소의 것으로 설치하면 없어집니다.
-- SC4J 자신의 파일(프로그램, 모드 jar, 계정, 다른 모드의 저장 폴더)은 언제나 거부됩니다.
+- SC4J 자신의 파일(프로그램, 모드 jar, 계정)과 그것을 담은 폴더는 언제나 거부됩니다. 다른 모드의 저장 폴더는 다른 장소처럼 묻습니다.
 - 다른 모드가 `requires`로 읽은 모드는 실행 중인 모드의 권한을 씁니다.
 
 거부 다루기:
@@ -2751,7 +2751,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 
 실행이 주는 것:
 
-- `ModRun`은 실행이 받는 것입니다: 컨텍스트, 정체성, 게임 정의, 게임(`findGames()`, `requireGames()`, `findPlaybackGames()`, `requirePlaybackGames()`), 리소스 제공자, 리플레이와 저장 게임(`getReplays()`, `getSaves()`, [2.8절](#28-리플레이와-저장-게임)), 옵션, 로컬 네트워크 방(`createLanRooms()`), 서비스(`getServices()`: `findBeaconLink()`, `findReleaseStatus()`, `findScriptInspector()`).
+- `ModRun`은 실행이 받는 것입니다: 컨텍스트, 정체성, 게임 정의, 게임(`findGames()`, `requireGames()`, `findPlaybackGames()`, `requirePlaybackGames()`), 리소스 제공자, 리플레이와 저장 게임(`getReplays()`, `getSaves()`, [2.8절](#28-리플레이와-저장-게임)), 옵션, 로컬 네트워크 방(`createLanRooms()`), 서비스(`getServices()`: `findBeaconLink()`, `findReleaseStatus()`).
 - `LaunchRequest`는 시작할 것입니다: 태스크(`findTask()`), 요청된 리플레이(`findReplay()`, 파일과 그 파일의 모드 형식을 가진 `ReplayRequest`)나 참가할 게임(`findJoin()`, 주소 `host:port`나 Beacon.Link 방 `beaconlink:<room id>`인 `JoinTarget`), 클라이언트 실행 옵션의 값(`getOptions()`).
 
 릴리즈 상태:
@@ -2968,7 +2968,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 - `jar`, `run`, `runBeaconLinkNode`, `installMod`가 그룹 `sc4j`를 이룹니다.
 - `run`과 런타임의 JVM은 LWJGL이 `sun.misc.Unsafe`를 부른다는 경고를 출력합니다. 실행을 멈추지 않습니다.
 - `tasks.named('jar') { from(...) }`은 파일을 더합니다.
-- 실행 시점 라이브러리는 런타임의 `lib/`가 가지지 않으면(LWJGL, FFmpeg, ...) jar에 들어갑니다. 그 라이선스를 확인합니다([4.8절](#48-에셋의-라이선스)).
+- 실행 시점 라이브러리는 jar에 들어가고, `checkMod`가 그 클래스도 검사합니다. 런타임의 라이브러리(LWJGL, FFmpeg, ...)는 모드가 쓸 수 없습니다. 라이브러리의 라이선스를 확인합니다([4.8절](#48-에셋의-라이선스)).
 
 ### 4.3 기본 헤드리스 태스크
 
@@ -3093,6 +3093,10 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | `catalog.ReleaseStatus`, `ReleaseState` | `manifest.version.ReleaseStatus`, `ReleaseState` |
 | `Path`를 주는 `PlatformFonts.findFont(names)`, `getFolders()` | 글꼴의 내용을 주는 `findFont(names)`, `hasFont(names)` |
 | `engine.map.storage.RecentMaps` | `base.file.RecentItems` |
+| 도구 실행에서 비어 있던 `ModContext.getArguments()` | 도구의 인자 |
+| `load` 전에 디스크에서 검사하던 `directory`나 `file` 설정 | 없는 장소를 모드가 직접 처리 |
+| 테스트의 `ModHost.runTool(id, arguments)`, `readLaunchOptions(arguments)` | `runTool(id)`, `readLaunchOptions()`. 인자는 `TestModHost.open`에 줍니다 |
+| `ModHostOptions.Builder.setFiles(files)` | `setModLayout(layout)` |
 
 게임, 리플레이, 저장 게임:
 
@@ -3113,6 +3117,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | `StandardCommands.FIRST_MOD_ID` 9 | 32. 모드의 커맨드 id는 여기서 시작합니다 |
 | `DeclarativeRequirementSystem` | `StandardRequirementSystem` |
 | 모드 자신의 `VisibilitySystem` | `isCloaked(unit)`도 구현 |
+| 모드 자신의 `ColumnRegistrar` | `getPlayerCount()`도 구현 |
 
 네트워크 게임과 클라이언트:
 
@@ -3121,6 +3126,8 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | `LobbyChatLine` | `RoomChatLine` |
 | `GameChat.createLocalLine(text)`, `String`을 주는 `receive()`, `boolean`을 주는 `sendTo` | `send`, `sendTo`, `receive`가 돌려주는 `RoomChatLine` |
 | `getRoundTripMillis(peer)`, `UNKNOWN_ROUND_TRIP`, `ParticipantChannel.getDelayMillis()`, `UNKNOWN_DELAY` | `getLatencyEstimate(peer)`, `getLatencyEstimate()` |
+| MP4 같은 다른 형식의 동영상 | WebM이나 Matroska 동영상 |
+| 모드 자신의 `HostWindow` | `cancelCloseRequest()`와 `setYielding(yielding)`도 구현 |
 | `HostWindow.getDisplayMode()`, `getPointerClip()`, `getClipboardText()` | `findDisplayMode()`, `findPointerClip()`, `findClipboardText()` |
 | `StandardCommandCardSource.getCancelAction()` | `findCancelAction()` |
 | 취소 커맨드를 받는 `StandardCommandCardSource.Builder` | `setCancellation(command)` |

@@ -1370,7 +1370,7 @@ Update:
 
 #### 2.5.12 Platform and drawing
 
-- `ClientPlatform` chooses every device: `createHost()` (windows with input, cursor, input method and `getGraphicsDevice()`), `openAudio()`, `getSoundCodecs()` (WAV everywhere, also Ogg Vorbis on `LwjglPlatform`), `getVideoDecoder()`, `getOutlineFontReader()` and the optional `getExtras()` (`PlatformExtras.findPointerSpeed()`, `findTickClock()`, `findGammaControl(window)`). `HostTickClock.readElapsedTicks()` tells how far the tick counter ran on since the last shared reading.
+- `ClientPlatform` chooses every device: `createHost()` (windows with input, cursor, input method and `getGraphicsDevice()`), `openAudio()`, `getSoundCodecs()` (WAV everywhere, also Ogg Vorbis on `LwjglPlatform`), `getVideoDecoder()` (WebM and Matroska with VP8, VP9 or AV1 video and Vorbis, Opus or FLAC audio on `LwjglPlatform`), `getOutlineFontReader()` and the optional `getExtras()` (`PlatformExtras.findPointerSpeed()`, `findTickClock()`, `findGammaControl(window)`). `HostTickClock.readElapsedTicks()` tells how far the tick counter ran on since the last shared reading.
 - The application selects it: `LwjglPlatform` with `FfmpegVideoDecoder` on the desktop (its OpenGL context version is a constructor option, 3.3 by default), `HeadlessPlatform` in tests and tools.
 - The runtime sets the platform with `ModHostOptions.Builder.setClientPlatform`; a windowed launch without a platform fails.
 - `Canvas` draws the interface: textures, `drawDistanceField` glyphs of a `GlyphAtlas`, shapes; into the window or a `RenderTarget` (`begin(target, width, height)`).
@@ -2298,7 +2298,7 @@ Mod tools:
 
 - `SC4J.bat tool <mod id> <tool id> [arguments]` (Linux and macOS `SC4J`, Windows console `SC4J-cli.exe`) starts the runtime with `--tool <tool id> -- <arguments>` in the caller's current folder.
 - The runtime loads the mod as for a game and runs the `ModTool` it registered (`int run(ModRun, ProgramArguments)`) instead of a client.
-- The tool's arguments are not the mod's (`ModContext.getArguments()` is empty), and its return value is the exit status.
+- `ModContext.getArguments()` holds the tool's arguments in such a run, so a mod does not refuse unknown ones in `load`. The tool's return value is the exit status.
 - The tool runs without the launcher's windows: what it may do beyond its arguments comes from `--allow` right after `tool` (`SC4J.bat tool --allow network my-mod upload`, [section 2.17.7](#2177-run-without-the-launcher)).
 - `tool` lists the tools of the installed mods with their descriptions, `tool <mod id>` those of one mod.
 
@@ -2520,7 +2520,7 @@ The window:
 - "Always allow" keeps the answer for later runs of the mod; "Permissions" on the mod's page in the launcher lists such permissions and removes them. Without it the answer is valid until the run ends.
 - Enter, Escape and closing the window deny, and a refusal is valid until the run ends: a mod cannot ask again. A place the user picks afterwards in a file window is allowed.
 - Updating the mod keeps its permissions. Removing the mod, or installing it from another repository, removes them.
-- SC4J's own files (its programs, the mod jars, accounts, the storage folders of other mods) are always refused.
+- SC4J's own files (its programs, the mod jars, accounts) and a folder that contains them are always refused. The storage folder of another mod is asked for like any other place.
 - A mod loaded by another one with `requires` uses the permissions of the running mod.
 
 Handling a refusal:
@@ -2751,7 +2751,7 @@ The mod host:
 
 What the run gives:
 
-- `ModRun` is what the run is given: the context, identity, game definition, games (`findGames()`, `requireGames()`, `findPlaybackGames()`, `requirePlaybackGames()`), resource provider, replays and saved games (`getReplays()`, `getSaves()`, [section 2.8](#28-replays-and-saved-games)), options, local network rooms (`createLanRooms()`) and services (`getServices()`: `findBeaconLink()`, `findReleaseStatus()`, `findScriptInspector()`).
+- `ModRun` is what the run is given: the context, identity, game definition, games (`findGames()`, `requireGames()`, `findPlaybackGames()`, `requirePlaybackGames()`), resource provider, replays and saved games (`getReplays()`, `getSaves()`, [section 2.8](#28-replays-and-saved-games)), options, local network rooms (`createLanRooms()`) and services (`getServices()`: `findBeaconLink()`, `findReleaseStatus()`).
 - `LaunchRequest` is what to start: the task (`findTask()`), the requested replay (`findReplay()`, a `ReplayRequest` with the file and the mod's format it is in) or game to join (`findJoin()`, a `JoinTarget`: an address `host:port` or a Beacon.Link room `beaconlink:<room id>`), and the values of the client's launch options (`getOptions()`).
 
 Release status:
@@ -2968,7 +2968,7 @@ The engine owns the process: a mod registers parts, never a loop or a `main`. It
 - `jar`, `run`, `runBeaconLinkNode` and `installMod` form the group `sc4j`.
 - The JVM of `run` and of the runtime prints warnings that LWJGL calls `sun.misc.Unsafe`; they do not stop the run.
 - `tasks.named('jar') { from(...) }` adds files.
-- A run-time library goes into the jar unless the runtime's `lib/` has it (LWJGL, FFmpeg, ...); check its licence ([section 4.8](#48-asset-licences)).
+- A run-time library goes into the jar, and `checkMod` checks its classes too. The libraries of the runtime (LWJGL, FFmpeg, ...) are closed to mods. Check the licence of a library ([section 4.8](#48-asset-licences)).
 
 ### 4.3 Default headless tasks
 
@@ -3093,6 +3093,10 @@ Files, network and the run:
 | `catalog.ReleaseStatus`, `ReleaseState` | `manifest.version.ReleaseStatus`, `ReleaseState` |
 | `PlatformFonts.findFont(names)` as `Path`, `getFolders()` | `findFont(names)` as the bytes of the font, `hasFont(names)` |
 | `engine.map.storage.RecentMaps` | `base.file.RecentItems` |
+| `ModContext.getArguments()` empty in a tool's run | the tool's arguments |
+| a `directory` or `file` setting checked on disk before `load` | the mod handles a missing place itself |
+| `ModHost.runTool(id, arguments)`, `readLaunchOptions(arguments)` in tests | `runTool(id)`, `readLaunchOptions()`, with the arguments given to `TestModHost.open` |
+| `ModHostOptions.Builder.setFiles(files)` | `setModLayout(layout)` |
 
 Games, replays and saved games:
 
@@ -3113,6 +3117,7 @@ Games, replays and saved games:
 | `StandardCommands.FIRST_MOD_ID` 9 | 32; command ids of the mod start there |
 | `DeclarativeRequirementSystem` | `StandardRequirementSystem` |
 | a `VisibilitySystem` of the mod's own | also implements `isCloaked(unit)` |
+| a `ColumnRegistrar` of the mod's own | also implements `getPlayerCount()` |
 
 Network games and the client:
 
@@ -3121,6 +3126,8 @@ Network games and the client:
 | `LobbyChatLine` | `RoomChatLine` |
 | `GameChat.createLocalLine(text)`, `receive()` as `String`, `sendTo` as `boolean` | the `RoomChatLine` that `send`, `sendTo` and `receive` return |
 | `getRoundTripMillis(peer)`, `UNKNOWN_ROUND_TRIP`, `ParticipantChannel.getDelayMillis()`, `UNKNOWN_DELAY` | `getLatencyEstimate(peer)`, `getLatencyEstimate()` |
+| a video clip in another format, such as MP4 | a WebM or Matroska clip |
+| a `HostWindow` of the mod's own | also implements `cancelCloseRequest()` and `setYielding(yielding)` |
 | `HostWindow.getDisplayMode()`, `getPointerClip()`, `getClipboardText()` | `findDisplayMode()`, `findPointerClip()`, `findClipboardText()` |
 | `StandardCommandCardSource.getCancelAction()` | `findCancelAction()` |
 | `StandardCommandCardSource.Builder` with a cancel command | `setCancellation(command)` |

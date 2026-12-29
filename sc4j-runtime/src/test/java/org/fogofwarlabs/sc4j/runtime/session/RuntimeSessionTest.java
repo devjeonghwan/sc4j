@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.runtime.session;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.log.RollingLogFile;
+import org.fogofwarlabs.sc4j.base.permission.Permission;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountException;
@@ -15,6 +16,7 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.PermissionsFile;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
@@ -45,15 +47,16 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Tests the runtime sequence against test mod jars: a normal run with its reverse shutdown, the exit code of each kind of failure, a run
- * without a launcher link that can be connected, and the Beacon.Link of a run: offered only with a seed source, reaching a node on 127.0.0.1
- * with an account and keeping it in the peers file, and two games of one account at once while the account cannot be deleted.
+ * without a launcher link that can be connected, the permissions of a run from its command line and the permissions file, and the Beacon.Link
+ * of a run: offered only with a seed source, reaching a node on 127.0.0.1 with an account and keeping it in the peers file, and two games of
+ * one account at once while the account cannot be deleted, and a durable task of a run whose JVM shuts down.
  */
 final class RuntimeSessionTest {
     private static final @NotNull String MOD_ID = "recording";
     private static final @NotNull String AFTER_RUN_MESSAGE = "AFTER RUN: not in the run's log file";
     private static final @NotNull String MANIFEST = """
                                                     {"format": 1, "id": "recording", "name": {"en": "Recording"}, "version": "1.0.0", "engine": "%s", "entry": "%s",
-                                                     "tools": [{"id": "echo"}],
+                                                     "tools": [{"id": "echo"}, {"id": "read"}, {"id": "restart"}],
                                                      "settings": [
                                                        {"key": "dataDirectory", "type": "directory", "required": true, "label": {"en": "Data"}},
                                                        {"key": "headlessCapable", "type": "boolean", "default": true, "label": {"en": "Headless"}}
@@ -75,6 +78,11 @@ final class RuntimeSessionTest {
     private static final @NotNull String BEACON_MANIFEST = """
                                                            {"format": 1, "id": "beacon-test", "name": {"en": "Beacon test"}, "version": "1.0.0", "engine": "%s", "entry": "%s"}
                                                            """;
+    private static final @NotNull String SAVING_MOD_ID = "saving";
+    private static final @NotNull String SAVING_MANIFEST = """
+                                                           {"format": 1, "id": "saving", "name": {"en": "Saving"}, "version": "1.0.0", "engine": "%s", "entry": "%s",
+                                                            "tools": [{"id": "save"}]}
+                                                           """;
     private static final @NotNull InetAddress LOOPBACK = InetAddress.ofLiteral("127.0.0.1");
     private static final int STAMP_DIFFICULTY = 16;
     private static final long NODE_POLL_MILLIS = 20L;
@@ -89,9 +97,8 @@ final class RuntimeSessionTest {
     private static final byte @NotNull [] ENGINE_REPLAY_START = {'S', 'C', '4', 'R', 0, 1, 0, 0, 0, 0};
 
     private static final int RUN_REGISTERED_FIELD = 0;
-    private static final int RUN_ADDRESS_FIELD = 1;
-    private static final int RUN_PLAYER_KEY_FIELD = 2;
-    private static final int RUN_CONNECTION_FIELD = 3;
+    private static final int RUN_PLAYER_KEY_FIELD = 1;
+    private static final int RUN_CONNECTION_FIELD = 2;
 
     private static @NotNull String readLog(@NotNull InstallLayout install, @NotNull String modId) throws IOException {
         return Files.readString(install.getModLayout(modId).getLogDirectory().resolve(RollingLogFile.FILE_NAME));
@@ -99,7 +106,8 @@ final class RuntimeSessionTest {
 
     @Test
     void run_should_run_the_task_and_close_the_mod(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = createInstall(directory, MANIFEST.formatted(EngineVersion.CURRENT, RecordingMod.class.getName()), true, true);
+        InstallLayout install = createInstall(directory.resolve("install"), MANIFEST.formatted(EngineVersion.CURRENT, RecordingMod.class.getName()),
+                                              true, true);
         Path replay = Files.write(directory.resolve("game." + EngineReplayFormat.FILE_EXTENSION), ENGINE_REPLAY_START);
         RuntimeExitCode exitCode = run(install, "--task", TestTask.NAME, "--language", "ko", "--replay", replay.toString(),
                                        "--join", "localhost:6121", "--", "--skirmish", "maps/x.json");
@@ -129,8 +137,8 @@ final class RuntimeSessionTest {
                                          "--tool", RecordingMod.ECHO_TOOL, "--", "a", "b", "c");
 
         Assertions.assertEquals(3, RuntimeSession.runProcess(arguments.toArray(String[]::new)));
-        Assertions.assertEquals("[a, b, c] []", Files.readString(storage.resolve(RecordingMod.TOOL_FILE)),
-                                "the tool gets the arguments, the mod none");
+        Assertions.assertEquals("[a, b, c] [a, b, c]", Files.readString(storage.resolve(RecordingMod.TOOL_FILE)),
+                                "the tool and the mod get the same arguments");
         Assertions.assertFalse(Files.exists(storage.resolve(RecordingTask.LAUNCH_FILE)), "a tool run launches nothing");
         Assertions.assertTrue(Files.isRegularFile(storage.resolve(RecordingMod.CLOSED_FILE)));
 
@@ -139,8 +147,56 @@ final class RuntimeSessionTest {
     }
 
     @Test
-    void run_should_end_with_configuration_error_for_a_replay_in_none_of_the_mod_formats(@TempDir @NotNull Path directory) throws IOException {
+    void run_should_let_a_tool_read_what_the_user_named_and_no_file_a_mod_named(@TempDir @NotNull Path directory) throws IOException {
+        InstallLayout install = createInstall(directory.resolve("install"), MANIFEST.formatted(EngineVersion.CURRENT, RecordingMod.class.getName()),
+                                              true, true);
+        Path folder = Files.createDirectories(directory.resolve("notes"));
+        String file = Files.writeString(folder.resolve("notes.txt"), "notes").toString();
+        PermissionsFile permissions = new PermissionsFile(install.getLauncherFiles().getPermissionsFile());
+
+        Assertions.assertEquals("notes", readWithTool(install, file), "typed by the user");
+        Assertions.assertEquals(RecordingMod.DENIED, readWithTool(install, file, "--started-by-mod"), "no launcher to ask");
+        Assertions.assertEquals("notes", readWithTool(install, file, "--started-by-mod", "--allow", "read-file=" + file));
+        Assertions.assertEquals("notes", readWithTool(install, file, "--started-by-mod", "--allow", "all"));
+
+        permissions.add("other", List.of(Permission.ofReadFile(file)));
+
+        Assertions.assertEquals(RecordingMod.DENIED, readWithTool(install, file, "--started-by-mod"), "always allowed another mod");
+
+        permissions.add(MOD_ID, List.of(Permission.ofReadFolder(folder.toString())));
+
+        Assertions.assertEquals("notes", readWithTool(install, file, "--started-by-mod"), "always allowed");
+    }
+
+    @Test
+    @Timeout(TEST_SECONDS)
+    void a_tool_starts_the_runtime_again_and_gets_the_status_of_that_run(@TempDir @NotNull Path directory) throws IOException {
         InstallLayout install = createInstall(directory, MANIFEST.formatted(EngineVersion.CURRENT, RecordingMod.class.getName()), true, true);
+        List<String> arguments = List.of("--install", install.getRoot().toString(),
+                                         "--mod", install.getModsDirectory().resolve(MOD_ID + ".jar").toString(),
+                                         "--tool", RecordingMod.RESTART_TOOL, "--", "a");
+
+        Assertions.assertEquals(RuntimeExitCode.MOD_FAILURE.getStatus(), RuntimeSession.runProcess(arguments.toArray(String[]::new)),
+                                "the test mod has no client");
+        Assertions.assertTrue(readLog(install, MOD_ID).contains("has no client"));
+    }
+
+    @Test
+    void run_should_refuse_a_mod_whose_code_uses_what_is_closed_to_mods(@TempDir @NotNull Path directory) throws IOException {
+        InstallLayout install = InstallLayout.of(directory);
+
+        Files.createDirectories(install.getModsDirectory());
+        TestJarUtils.write(install.getModsDirectory().resolve(BEACON_MOD_ID + ".jar"),
+                           TestJarUtils.createEntries(BEACON_MANIFEST.formatted(EngineVersion.CURRENT, ClosedMod.class.getName()), ClosedMod.class));
+
+        Assertions.assertEquals(RuntimeExitCode.MOD_FAILURE, runMod(install, BEACON_MOD_ID));
+        Assertions.assertTrue(readLog(install, BEACON_MOD_ID).contains("java.nio.file"), readLog(install, BEACON_MOD_ID));
+    }
+
+    @Test
+    void run_should_end_with_configuration_error_for_a_replay_in_none_of_the_mod_formats(@TempDir @NotNull Path directory) throws IOException {
+        InstallLayout install = createInstall(directory.resolve("install"), MANIFEST.formatted(EngineVersion.CURRENT, RecordingMod.class.getName()),
+                                              true, true);
         Path foreign = Files.writeString(directory.resolve("foreign.bin"), "not a replay of this mod");
 
         Assertions.assertEquals(RuntimeExitCode.CONFIGURATION_ERROR, run(install, "--replay", foreign.toString()));
@@ -268,7 +324,8 @@ final class RuntimeSessionTest {
         for (String modId : GAME_MOD_IDS) {
             TestJarUtils.write(install.getModsDirectory().resolve(modId + ".jar"),
                                TestJarUtils.createEntries(GAME_MANIFEST.formatted(modId, EngineVersion.CURRENT, HeadlessMod.class.getName()),
-                                                          HeadlessMod.class, TestTask.class, TestTask.Body.class));
+                                                          HeadlessMod.class, RecordingMod.class, RecordingTask.class,
+                                                          TestTask.class, TestTask.Body.class));
         }
 
         Assertions.assertEquals(RuntimeExitCode.CONFIGURATION_ERROR, runMod(install, GAME_MOD_IDS.getFirst(), "--task", TestTask.NAME));
@@ -392,6 +449,27 @@ final class RuntimeSessionTest {
     }
 
     @Test
+    void a_shutdown_of_the_jvm_waits_for_the_durable_tasks_of_the_run(@TempDir @NotNull Path directory) throws IOException, InterruptedException {
+        InstallLayout install = InstallLayout.of(directory.resolve("install"));
+        Path folder = directory.resolve("run");
+
+        Files.createDirectories(install.getModsDirectory());
+        TestJarUtils.write(install.getModsDirectory().resolve(SAVING_MOD_ID + ".jar"),
+                           TestJarUtils.createEntries(SAVING_MANIFEST.formatted(EngineVersion.CURRENT, SavingMod.class.getName()), SavingMod.class));
+
+        Process process = startRuntime(install, SAVING_MOD_ID, folder, "--tool", SavingMod.SAVE_TOOL);
+
+        try {
+            Assertions.assertTrue(process.waitFor(RUN_SECONDS, TimeUnit.SECONDS), "the run ends");
+        } finally {
+            stop(process);
+        }
+
+        Assertions.assertEquals(RuntimeExitCode.SUCCESS.getStatus(), process.exitValue(), readOutput(folder));
+        Assertions.assertTrue(Files.exists(folder.resolve(SavingMod.SAVED_FILE)), readOutput(folder));
+    }
+
+    @Test
     void run_should_end_with_configuration_error_for_an_invalid_command_line(@TempDir @NotNull Path directory) {
         Assertions.assertEquals(RuntimeExitCode.CONFIGURATION_ERROR, RuntimeSession.run(new String[]{"--task", TestTask.NAME}));
         Assertions.assertEquals(RuntimeExitCode.CONFIGURATION_ERROR, RuntimeSession.run(new String[]{"--mod", "a.jar", "--fullscreen"}));
@@ -414,6 +492,17 @@ final class RuntimeSessionTest {
         return RuntimeSession.run(arguments.toArray(String[]::new));
     }
 
+    private static @NotNull String readWithTool(@NotNull InstallLayout install, @NotNull String file,
+                                                @NotNull String @NotNull ... options) throws IOException {
+        List<String> arguments = new ArrayList<>(List.of(options));
+
+        arguments.addAll(List.of("--tool", RecordingMod.READ_TOOL, "--", file));
+
+        Assertions.assertEquals(RuntimeExitCode.SUCCESS, run(install, arguments.toArray(String[]::new)));
+
+        return Files.readString(install.getModLayout(MOD_ID).getStorageDirectory().resolve(RecordingMod.TOOL_FILE));
+    }
+
     private static @NotNull InstallLayout createInstall(@NotNull Path root, @NotNull String manifest, boolean withSettings,
                                                         boolean headlessCapable) throws IOException {
         InstallLayout install = InstallLayout.of(root);
@@ -427,7 +516,7 @@ final class RuntimeSessionTest {
 
         if (withSettings) {
             new SettingValuesFile(install.getModLayout(MOD_ID).getSettingsFile()).write(Map.of("dataDirectory", data.toString(),
-                                                                                              RecordingMod.HEADLESS_SETTING, headlessCapable));
+                                                                                               RecordingMod.HEADLESS_SETTING, headlessCapable));
         }
 
         return install;
@@ -459,17 +548,27 @@ final class RuntimeSessionTest {
     }
 
     /**
-     * Starts the runtime in a process of its own, as a person starts a game without the launcher: the test mod headless, its storage and log
-     * in the given folder, and only the given options for Beacon.Link.
+     * Starts the test mod of the Beacon.Link headless as a person starts a game without the launcher, with only the given options for Beacon.Link.
      */
     private static @NotNull Process startGame(@NotNull InstallLayout install, @NotNull Path folder, @NotNull String @NotNull ... options) throws IOException {
+        List<String> arguments = new ArrayList<>(List.of("--task", TestTask.NAME));
+
+        arguments.addAll(List.of(options));
+
+        return startRuntime(install, BEACON_MOD_ID, folder, arguments.toArray(String[]::new));
+    }
+
+    /**
+     * Starts the runtime with a mod in a process of its own, with the mod's storage and log in the given folder.
+     */
+    private static @NotNull Process startRuntime(@NotNull InstallLayout install, @NotNull String modId, @NotNull Path folder,
+                                                 @NotNull String @NotNull ... options) throws IOException {
         String java = ProcessHandle.current().info().command().orElseThrow();
         List<String> command = new ArrayList<>(List.of(java, "-XX:-UsePerfData", "-cp", System.getProperty("java.class.path"),
                                                        RuntimeMain.class.getName(),
                                                        "--install", install.getRoot().toString(),
-                                                       "--mod", install.getModsDirectory().resolve(BEACON_MOD_ID + ".jar").toString(),
-                                                       "--storage", folder.toString(), "--log", folder.resolve("logs").toString(),
-                                                       "--task", TestTask.NAME));
+                                                       "--mod", install.getModsDirectory().resolve(modId + ".jar").toString(),
+                                                       "--storage", folder.toString(), "--log", folder.resolve("logs").toString()));
 
         Files.createDirectories(folder);
         command.addAll(List.of(options));
@@ -492,7 +591,7 @@ final class RuntimeSessionTest {
     }
 
     /**
-     * Reads the test mod's run file: {@code registered}, the observed address, the player key and the connection number.
+     * Reads the test mod's run file: {@code registered}, the player key and the connection number.
      */
     private static @NotNull String @NotNull [] readRun(@NotNull Path folder) throws IOException {
         Path file = folder.resolve(BeaconLinkMod.RUN_FILE);
@@ -502,7 +601,6 @@ final class RuntimeSessionTest {
         String[] run = Files.readString(file, StandardCharsets.UTF_8).split(" ");
 
         Assertions.assertEquals(BeaconLinkMod.REGISTERED, run[RUN_REGISTERED_FIELD]);
-        Assertions.assertTrue(run[RUN_ADDRESS_FIELD].contains(LOOPBACK.getHostAddress()), run[RUN_ADDRESS_FIELD]);
 
         return run;
     }

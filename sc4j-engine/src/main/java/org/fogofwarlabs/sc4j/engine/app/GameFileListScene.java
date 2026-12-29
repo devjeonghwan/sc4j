@@ -25,15 +25,15 @@ import java.util.function.Function;
 
 /**
  * Shows the stored games of a mod as a table to choose from: the engine default scene of the replay list and the load screen. It lists the folder of
- * the mod storage through the mod's registered formats when it opens ({@link GameFileLibrary}), newest first, centered on
- * the screen in a layer of toolkit widgets built in code: a centered title, the table ({@link TableBox}) with one row per stored game (its map, its
- * players, its game time ({@link GameTimeUtils}), the date it was recorded ({@link GameFileEntry#getRecordingTime()}) and its file name), a line with
- * the number of entries, an open button (Enter, or a double press on an entry) and a back button (Escape), in the engine texts of the run's locale
- * ({@link AppTexts}). The players column names the playing slots by the mod's names ({@link #setPlayerNames}, by default {@code Player 1},
- * {@code Player 2}), two of them as {@code A vs B}, or shows their number when the format reads only that. A file of another version or content of
- * the mod shows grey, its map marked as another version; the scene does not open it and says so in the line under the table. Opening another selected
- * entry or going back is the mod's {@link Listener}'s choice; what shows behind the dialog, for example the mod's menu picture, is the mod's
- * {@link Backdrop} ({@link #setBackdrop}).
+ * the mod storage through the mod's registered formats when it opens ({@link GameFileLibrary}), newest first, centered on the screen in a layer of
+ * toolkit widgets built in code: a centered title, the table ({@link TableBox}) with one row per stored game (its map, its players, its game time
+ * ({@link GameTimeUtils}), the date it was recorded ({@link GameFileEntry#getRecordingTime()}) and its file name), a line with the number of entries,
+ * an open button (Enter, or a double press on an entry) and a back button (Escape), in the engine texts of the run's locale ({@link AppTexts}). The
+ * players column names the playing slots by their recorded members ({@link GameFileSummary#findMemberName}), else by the mod's names
+ * ({@link #setPlayerNames}, by default {@code Player 1}, {@code Player 2}), two of them as {@code A vs B}, or shows their number when the format
+ * reads only that. A file of another version or content of the mod shows grey, its map marked as another version; the scene does not open it and says
+ * so in the line under the table. Opening another selected entry or going back is the mod's {@link Listener}'s choice; what shows behind the dialog,
+ * for example the mod's menu picture, is the mod's {@link Backdrop} ({@link #setBackdrop}).
  */
 public final class GameFileListScene implements ClientScene {
     /**
@@ -135,8 +135,8 @@ public final class GameFileListScene implements ClientScene {
     }
 
     /**
-     * Creates a {@link GameFileListScene} instance of the replays in the mod's replay folder ({@link ModRun#getReplays()}), read
-     * through the run's replay formats, newest recording first ({@link GameFileLibrary#list}).
+     * Creates a {@link GameFileListScene} instance of the replays in the mod's replay folder ({@link ModRun#getReplays()}), read through the run's
+     * replay formats, newest recording first ({@link GameFileLibrary#list}).
      *
      * @param theme    the theme of the widgets
      * @param texts    the engine texts of the run's locale
@@ -151,8 +151,8 @@ public final class GameFileListScene implements ClientScene {
     }
 
     /**
-     * Creates a {@link GameFileListScene} instance of the saved games in the mod's save folder ({@link ModRun#getSaves()}), read
-     * through the run's save formats.
+     * Creates a {@link GameFileListScene} instance of the saved games in the mod's save folder ({@link ModRun#getSaves()}), read through the run's
+     * save formats.
      *
      * @param theme    the theme of the widgets
      * @param texts    the engine texts of the run's locale

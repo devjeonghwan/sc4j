@@ -6,8 +6,16 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.util.*;
+import java.util.ArrayDeque;
+import java.util.Collection;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 /**
  * Finds classes by name and members the way the Java virtual machine resolves them, from class files. It loads no class.
@@ -18,7 +26,9 @@ import java.util.*;
  */
 public final class ClassTable {
     private static final @NotNull String CLASS_SUFFIX = ".class";
-    // The methods of these classes have one descriptor per call, so only the name counts.
+    /**
+     * The classes whose methods have one descriptor per call, so that only the name counts.
+     */
     private static final @NotNull Set<@NotNull String> SIGNATURE_POLYMORPHIC = Set.of("java/lang/invoke/MethodHandle", "java/lang/invoke/VarHandle");
 
     /**
@@ -47,6 +57,7 @@ public final class ClassTable {
             return this.member;
         }
     }
+
 
     private final @NotNull ClassLoader engine;
     private final @Nullable ClassTable below;
@@ -120,12 +131,13 @@ public final class ClassTable {
         try (InputStream input = resource) {
             return Optional.of(ClassSummary.read(input.readAllBytes(), origin));
         } catch (IOException exception) {
-            throw new UncheckedIOException(Exceptions.format("The class {0} of the engine cannot be read.", className), exception);
+            throw Exceptions.newUncheckedIOException(exception, "The class {0} of the engine cannot be read.", className);
         }
     }
 
     /**
-     * Resolves a member reference: the class and its superclasses first, then all their interfaces.
+     * Resolves a member reference: a method in the class and its superclasses first, then in all their interfaces, a field in each class with
+     * its interfaces before the superclass.
      *
      * @param ownerName  the class the reference names, not an array
      * @param name       the member name
@@ -133,29 +145,95 @@ public final class ClassTable {
      * @return the member and the class that declares it, or {@code null} if there is none
      */
     public @Nullable Resolved resolve(@NotNull String ownerName, @NotNull String name, @NotNull String descriptor) {
+        ClassSummary owner = this.find(ownerName);
+
+        if (owner == null) {
+            return null;
+        }
+
+        return descriptor.startsWith("(") ? this.resolveMethod(owner, name, descriptor) : this.resolveField(owner, name + descriptor);
+    }
+
+    private @Nullable Resolved resolveMethod(@NotNull ClassSummary owner, @NotNull String name, @NotNull String descriptor) {
         String key = name + descriptor;
 
-        for (ClassSummary type = this.find(ownerName); type != null; type = type.findSuperName() == null ? null : this.find(type.findSuperName())) {
-            MemberSummary member = type.getMembers().get(key);
+        for (ClassSummary type : this.findSuperclasses(owner)) {
+            MemberSummary method = type.getMembers().get(key);
 
-            if (member == null && SIGNATURE_POLYMORPHIC.contains(type.getName())) {
-                member = type.getMembers().values().stream().filter(candidate -> candidate.getName().equals(name)).findFirst().orElse(null);
+            if (method == null && SIGNATURE_POLYMORPHIC.contains(type.getName())) {
+                method = type.getMembers().values().stream().filter(member -> member.getName().equals(name)).findFirst().orElse(null);
             }
 
-            if (member != null) {
-                return new Resolved(type, member);
+            if (method != null) {
+                return new Resolved(type, method);
             }
         }
 
-        for (ClassSummary type : this.findSupertypes(ownerName)) {
-            MemberSummary member = type.isInterface() ? type.getMembers().get(key) : null;
+        Resolved resolved = null;
 
-            if (member != null) {
-                return new Resolved(type, member);
+        for (ClassSummary type : this.findSupertypes(owner.getName())) {
+            MemberSummary method = type.isInterface() ? type.getMembers().get(key) : null;
+
+            // A class inherits only the instance methods of its interfaces, and one with code before one without.
+            if (method != null && method.isOverridable() && (resolved == null || resolved.member.isAbstract() && !method.isAbstract())) {
+                resolved = new Resolved(type, method);
+            }
+        }
+
+        return resolved;
+    }
+
+    private @Nullable Resolved resolveField(@NotNull ClassSummary owner, @NotNull String key) {
+        for (ClassSummary type : this.findSuperclasses(owner)) {
+            Resolved resolved = this.resolveInterfaceField(type, key);
+
+            if (resolved != null) {
+                return resolved;
             }
         }
 
         return null;
+    }
+
+    /**
+     * Finds a field in a type and the interfaces it names, without its superclass.
+     */
+    private @Nullable Resolved resolveInterfaceField(@NotNull ClassSummary owner, @NotNull String key) {
+        Set<String> searched = new HashSet<>();
+        Deque<ClassSummary> open = new ArrayDeque<>(List.of(owner));
+
+        while (!open.isEmpty()) {
+            ClassSummary type = open.poll();
+            MemberSummary field = type.getMembers().get(key);
+
+            if (field != null) {
+                return new Resolved(type, field);
+            }
+
+            for (String name : type.getInterfaceNames()) {
+                ClassSummary superinterface = this.find(name);
+
+                if (superinterface != null && searched.add(name)) {
+                    open.add(superinterface);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Lists a class and its superclasses. One that is not found ends the list.
+     */
+    private @NotNull Collection<@NotNull ClassSummary> findSuperclasses(@NotNull ClassSummary type) {
+        Map<String, ClassSummary> superclasses = new LinkedHashMap<>();
+        ClassSummary next = type;
+
+        while (next != null && superclasses.putIfAbsent(next.getName(), next) == null) {
+            next = next.findSuperName() == null ? null : this.find(next.findSuperName());
+        }
+
+        return superclasses.values();
     }
 
     /**

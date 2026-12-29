@@ -153,13 +153,13 @@ configure([project(':sc4j-engine-core'), project(':sc4j-engine-sim')]) { module 
 // method and field of its main classes outside the internal elements: the packages and classes annotated ApiStatus.Internal, which stay
 // public for the engine's own modules and the runtime. apiDump writes it with the JDK's javap to api/<module>.api
 // (checked in); apiCheck, which "check" (and so "build") runs, fails when the compiled classes differ from that file. The base, the install
-// layout and the manifest are listed too: mods compile against them through the engine. The catalog reaches mods through the engine's services;
-// the translation contract is what the engine's mod context gives. The network layer, the Beacon.Link interfaces and the channel chat reach mods
-// through the engine's network modules. Port mapping and the runtime link are published for the launcher, the runtime and the node, and are
-// listed as well. The script host runs the scripts of games and mods.
-def apiModules = ['sc4j-base', 'sc4j-install', 'sc4j-mod-manifest', 'sc4j-engine-core', 'sc4j-net', 'sc4j-net-nat', 'sc4j-runtime-link',
-                  'sc4j-beaconlink-api', 'sc4j-beaconlink-chat', 'sc4j-engine-asset', 'sc4j-engine-sim', 'sc4j-engine-net', 'sc4j-engine-client',
-                  'sc4j-engine-client-lwjgl', 'sc4j-engine-client-ffmpeg', 'sc4j-engine-script',
+// layout and the manifest are listed too: mods compile against them through the engine. The translation contract is what the engine's mod
+// context gives. The network layer, the Beacon.Link interfaces and the channel chat reach mods through the engine's network modules. The
+// catalog, port mapping and the runtime link are published for the launcher, the runtime and the node, and are listed as well. The script host
+// runs the scripts of games and mods. The mod check runs in the runtime, the launcher and the builds of mods.
+def apiModules = ['sc4j-base', 'sc4j-install', 'sc4j-mod-manifest', 'sc4j-mod-check', 'sc4j-engine-core', 'sc4j-net', 'sc4j-net-nat',
+                  'sc4j-runtime-link', 'sc4j-beaconlink-api', 'sc4j-beaconlink-chat', 'sc4j-engine-asset', 'sc4j-engine-sim',
+                  'sc4j-engine-net', 'sc4j-engine-client', 'sc4j-engine-client-lwjgl', 'sc4j-engine-client-ffmpeg', 'sc4j-engine-script',
                   'sc4j-engine', 'sc4j-catalog', 'sc4j-translate']
 def apiToolMainClass = 'org.fogofwarlabs.sc4j.tools.api.ApiTool'
 def createApiToolConfiguration = { module ->
@@ -464,12 +464,12 @@ subprojects { module ->
     }
 }
 
-// The checks of the root build: "check" runs the determinism check below and the name check of every mod, and "build" runs "check". The
-// modules have their own "check" and "build".
+// The checks of the root build: "check" runs the determinism check, the check of what is open to mods and the name check of every mod, all
+// below, and "build" runs "check". The modules have their own "check" and "build".
 def rootCheck = tasks.register('check') {
-    description = 'Runs the determinism check of the example mod and the name check of every mod.'
+    description = 'Runs the determinism check of the example mod, the check of what is open to mods and the name check of every mod.'
     group = 'verification'
-    dependsOn 'determinismCheck'
+    dependsOn 'determinismCheck', 'checkOutside'
 }
 tasks.register('build') {
     description = 'Runs the checks of the root build.'
@@ -526,12 +526,13 @@ def determinismTool = configurations.create('determinismTool') {
     canBeConsumed = false
     canBeResolved = true
 }
-def determinismRuntime = configurations.create('determinismRuntime') {
+// The runtime with its modules and libraries, which the checks below run or read.
+def runtimeProgram = configurations.create('runtimeProgram') {
     canBeConsumed = false
     canBeResolved = true
 }
 dependencies.add('determinismTool', dependencies.project(path: ':tools:determinism-check'))
-dependencies.add('determinismRuntime', dependencies.project(path: ':sc4j-runtime'))
+dependencies.add('runtimeProgram', dependencies.project(path: ':sc4j-runtime'))
 tasks.register('determinismCheck', JavaExec) {
     description = 'Plays the same games of the example mod in runtime JVMs, local, over the network and as replays, and compares their state ' +
                   'hashes.'
@@ -541,14 +542,72 @@ tasks.register('determinismCheck', JavaExec) {
     mainClass = 'org.fogofwarlabs.sc4j.tools.determinism.DeterminismCheck'
     def modJar = { project(determinismModProject).tasks.named('jar', Jar).get().archiveFile.get().asFile }
     def workFolder = layout.buildDirectory.dir('determinism')
-    inputs.files(determinismRuntime)
+    inputs.files(runtimeProgram)
     inputs.files({ modJar() })
     outputs.dir(workFolder)
     argumentProviders.add(
         {
-            [determinismRuntime.asPath, modJar().absolutePath, workFolder.get().asFile.absolutePath, '20261108', 'Crossing']
+            [runtimeProgram.asPath, modJar().absolutePath, workFolder.get().asFile.absolutePath, '20261108', 'Crossing']
         } as CommandLineArgumentProvider
     )
+}
+
+// Nothing is left open to mods without a decision (tools/api-check, OutsideTool): every member of the runtime's modules that mods can call and
+// that reaches outside the mod folder carries @OpenToMods or @ClosedToMods, no open member hides a refused type and no closed object is handed
+// out that a cast opens.
+def outsideTool = createApiToolConfiguration(project)
+def findRuntimeFiles = { boolean modules ->
+    runtimeProgram.incoming.artifactView { view ->
+        view.componentFilter { component -> (component instanceof ProjectComponentIdentifier) == modules }
+    }.files
+}
+tasks.register('checkOutside', JavaExec) {
+    description = 'Checks that nothing of the engine that reaches outside is left open to mods without a decision.'
+    group = 'verification'
+    classpath = outsideTool
+    mainClass = 'org.fogofwarlabs.sc4j.tools.api.OutsideTool'
+    def modules = findRuntimeFiles(true)
+    def libraries = findRuntimeFiles(false)
+    def report = layout.buildDirectory.file('reports/outside-check.txt')
+    inputs.files(modules)
+    inputs.files(libraries)
+    outputs.file(report)
+    argumentProviders.add({ modules.collect { jar -> jar.path } + ['--'] + libraries.collect { jar -> jar.path } } as CommandLineArgumentProvider)
+    doLast {
+        report.get().asFile.text = 'Nothing is open to mods without a decision: ' + modules.files.size() + ' modules checked.\n'
+    }
+}
+
+// The packages of the simulation module import only their own and lower layers (tools/layer-check): layers.txt of the module names the layers,
+// layers-known.txt the imports of a higher layer that are left. "check" (and so "build") runs it.
+project(':sc4j-engine-sim') { module ->
+    def layerTool = module.configurations.create('layerTool') {
+        canBeConsumed = false
+        canBeResolved = true
+    }
+    module.dependencies.add('layerTool', module.dependencies.project(path: ':tools:layer-check'))
+    def layers = module.file('layers.txt')
+    def knownImports = module.file('layers-known.txt')
+    def sources = module.file('src/main/java')
+    def report = module.layout.buildDirectory.file('reports/layer-check.txt')
+    def layerCheck = module.tasks.register('layerCheck', JavaExec) {
+        description = 'Checks that the packages of this module import only their own and lower layers (layers.txt, layers-known.txt).'
+        group = 'verification'
+        classpath = layerTool
+        mainClass = 'org.fogofwarlabs.sc4j.tools.layer.LayerTool'
+        inputs.files(layers, knownImports)
+        inputs.dir(sources)
+        outputs.file(report)
+        args '--layers', layers.path, '--known', knownImports.path, '--sources', sources.path
+        doLast {
+            report.get().asFile.text = 'No new import of a higher layer.\n'
+        }
+    }
+    module.plugins.withId('java-library') {
+        module.tasks.named('check') {
+            dependsOn layerCheck
+        }
+    }
 }
 
 // Runs the runtime of the development install with the mod jar mods/<id>.jar, the id from the Gradle property sc4j.mod (default example):

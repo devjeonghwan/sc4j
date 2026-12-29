@@ -6,6 +6,7 @@ public interface org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink {
 
 public interface org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession extends java.io.Closeable {
   public abstract boolean isClosed();
+  public abstract boolean isRegistered();
   public abstract java.net.InetSocketAddress getObservedAddress();
   public abstract java.util.List<org.fogofwarlabs.sc4j.beaconlink.api.LinkNode> getNodes();
   public abstract org.fogofwarlabs.sc4j.beaconlink.api.HostedRoom publishRoom(org.fogofwarlabs.sc4j.net.discovery.RoomDescription, java.lang.String);
@@ -199,6 +200,23 @@ public final class org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomJoin implements 
   public org.fogofwarlabs.sc4j.net.discovery.JoinRefusal getRefusal();
 }
 
+public final class org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomNetwork implements org.fogofwarlabs.sc4j.net.discovery.RoomNetwork<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant> {
+  public boolean isSearchFailed();
+  public boolean update();
+  public java.lang.String describeFailure(java.util.Locale);
+  public java.util.List<org.fogofwarlabs.sc4j.net.discovery.FoundRoom<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant>> getRooms();
+  public org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession findSession();
+  public org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomNetwork(org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink);
+  public org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomNetwork(org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink, org.fogofwarlabs.sc4j.beaconlink.api.LinkAdmission);
+  public org.fogofwarlabs.sc4j.net.discovery.RoomConnection openGuest(java.lang.Object) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.net.discovery.RoomConnection<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant> openGuest(org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant);
+  public org.fogofwarlabs.sc4j.net.discovery.RoomConnection<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant> openHost();
+  public org.fogofwarlabs.sc4j.net.discovery.RoomNetworkState getState();
+  public static final long SEARCH_INTERVAL_MILLIS = 5000l;
+  public void close();
+  public void refresh();
+}
+
 public interface org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomSearch extends org.fogofwarlabs.sc4j.net.discovery.RoomSearch<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant> {
   public abstract org.fogofwarlabs.sc4j.beaconlink.api.LinkFailure getFailure();
   public default boolean isFailed();
@@ -212,16 +230,15 @@ public interface org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel extends
   public abstract boolean isRelayed();
   public abstract boolean send(java.nio.ByteBuffer);
   public abstract int receive(java.nio.ByteBuffer);
-  public abstract long getDelayMillis();
   public abstract org.fogofwarlabs.sc4j.beaconlink.api.ChannelFailure getFailure();
   public abstract org.fogofwarlabs.sc4j.beaconlink.api.ChannelState getState();
   public abstract org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant getPeer();
+  public abstract org.fogofwarlabs.sc4j.net.LatencyEstimate getLatencyEstimate();
   public abstract org.fogofwarlabs.sc4j.net.discovery.JoinRefusal getJoinRefusal();
   public abstract void close();
   public abstract void refuse(org.fogofwarlabs.sc4j.net.discovery.JoinRefusal);
   public static final int MAXIMUM_PAYLOAD_LENGTH = 1024;
   public static final int NO_DATAGRAM = -1;
-  public static final long UNKNOWN_DELAY = -1l;
 }
 
 public final class org.fogofwarlabs.sc4j.beaconlink.api.ParticipantIdentity {

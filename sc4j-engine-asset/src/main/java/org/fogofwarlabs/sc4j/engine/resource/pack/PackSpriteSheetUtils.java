@@ -12,13 +12,13 @@ import java.io.IOException;
 import java.util.*;
 
 /**
- * Reads a sprite sheet definition of a pack and its PNG layers into a {@link SpriteSheet}: a grid of {@code columns} by {@code rows} cells
+ * Reads a sprite sheet definition of a pack and its picture layers into a {@link SpriteSheet}: a grid of {@code columns} by {@code rows} cells
  * of {@code frameWidth} by {@code frameHeight} pixels, frame {@code row * columns + column}, with one anchor for every frame.
  * <p>
- * Each layer names its role by the role names of the pack ({@link PackAssets#addLayerRole}) and its PNG picture of the whole grid. A colour
+ * Each layer names its role by the role names of the pack ({@link PackAssets#addLayerRole}) and its picture of the whole grid. A colour
  * or data role reads the picture as RGBA; a scalar role reads one channel ({@code "channel"}, by default red for every scalar role, grey for a
- * greyscale PNG) as 8-bit values, a palette PNG through its palette colours and transparency. Every picture is the layer of the whole atlas and
- * every frame is its grid cell, unless the definition asks to cut every frame to its visible box ({@code "trimmed": true},
+ * greyscale picture) as 8-bit values, a palette picture through its palette colours and transparency. Every picture is the layer of the whole atlas
+ * and every frame is its grid cell, unless the definition asks to cut every frame to its visible box ({@code "trimmed": true},
  * {@link SpriteSheetBuilder}).
  */
 final class PackSpriteSheetUtils {
@@ -84,19 +84,7 @@ final class PackSpriteSheetUtils {
     private static final int RED_SHIFT = 16;
     private static final int GREEN_SHIFT = 8;
     private static final int BLUE_SHIFT = 0;
-    private static final int CHANNEL_MASK = 0xFF;
     private static final int RGB_MASK = 0xFFFFFF;
-
-    /**
-     * The value of the alpha channel of a picture without alpha.
-     */
-    private static final byte OPAQUE_VALUE = (byte) 0xFF;
-
-    /**
-     * The sample sizes of a greyscale picture whose samples are read as they are stored, the high byte of a wider one.
-     */
-    private static final int GREY_SAMPLE_SIZE = 8;
-    private static final int WIDE_GREY_SAMPLE_SIZE = 16;
 
     /**
      * The largest atlas width and height of a trimmed sheet.
@@ -108,18 +96,14 @@ final class PackSpriteSheetUtils {
     private static final int FRAME_PADDING = 2;
 
     /**
-     * The signature that starts every PNG file.
-     */
-    private static final byte @NotNull [] PNG_SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
-
-    /**
      * Reads a sprite sheet.
      *
      * @param source         the pack files
      * @param definitionPath the pack path of the sprite sheet definition
      * @param roles          the layer roles of the pack by their names
      * @return the sprite sheet
-     * @throws IOException if a file cannot be read, a picture is not a PNG of the grid's size, a layer names an unknown or repeated role or a field is invalid
+     * @throws IOException if a file cannot be read, a picture is not of the grid's size, a layer names an unknown or repeated role or a field is
+     *                     invalid
      */
     static @NotNull SpriteSheet read(@NotNull ResourceFiles source, @NotNull String definitionPath,
                                      @NotNull Map<@NotNull String, @NotNull LayerRole> roles) throws IOException {
@@ -335,7 +319,7 @@ final class PackSpriteSheetUtils {
     }
 
     private static @NotNull PixelStorage readPicture(@NotNull ResourceFiles source, @NotNull String definitionPath,
-                                                      @NotNull String picture, int width, int height) throws IOException {
+                                                     @NotNull String picture, int width, int height) throws IOException {
         String path = PackSource.resolveSibling(definitionPath, picture);
         PixelStorage image = readImage(source, definitionPath, path);
 

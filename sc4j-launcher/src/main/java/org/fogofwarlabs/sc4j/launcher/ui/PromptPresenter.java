@@ -1,11 +1,12 @@
 package org.fogofwarlabs.sc4j.launcher.ui;
 
-import java.io.File;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.List;
-import java.util.Objects;
-
+import javafx.application.Platform;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.stage.DirectoryChooser;
+import javafx.stage.FileChooser;
+import javafx.stage.Stage;
 import org.fogofwarlabs.sc4j.base.io.LocalPathUtils;
 import org.fogofwarlabs.sc4j.base.prompt.FileChoice;
 import org.fogofwarlabs.sc4j.launcher.app.LauncherController;
@@ -15,17 +16,15 @@ import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import javafx.application.Platform;
-import javafx.scene.Parent;
-import javafx.scene.Scene;
-import javafx.scene.control.Button;
-import javafx.stage.DirectoryChooser;
-import javafx.stage.FileChooser;
-import javafx.stage.Stage;
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Objects;
 
 /**
- * Shows the questions of the running mod ({@link RunPrompts}) in a window of its own above every other window, since the launcher's window is minimized
- * while a mod runs. Closing the window refuses.
+ * Shows the questions of the running mod ({@link RunPrompts}) in a window of its own above every other window, since the launcher's window is
+ * minimized while a mod runs. Closing the window refuses.
  */
 final class PromptPresenter implements RunPrompts.View {
     private static final @NotNull String WINDOW_TITLE = "SC4J";
@@ -33,6 +32,55 @@ final class PromptPresenter implements RunPrompts.View {
     private static final @NotNull String PATTERN_PREFIX = "*.";
     private static final @NotNull String ALL_FILES_PATTERN = "*.*";
     private static final @NotNull String PATTERN_SEPARATOR = "; ";
+
+    private static @NotNull FileChooser createChooser(@NotNull LauncherTexts texts, @NotNull String title, @NotNull FileChoice choice,
+                                                      @Nullable File startFolder) {
+        FileChooser chooser = new FileChooser();
+        List<String> patterns = choice.getExtensions().stream().map(extension -> PATTERN_PREFIX + extension).toList();
+
+        chooser.setTitle(title);
+        chooser.setInitialDirectory(startFolder);
+
+        if (patterns.isEmpty()) {
+            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(texts.get("prompt.files.all"), ALL_FILES_PATTERN));
+        } else if (patterns.size() > 1) {
+            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(String.join(PATTERN_SEPARATOR, patterns), patterns));
+        }
+
+        for (String pattern : patterns) {
+            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(pattern, pattern));
+        }
+
+        return chooser;
+    }
+
+    /**
+     * Returns the start folder if this computer has it. A share of another computer is not looked at: Windows would sign in there.
+     */
+    private static @Nullable File findStartFolder(@NotNull FileChoice choice) {
+        Path folder = choice.findStartFolder() == null ? null : Path.of(choice.findStartFolder());
+
+        return folder != null && !LocalPathUtils.isNetworkShare(folder) && Files.isDirectory(folder) ? folder.toFile() : null;
+    }
+
+    private static @NotNull List<@NotNull Path> toPaths(@Nullable File file) {
+        return file == null ? List.of() : List.of(file.toPath());
+    }
+
+    /**
+     * Adds the first extension to a name without one of the offered ones. The system asked before it replaced the typed name only, so a longer
+     * name that exists already counts as cancelled.
+     */
+    private static @NotNull List<@NotNull Path> toSavePaths(@Nullable File file, @NotNull FileChoice choice) {
+        if (file == null || choice.accepts(file.getName())) {
+            return toPaths(file);
+        }
+
+        Path completed = file.toPath().resolveSibling(file.getName() + "." + choice.getExtensions().getFirst());
+
+        return Files.exists(completed) ? List.of() : List.of(completed);
+    }
+
 
     private final @NotNull LauncherController controller;
     private final @NotNull RunPrompts prompts;
@@ -117,8 +165,12 @@ final class PromptPresenter implements RunPrompts.View {
         Stage owner = this.openStage(PanelUtils.createPanelBody(PromptViewUtils.createRequester(question.getRequester())),
                                      () -> this.prompts.answerFiles(question, List.of()));
 
-        // The file window blocks this call until it closes; the owner is laid out first.
-        Platform.runLater(() -> this.prompts.answerFiles(question, this.pick(question, owner)));
+        // The file window blocks this call until it closes; the owner is laid out first, and the run may end meanwhile.
+        Platform.runLater(() -> {
+            if (this.stage == owner) {
+                this.prompts.answerFiles(question, this.pick(question, owner));
+            }
+        });
     }
 
     private @NotNull List<@NotNull Path> pick(@NotNull RunPrompt.Files question, @NotNull Stage owner) {
@@ -138,7 +190,8 @@ final class PromptPresenter implements RunPrompts.View {
             }
             case FILE -> toPaths(createChooser(texts, texts.format("prompt.files.open", modName), choice, startFolder).showOpenDialog(owner));
             case FILES -> {
-                List<File> files = createChooser(texts, texts.format("prompt.files.open", modName), choice, startFolder).showOpenMultipleDialog(owner);
+                FileChooser chooser = createChooser(texts, texts.format("prompt.files.open", modName), choice, startFolder);
+                List<File> files = chooser.showOpenMultipleDialog(owner);
 
                 yield files == null ? List.of() : files.stream().map(File::toPath).toList();
             }
@@ -150,54 +203,6 @@ final class PromptPresenter implements RunPrompts.View {
                 yield toSavePaths(chooser.showSaveDialog(owner), choice);
             }
         };
-    }
-
-    private static @NotNull FileChooser createChooser(@NotNull LauncherTexts texts, @NotNull String title, @NotNull FileChoice choice,
-                                                      @Nullable File startFolder) {
-        FileChooser chooser = new FileChooser();
-        List<String> patterns = choice.getExtensions().stream().map(extension -> PATTERN_PREFIX + extension).toList();
-
-        chooser.setTitle(title);
-        chooser.setInitialDirectory(startFolder);
-
-        if (patterns.isEmpty()) {
-            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(texts.get("prompt.files.all"), ALL_FILES_PATTERN));
-        } else if (patterns.size() > 1) {
-            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(String.join(PATTERN_SEPARATOR, patterns), patterns));
-        }
-
-        for (String pattern : patterns) {
-            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(pattern, pattern));
-        }
-
-        return chooser;
-    }
-
-    /**
-     * Returns the start folder if this computer has it. A share of another computer is not looked at: Windows would sign in there.
-     */
-    private static @Nullable File findStartFolder(@NotNull FileChoice choice) {
-        Path folder = choice.findStartFolder() == null ? null : Path.of(choice.findStartFolder());
-
-        return folder != null && !LocalPathUtils.isNetworkShare(folder) && Files.isDirectory(folder) ? folder.toFile() : null;
-    }
-
-    private static @NotNull List<@NotNull Path> toPaths(@Nullable File file) {
-        return file == null ? List.of() : List.of(file.toPath());
-    }
-
-    /**
-     * Adds the first extension to a name without one of the offered ones. The system asked before it replaced the typed name only, so a longer name that
-     * exists already counts as cancelled.
-     */
-    private static @NotNull List<@NotNull Path> toSavePaths(@Nullable File file, @NotNull FileChoice choice) {
-        if (file == null || choice.accepts(file.getName())) {
-            return toPaths(file);
-        }
-
-        Path completed = file.toPath().resolveSibling(file.getName() + "." + choice.getExtensions().getFirst());
-
-        return Files.exists(completed) ? List.of() : List.of(completed);
     }
 
     private @NotNull Stage openStage(@NotNull Parent root, @NotNull Runnable refuse) {

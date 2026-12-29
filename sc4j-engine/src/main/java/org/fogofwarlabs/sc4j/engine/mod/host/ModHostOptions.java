@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.base.permission.PermissionStore;
 import org.fogofwarlabs.sc4j.base.prompt.UserPrompt;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
-import org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.client.host.ClientUserPrompt;
 import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
@@ -16,6 +15,7 @@ import org.fogofwarlabs.sc4j.install.ModLayout;
 import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus;
 import org.fogofwarlabs.sc4j.translate.Translator;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -24,13 +24,16 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Holds what a {@link ModHost} runs a mod with: the install (its shared settings and the mods a jar requires), the mod's files, its permissions, its pre-run settings,
- * the computer's installation records that fill detected settings, the user's locale, the mod's own arguments, the translator, the starter of new
- * runs of the runtime, the work scope the run's scope opens in, the parent class loader of mod jars, the factory of the run's Beacon.Link, the run's release status and the client platform
- * of a windowed launch. Every part but the install and the client platform has a default, so a test or a tool sets only what it needs; a windowed
- * launch needs the client platform the caller chooses, for example the runtime's desktop platform.
+ * Holds what a {@link ModHost} runs a mod with: the install (its shared settings and the mods a jar requires), the mod's files, its permissions and
+ * the prompt that asks the user, its pre-run settings, the computer's installation records that fill detected settings, the user's locale, the mod's
+ * own arguments, the translator, the starter of new runs of the runtime, the work scope the run's scope opens in, the parent class loader of mod
+ * jars, the factory of the run's Beacon.Link, the run's release status, the port of its script inspector and the client platform of a windowed
+ * launch. Every part but the install and the client platform has a default, so a test or a tool sets only what it needs; a windowed launch needs the
+ * client platform the caller chooses, for example the runtime's desktop platform.
  */
 public final class ModHostOptions {
+    private static final int NO_SCRIPT_INSPECTOR = -1;
+
     /**
      * Creates the run's Beacon.Link once the run's mod identity is known. The caller closes what it creates after the mod host is closed.
      */
@@ -53,6 +56,7 @@ public final class ModHostOptions {
         private @Nullable ModLayout modLayout;
         private @Nullable PermissionStore permissions;
         private @NotNull ClientUserPrompt userPrompt;
+
         private @Nullable SettingValues settings;
         private @NotNull InstallationRecords installationRecords;
 
@@ -73,22 +77,23 @@ public final class ModHostOptions {
         private @Nullable ClientPlatform clientPlatform;
 
         /**
-         * Creates a {@link Builder} instance with the defaults: the install's files of the mod and the settings saved there, filled from the
-         * computer's installation records, the operating system's locale, no arguments, the unavailable translator, the unavailable runtime
-         * starter, a work service of the mod host's own, the class loader of the engine as the parent of mod jars, no Beacon.Link, no release
-         * status and no client platform.
+         * Creates a {@link Builder} instance with the defaults: the install's files of the mod, permissions that nobody can be asked for, no window
+         * for file choices and websites, the settings saved in the mod's files, filled from the computer's installation records, the operating
+         * system's locale, no arguments, the unavailable translator, the unavailable runtime starter, a work service of the mod host's own, the class
+         * loader of the engine as the parent of mod jars, no Beacon.Link, no release status, no script inspector and no client platform.
          *
          * @param install the install
          */
         private Builder(@NotNull InstallLayout install) {
-            this.install             = install;
-            this.modLayout           = null;
-            this.permissions         = null;
-            this.userPrompt          = new ClientUserPrompt(UserPrompt.unavailable(), Runnable::run);
+            this.install     = install;
+            this.modLayout   = null;
+            this.permissions = null;
+            this.userPrompt  = new ClientUserPrompt(UserPrompt.unavailable(), Runnable::run);
+
             this.settings            = null;
             this.installationRecords = InstallationRecords.system();
 
-            this.locale    = Locale.getDefault();
+            this.locale         = Locale.getDefault();
             this.arguments      = List.of();
             this.argumentsTyped = false;
 
@@ -100,7 +105,7 @@ public final class ModHostOptions {
 
             this.beaconLinkFactory   = null;
             this.releaseStatus       = null;
-            this.scriptInspectorPort = -1;
+            this.scriptInspectorPort = NO_SCRIPT_INSPECTOR;
 
             this.clientPlatform = null;
         }
@@ -118,13 +123,27 @@ public final class ModHostOptions {
         }
 
         /**
-         * Sets the permissions of the run, which know the user's answers and ask the launcher. Their own folder is the storage folder of the mod's files.
+         * Sets the permissions of the run, which know the user's answers and ask the launcher. Their own folder is the storage folder of the mod's
+         * files.
          *
          * @param permissions the permissions, or {@code null} for permissions that nobody can be asked for
          * @return this instance for chaining
          */
         public @NotNull Builder setPermissions(@Nullable PermissionStore permissions) {
             this.permissions = permissions;
+
+            return this;
+        }
+
+        /**
+         * Sets who shows the file windows and asks before a website opens; the client's window steps aside for it. The permissions of the run
+         * ({@link #setPermissions}) ask through the same prompt.
+         *
+         * @param userPrompt the prompt
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setUserPrompt(@NotNull ClientUserPrompt userPrompt) {
+            this.userPrompt = userPrompt;
 
             return this;
         }
@@ -181,7 +200,7 @@ public final class ModHostOptions {
          * Sets who wrote the arguments. The default is a mod, whose paths are asked for like any other.
          *
          * @param argumentsTyped {@code true} if the user typed them on a command line, {@code false} if a mod gave them
-         * @return this builder
+         * @return this instance for chaining
          */
         public @NotNull Builder setArgumentsTyped(boolean argumentsTyped) {
             this.argumentsTyped = argumentsTyped;
@@ -288,19 +307,6 @@ public final class ModHostOptions {
         }
 
         /**
-         * Sets who shows the file windows and asks before a website opens, over which the client's window steps aside; the default has no window.
-         * The permission store of the run asks through the same prompt.
-         *
-         * @param userPrompt the prompt
-         * @return this instance for chaining
-         */
-        public @NotNull Builder setUserPrompt(@NotNull ClientUserPrompt userPrompt) {
-            this.userPrompt = userPrompt;
-
-            return this;
-        }
-
-        /**
          * Builds a {@link ModHostOptions} instance with the options set.
          *
          * @return the created {@link ModHostOptions} instance
@@ -325,6 +331,7 @@ public final class ModHostOptions {
     private final @Nullable ModLayout modLayout;
     private final @Nullable PermissionStore permissions;
     private final @NotNull ClientUserPrompt userPrompt;
+
     private final @Nullable SettingValues settings;
     private final @NotNull InstallationRecords installationRecords;
 
@@ -350,14 +357,15 @@ public final class ModHostOptions {
      * @param builder the builder
      */
     private ModHostOptions(@NotNull Builder builder) {
-        this.install             = builder.install;
-        this.modLayout           = builder.modLayout;
-        this.permissions         = builder.permissions;
-        this.userPrompt          = builder.userPrompt;
+        this.install     = builder.install;
+        this.modLayout   = builder.modLayout;
+        this.permissions = builder.permissions;
+        this.userPrompt  = builder.userPrompt;
+
         this.settings            = builder.settings;
         this.installationRecords = builder.installationRecords;
 
-        this.locale    = builder.locale;
+        this.locale         = builder.locale;
         this.arguments      = builder.arguments;
         this.argumentsTyped = builder.argumentsTyped;
 
@@ -393,6 +401,13 @@ public final class ModHostOptions {
      */
     public @Nullable PermissionStore getPermissions() {
         return this.permissions;
+    }
+
+    /**
+     * @return the prompt that shows the file windows and asks before a website opens
+     */
+    public @NotNull ClientUserPrompt getUserPrompt() {
+        return this.userPrompt;
     }
 
     /**
@@ -473,13 +488,6 @@ public final class ModHostOptions {
     }
 
     /**
-     * @return the client platform a windowed launch runs on, or {@code null} if the run has none
-     */
-    public @Nullable ClientPlatform getClientPlatform() {
-        return this.clientPlatform;
-    }
-
-    /**
      * @return the port of the script inspector, {@code 0} for a free one, or {@code -1} for a run without the inspector
      */
     public int getScriptInspectorPort() {
@@ -487,9 +495,9 @@ public final class ModHostOptions {
     }
 
     /**
-     * @return the prompt that shows the file windows and asks before a website opens
+     * @return the client platform a windowed launch runs on, or {@code null} if the run has none
      */
-    public @NotNull ClientUserPrompt getUserPrompt() {
-        return this.userPrompt;
+    public @Nullable ClientPlatform getClientPlatform() {
+        return this.clientPlatform;
     }
 }

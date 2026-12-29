@@ -13,7 +13,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 
 /**
- * Installs UTF-8 standard streams on Windows and restores a changed console code page at shutdown. Other systems retain their default streams.
+ * Sets the standard output and error of the process to UTF-8 on Windows, to a console as to a file or another process, and restores a changed
+ * console code page at shutdown. The other systems keep their streams.
  */
 final class ConsoleOutputUtils {
     /**
@@ -37,9 +38,8 @@ final class ConsoleOutputUtils {
      */
     private static final @NotNull String RESTORE_THREAD_NAME = "console-code-page";
 
-
     /**
-     * Installs UTF-8 standard output and error where the console can show it.
+     * Sets the standard output and error to UTF-8, unless the console cannot show it.
      */
     static void install() {
         if (!OperatingSystemUtils.isCurrentSystemWindows()) {
@@ -57,8 +57,8 @@ final class ConsoleOutputUtils {
     }
 
     /**
-     * Attempts to install UTF-8 console output and restore its previous code page at shutdown. Native access must be enabled for this module to bind
-     * the system code-page functions.
+     * Sets the code page of the console output to UTF-8 and restores the previous one at shutdown. Native access must be enabled for this module
+     * to bind the system's code page functions.
      *
      * @return {@code true} if the console output code page is UTF-8, either already or after a successful switch, {@code false} otherwise
      */
@@ -113,6 +113,7 @@ final class ConsoleOutputUtils {
             // The console is gone; nothing to restore.
         }
     }
+
 
     private ConsoleOutputUtils() {
     }

@@ -26,9 +26,13 @@ import java.util.*;
  * those options, added with {@link Builder#addModArguments}: {@code --<key> <value>} each or a declared alias in place of {@code --<key>}, a
  * yes-or-no option as a flag.
  * <p>
- * Only {@code --seed} and {@code --allow} may be given more than once. A node address, a game to join and a translation device are kept as written.
- * {@code --task} runs a headless task of the mod instead of its client; {@code --input-script} feeds the client's input from a script file
- * and takes no task; {@code --tool} runs a tool of the mod and takes no task, replay, game to join or input script.
+ * {@code --allow} gives the mod a permission from the start of the run: {@code network}, or {@code read-file}, {@code write-file},
+ * {@code read-folder} or {@code write-folder} with {@code =} and the path. {@code --allow all} answers every question for a permission with
+ * yes instead.
+ * <p>
+ * Only {@code --seed} and {@code --allow} may be given more than once. A node address, a game to join and a translation device are kept as
+ * written. {@code --task} runs a headless task of the mod instead of its client; {@code --input-script} feeds the client's input from a
+ * script file and takes no task; {@code --tool} runs a tool of the mod and takes no task, replay, game to join or input script.
  */
 public final class RuntimeArguments {
     /**
@@ -50,10 +54,11 @@ public final class RuntimeArguments {
                                                   --translation-preset <id>  the installed translation preset used without the launcher
                                                   --translation-device <d>   the device of that preset's model: automatic (default) or cpu
                                                   --language <tag>           the user's language, such as en or ko (default: the system's)
-                                                  --allow <permission>       allow the mod for this run (repeatable): network, read-file=<file>, write-file=<file>,
-                                                                             read-folder=<dir>, write-folder=<dir>, or all: answer yes to every question
-                                                  --script-inspector <port>  open the debugger of the mod's scripts on this port of this computer
-                                                  --started-by-mod           written by the engine: paths after -- are not typed by the user
+                                                  --allow <permission>       a permission of the mod for this run (repeatable): network,
+                                                                             read-file=<file>, write-file=<file>, read-folder=<dir> or
+                                                                             write-folder=<dir>; all answers every question with yes
+                                                  --script-inspector <port>  the port of the script debugger, 0 for a free one (default: none)
+                                                  --started-by-mod           a mod started the run: the paths after -- are not the user's
                                                   --task <name>              run a headless task of the mod, such as simulate, play-replay or network-test
                                                   --replay <file>            play a replay (passed to the client or the task)
                                                   --join <target>            join a game at host:port or beaconlink:<room id> (passed to the client or the task)
@@ -66,7 +71,7 @@ public final class RuntimeArguments {
                                                 """;
 
     /**
-     * The option that allows a permission without a question, or every one.
+     * The option that gives the mod a permission, or answers every question for one with yes.
      */
     public static final @NotNull String ALLOW_OPTION = "--allow";
     /**
@@ -97,9 +102,10 @@ public final class RuntimeArguments {
     private static final @NotNull String HELP_OPTION = "--help";
     private static final @NotNull String SHORT_HELP_OPTION = "-h";
     private static final @NotNull String MOD_ARGUMENTS_SEPARATOR = "--";
-    private static final int MAXIMUM_PORT = 65535;
+
     private static final @NotNull String ALLOW_ALL = "all";
     private static final char PERMISSION_SEPARATOR = '=';
+    private static final int MAXIMUM_PORT = 65535;
 
     /**
      * Builds {@link RuntimeArguments} instances.
@@ -396,7 +402,7 @@ public final class RuntimeArguments {
         }
 
         /**
-         * Sets whether a mod started the run ({@code --started-by-mod}), so that the paths after {@code --} are not the user's.
+         * Sets whether a mod started the run ({@code --started-by-mod}): the paths after {@code --} are not the user's.
          *
          * @param startedByMod whether a mod started the run
          * @return this instance for chaining
@@ -504,12 +510,13 @@ public final class RuntimeArguments {
     }
 
     /**
-     * Parses the runtime's process arguments. Every option but {@code --seed} may be given once, {@code --mod} is required unless
-     * {@code --help} is given, {@code --tool} takes no task, replay, game to join or input script, and {@code --task} takes no input script.
+     * Parses the runtime's process arguments. Every option but {@code --seed} and {@code --allow} may be given once, {@code --mod} is required
+     * unless {@code --help} is given, {@code --tool} takes no task, replay, game to join or input script, and {@code --task} takes no input
+     * script. A relative path starts at the current folder.
      *
      * @param arguments the process arguments
      * @return the created {@link RuntimeArguments} instance
-     * @throws IllegalArgumentException if an option is unknown or lacks its value, a path or the language is invalid, or a rule above is broken
+     * @throws IllegalArgumentException if an option is unknown or lacks its value, a value is invalid, or a rule above is broken
      */
     public static @NotNull RuntimeArguments parse(@NotNull String @NotNull [] arguments) {
         Set<String> seen = new HashSet<>();
@@ -535,7 +542,8 @@ public final class RuntimeArguments {
                 case MOD_OPTION, INSTALL_OPTION, SETTINGS_OPTION, STORAGE_OPTION, LOG_OPTION,
                      ACCOUNT_OPTION, SEEDS_OPTION, SEED_OPTION, PEERS_OPTION,
                      LAUNCHER_LINK_OPTION, TRANSLATION_PRESET_OPTION, TRANSLATION_DEVICE_OPTION, LANGUAGE_OPTION,
-                     ALLOW_OPTION, SCRIPT_INSPECTOR_OPTION, TASK_OPTION, REPLAY_OPTION, JOIN_OPTION, INPUT_SCRIPT_OPTION, TOOL_OPTION -> {
+                     ALLOW_OPTION, SCRIPT_INSPECTOR_OPTION,
+                     TASK_OPTION, REPLAY_OPTION, JOIN_OPTION, INPUT_SCRIPT_OPTION, TOOL_OPTION -> {
                     if (index + 1 >= arguments.length) {
                         throw Exceptions.newIllegalArgumentException("The option {0} needs a value.", argument);
                     }
@@ -549,34 +557,6 @@ public final class RuntimeArguments {
         return builder.build();
     }
 
-    /**
-     * Reads the value of {@code --allow}: the permission kind in lower case with {@code -}, and for a file or folder {@code =} and its path. A relative
-     * path starts at the current folder.
-     */
-    private static @NotNull Permission parsePermission(@NotNull String value) {
-        int separator = value.indexOf(PERMISSION_SEPARATOR);
-        String name = separator < 0 ? value : value.substring(0, separator);
-
-        for (PermissionKind kind : PermissionKind.values()) {
-            if (getOptionName(kind).equals(name) && (kind == PermissionKind.NETWORK ? separator < 0 : separator >= 0 && separator + 1 < value.length())) {
-                return Permission.of(kind, separator < 0 ? null : Path.of(value.substring(separator + 1)).toAbsolutePath().toString());
-            }
-        }
-
-        throw Exceptions.newIllegalArgumentException("The option {0} takes network, read-file=<file>, write-file=<file>, read-folder=<dir>, " +
-                                                     "write-folder=<dir> or all, not {1}.", ALLOW_OPTION, value);
-    }
-
-    private static @NotNull String writePermission(@NotNull Permission permission) {
-        String name = getOptionName(permission.getKind());
-
-        return permission.findLocation() == null ? name : name + PERMISSION_SEPARATOR + permission.findLocation();
-    }
-
-    private static @NotNull String getOptionName(@NotNull PermissionKind kind) {
-        return kind.name().toLowerCase(Locale.ROOT).replace('_', '-');
-    }
-
     private static void parseValue(@NotNull Builder builder, @NotNull String option, @NotNull String value) {
         switch (option) {
             case MOD_OPTION -> builder.setMod(parsePath(option, value));
@@ -587,6 +567,11 @@ public final class RuntimeArguments {
             case ACCOUNT_OPTION -> builder.setAccount(parsePath(option, value));
             case SEEDS_OPTION -> builder.setSeedsFile(parsePath(option, value));
             case SEED_OPTION -> builder.addSeed(value);
+            case PEERS_OPTION -> builder.setPeersFile(parsePath(option, value));
+            case LAUNCHER_LINK_OPTION -> builder.setLauncherLink(parsePath(option, value));
+            case TRANSLATION_PRESET_OPTION -> builder.setTranslationPreset(value);
+            case TRANSLATION_DEVICE_OPTION -> builder.setTranslationDevice(value);
+            case LANGUAGE_OPTION -> builder.setLanguage(parseLanguage(value));
             case ALLOW_OPTION -> {
                 if (value.equals(ALLOW_ALL)) {
                     builder.setEverythingAllowed(true);
@@ -595,17 +580,45 @@ public final class RuntimeArguments {
                 }
             }
             case SCRIPT_INSPECTOR_OPTION -> builder.setScriptInspectorPort(parsePort(value));
-            case PEERS_OPTION -> builder.setPeersFile(parsePath(option, value));
-            case LAUNCHER_LINK_OPTION -> builder.setLauncherLink(parsePath(option, value));
-            case TRANSLATION_PRESET_OPTION -> builder.setTranslationPreset(value);
-            case TRANSLATION_DEVICE_OPTION -> builder.setTranslationDevice(value);
-            case LANGUAGE_OPTION -> builder.setLanguage(parseLanguage(value));
             case TASK_OPTION -> builder.setTask(value);
             case REPLAY_OPTION -> builder.setReplay(parsePath(option, value));
             case JOIN_OPTION -> builder.setJoin(value);
             case INPUT_SCRIPT_OPTION -> builder.setInputScript(parsePath(option, value));
             default -> builder.setTool(value);
         }
+    }
+
+    private static @NotNull Locale parseLanguage(@NotNull String value) {
+        Locale locale = Locale.forLanguageTag(value);
+
+        if (locale.getLanguage().isEmpty()) {
+            throw Exceptions.newIllegalArgumentException("The option {0} names no language: {1}", LANGUAGE_OPTION, value);
+        }
+
+        return locale;
+    }
+
+    private static @NotNull Permission parsePermission(@NotNull String value) {
+        int separator = value.indexOf(PERMISSION_SEPARATOR);
+        String name = separator < 0 ? value : value.substring(0, separator);
+        String location = separator < 0 ? "" : value.substring(separator + 1);
+
+        for (PermissionKind kind : PermissionKind.values()) {
+            if (!name.equals(getOptionName(kind))) {
+                continue;
+            }
+
+            if (kind == PermissionKind.NETWORK && separator < 0) {
+                return Permission.ofNetwork();
+            }
+
+            if (kind != PermissionKind.NETWORK && !location.isEmpty()) {
+                return Permission.of(kind, parsePath(ALLOW_OPTION, location).toAbsolutePath().toString());
+            }
+        }
+
+        throw Exceptions.newIllegalArgumentException("The option {0} takes network, read-file=<file>, write-file=<file>, read-folder=<dir>, " +
+                                                     "write-folder=<dir> or all, not {1}.", ALLOW_OPTION, value);
     }
 
     private static int parsePort(@NotNull String value) {
@@ -619,17 +632,8 @@ public final class RuntimeArguments {
             // Refused below, like a number outside the range.
         }
 
-        throw Exceptions.newIllegalArgumentException("The option {0} takes a port from 0 to {1}, not {2}.", SCRIPT_INSPECTOR_OPTION, MAXIMUM_PORT, value);
-    }
-
-    private static @NotNull Locale parseLanguage(@NotNull String value) {
-        Locale locale = Locale.forLanguageTag(value);
-
-        if (locale.getLanguage().isEmpty()) {
-            throw Exceptions.newIllegalArgumentException("The option {0} names no language: {1}", LANGUAGE_OPTION, value);
-        }
-
-        return locale;
+        throw Exceptions.newIllegalArgumentException("The option {0} takes a port from 0 to {1}, not {2}.",
+                                                     SCRIPT_INSPECTOR_OPTION, MAXIMUM_PORT, value);
     }
 
     private static @NotNull Path parsePath(@NotNull String option, @NotNull String value) {
@@ -638,6 +642,16 @@ public final class RuntimeArguments {
         } catch (InvalidPathException exception) {
             throw Exceptions.newIllegalArgumentException(exception, "The option {0} has an invalid path: {1}", option, value);
         }
+    }
+
+    private static @NotNull String writePermission(@NotNull Permission permission) {
+        String name = getOptionName(permission.getKind());
+
+        return permission.findLocation() == null ? name : name + PERMISSION_SEPARATOR + permission.findLocation();
+    }
+
+    private static @NotNull String getOptionName(@NotNull PermissionKind kind) {
+        return kind.name().toLowerCase(Locale.ROOT).replace('_', '-');
     }
 
     private static void addOption(@NotNull List<@NotNull String> arguments, @NotNull String option, @Nullable Object value) {
@@ -776,34 +790,6 @@ public final class RuntimeArguments {
     }
 
     /**
-     * @return the permissions the mod has from the start of the run ({@code --allow}), in command line order
-     */
-    public @NotNull List<@NotNull Permission> getAllowed() {
-        return this.allowed;
-    }
-
-    /**
-     * @return {@code true} if every question for a permission is answered with yes ({@code --allow all}), {@code false} otherwise
-     */
-    public boolean isEverythingAllowed() {
-        return this.everythingAllowed;
-    }
-
-    /**
-     * @return the port of the debugger of the mod's scripts ({@code --script-inspector}), {@code 0} for a free one, or {@code -1} for none
-     */
-    public int getScriptInspectorPort() {
-        return this.scriptInspectorPort;
-    }
-
-    /**
-     * @return {@code true} if a mod started the run ({@code --started-by-mod}), {@code false} if the user or the launcher did
-     */
-    public boolean isStartedByMod() {
-        return this.startedByMod;
-    }
-
-    /**
      * @return the seeds named one by one ({@code --seed}) as written, in command line order
      */
     public @NotNull List<@NotNull String> getSeeds() {
@@ -860,6 +846,34 @@ public final class RuntimeArguments {
     }
 
     /**
+     * @return the permissions the mod has from the start of the run ({@code --allow}), in command line order
+     */
+    public @NotNull List<@NotNull Permission> getAllowed() {
+        return this.allowed;
+    }
+
+    /**
+     * @return {@code true} if every question for a permission is answered with yes ({@code --allow all}), {@code false} otherwise
+     */
+    public boolean isEverythingAllowed() {
+        return this.everythingAllowed;
+    }
+
+    /**
+     * @return the port of the debugger of the mod's scripts ({@code --script-inspector}), {@code 0} for a free one, or {@code -1} for none
+     */
+    public int getScriptInspectorPort() {
+        return this.scriptInspectorPort;
+    }
+
+    /**
+     * @return {@code true} if a mod started the run ({@code --started-by-mod}), {@code false} if the user or the launcher did
+     */
+    public boolean isStartedByMod() {
+        return this.startedByMod;
+    }
+
+    /**
      * @return the headless task to run ({@code --task}), or {@code null} to run the mod's client
      */
     public @Nullable String getTask() {
@@ -904,7 +918,8 @@ public final class RuntimeArguments {
 
     /**
      * Writes the command line as process arguments, each path one argument: the install, the mod and its files, the language, Beacon.Link,
-     * the launcher's link and translation, then what to run and the mod arguments. {@link #parse} reads them back to an equal command line.
+     * the launcher's link and translation, the permissions, then what to run and the mod arguments. {@link #parse} reads them back to an equal
+     * command line.
      *
      * @return the arguments
      */
@@ -948,7 +963,7 @@ public final class RuntimeArguments {
         }
 
         if (this.scriptInspectorPort >= 0) {
-            addOption(arguments, SCRIPT_INSPECTOR_OPTION, String.valueOf(this.scriptInspectorPort));
+            addOption(arguments, SCRIPT_INSPECTOR_OPTION, this.scriptInspectorPort);
         }
 
         if (this.startedByMod) {

@@ -7,7 +7,12 @@ import org.fogofwarlabs.sc4j.check.ModChecker;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModContentDigestUtils;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
-import org.fogofwarlabs.sc4j.manifest.*;
+import org.fogofwarlabs.sc4j.manifest.ManifestException;
+import org.fogofwarlabs.sc4j.manifest.ModArchive;
+import org.fogofwarlabs.sc4j.manifest.ModJar;
+import org.fogofwarlabs.sc4j.manifest.ModManifest;
+import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
+import org.fogofwarlabs.sc4j.manifest.ModRequirement;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationProblem;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
@@ -20,7 +25,12 @@ import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Provides the mod of a mod jar: its manifest is read and validated without loading a class, its classes and those of the mods it requires
@@ -52,14 +62,16 @@ public final class JarModSource extends ModSource implements AutoCloseable {
         ModJar opened = openJar(jar);
 
         try {
-            return new JarModSource(opened, ModManifestReader.read(opened));
+            return new JarModSource(opened, ModManifestReader.read(opened), computeDigest(opened));
         } catch (ManifestException exception) {
-            IgnoreException.execute(
-                    opened::close
-            );
+            closeJar(opened);
             logProblems("MANIFEST", exception.getResult());
 
             throw ModException.create("The mod jar {0} has an invalid manifest.", jar);
+        } catch (ModException | RuntimeException | Error exception) {
+            closeJar(opened);
+
+            throw exception;
         }
     }
 
@@ -69,6 +81,12 @@ public final class JarModSource extends ModSource implements AutoCloseable {
         } catch (IOException exception) {
             throw ModException.create(exception, "The mod jar {0} cannot be read: {1}", jar, exception.getMessage());
         }
+    }
+
+    private static void closeJar(@NotNull ModJar jar) {
+        IgnoreException.execute(
+                jar::close
+        );
     }
 
     private static void logProblems(@NotNull String prefix, @NotNull ValidationResult result) {
@@ -102,8 +120,10 @@ public final class JarModSource extends ModSource implements AutoCloseable {
             }
 
             if (!result.isValid()) {
-                logProblems("CODE " + checked.getArchive().getManifest().getId(), result);
-                refused.add(checked.getArchive().getManifest().getId());
+                String modId = checked.getArchive().getManifest().getId();
+
+                logProblems("CODE " + modId, result);
+                refused.add(modId);
             }
         }
 
@@ -161,16 +181,19 @@ public final class JarModSource extends ModSource implements AutoCloseable {
 
     private final @NotNull ModJar jar;
     private final @NotNull ModArchive archive;
+    private final byte @NotNull [] contentDigest;
 
     /**
      * Creates a {@link JarModSource} instance.
      *
-     * @param jar     the opened mod jar
-     * @param archive its validated manifest
+     * @param jar           the opened mod jar
+     * @param archive       its validated manifest
+     * @param contentDigest the digest of its content
      */
-    private JarModSource(@NotNull ModJar jar, @NotNull ModArchive archive) {
-        this.jar     = jar;
-        this.archive = archive;
+    private JarModSource(@NotNull ModJar jar, @NotNull ModArchive archive, byte @NotNull [] contentDigest) {
+        this.jar           = jar;
+        this.archive       = archive;
+        this.contentDigest = contentDigest;
     }
 
     /**
@@ -200,22 +223,24 @@ public final class JarModSource extends ModSource implements AutoCloseable {
      */
     @Override
     @NotNull LoadedMod load(@NotNull ModHostOptions options) throws ModException {
+        ClassLoader parent = options.getParentClassLoader();
         ModAccess access = ModAccess.read();
-        ModLoader loader = new ModLoader(options.getParentClassLoader(), access);
+        ModLoader loader = new ModLoader(parent, access);
         List<IgnoreException.Callback> releases = new ArrayList<>();
         List<byte[]> requirementData = new ArrayList<>();
 
         try {
-            Map<String, ModArchive> installed = this.getManifest().getRequirements().isEmpty() ? Map.of()
-                                                                                               : readInstalledMods(options.getInstall().getModsDirectory());
-            List<ResolvedMod> required = this.resolveRequirements(this.getManifest(), installed, new HashMap<>(), new LinkedHashSet<>(), releases);
+            ModManifest manifest = this.getManifest();
+            Map<String, ModArchive> installed = manifest.getRequirements().isEmpty() ? Map.of()
+                                                                                     : readInstalledMods(options.getInstall().getModsDirectory());
+            List<ResolvedMod> required = this.resolveRequirements(manifest, installed, new HashMap<>(), new LinkedHashSet<>(), releases);
             ResolvedMod resolved = new ResolvedMod(this.jar, this.archive, required);
 
             for (ResolvedMod mod : resolved.collectRequired()) {
                 requirementData.add(this.describeRequired(mod));
             }
 
-            checkCode(resolved, access, options.getParentClassLoader());
+            checkCode(resolved, access, parent);
 
             ModClassLoader classLoader = loader.createClassLoader(resolved);
 
@@ -267,8 +292,8 @@ public final class JarModSource extends ModSource implements AutoCloseable {
 
             releases.add(requiredJar::close);
 
-            ResolvedMod mod = new ResolvedMod(requiredJar, required, this.resolveRequirements(required.getManifest(), installed, resolved, resolving,
-                                                                                              releases));
+            List<ResolvedMod> below = this.resolveRequirements(required.getManifest(), installed, resolved, resolving, releases);
+            ResolvedMod mod = new ResolvedMod(requiredJar, required, below);
 
             resolved.put(requiredId, mod);
             requiredMods.add(mod);
@@ -317,7 +342,8 @@ public final class JarModSource extends ModSource implements AutoCloseable {
      * @throws ModException if the jar cannot be read or the identity cannot be written
      */
     private byte @NotNull [] describeRequired(@NotNull ResolvedMod required) throws ModException {
-        ModIdentity identity = ModIdentity.create(EngineVersion.CURRENT, required.getArchive().getManifest(), computeDigest(required.getJar()), List.of());
+        byte[] contentDigest = computeDigest(required.getJar());
+        ModIdentity identity = ModIdentity.create(EngineVersion.CURRENT, required.getArchive().getManifest(), contentDigest, List.of());
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 
         try (DataOutputStream output = new DataOutputStream(bytes)) {
@@ -332,12 +358,11 @@ public final class JarModSource extends ModSource implements AutoCloseable {
     /**
      * Computes the digest of the mod's content for the run's mod identity.
      *
-     * @return the SHA-256 digest of the jar's content
-     * @throws ModException if the jar cannot be read
+     * @return the SHA-256 digest of the jar's content, computed before any class of the mod ran
      */
     @Override
-    byte @NotNull [] computeContentDigest() throws ModException {
-        return computeDigest(this.jar);
+    byte @NotNull [] computeContentDigest() {
+        return this.contentDigest.clone();
     }
 
     /**

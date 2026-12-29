@@ -1,31 +1,32 @@
 package org.fogofwarlabs.sc4j.net.discovery;
 
-import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
+import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork;
+import org.fogofwarlabs.sc4j.net.LinkConditions;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.test.ManualNetworkClock;
+import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
 import org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.net.InetAddress;
-import java.net.NetworkInterface;
-import java.net.SocketException;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
  * Tests {@link LanRoomDirectory} on in-memory local networks with a manual clock: a search queries its targets until its answer time passed and
  * finds the published rooms with the addresses of their hosts, the rooms of another mod version apart with their refusal, the latest
- * published description and the privacy of a room with a password; a withdrawn room is not found, a join is the host's address, a
- * description longer than a discovery datagram is refused, the broadcast targets start with the loopback address, and the answers of one port
- * at two addresses of this machine come from one host.
+ * published description and the privacy of a room with a password; a room of a machine with two addresses is found once, a withdrawn room is not
+ * found, not even by an answer that arrives after its farewell, a join is the host's address, a description longer than a discovery datagram is
+ * refused, and the broadcast targets start with the loopback address.
  */
 final class LanRoomDirectoryTest {
     private static final int DIGEST_LENGTH = 32;
@@ -35,10 +36,46 @@ final class LanRoomDirectoryTest {
     private static final int CAPACITY = 4;
     private static final byte @NotNull [] MOD_DATA = {12};
 
+    private static final long SEED = 20261229L;
     private static final long ROUND_MILLIS = 10L;
+    private static final long ANSWER_LATENCY_MILLIS = 5L * ROUND_MILLIS;
 
-    private static final @NotNull String OTHER_LOOPBACK = "127.0.0.2";
-    private static final @NotNull String OTHER_MACHINE = "192.0.2.1";
+    /**
+     * Joins two endpoints to the link of a machine with two addresses: every datagram leaves from both, and it receives at both.
+     */
+    private static final class TwoAddressLink implements DatagramLink<NetworkAddress> {
+        private final @NotNull DatagramEndpoint first;
+        private final @NotNull DatagramEndpoint second;
+
+        private TwoAddressLink(@NotNull DatagramEndpoint first, @NotNull DatagramEndpoint second) {
+            this.first  = first;
+            this.second = second;
+        }
+
+        @Override
+        public int getMaximumDatagramLength() {
+            return this.first.getMaximumDatagramLength();
+        }
+
+        @Override
+        public void send(@NotNull ByteBuffer datagram, @NotNull NetworkAddress target) throws IOException {
+            this.first.send(datagram.duplicate(), target);
+            this.second.send(datagram, target);
+        }
+
+        @Override
+        public @Nullable NetworkAddress receive(@NotNull ByteBuffer buffer) throws IOException {
+            NetworkAddress sender = this.first.receive(buffer);
+
+            return sender != null ? sender : this.second.receive(buffer);
+        }
+
+        @Override
+        public void close() throws IOException {
+            this.first.close();
+            this.second.close();
+        }
+    }
 
     private static @NotNull SessionIdentity createIdentity(@NotNull String version) {
         byte[] digest = new byte[DIGEST_LENGTH];
@@ -130,6 +167,58 @@ final class LanRoomDirectoryTest {
     }
 
     @Test
+    void a_room_that_answers_from_two_addresses_is_found_once_until_it_is_withdrawn() throws IOException {
+        SessionIdentity identity = createIdentity("1.0.0");
+        DatagramEndpoint first = this.memory.open();
+        DatagramEndpoint second = this.memory.open();
+        LanRoomDirectory host = this.open(new LanNetwork(new TwoAddressLink(first, second), first.getLocalAddress()), identity, List.of());
+        LanRoomDirectory client = this.open(identity, List.of(second.getLocalAddress(), first.getLocalAddress()));
+        PublishedRoom published = host.publish(new RoomDescription("Duel", "Crossing", 1, CAPACITY), "");
+        RoomSearch<NetworkAddress> search = client.search();
+
+        this.pollUntilComplete(search);
+
+        FoundRoom<NetworkAddress> found = search.getRooms().getFirst();
+
+        Assertions.assertEquals(1, search.getRooms().size());
+        Assertions.assertEquals(first.getLocalAddress(), found.getHost(), "the address that answered first");
+
+        RoomSearch<NetworkAddress> withdrawn = client.search();
+
+        this.pollAll();
+        this.pollAll();
+
+        Assertions.assertEquals(1, withdrawn.getRooms().size());
+
+        published.withdraw();
+        this.pollAll();
+
+        Assertions.assertTrue(withdrawn.isWithdrawn(found));
+        Assertions.assertEquals(List.of(), withdrawn.getRooms());
+    }
+
+    @Test
+    void an_answer_that_arrives_after_the_farewell_does_not_bring_the_room_back() throws IOException {
+        SessionIdentity identity = createIdentity("1.0.0");
+        InMemoryDatagramNetwork delayed = new InMemoryDatagramNetwork(this.clock, SEED);
+        DatagramEndpoint hostEndpoint = delayed.open();
+        DatagramEndpoint clientEndpoint = delayed.open();
+        LanRoomDirectory host = this.open(new LanNetwork(hostEndpoint), identity, List.of());
+        LanRoomDirectory client = this.open(new LanNetwork(clientEndpoint), identity, List.of(hostEndpoint.getLocalAddress()));
+        PublishedRoom published = host.publish(new RoomDescription("Duel", "Crossing", 1, CAPACITY), "");
+        RoomSearch<NetworkAddress> search = client.search();
+
+        delayed.setConditions(hostEndpoint, clientEndpoint, new LinkConditions(ANSWER_LATENCY_MILLIS, 0L, 0));
+        client.poll();
+        host.poll();
+        delayed.setConditions(hostEndpoint, clientEndpoint, LinkConditions.NONE);
+        published.withdraw();
+        this.pollUntilComplete(search);
+
+        Assertions.assertEquals(List.of(), search.getRooms());
+    }
+
+    @Test
     void the_broadcast_targets_start_with_the_loopback_address_at_the_port() {
         List<NetworkAddress> targets = LanRoomDirectory.findBroadcastTargets(LanNetwork.DEFAULT_PORT);
 
@@ -187,7 +276,11 @@ final class LanRoomDirectoryTest {
     }
 
     private @NotNull LanRoomDirectory open(@NotNull SessionIdentity identity, @NotNull List<@NotNull NetworkAddress> targets) throws IOException {
-        LanNetwork network = new LanNetwork(this.memory.open());
+        return this.open(new LanNetwork(this.memory.open()), identity, targets);
+    }
+
+    private @NotNull LanRoomDirectory open(@NotNull LanNetwork network, @NotNull SessionIdentity identity,
+                                           @NotNull List<@NotNull NetworkAddress> targets) {
         LanRoomDirectory directory = new LanRoomDirectory(network, this.clock, identity, targets);
 
         this.networks.add(network);
@@ -196,12 +289,15 @@ final class LanRoomDirectoryTest {
         return directory;
     }
 
+    private void pollAll() throws IOException {
+        for (LanRoomDirectory directory : this.directories) {
+            directory.poll();
+        }
+    }
+
     private void pollUntilComplete(@NotNull RoomSearch<NetworkAddress> search) throws IOException {
         while (!search.isComplete()) {
-            for (LanRoomDirectory directory : this.directories) {
-                directory.poll();
-            }
-
+            this.pollAll();
             this.clock.advance(ROUND_MILLIS);
         }
     }

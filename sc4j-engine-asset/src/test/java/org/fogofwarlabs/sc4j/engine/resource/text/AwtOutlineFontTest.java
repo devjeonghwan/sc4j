@@ -81,6 +81,16 @@ final class AwtOutlineFontTest {
     }
 
     @Test
+    void a_glyph_that_is_too_large_should_not_be_drawn() throws IOException {
+        float scale = OutlineFont.MAXIMUM_IMAGE_EXTENT / (float) (TestFontUtils.A_TOP - TestFontUtils.A_BOTTOM) + 1;
+
+        try (AwtOutlineFont font = AwtOutlineFont.read(TestFontUtils.createFont())) {
+            Assertions.assertThrows(IllegalArgumentException.class, () -> font.renderCoverage(TestFontUtils.LETTER_A, scale));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> font.renderDistanceField(TestFontUtils.LETTER_A, scale, 1, 128, 32));
+        }
+    }
+
+    @Test
     void render_distance_field_should_rise_from_outside_to_inside() throws IOException {
         int padding = 3;
         int edge = 128;

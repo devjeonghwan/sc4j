@@ -2,8 +2,8 @@ package org.fogofwarlabs.sc4j.example.game;
 
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
-import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.file.GameFileStart;
+import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
@@ -75,7 +75,8 @@ final class ExampleReplayTest {
             IssueOrderCommandType command = this.orders.getStandardCommands().getOrderCommand();
             OrderTarget target = OrderTarget.ofPoint(TARGETS[this.next * 2], TARGETS[this.next * 2 + 1]);
 
-            sink.submit(player, command, command.create(game, worker, this.orders.getStandardOrders().getType(StandardOrder.MOVE), target, this.next == 1));
+            sink.submit(player, command,
+                        command.create(game, worker, this.orders.getStandardOrders().getType(StandardOrder.MOVE), target, this.next == 1));
 
             this.next++;
         }

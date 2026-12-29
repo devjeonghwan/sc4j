@@ -505,7 +505,23 @@ final class PackAssetsTest {
             Assertions.assertThrows(IOException.class, () -> pack.load(ResourceTypes.PICTURE, ResourceKey.of("hud/broken")),
                                     "the borders are wider than the picture");
             Assertions.assertThrows(IOException.class, () -> pack.load(ResourceTypes.PICTURE, ResourceKey.of("hud/text")),
-                                    "neither a PNG nor a definition");
+                                    "neither a picture nor a definition");
+        }
+    }
+
+    @Test
+    void load_should_read_a_jpeg_picture(@TempDir @NotNull Path folder) throws IOException {
+        BufferedImage picture = new BufferedImage(FRAME_SIZE * COLUMNS, FRAME_SIZE, BufferedImage.TYPE_INT_RGB);
+
+        Files.writeString(folder.resolve(PackManifest.FILE_NAME), """
+                                                                  {"format": 1, "pictures": {"photo": "photo.jpg", "scan": "scan.jpeg"}}
+                                                                  """, StandardCharsets.UTF_8);
+        Assertions.assertTrue(ImageIO.write(picture, "jpg", folder.resolve("photo.jpg").toFile()));
+        Files.copy(folder.resolve("photo.jpg"), folder.resolve("scan.jpeg"));
+
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
+            Assertions.assertEquals(FRAME_SIZE * COLUMNS, pack.load(ResourceTypes.PICTURE, ResourceKey.of("photo")).getWidth());
+            Assertions.assertEquals(FRAME_SIZE, pack.load(ResourceTypes.PICTURE, ResourceKey.of("scan")).getHeight());
         }
     }
 
@@ -531,7 +547,7 @@ final class PackAssetsTest {
     }
 
     @Test
-    void load_should_reject_sprite_sheet_and_tileset_pictures_that_are_not_png(@TempDir @NotNull Path folder) throws IOException {
+    void load_should_reject_sprite_sheet_and_tileset_pictures_of_an_unknown_format(@TempDir @NotNull Path folder) throws IOException {
         Path tilesetFolder = folder.resolve("tileset");
         BufferedImage picture = new BufferedImage(TILE_SIZE * TILE_COLUMNS, TILE_SIZE * TILE_ROWS, BufferedImage.TYPE_3BYTE_BGR);
 

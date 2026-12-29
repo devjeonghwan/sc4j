@@ -9,21 +9,19 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
- * Puts the mark of the engine's local network in front of every datagram ({@value #LENGTH} bytes) and drops the received ones without it, so the
- * datagrams of a {@link LanNetwork} are no message of another protocol.
- * <p>
- * The first byte is no request of NAT-PMP (0) or PCP (2), no letter of a text protocol such as SSDP, and no first byte of STUN, DTLS, NTP requests, CoAP or
- * QUIC. The third one has the response bit of DNS, whose services ignore responses. The last one is the version of the local network.
+ * Puts the mark of the engine's local network in front of every datagram and drops the received datagrams without it, so that a
+ * {@link LanNetwork} talks only with others of its version. The mark is {@code 9C 5C F9} and the version ({@value #PROTOCOL_VERSION}), which
+ * starts no request of NAT-PMP, PCP, SSDP, DNS, STUN, DTLS, NTP, CoAP or QUIC.
  *
  * @param <A> the type of the link's addresses
  */
 final class MarkedDatagramLink<A> implements DatagramLink<A> {
     /**
-     * The bytes in front of every datagram.
+     * The length of the mark in bytes.
      */
-    static final int LENGTH = Integer.BYTES;
+    static final int MARK_LENGTH = Integer.BYTES;
     /**
-     * The version of the datagrams of the local network: the mark and the port number in front of the payload.
+     * The version of the local network's datagrams, the last byte of the mark.
      */
     static final int PROTOCOL_VERSION = 1;
 
@@ -42,14 +40,14 @@ final class MarkedDatagramLink<A> implements DatagramLink<A> {
      */
     MarkedDatagramLink(@NotNull DatagramLink<A> link) {
         this.link                  = link;
-        this.maximumDatagramLength = link.getMaximumDatagramLength() - LENGTH;
+        this.maximumDatagramLength = link.getMaximumDatagramLength() - MARK_LENGTH;
 
         this.sendBuffer    = ByteBuffer.allocate(link.getMaximumDatagramLength());
         this.receiveBuffer = ByteBuffer.allocate(link.getMaximumDatagramLength());
     }
 
     /**
-     * @return the longest datagram the link carries, in bytes: the carrying link's less {@value #LENGTH}
+     * @return the longest datagram the link carries, in bytes: the carrying link's less the mark
      */
     @Override
     public int getMaximumDatagramLength() {
@@ -71,11 +69,14 @@ final class MarkedDatagramLink<A> implements DatagramLink<A> {
                                             this.maximumDatagramLength, datagram.remaining());
         }
 
-        this.link.send(this.sendBuffer.clear().putInt(MARK).put(datagram).flip(), target);
+        ByteBuffer marked = this.sendBuffer.clear().putInt(MARK).put(datagram).flip();
+
+        this.link.send(marked, target);
     }
 
     /**
-     * Receives the next waiting datagram that has the mark, without the mark; drops the others.
+     * Receives the next waiting datagram that has the mark into the buffer, without the mark and from the buffer's position; a datagram
+     * longer than the remaining space is cut. Drops the datagrams without the mark. Returns at once when none is waiting.
      *
      * @param buffer the buffer that receives the datagram
      * @return the sender's address, or {@code null} if no datagram is waiting
@@ -93,11 +94,11 @@ final class MarkedDatagramLink<A> implements DatagramLink<A> {
 
             received.flip();
 
-            if (received.remaining() < LENGTH || received.getInt() != MARK) {
+            if (received.remaining() < MARK_LENGTH || received.getInt() != MARK) {
                 continue;
             }
 
-            buffer.put(received.limit(Math.min(received.limit(), received.position() + buffer.remaining())));
+            buffer.put(received.array(), received.position(), Math.min(received.remaining(), buffer.remaining()));
 
             return sender;
         }

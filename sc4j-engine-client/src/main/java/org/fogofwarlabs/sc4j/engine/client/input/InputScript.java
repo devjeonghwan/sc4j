@@ -32,7 +32,7 @@ import java.util.Locale;
  * <li>{@code scroll N}: the mouse wheel turns by {@code N} steps, positive away from the user, at the pointer;</li>
  * <li>{@code shot FILE}: the next drawn frame is saved as a PNG; the following steps run on a later frame, once the frame is saved
  * ({@link Sink#isCapturePending});</li>
- * <li>{@code exit}: the client closes as when its window is closed.</li>
+ * <li>{@code exit}: the client closes without a question to the player.</li>
  * </ul>
  */
 public final class InputScript {
@@ -128,7 +128,7 @@ public final class InputScript {
         /**
          * Saves the next drawn frame to the requested PNG file.
          *
-         * @param file the name of the PNG file as the script gives it
+         * @param file the PNG file the next drawn frame is saved to, as the script names it
          */
         void captureNext(@NotNull String file);
 
@@ -143,7 +143,7 @@ public final class InputScript {
         }
 
         /**
-         * Closes the client as the window's close button does.
+         * Closes the client without a question to the player.
          */
         void exit();
     }

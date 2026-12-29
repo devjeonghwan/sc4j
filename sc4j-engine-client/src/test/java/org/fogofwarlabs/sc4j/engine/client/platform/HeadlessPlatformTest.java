@@ -154,6 +154,32 @@ final class HeadlessPlatformTest {
     }
 
     @Test
+    void window_keeps_its_clipboard_text_and_records_a_taken_back_close_request_and_yielding() {
+        try (HeadlessClientHost host = new HeadlessPlatform().createHost()) {
+            HeadlessHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).build());
+
+            Assertions.assertNull(window.findClipboardText());
+
+            window.setClipboardText(TITLE);
+
+            Assertions.assertEquals(TITLE, window.findClipboardText());
+
+            window.requestClose();
+
+            Assertions.assertTrue(window.isCloseRequested());
+
+            window.cancelCloseRequest();
+
+            Assertions.assertFalse(window.isCloseRequested());
+            Assertions.assertFalse(window.isYielding());
+
+            window.setYielding(true);
+
+            Assertions.assertTrue(window.isYielding());
+        }
+    }
+
+    @Test
     void window_device_draws_into_the_window_picture_and_targets() {
         try (HeadlessClientHost host = new HeadlessPlatform().createHost()) {
             HeadlessHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).build());

@@ -23,7 +23,7 @@ import java.util.function.LongSupplier;
 /**
  * Holds a window without a screen. It keeps the size of its settings (window coordinates are framebuffer pixels), draws into the picture of
  * an {@link ImageGraphicsDevice}, is always focused and receives its input from the caller ({@link #post}, {@link #dropFiles}).
- * Display modes, vertical sync, pointer modes and clips are recorded and change nothing.
+ * Display modes, vertical sync, pointer modes, clips and yielding are recorded and change nothing.
  */
 public final class HeadlessHostWindow implements HostWindow {
     private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
@@ -109,6 +109,7 @@ public final class HeadlessHostWindow implements HostWindow {
     private double pointerY;
     private @NotNull PointerMode pointerMode;
     private @Nullable PointerClip pointerClip;
+    private boolean yielding;
 
     private @Nullable String clipboardText;
 
@@ -139,6 +140,7 @@ public final class HeadlessHostWindow implements HostWindow {
         this.pointerY    = 0;
         this.pointerMode = PointerMode.NORMAL;
         this.pointerClip = null;
+        this.yielding    = false;
 
         this.clipboardText = null;
 
@@ -390,6 +392,23 @@ public final class HeadlessHostWindow implements HostWindow {
     }
 
     /**
+     * @return {@code true} if the window yields to a window of the launcher ({@link #setYielding}), {@code false} otherwise
+     */
+    public boolean isYielding() {
+        return this.yielding;
+    }
+
+    /**
+     * Records whether the window lets a window of the launcher come in front of it; a headless window has no place on a screen.
+     *
+     * @param yielding {@code true} to yield, {@code false} to end it
+     */
+    @Override
+    public void setYielding(boolean yielding) {
+        this.yielding = yielding;
+    }
+
+    /**
      * Moves the pointer to a point of the content area.
      *
      * @param x the column in window coordinates
@@ -483,14 +502,16 @@ public final class HeadlessHostWindow implements HostWindow {
     }
 
     /**
-     * Asks the window to close; the host's frame loop ends before its next frame.
+     * Asks the window to close, as its close button does; the host's frame loop ends before its next frame unless the application keeps the
+     * window open ({@link HostApplication#handleCloseRequest}).
      */
     @Override
     public void requestClose() {
         this.closeRequested = true;
     }
+
     /**
-     * {@inheritDoc}
+     * Takes the request to close the window back; a headless window is never minimized.
      */
     @Override
     public void cancelCloseRequest() {
@@ -580,15 +601,6 @@ public final class HeadlessHostWindow implements HostWindow {
         return new HeadlessCursorSurface();
     }
 
-
-    /**
-     * Does nothing: a headless window has no place on a screen.
-     *
-     * @param yielding whether the window yields
-     */
-    @Override
-    public void setYielding(boolean yielding) {
-    }
 
     /**
      * Disposes resources.

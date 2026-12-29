@@ -19,12 +19,13 @@ import java.util.regex.Pattern;
  * Gives Chrome and Edge DevTools a console and a debugger on a script machine: a server on {@code 127.0.0.1} that speaks the {@code Runtime}
  * and {@code Debugger} domains of the Chrome DevTools Protocol ({@link InspectorServer}, {@link InspectorSession}).
  * <p>
- * The runtime opens it with its option {@code --script-inspector} and the mod gets it from {@link org.fogofwarlabs.sc4j.engine.mod.ModServices}, since
- * whoever reaches the port runs code in the game. The host starts the server ({@link #start}) and attaches the target it exposes ({@link #attach}): a debuggable machine with its script
- * files and execution contexts ({@link ScriptInspectorTarget}). The inspector serves one target at a time; attaching another one leaves the
- * previous one. Console code of DevTools waits in a queue until the host calls {@link #runRequests} on its thread between the calls of the
- * machine, or until a pause of the debugger ({@link InspectorDebugger}); it runs there and its answer goes back on the session's thread. The
- * host sends the log messages and uncaught errors of the target with {@link #sendConsoleMessage} and {@link #sendException}.
+ * Whoever reaches the port runs code in the machine, so the runtime starts the server ({@link #start}) only when the user asks for it.
+ * <p>
+ * The host attaches the target it exposes ({@link #attach}): a debuggable machine with its script files and execution contexts
+ * ({@link ScriptInspectorTarget}). The inspector serves one target at a time; attaching another one leaves the previous one. Console code of
+ * DevTools waits in a queue until the host calls {@link #runRequests} on its thread between the calls of the machine, or until a pause of the
+ * debugger ({@link InspectorDebugger}); it runs there and its answer goes back on the session's thread. The host sends the log messages and
+ * uncaught errors of the target with {@link #sendConsoleMessage} and {@link #sendException}.
  * <p>
  * The host's thread calls {@link #attach}, {@link #detach}, {@link #runRequests} and the send methods; any thread calls {@link #start} and
  * {@link #stop}. The server's accept loop, connections and session writers run on the blocking lane of a child scope of the inspector's work

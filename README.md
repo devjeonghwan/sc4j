@@ -25,6 +25,7 @@ SC4J (Simulation Core for Java) is an engine for real-time strategy games. A gam
 - Rooms and games on the local network; Beacon.Link rooms, chat, whispers, friends and presence without a central server.
 - Launcher that lists, installs and updates mods, asks for their settings, starts their runs and runs a Beacon.Link node while it is open.
 - Mod runtime that runs one mod per session in its own class loader.
+- Permissions: a mod reaches files outside its own folder and the network only after the user allows it in a window of the launcher; code that goes around the engine is refused before it loads.
 - Engine API listed per module and checked by the build ([API policy](docs/api-policy.md)).
 
 This repository holds the engine, the runtime, the launcher, Beacon.Link and two example mods: [`mods/example/`](mods/example/) (id `example`), a small game on the engine's default client, and [`mods/example-client/`](mods/example-client/) (id `example-client`), a mod with its own client. The examples are for mod authors and are not in the user package. The StarCraft: Remastered mod and SC:R Crossover have their own repositories: [sc4j-scr](https://github.com/fogofwarlabs/sc4j-scr), [sc4j-scr-crossover](https://github.com/fogofwarlabs/sc4j-scr-crossover).

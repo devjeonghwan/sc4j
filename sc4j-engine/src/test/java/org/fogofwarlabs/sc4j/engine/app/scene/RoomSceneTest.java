@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
-import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
@@ -18,6 +17,7 @@ import org.fogofwarlabs.sc4j.engine.net.room.RoomSession;
 import org.fogofwarlabs.sc4j.net.AddressCodec;
 import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.PeerReachability;
 import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
@@ -39,7 +39,6 @@ import java.util.List;
  * ended and Leave shows the scene the room came from.
  */
 final class RoomSceneTest {
-    private static final int ANY_PORT = 0;
     private static final int PLAYER_COUNT = 2;
     private static final int HOST_SLOT = 0;
     private static final int JOINER_SLOT = 1;
@@ -163,7 +162,7 @@ final class RoomSceneTest {
      * the joiner is in the room with its map; the joiner's Leave shows a room list.
      */
     private static @NotNull Room meet(@NotNull LanClientScenario host, @NotNull LanClientScenario joiner) throws IOException, ModException {
-        LanScene hostList = host.createLanScene(ANY_PORT);
+        LanScene hostList = host.createLanScene(LanClientScenario.ANY_PORT);
 
         host.start(hostList);
         host.click(hostList.getLayer(), LanScene.HOST_ID);
@@ -173,11 +172,11 @@ final class RoomSceneTest {
         NetworkAddress address = Assertions.assertInstanceOf(NetworkAddress.class, hostRoom.getSession().getNetwork().getLocalAddress());
         StandardClient standard = joiner.getStandard();
         NetworkGameSettings settings = new NetworkGameSettings(joiner.getClient().getRun().getGameDefinition().getTickRate());
-        FailingNetwork network = new FailingNetwork(LanNetwork.open(NetworkAddress.parse(LanClientScenario.LOOPBACK, ANY_PORT)));
+        FailingNetwork network = new FailingNetwork(LanNetwork.open(NetworkAddress.parse(LanClientScenario.LOOPBACK, LanClientScenario.ANY_PORT)));
         RoomSession<NetworkAddress> session = standard.createRoomSessionFactory(settings).join(network, RoomJoin.direct(address, ""),
-                                                                                                  standard.getMemberName());
+                                                                                               standard.getMemberName());
 
-        joiner.start(new RoomScene(standard, session, joiner.createLanScene(ANY_PORT)));
+        joiner.start(new RoomScene(standard, session, joiner.createLanScene(LanClientScenario.ANY_PORT)));
 
         RoomScene joinerRoom = joiner.requireScene(RoomScene.class);
 

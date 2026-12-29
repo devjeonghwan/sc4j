@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
-import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.app.ClientLaunchScenario;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
@@ -21,10 +20,13 @@ import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
 import org.fogofwarlabs.sc4j.engine.terrain.TerrainGrid;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -42,7 +44,6 @@ final class StandardClientFactoryTest {
 
     private static final @NotNull MapReference MAP = new MapReference("empty", 0L, new byte[0]);
 
-    private static final int ANY_PORT = 0;
 
     /**
      * Offers one map whose setup has two computer slots, and creates its games without content.
@@ -145,14 +146,16 @@ final class StandardClientFactoryTest {
         }
     }
 
-    @Test
-    void a_join_launch_should_start_in_the_room_at_its_address(@TempDir @NotNull Path storage) throws IOException, ModException {
+    @ParameterizedTest
+    @ValueSource(strings = {LanClientScenario.LOOPBACK, "localhost"})
+    void a_join_launch_should_start_in_the_room_at_its_address(@NotNull String hostName, @TempDir @NotNull Path storage) throws IOException,
+                                                                                                                                ModException {
         try (LanClientScenario host = new LanClientScenario(storage.resolve("host"), true)) {
-            host.start(host.createLanScene(ANY_PORT).host(host.getMap()));
+            host.start(host.createLanScene(LanClientScenario.ANY_PORT).host(host.getMap()));
 
             RoomScene hostRoom = host.requireScene(RoomScene.class);
             NetworkAddress address = Assertions.assertInstanceOf(NetworkAddress.class, hostRoom.getSession().getNetwork().getLocalAddress());
-            LaunchRequest request = new LaunchRequest.Builder().setJoin(JoinTarget.ofAddress(address)).build();
+            LaunchRequest request = new LaunchRequest.Builder().setJoin(JoinTarget.parse(hostName + ":" + address.getPort())).build();
 
             try (LanClientScenario joiner = new LanClientScenario(storage.resolve("joiner"), false, request)) {
                 joiner.startDefaultClient();

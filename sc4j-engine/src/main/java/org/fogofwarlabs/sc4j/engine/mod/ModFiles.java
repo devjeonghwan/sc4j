@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.mod;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.io.LocalPathUtils;
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.base.permission.Permission;
@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.base.permission.PermissionStore;
 import org.fogofwarlabs.sc4j.base.prompt.FileChoice;
 import org.fogofwarlabs.sc4j.base.prompt.FileChoiceKind;
 import org.fogofwarlabs.sc4j.base.prompt.UserPrompt;
+import org.fogofwarlabs.sc4j.install.ModLayout;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -19,22 +20,19 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.function.BiFunction;
 
 /**
- * Gives a mod its files: the storage folder, which is its own and needs no permission, and by absolute path any other place, which the user allows when it
- * is first used ({@link LocalFile}). Mods never share a storage folder.
+ * Gives a mod its files: the storage folder, which is its own and needs no permission, and by absolute path any other place, which the user allows
+ * when it is first used ({@link LocalFile}). Mods never share a storage folder.
  */
 public final class ModFiles {
     private static final @NotNull Logger LOGGER = Logger.of(ModFiles.class);
 
-    private static final @NotNull String MAPS_FOLDER = "maps";
-    private static final @NotNull String REPLAYS_FOLDER = "replays";
-    private static final @NotNull String SAVES_FOLDER = "saves";
-    private static final @NotNull String CACHE_FOLDER = "cache";
-
     private final @NotNull PermissionStore permissions;
     private final @NotNull UserPrompt prompt;
     private final @NotNull Executor executor;
+
     private final @NotNull LocalFolder storageFolder;
 
     /**
@@ -45,9 +43,10 @@ public final class ModFiles {
      * @param executor    completes the futures of the file windows
      */
     public ModFiles(@NotNull PermissionStore permissions, @NotNull UserPrompt prompt, @NotNull Executor executor) {
-        this.permissions   = permissions;
-        this.prompt        = prompt;
-        this.executor      = executor;
+        this.permissions = permissions;
+        this.prompt      = prompt;
+        this.executor    = executor;
+
         this.storageFolder = LocalFolder.of(permissions.getOwnFolder(), permissions);
     }
 
@@ -62,33 +61,34 @@ public final class ModFiles {
      * @return the map folder in the storage folder
      */
     public @NotNull LocalFolder getMapsFolder() {
-        return this.storageFolder.getFolder(MAPS_FOLDER);
+        return this.storageFolder.getFolder(ModLayout.MAPS_FOLDER);
     }
 
     /**
      * @return the replay folder in the storage folder
      */
     public @NotNull LocalFolder getReplaysFolder() {
-        return this.storageFolder.getFolder(REPLAYS_FOLDER);
+        return this.storageFolder.getFolder(ModLayout.REPLAYS_FOLDER);
     }
 
     /**
      * @return the saved game folder in the storage folder
      */
     public @NotNull LocalFolder getSavesFolder() {
-        return this.storageFolder.getFolder(SAVES_FOLDER);
+        return this.storageFolder.getFolder(ModLayout.SAVES_FOLDER);
     }
 
     /**
      * @return the folder in the storage folder for what the mod can build again
      */
     public @NotNull LocalFolder getCacheFolder() {
-        return this.storageFolder.getFolder(CACHE_FOLDER);
+        return this.storageFolder.getFolder(ModLayout.CACHE_FOLDER);
     }
 
+
     /**
-     * Returns a file by its path. A text that comes from a file of someone else, such as a saved game, may name any place; the user then sees that path
-     * when the file is used. {@link LocalFolder#findFile} never leaves its folder and never asks.
+     * Returns a file by its path. A path read from a file of someone else, such as a saved game, may name any place, and the user is asked for it
+     * when the file is used; {@link LocalFolder#findFile} never leaves its folder and never asks.
      *
      * @param path a path relative to the storage folder, which must stay in it, or an absolute path of any place
      * @return the file, which need not exist
@@ -121,7 +121,7 @@ public final class ModFiles {
      */
     @OpenToMods("The user picks the place.")
     public @NotNull CompletableFuture<@Nullable LocalFile> chooseFile(@NotNull FileChoice choice) {
-        return this.choose(FileChoiceKind.FILE, choice).thenApply(places -> places.isEmpty() ? null : LocalFile.of(places.getFirst(), this.permissions));
+        return this.chooseOne(FileChoiceKind.FILE, choice, LocalFile::of);
     }
 
     /**
@@ -132,8 +132,7 @@ public final class ModFiles {
      */
     @OpenToMods("The user picks the place.")
     public @NotNull CompletableFuture<@NotNull List<@NotNull LocalFile>> chooseFiles(@NotNull FileChoice choice) {
-        return this.choose(FileChoiceKind.FILES, choice)
-                   .thenApply(places -> places.stream().map(place -> LocalFile.of(place, this.permissions)).toList());
+        return this.choose(FileChoiceKind.FILES, choice, LocalFile::of);
     }
 
     /**
@@ -144,7 +143,7 @@ public final class ModFiles {
      */
     @OpenToMods("The user picks the place.")
     public @NotNull CompletableFuture<@Nullable LocalFolder> chooseFolder(@NotNull FileChoice choice) {
-        return this.choose(FileChoiceKind.FOLDER, choice).thenApply(places -> places.isEmpty() ? null : LocalFolder.of(places.getFirst(), this.permissions));
+        return this.chooseOne(FileChoiceKind.FOLDER, choice, LocalFolder::of);
     }
 
     /**
@@ -161,25 +160,34 @@ public final class ModFiles {
             throw Exceptions.newIllegalArgumentException("A file to save needs an extension.");
         }
 
-        return this.choose(FileChoiceKind.SAVE_FILE, choice).thenApply(places -> places.isEmpty() ? null : LocalFile.of(places.getFirst(), this.permissions));
+        return this.chooseOne(FileChoiceKind.SAVE_FILE, choice, LocalFile::of);
     }
 
-    private @NotNull CompletableFuture<@NotNull List<@NotNull Path>> choose(@NotNull FileChoiceKind kind, @NotNull FileChoice choice) {
+    private <T> @NotNull CompletableFuture<@Nullable T> chooseOne(@NotNull FileChoiceKind kind, @NotNull FileChoice choice,
+                                                                  @NotNull BiFunction<@NotNull Path, @NotNull PermissionStore, @NotNull T> factory) {
+        return this.choose(kind, choice, factory).thenApply(places -> places.isEmpty() ? null : places.getFirst());
+    }
+
+    /**
+     * Shows a file window and grants what the user picked. A place that belongs to SC4J itself is not granted and counts as not picked.
+     */
+    private <T> @NotNull CompletableFuture<@NotNull List<@NotNull T>> choose(
+            @NotNull FileChoiceKind kind, @NotNull FileChoice choice, @NotNull BiFunction<@NotNull Path, @NotNull PermissionStore, @NotNull T> factory
+    ) {
         return this.prompt.choose(kind, choice).handleAsync((picked, failure) -> {
             if (failure != null) {
-                LOGGER.warning("FILE WINDOW: none, {0}", failure.getMessage());
+                LOGGER.warning("FILE WINDOW: nothing picked, {0}", failure.getMessage());
 
                 return List.of();
             }
 
-            List<Path> places = new ArrayList<>(picked.size());
+            List<T> places = new ArrayList<>(picked.size());
 
             for (Permission permission : picked) {
                 Path place = permission.findPath();
 
-                // A place that belongs to SC4J itself is not granted and counts as not picked.
                 if (place != null && permission.getKind() == kind.getPermissionKind() && this.permissions.grant(permission)) {
-                    places.add(place);
+                    places.add(factory.apply(place, this.permissions));
                 }
             }
 

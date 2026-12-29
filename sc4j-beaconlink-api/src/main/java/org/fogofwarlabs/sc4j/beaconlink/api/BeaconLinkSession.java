@@ -35,7 +35,7 @@ public interface BeaconLinkSession extends Closeable {
     @NotNull List<@NotNull LinkNode> getNodes();
 
     /**
-     * @return {@code true} while a node is registered, so rooms are listed, hosted and joined, {@code false} otherwise
+     * @return {@code true} if a node is registered, so that rooms are listed, hosted and joined, {@code false} otherwise
      */
     boolean isRegistered();
 

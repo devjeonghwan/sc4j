@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.ui;
 
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
@@ -211,13 +212,15 @@ final class UiLayerStackTest {
     }
 
     /**
-     * Keeps the files dropped onto it and takes every press on it.
+     * Keeps the files and folders dropped onto it and takes every press on it.
      */
     private static final class DropTarget extends Widget {
-        private final @NotNull List<org.fogofwarlabs.sc4j.base.file.LocalFile> dropped;
+        private final @NotNull List<LocalFile> droppedFiles;
+        private final @NotNull List<LocalFolder> droppedFolders;
 
         private DropTarget() {
-            this.dropped = new ArrayList<>();
+            this.droppedFiles   = new ArrayList<>();
+            this.droppedFolders = new ArrayList<>();
         }
 
         @Override
@@ -226,8 +229,9 @@ final class UiLayerStackTest {
         }
 
         @Override
-        public boolean handleFilesDropped(@NotNull List<org.fogofwarlabs.sc4j.base.file.LocalFile> files, @NotNull List<org.fogofwarlabs.sc4j.base.file.LocalFolder> folders) {
-            this.dropped.addAll(files);
+        public boolean handleFilesDropped(@NotNull List<@NotNull LocalFile> files, @NotNull List<@NotNull LocalFolder> folders) {
+            this.droppedFiles.addAll(files);
+            this.droppedFolders.addAll(folders);
 
             return true;
         }
@@ -628,15 +632,17 @@ final class UiLayerStackTest {
         UiLayerStack stack = new UiLayerStack();
         UiLayer screen = createLayer("screen", 0, 0, false, activated);
         DropTarget target = new DropTarget();
-        List<org.fogofwarlabs.sc4j.base.file.LocalFile> files = List.of(LocalFile.of(Path.of("game.rep")));
+        List<LocalFile> files = List.of(LocalFile.of(Path.of("game.rep")));
+        List<LocalFolder> folders = List.of(LocalFolder.of(Path.of("maps")));
 
         target.setBounds(BUTTON_SIZE, BUTTON_SIZE, BUTTON_SIZE, BUTTON_SIZE);
         screen.add(target);
 
         stack.push(screen);
 
-        Assertions.assertTrue(stack.handleInput(InputEvent.createFilesDropped(files, List.of(), BUTTON_SIZE + 1, BUTTON_SIZE + 1)));
-        Assertions.assertEquals(files, target.dropped);
+        Assertions.assertTrue(stack.handleInput(InputEvent.createFilesDropped(files, folders, BUTTON_SIZE + 1, BUTTON_SIZE + 1)));
+        Assertions.assertEquals(files, target.droppedFiles);
+        Assertions.assertEquals(folders, target.droppedFolders);
         Assertions.assertFalse(stack.handleInput(InputEvent.createFilesDropped(files, List.of(), 1, 1)), "a button takes no drop and is not solid");
         Assertions.assertFalse(stack.handleInput(InputEvent.createFilesDropped(files, List.of(), SURFACE_SIZE - 1, SURFACE_SIZE - 1)));
         Assertions.assertTrue(activated.isEmpty());

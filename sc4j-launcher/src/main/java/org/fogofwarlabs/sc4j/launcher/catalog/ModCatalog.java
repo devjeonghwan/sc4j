@@ -24,15 +24,16 @@ import java.util.*;
 /**
  * Lists the mod jars of an install ({@code <install>/mods/*.jar}) with their status.
  * <p>
- * Each jar is read with {@link ModManifestReader} only: its manifest and the images the manifest names. No class of a mod is loaded and no
- * mod code runs.
+ * {@link #scan} reads each jar with {@link ModManifestReader} only: its manifest and the images the manifest names. {@link #checkCode} adds the
+ * check of the code ({@link ModCodeChecker}), which reads every class file. No class of a mod is loaded and no mod code runs.
  * <p>
  * A jar is an {@link ModStatus#ERROR} if its manifest is broken or invalid, its images are missing, its engine version is not supported,
- * another jar declares its id, or a mod it requires ({@link ModManifest#getRequirements()}) is not installed, installed in more than one jar
- * or installed in a version that does not satisfy the requirement ({@link RequirementIssue}). A mod without these issues is a
- * {@link ModStatus#WARNING} if its saved settings ({@code userdata/mods/<modId>/settings.json} and the shared
- * {@code userdata/shared-settings.json}) are unreadable, or if its pre-run settings ({@link ModManifest#getLauncherSettings()}) are missing
- * or fail their checks for the display language ({@link SettingsSchema#withLocale}). Every other mod is {@link ModStatus#READY}.
+ * another jar declares its id, a mod it requires ({@link ModManifest#getRequirements()}) is not installed, installed in more than one jar or
+ * installed in a version that does not satisfy the requirement ({@link RequirementIssue}), or its checked code uses what is not open to mods
+ * ({@link CodeIssue}). A mod without these issues is a {@link ModStatus#WARNING} if its saved settings
+ * ({@code userdata/mods/<modId>/settings.json} and the shared {@code userdata/shared-settings.json}) are unreadable, or if its pre-run
+ * settings ({@link ModManifest#getLauncherSettings()}) are missing or fail their checks for the display language
+ * ({@link SettingsSchema#withLocale}). Every other mod is {@link ModStatus#READY}.
  * <p>
  * An empty directory setting that declares {@code detect} is filled from the computer's records, and the directory found is saved
  * ({@link SettingValueStore#resolve}).
@@ -305,9 +306,8 @@ public final class ModCatalog {
 
     /**
      * Checks a jar that is to join {@code mods/} like {@link #scan} checks the listed jars: an unreadable jar, a broken or invalid manifest, a
-     * missing image, an unsupported engine version, an id declared by a listed jar other than the replaced one and code that is not open to mods
-     * are errors. Saved settings are
-     * not checked.
+     * missing image, an unsupported engine version, an id declared by a listed jar other than the replaced one and code that is not open to
+     * mods are errors. Saved settings are not checked.
      * <p>
      * An {@link ModStatus#ERROR} entry must not join {@code mods/}.
      *
@@ -369,27 +369,28 @@ public final class ModCatalog {
         return new ModCatalog(this.modsDirectory, checked);
     }
 
-    private void addCodeIssue(@NotNull ModCodeChecker checker, @NotNull Path jar, @NotNull ModManifest manifest, @NotNull List<@NotNull ModIssue> issues) {
-        Set<Path> required = new LinkedHashSet<>();
-        ValidationResult result;
+    private void addCodeIssue(@NotNull ModCodeChecker checker, @NotNull Path jar, @NotNull ModManifest manifest,
+                              @NotNull List<@NotNull ModIssue> issues) {
+        List<Path> required = new ArrayList<>();
 
         this.addRequired(manifest, required, new HashSet<>(Set.of(manifest.getId())));
 
         try {
-            result = checker.check(jar, List.copyOf(required));
-        } catch (IOException exception) {
-            result = new ValidationResult.Builder().add(ProblemCode.ARCHIVE_UNREADABLE, jar.toString(), "{0}", exception.getMessage()).build();
-        }
+            ValidationResult result = checker.check(jar, required);
 
-        if (!result.isValid()) {
-            issues.add(new CodeIssue(result));
+            if (!result.isValid()) {
+                issues.add(new CodeIssue(result));
+            }
+        } catch (IOException exception) {
+            issues.add(new ManifestIssue(new ValidationProblem(ProblemCode.ARCHIVE_UNREADABLE, jar.toString(), String.valueOf(exception.getMessage()),
+                                                               null)));
         }
     }
 
     /**
      * Collects the jars of the mods a manifest requires as the runtime searches them: the requirements of a mod before the mod.
      */
-    private void addRequired(@NotNull ModManifest manifest, @NotNull Set<@NotNull Path> required, @NotNull Set<@NotNull String> visited) {
+    private void addRequired(@NotNull ModManifest manifest, @NotNull List<@NotNull Path> required, @NotNull Set<@NotNull String> visited) {
         for (ModRequirement requirement : manifest.getRequirements()) {
             for (ModEntry entry : this.entries) {
                 ModManifest installed = entry.getManifest();

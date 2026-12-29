@@ -26,8 +26,9 @@ import java.util.function.Consumer;
  * <p>
  * {@link #connect} sends the hello with the token and the SC4J version and returns once the server accepted it. A task on the blocking lane of the
  * client's work scope then reads the server's frames: responses and failures complete the futures of {@link #request}, events reach the listeners of
- * their service on that task's thread. The close of the scope ends the reading and closes the link. When the connection ends or {@link #close()} is
- * called, every pending request fails with a {@link LauncherLinkException} and the close listeners run once.
+ * their service on that task's thread, which runs in a {@link NoWaitSection}: what completes there cannot ask the user and wait. The close of the
+ * scope ends the reading and closes the link. When the connection ends or {@link #close()} is called, every pending request fails with a
+ * {@link LauncherLinkException} and the close listeners run once.
  */
 public final class LauncherLinkClient implements Closeable {
     /**

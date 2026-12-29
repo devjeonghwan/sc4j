@@ -6,55 +6,95 @@ import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks a mod jar from the command line, for the Gradle task {@code checkMod} of the mod plugin.
- * <p>
- * Usage: {@code ModCheckMain ENGINE_CLASS_PATH REPORT_FILE MOD_JAR [REQUIRED_MOD_JAR...]}. The exit status is {@code 1} if the mod does not pass.
+ * Checks a mod jar from the command line, for the task {@code checkMod} of the mod plugin. Usage:
+ * {@code <engine class path> <report file> <mod jar> [<required mod jar>...]}.
  */
 public final class ModCheckMain {
+    private static final @NotNull String USAGE = "Usage: <engine class path> <report file> <mod jar> [<required mod jar>...]";
     private static final int MINIMUM_ARGUMENTS = 3;
-    private static final int REFUSED_STATUS = 1;
-    private static final int USAGE_STATUS = 2;
+
+    private static final int SUCCESS_EXIT = 0;
+    private static final int FAILURE_EXIT = 1;
+    private static final int USAGE_EXIT = 2;
 
     /**
-     * Runs the check, writes every problem to the report and to the error output.
+     * Runs the check and exits with its exit code.
      *
      * @param arguments the class path of the runtime, the report file, the mod jar and the jars of the mods it requires
-     * @throws IOException if a jar cannot be read or the report cannot be written
      */
-    public static void main(@NotNull String @NotNull [] arguments) throws IOException {
+    public static void main(@NotNull String @NotNull [] arguments) {
+        System.exit(run(arguments, System.err));
+    }
+
+    /**
+     * Runs the check and writes the problems to the report, an empty one if there are none.
+     *
+     * @param arguments the class path of the runtime, the report file, the mod jar and the jars of the mods it requires
+     * @param errors    the stream of the problems and failures
+     * @return {@code 0} if the mod passes, {@code 1} if it does not or a file fails, {@code 2} if the command line is invalid
+     */
+    public static int run(@NotNull String @NotNull [] arguments, @NotNull PrintStream errors) {
         if (arguments.length < MINIMUM_ARGUMENTS) {
-            System.err.println("Usage: ENGINE_CLASS_PATH REPORT_FILE MOD_JAR [REQUIRED_MOD_JAR...]");
-            System.exit(USAGE_STATUS);
+            errors.println(USAGE);
+
+            return USAGE_EXIT;
         }
 
-        List<URL> classPath = new ArrayList<>();
-        List<ModJar> jars = new ArrayList<>();
+        try {
+            Path report = Path.of(arguments[1]).toAbsolutePath();
+            Path mod = Path.of(arguments[2]);
+            List<Path> required = List.of(arguments).subList(MINIMUM_ARGUMENTS, arguments.length).stream().map(Path::of).toList();
+            ValidationResult result = check(arguments[0], mod, required);
 
-        for (String part : arguments[0].split(File.pathSeparator)) {
-            classPath.add(Path.of(part).toUri().toURL());
+            Files.createDirectories(report.getParent());
+            Files.writeString(report, result.describe(), StandardCharsets.UTF_8);
+
+            if (!result.isValid()) {
+                errors.println(result.describe());
+            }
+
+            return result.isValid() ? SUCCESS_EXIT : FAILURE_EXIT;
+        } catch (InvalidPathException exception) {
+            errors.println(exception.getMessage());
+
+            return USAGE_EXIT;
+        } catch (IOException exception) {
+            errors.println("The mod check failed: " + exception);
+
+            return FAILURE_EXIT;
+        }
+    }
+
+    private static @NotNull ValidationResult check(@NotNull String classPath, @NotNull Path mod, @NotNull List<@NotNull Path> required) throws IOException {
+        List<URL> engineJars = new ArrayList<>();
+        List<ModJar> requiredJars = new ArrayList<>();
+
+        for (String jar : classPath.split(File.pathSeparator)) {
+            engineJars.add(Path.of(jar).toUri().toURL());
         }
 
-        for (String jar : List.of(arguments).subList(MINIMUM_ARGUMENTS - 1, arguments.length)) {
-            jars.add(ModJar.open(Path.of(jar)));
-        }
+        try (URLClassLoader engine = new URLClassLoader(engineJars.toArray(URL[]::new), null);
+             ModJar modJar = ModJar.open(mod)) {
+            for (Path jar : required) {
+                requiredJars.add(ModJar.open(jar));
+            }
 
-        ValidationResult result = ModChecker.create(ModAccess.read(), new URLClassLoader(classPath.toArray(URL[]::new), null))
-                                            .check(jars.getFirst(), jars.subList(1, jars.size()));
-
-        Files.createDirectories(Path.of(arguments[1]).toAbsolutePath().getParent());
-        Files.writeString(Path.of(arguments[1]), result.describe());
-
-        if (!result.isValid()) {
-            System.err.println(result.describe());
-            System.exit(REFUSED_STATUS);
+            return ModChecker.create(ModAccess.read(), engine).check(modJar, requiredJars);
+        } finally {
+            for (ModJar jar : requiredJars) {
+                jar.close();
+            }
         }
     }
 

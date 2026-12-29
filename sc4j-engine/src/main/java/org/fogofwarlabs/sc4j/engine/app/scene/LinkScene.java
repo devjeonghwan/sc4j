@@ -34,16 +34,16 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Shows the engine default scene of the Beacon.Link rooms of the mod, built in code over the run's Beacon.Link
- * ({@link LinkRoomNetwork}): the local player's name ({@link StandardClient#getMemberName()}), a node line, the room
- * filter ({@link RoomFilter}: search text, latency, largest player count, closed rooms), the rooms that pass it with their maps, members, turn
- * rates ({@link NetworkGameSettings#readTurnRate(RoomDescription)}), states and latencies, and a status line. The node line shows whether the
- * session reached its nodes, or why not. The room list follows the network once a node registered the session, and Refresh searches again at once or opens a new session after the last one failed.
+ * Shows the engine default scene of the Beacon.Link rooms of the mod, built in code over the run's Beacon.Link ({@link LinkRoomNetwork}): the local
+ * player's name ({@link StandardClient#getMemberName()}), a node line, the room filter ({@link RoomFilter}: search text, latency, largest player
+ * count, closed rooms), the rooms that pass it with their maps, members, turn rates ({@link NetworkGameSettings#readTurnRate(RoomDescription)}),
+ * states and latencies, and a status line. The node line shows whether the session reached its nodes, or why not. The room list follows the network
+ * once a node registered the session, and Refresh searches again at once or opens a new session after the last one failed.
  * <p>
  * Join, or a double press on a room, joins the selected room and asks for the password of a private room ({@link StandardPrompt#openInput}); Host
  * opens a popup of the room name, the map (the recently hosted maps first, {@link RecentItems}), the turn rate and public or private with a password,
- * and hosts that room. The room's {@link RoomScene} returns to this scene when it is left. Back returns to the main menu. The status line shows why a join or a host failed, why the room list failed, and when a launch's room
- * was not found.
+ * and hosts that room. The room's {@link RoomScene} returns to this scene when it is left. Back returns to the main menu. The status line shows why a
+ * join or a host failed, when a search could ask no node, and when a launch's room was not found.
  */
 public final class LinkScene implements ClientScene {
     /**
@@ -298,8 +298,8 @@ public final class LinkScene implements ClientScene {
     /**
      * Updates the scene at the supplied time.
      * <p>
-     * Carries out the network's work and shows its nodes and the rooms that pass the filter, and joins the launch's room if the first search that reaches a
-     * node finds it.
+     * Carries out the network's work and shows its nodes and the rooms that pass the filter, and joins the launch's room if the first search that
+     * reaches a node finds it.
      *
      * @param time the client time in milliseconds
      */
@@ -341,7 +341,8 @@ public final class LinkScene implements ClientScene {
     public @NotNull RoomScene host(@NotNull String roomName, @NotNull MapReference map, int turnRate, @NotNull String password) throws IOException {
         ModRoomRules rules = this.standard.getGames().createRoomRules(this.settings);
         RoomState room = rules.createRoom(map, this.settings.createTurnBasedRules(turnRate));
-        RoomSession<LinkParticipant> session = this.rooms.host(this.requireRoomNetwork(), rules, room, this.standard.getMemberName(), password, roomName);
+        RoomSession<LinkParticipant> session = this.rooms.host(this.requireRoomNetwork(), rules, room, this.standard.getMemberName(), password,
+                                                               roomName);
 
         this.readRecentMaps().add(map.getName());
 
@@ -388,8 +389,8 @@ public final class LinkScene implements ClientScene {
     }
 
     /**
-     * Shows the nodes in the node line: why Beacon.Link cannot be reached, that it connects, or how many nodes registered it,
-     * with a note when direct connections will likely fail.
+     * Shows the nodes in the node line: why Beacon.Link cannot be reached, that it connects, or how many nodes registered it, with a note when direct
+     * connections will likely fail.
      */
     private void showNodes(@NotNull LinkRoomNetwork current) {
         AppTexts texts = this.standard.getTexts();
@@ -671,6 +672,9 @@ public final class LinkScene implements ClientScene {
         }
     }
 
+    /**
+     * Searches the rooms again at once, or opens a new session after the last one failed or could not be opened.
+     */
     private void refresh() {
         LinkRoomNetwork current = this.roomNetwork;
 

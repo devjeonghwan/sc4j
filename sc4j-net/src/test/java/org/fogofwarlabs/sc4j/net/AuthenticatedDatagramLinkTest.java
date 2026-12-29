@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.net;
 
-import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -79,7 +78,7 @@ final class AuthenticatedDatagramLinkTest {
         try (AuthenticatedDatagramLink<NetworkAddress> hostLink = new AuthenticatedDatagramLink<>(hostEndpoint, roomKey);
              AuthenticatedDatagramLink<NetworkAddress> guestLink = new AuthenticatedDatagramLink<>(guestEndpoint, roomKey);
              AuthenticatedDatagramLink<NetworkAddress> otherRoomLink = new AuthenticatedDatagramLink<>(strangerEndpoint,
-                                                                                                          AuthenticatedDatagramLink.createKey())) {
+                                                                                                       AuthenticatedDatagramLink.createKey())) {
             send(strangerEndpoint, "no tag at all", host);
             send(otherRoomLink, "another room", host);
             send(guestLink, "turn", host);
@@ -106,7 +105,7 @@ final class AuthenticatedDatagramLinkTest {
 
         try (AuthenticatedDatagramLink<NetworkAddress> hostLink = new AuthenticatedDatagramLink<>(hostEndpoint, roomKey);
              AuthenticatedDatagramLink<NetworkAddress> guestLink = new AuthenticatedDatagramLink<>(new CapturingLink(guestEndpoint, tagged),
-                                                                                                      roomKey)) {
+                                                                                                   roomKey)) {
             send(guestLink, "turn 1", host);
 
             tagged.flip();
@@ -136,7 +135,7 @@ final class AuthenticatedDatagramLinkTest {
         try (AuthenticatedDatagramLink<NetworkAddress> hostLink = new AuthenticatedDatagramLink<>(hostEndpoint, roomKey, GameNetwork.MESSAGE_PORT);
              AuthenticatedDatagramLink<NetworkAddress> gameLink = new AuthenticatedDatagramLink<>(guestEndpoint, roomKey, GameNetwork.GAME_PORT);
              AuthenticatedDatagramLink<NetworkAddress> messageLink = new AuthenticatedDatagramLink<>(guestEndpoint, roomKey,
-                                                                                                        GameNetwork.MESSAGE_PORT);
+                                                                                                     GameNetwork.MESSAGE_PORT);
              AuthenticatedDatagramLink<NetworkAddress> keyLink = new AuthenticatedDatagramLink<>(guestEndpoint, roomKey)) {
             send(gameLink, "departure", host);
             send(keyLink, "untied", host);

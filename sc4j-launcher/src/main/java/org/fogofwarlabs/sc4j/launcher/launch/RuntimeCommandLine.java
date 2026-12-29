@@ -98,7 +98,8 @@ public final class RuntimeCommandLine {
      * @param modJar  the mod jar
      * @return the created {@link RuntimeArguments.Builder} instance with these options
      */
-    public static @NotNull RuntimeArguments.Builder createModArguments(@NotNull InstallLayout install, @NotNull ModLayout files, @NotNull Path modJar) {
+    public static @NotNull RuntimeArguments.Builder createModArguments(@NotNull InstallLayout install, @NotNull ModLayout files,
+                                                                       @NotNull Path modJar) {
         return new RuntimeArguments.Builder().setInstall(install.getRoot())
                                              .setMod(modJar)
                                              .setSettings(files.getSettingsFile())

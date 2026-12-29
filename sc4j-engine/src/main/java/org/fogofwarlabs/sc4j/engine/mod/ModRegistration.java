@@ -144,7 +144,7 @@ public interface ModRegistration {
      * Registers a format of the mod's replays: the engine replay format ({@link EngineReplayFormat}) for a mod without its own, or the mod's
      * own. The mod host creates the format with the run's mod identity, game definition and resources
      * ({@link GameFileContext}) once the registration is closed and hands it to the mod's run
-     * ({@link ModRun#getReplayFormats()}, in registration order); a requested replay is found among them ({@link ReplayRequest#find}). A mod
+     * ({@link ModRun#getReplays()}, in registration order); a requested replay is found among them ({@link ReplayRequest#find}). A mod
      * without replay format plays no replay from the command line.
      *
      * @param factory the factory of the format
@@ -156,7 +156,7 @@ public interface ModRegistration {
      * Registers a format of the mod's saved games: the engine save format ({@link EngineSaveFormat}) for a mod without its own, or the mod's
      * own (one per kind of saved game). The mod host creates the format with the run's mod identity, game definition and resources
      * ({@link GameFileContext}) once the registration is closed and hands it to the mod's run
-     * ({@link ModRun#getSaveFormats()}, in registration order).
+     * ({@link ModRun#getSaves()}, in registration order).
      *
      * @param factory the factory of the format
      * @throws IllegalStateException if the registration is closed

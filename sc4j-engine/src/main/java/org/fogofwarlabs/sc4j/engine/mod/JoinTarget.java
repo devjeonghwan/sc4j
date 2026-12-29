@@ -70,9 +70,7 @@ public final class JoinTarget {
      * @return the created {@link JoinTarget} instance
      */
     public static @NotNull JoinTarget ofAddress(@NotNull NetworkAddress address) {
-        String text = address.toString();
-
-        return new JoinTarget(text, text.substring(0, text.lastIndexOf(PORT_SEPARATOR)), address.getPort(), address, null);
+        return new JoinTarget(address.toString(), "", address.getPort(), address, null);
     }
 
     /**
@@ -125,8 +123,8 @@ public final class JoinTarget {
      * Creates a {@link JoinTarget} instance.
      *
      * @param text           the text form
-     * @param host           the host name or IP address, empty for a Beacon.Link room
-     * @param port           the port, {@code 0} for a Beacon.Link room
+     * @param host           the host that {@link #lookUp()} looks up, empty if the target needs no lookup
+     * @param port           the port of the network address, {@code 0} for a Beacon.Link room
      * @param address        the network address, or {@code null} for a Beacon.Link room and for a host name that was not looked up
      * @param beaconLinkRoom the Beacon.Link room id, or {@code null} for a network address
      */

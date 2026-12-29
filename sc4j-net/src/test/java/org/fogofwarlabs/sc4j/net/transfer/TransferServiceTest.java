@@ -2,6 +2,9 @@ package org.fogofwarlabs.sc4j.net.transfer;
 
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
+import org.fogofwarlabs.sc4j.base.permission.PermissionDeniedException;
+import org.fogofwarlabs.sc4j.base.permission.PermissionPrompt;
+import org.fogofwarlabs.sc4j.base.permission.PermissionStore;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -18,8 +21,8 @@ import java.util.function.BooleanSupplier;
 /**
  * Tests the transfer of payloads between two peers over a link in memory: a payload arrives byte for byte through loss, reordering and a
  * small receive buffer; a download resumes after the bytes its sink holds and checks the whole payload's digest; a request of an unknown key
- * is refused; a payload larger than the sink takes fails before any byte is written, and a file takes one sink at a time; a withdrawn offer,
- * a cancel and a silent peer end the transfer on both sides.
+ * is refused; a payload larger than the sink takes fails before any byte is written, a file takes one sink at a time, and a file the run may not
+ * use is refused; a withdrawn offer, a cancel and a silent peer end the transfer on both sides.
  */
 final class TransferServiceTest {
     private static final @NotNull String HOLDER = "holder";
@@ -219,6 +222,22 @@ final class TransferServiceTest {
 
         try (FileTransferSink reopened = FileTransferSink.open(LocalFile.of(target))) {
             Assertions.assertEquals(Long.MAX_VALUE, reopened.getMaximumLength(), "a closed sink releases its file");
+        }
+    }
+
+    @Test
+    void files_the_run_may_not_use_are_refused(@TempDir @NotNull Path folder) throws IOException {
+        Path ownFolder = Files.createDirectory(folder.resolve("own"));
+        Path source = Files.write(folder.resolve("source"), new byte[]{1});
+        Path target = folder.resolve("target");
+        PermissionStore permissions = new PermissionStore(ownFolder, PermissionPrompt.unavailable(), Runnable::run);
+
+        Assertions.assertThrows(PermissionDeniedException.class, () -> FileTransferSource.open(LocalFile.of(source, permissions)));
+        Assertions.assertThrows(PermissionDeniedException.class, () -> FileTransferSink.open(LocalFile.of(target, permissions)));
+        Assertions.assertFalse(Files.exists(target));
+
+        try (FileTransferSink output = FileTransferSink.open(LocalFile.of(ownFolder.resolve("target"), permissions))) {
+            Assertions.assertEquals(0L, output.getLength());
         }
     }
 

@@ -257,9 +257,8 @@ public final class RunControl {
             failure = texts.format("accounts.failed", exception.getMessage());
         }
 
-        RuntimeRun started = new RuntimeRun(texts.localize(manifest.getName()), manifest.getId(), manifest.getVersion().toString(), this.describeOrigin(entry),
-                                            commandLine,
-                                            settingsText, Instant.now());
+        RuntimeRun started = new RuntimeRun(texts.localize(manifest.getName()), manifest.getId(), manifest.getVersion().toString(),
+                                            this.describeOrigin(entry), commandLine, settingsText, Instant.now());
 
         this.run = started;
 
@@ -311,15 +310,13 @@ public final class RunControl {
     }
 
     private @NotNull String describeOrigin(@NotNull ModEntry entry) {
-        ModSource source;
-
         try {
-            source = this.services.getModInstaller().findSource(entry.getJarName());
-        } catch (IOException exception) {
-            source = null;
-        }
+            ModSource source = this.services.getModInstaller().findSource(entry.getJarName());
 
-        return source == null ? entry.getJarName() : source.getRepository().toString();
+            return source == null ? entry.getJarName() : source.getRepository().toString();
+        } catch (IOException exception) {
+            return entry.getJarName();
+        }
     }
 
     private void showOutput(@NotNull RuntimeRun target, @NotNull String line) {

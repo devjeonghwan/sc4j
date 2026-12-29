@@ -42,10 +42,9 @@ import org.fogofwarlabs.sc4j.net.LinkConditions;
 import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
-import org.fogofwarlabs.sc4j.net.discovery.LanRoomNetwork;
 import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
-import org.fogofwarlabs.sc4j.net.discovery.RoomNetwork;
 import org.fogofwarlabs.sc4j.net.discovery.RoomNetworkState;
+import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -175,7 +174,6 @@ public final class NetworkGameTask implements HeadlessTask {
     private static final @NotNull String GUEST_NAME = "guest";
     private static final @NotNull String ROOM_NAME = "network-game";
     private static final @NotNull String NO_PASSWORD = "";
-    private static final @NotNull String PORT_FILE_SUFFIX = ".part";
     private static final int NO_JITTER = 0;
     private static final long JITTER_LATENCY_DIVISOR = 2L;
     private static final long SEARCH_PAUSE_NANOS = TimeUnit.MILLISECONDS.toNanos(200L);
@@ -231,10 +229,6 @@ public final class NetworkGameTask implements HeadlessTask {
         return farthest;
     }
 
-    private static void writePort(@NotNull LocalFile file, int port) throws IOException {
-        file.writeText(Integer.toString(port));
-    }
-
     /**
      * Updates the rooms of Beacon.Link until a node registered this machine.
      */
@@ -255,17 +249,17 @@ public final class NetworkGameTask implements HeadlessTask {
     /**
      * Searches the rooms of the run's mod until a search finds a public room of the task's name that this machine can join.
      */
-    private static <A> @NotNull FoundRoom<A> findRoom(@NotNull RoomNetwork<A> rooms, @NotNull TaskDeadline deadline) throws ModException {
+    private static @NotNull FoundRoom<LinkParticipant> findRoom(@NotNull LinkRoomNetwork rooms, @NotNull TaskDeadline deadline) throws ModException {
         while (true) {
             rooms.update();
 
-            for (FoundRoom<A> room : rooms.getRooms()) {
+            for (FoundRoom<LinkParticipant> room : rooms.getRooms()) {
                 if (room.isJoinable() && !room.isPrivate() && room.getDescription().getRoomName().equals(ROOM_NAME)) {
                     return room;
                 }
             }
 
-            deadline.waitBriefly("a room of the task", SEARCH_PAUSE_NANOS);
+            deadline.waitBriefly("a Beacon.Link room", SEARCH_PAUSE_NANOS);
         }
     }
 
@@ -297,17 +291,17 @@ public final class NetworkGameTask implements HeadlessTask {
     @OpenToMods("The user typed the place of the output.")
     @Override
     public void run(@NotNull ModRun run, @NotNull LaunchRequest request) throws ModException {
-        ProgramOptions arguments = run.getContext().getArguments().parseOptions(NAME, VALUE_OPTIONS, FLAGS);
+        ProgramOptions options = run.getContext().getArguments().parseOptions(NAME, VALUE_OPTIONS, FLAGS);
         ModGames games = run.requireGames();
-        MapReference map = TaskOutputUtils.requireMap(NAME, games, arguments.find(MAP_OPTION));
-        long seed = arguments.readLong(SEED_OPTION, DEFAULT_SEED);
-        boolean rollback = arguments.has(ROLLBACK_FLAG);
-        int ticks = arguments.readInt(TICKS_OPTION, DEFAULT_TICKS, DEFAULT_TICKS, Integer.MAX_VALUE);
-        int jitterMillis = arguments.readInt(JITTER_OPTION, NO_JITTER, NO_JITTER, Integer.MAX_VALUE);
+        MapReference map = TaskOutputUtils.requireMap(NAME, games, options.find(MAP_OPTION));
+        long seed = options.readLong(SEED_OPTION, DEFAULT_SEED);
+        boolean rollback = options.has(ROLLBACK_FLAG);
+        int ticks = options.readInt(TICKS_OPTION, DEFAULT_TICKS, DEFAULT_TICKS, Integer.MAX_VALUE);
+        int jitterMillis = options.readInt(JITTER_OPTION, NO_JITTER, NO_JITTER, Integer.MAX_VALUE);
 
-        LocalFile hostFile = arguments.findSaveFile(HOST_OPTION);
-        boolean linkHost = arguments.has(BEACON_LINK_HOST_FLAG);
-        boolean linkJoin = arguments.has(BEACON_LINK_JOIN_FLAG);
+        LocalFile hostFile = options.findSaveFile(HOST_OPTION);
+        boolean linkHost = options.has(BEACON_LINK_HOST_FLAG);
+        boolean linkJoin = options.has(BEACON_LINK_JOIN_FLAG);
         JoinTarget join = request.getJoin();
         int ways = (hostFile != null ? 1 : 0) + (linkHost ? 1 : 0) + (linkJoin ? 1 : 0) + (join != null ? 1 : 0);
 
@@ -336,17 +330,17 @@ public final class NetworkGameTask implements HeadlessTask {
             RoomSession<?> session;
 
             if (hostFile != null && room != null) {
-                session = this.hostLan(run, factory, roomRules, room, hostFile);
+                session = this.hostLan(factory, roomRules, room, hostFile);
             } else if (join != null) {
-                session = this.joinLan(run, factory, join);
+                session = this.joinLan(factory, join);
             } else {
                 session = this.openLinkRoom(run, factory, roomRules, room, deadline);
             }
 
             Game game = this.play(run, games, session, seed, ticks, tickHashes, deadline);
 
-            TaskOutputUtils.writeTickHashes(arguments.findSaveFile(TICK_HASHES_OPTION), tickHashes.getHashes());
-            TaskOutputUtils.writeOutcome(arguments.findSaveFile(OUTCOME_OPTION), game);
+            TaskOutputUtils.writeTickHashes(options.findSaveFile(TICK_HASHES_OPTION), tickHashes.getHashes());
+            TaskOutputUtils.writeOutcome(options.findSaveFile(OUTCOME_OPTION), game);
 
             run.getContext().getLogger().info("TASK {0}: {1} with seed {2} ended after {3} ticks: {4}", NAME, map.getName(), seed,
                                               game.getClock().getTick(), TaskOutputUtils.describeOutcome(game));
@@ -356,43 +350,43 @@ public final class NetworkGameTask implements HeadlessTask {
     }
 
     /**
-     * Hosts the room on the loopback address at any free port and writes the port to a file.
+     * Hosts the room on a network on the loopback address at any free port and writes the port to a file.
      */
-    private @NotNull RoomSession<NetworkAddress> hostLan(@NotNull ModRun run, @NotNull RoomSessionFactory factory, @NotNull ModRoomRules rules,
+    private @NotNull RoomSession<NetworkAddress> hostLan(@NotNull RoomSessionFactory factory, @NotNull ModRoomRules rules,
                                                          @NotNull RoomState room, @NotNull LocalFile portFile) throws IOException {
-        try (LanRoomNetwork rooms = new LanRoomNetwork(run.getIdentity(), NetworkAddress.ofLoopback(NetworkAddress.ANY_PORT))) {
-            RoomSession<NetworkAddress> session = factory.host(rooms, rules, room, HOST_NAME, NO_PASSWORD, ROOM_NAME);
+        LanNetwork network = LanNetwork.open(NetworkAddress.ofLoopback(NetworkAddress.ANY_PORT));
+        RoomSession<NetworkAddress> session = factory.host(network, rules, room, HOST_NAME, NO_PASSWORD, null, ROOM_NAME);
 
-            try {
-                writePort(portFile, session.getNetwork().getLocalAddress().getPort());
-            } catch (IOException | RuntimeException exception) {
-                session.close();
+        try {
+            portFile.writeText(Integer.toString(network.getLocalAddress().getPort()));
+        } catch (IOException | RuntimeException exception) {
+            session.close();
 
-                throw exception;
-            }
-
-            return session;
+            throw exception;
         }
+
+        return session;
     }
 
     /**
-     * Joins the room at the address of the join target.
+     * Joins the room at the address of the join target from a network on the loopback address.
      */
-    private @NotNull RoomSession<NetworkAddress> joinLan(@NotNull ModRun run, @NotNull RoomSessionFactory factory,
-                                                         @NotNull JoinTarget join) throws ModException, IOException {
-        NetworkAddress address = join.findAddress();
+    private @NotNull RoomSession<NetworkAddress> joinLan(@NotNull RoomSessionFactory factory, @NotNull JoinTarget join) throws ModException,
+                                                                                                                               IOException {
+        NetworkAddress address = join.lookUp().findAddress();
 
         if (address == null) {
             throw ModException.create("The task {0} joins a network game at an address, not {1}.", NAME, join);
         }
 
-        try (LanRoomNetwork rooms = new LanRoomNetwork(run.getIdentity(), address)) {
-            return factory.join(rooms, RoomJoin.direct(address, NO_PASSWORD), GUEST_NAME);
-        }
+        LanNetwork network = LanNetwork.open(NetworkAddress.ofLoopback(NetworkAddress.ANY_PORT));
+
+        return factory.join(network, RoomJoin.direct(address, NO_PASSWORD), GUEST_NAME);
     }
 
     /**
-     * Waits until a Beacon.Link node registers this machine, and hosts the given room there or, without one, joins the room {@link #findRoom} finds.
+     * Opens the rooms of the run's Beacon.Link, waits until a node registers this machine, and hosts the given room there or, without one, joins the
+     * room {@link #findRoom} finds.
      */
     private @NotNull RoomSession<LinkParticipant> openLinkRoom(@NotNull ModRun run, @NotNull RoomSessionFactory factory,
                                                                @NotNull ModRoomRules rules, @Nullable RoomState room,
@@ -514,9 +508,8 @@ public final class NetworkGameTask implements HeadlessTask {
         IssueOrderCommand order = createMoveOrder(game, player, command);
 
         if (order == null) {
-            run.getContext().getLogger().info("TASK {0}: no order was submitted: the game has no move order type, no map with start " +
-                                              "locations or no unit that moves",
-                                              NAME);
+            run.getContext().getLogger().info("TASK {0}: no move order: the game has no standard move order type, no map with start locations " +
+                                              "or no unit of the player that moves", NAME);
 
             return;
         }

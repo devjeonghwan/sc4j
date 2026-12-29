@@ -16,16 +16,19 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Holds the arguments of a mod's run or of one of its tools, which only the mod interprets. A path the user typed on the command line is his permission
- * to use it for the run: to read it ({@link #getFile}, {@link #getFolder}) or to write it ({@link #getSaveFile}, {@link #getSaveFolder}). A path in
- * arguments that a mod gave to a run it started itself ({@link RuntimeStarter}) is only a text.
+ * Holds the arguments of a mod's run or of one of its tools, which only the mod interprets. A path the user typed on the command line is his
+ * permission to use it for the run: to read it ({@link #getFile}, {@link #getFolder}) or to write it ({@link #getSaveFile}, {@link #getSaveFolder}).
+ * A path in arguments that a mod gave to a run it started itself ({@link RuntimeStarter}) is only a text.
  */
 public final class ProgramArguments {
+    private static final @NotNull String KEY_PREFIX = "--";
+    private static final char VALUE_SEPARATOR = '=';
+
     /**
      * Creates a {@link ProgramArguments} instance.
      *
-     * @param texts         the arguments
-     * @param workingFolder the folder of relative paths
+     * @param texts         the arguments, copied
+     * @param workingFolder the folder that relative paths start at
      * @param permissions   the permissions of the run
      * @param typed         {@code true} if the user typed the arguments, {@code false} if a mod gave them
      * @return the created {@link ProgramArguments} instance
@@ -36,9 +39,9 @@ public final class ProgramArguments {
     }
 
     private static boolean isValueOf(@NotNull String argument, @NotNull String text) {
-        int separator = argument.indexOf('=');
+        int separator = argument.indexOf(VALUE_SEPARATOR);
 
-        return argument.startsWith("--") && separator >= 0 && argument.substring(separator + 1).equals(text);
+        return argument.startsWith(KEY_PREFIX) && separator >= 0 && argument.substring(separator + 1).equals(text);
     }
 
 

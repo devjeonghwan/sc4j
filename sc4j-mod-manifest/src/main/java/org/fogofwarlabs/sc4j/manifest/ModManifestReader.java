@@ -30,6 +30,7 @@ import java.util.regex.Pattern;
  * <li>no object of the manifest has a field this reader does not know;</li>
  * <li>the required fields {@code format}, {@code id}, {@code name}, {@code version}, {@code engine} and {@code entry}, their syntax, and the
  * types of the optional fields;</li>
+ * <li>{@code website}: an {@code http} or {@code https} address;</li>
  * <li>{@code requires}: each entry has an id of the mod id's syntax, unique within the list and not the mod's own, and a version;</li>
  * <li>{@code settings}: the pre-run settings schema ({@link SettingsSchema#read});</li>
  * <li>{@code engineDefaults}: engine setting keys with values that pass the settings' checks;</li>

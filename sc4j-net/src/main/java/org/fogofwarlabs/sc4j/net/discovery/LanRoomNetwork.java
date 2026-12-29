@@ -16,10 +16,10 @@ import java.util.Locale;
 import java.util.Objects;
 
 /**
- * Finds, hosts and joins rooms on the local network: a {@link RoomList} over a {@link LanRoomDirectory} on a socket of its own, and a new {@link LanNetwork}
- * for each room. A hosted room binds the host address. The room list and a joined room bind any free port of the same interface, a joined room the
- * loopback interface for a host on it. With a loopback host address the list asks that address only, otherwise the loopback and broadcast addresses at the
- * host address's port.
+ * Finds, hosts and joins rooms on the local network: a {@link RoomList} over a {@link LanRoomDirectory} on a socket of its own, and a new
+ * {@link LanNetwork} for each room. A hosted room binds the host address. The room list and a joined room bind any free port of the same interface,
+ * except that a joined room whose host has a loopback address binds that address. The list asks the port of the host address: at that address
+ * alone if it is a loopback address, otherwise at the loopback address and every broadcast address.
  */
 public final class LanRoomNetwork implements RoomNetwork<NetworkAddress> {
     private static final @NotNull Logger LOGGER = Logger.of(LanRoomNetwork.class);
@@ -27,8 +27,7 @@ public final class LanRoomNetwork implements RoomNetwork<NetworkAddress> {
     private final @NotNull SessionIdentity identity;
     private final @NotNull NetworkAddress hostAddress;
 
-    private @Nullable LanNetwork network;
-    private @Nullable LanRoomDirectory directory;
+    private @Nullable RoomConnection<NetworkAddress> connection;
     private @Nullable RoomList<NetworkAddress> list;
 
     private @Nullable String failure;
@@ -47,16 +46,16 @@ public final class LanRoomNetwork implements RoomNetwork<NetworkAddress> {
      * Creates a {@link LanRoomNetwork} instance and opens its room list. A list that cannot be opened fails the network ({@link #getState()}).
      *
      * @param identity    this machine's session identity, which every member of a room must share
-     * @param hostAddress the address a hosted room binds, whose port the room list asks
+     * @param hostAddress the IPv4 address a hosted room binds, whose port the room list asks
+     * @throws IllegalArgumentException if the host address is no IPv4 address
      */
     @OpenToMods("Sends only marked packets of the LAN rooms.")
     public LanRoomNetwork(@NotNull SessionIdentity identity, @NotNull NetworkAddress hostAddress) {
         this.identity    = identity;
         this.hostAddress = hostAddress;
 
-        this.network   = null;
-        this.directory = null;
-        this.list      = null;
+        this.connection = null;
+        this.list       = null;
 
         this.failure = null;
         this.closed  = false;
@@ -65,8 +64,8 @@ public final class LanRoomNetwork implements RoomNetwork<NetworkAddress> {
     }
 
     /**
-     * @return {@link RoomNetworkState#READY} while the room list is open, {@link RoomNetworkState#FAILED} after it failed, {@link RoomNetworkState#CLOSED} once
-     *         closed
+     * @return {@link RoomNetworkState#READY} while the room list is open, {@link RoomNetworkState#FAILED} after it failed,
+     *         {@link RoomNetworkState#CLOSED} once closed
      */
     @Override
     public @NotNull RoomNetworkState getState() {
@@ -116,15 +115,15 @@ public final class LanRoomNetwork implements RoomNetwork<NetworkAddress> {
      */
     @Override
     public boolean update() {
-        LanRoomDirectory polled = this.directory;
+        RoomConnection<NetworkAddress> opened = this.connection;
         RoomList<NetworkAddress> current = this.list;
 
-        if (polled == null || current == null) {
+        if (opened == null || current == null) {
             return false;
         }
 
         try {
-            polled.poll();
+            opened.getDirectory().poll();
         } catch (IOException exception) {
             this.closeList();
             this.fail(exception);
@@ -136,7 +135,7 @@ public final class LanRoomNetwork implements RoomNetwork<NetworkAddress> {
     }
 
     /**
-     * Searches again at once, or opens the room list again if it failed.
+     * Searches again at once, or opens the room list again if it failed. Does nothing once closed.
      */
     @OpenToMods("Sends only marked packets of the LAN rooms.")
     @Override
@@ -154,7 +153,7 @@ public final class LanRoomNetwork implements RoomNetwork<NetworkAddress> {
      * Opens the connection of a room this machine hosts at the host address.
      *
      * @return the connection, which the caller closes
-     * @throws IOException           if the host address cannot be bound, such as when another program uses its port
+     * @throws IOException           if the host address cannot be bound, for example because another program uses its port
      * @throws IllegalStateException if the network is closed
      */
     @OpenToMods("Sends only marked packets of the LAN rooms.")
@@ -179,29 +178,23 @@ public final class LanRoomNetwork implements RoomNetwork<NetworkAddress> {
 
     private @NotNull RoomConnection<NetworkAddress> connect(@NotNull NetworkAddress address) throws IOException {
         if (this.closed) {
-            throw Exceptions.newIllegalStateException("The local network of the rooms is closed.");
+            throw Exceptions.newIllegalStateException("The room network is closed.");
         }
 
-        LanNetwork opened = LanNetwork.open(address);
+        List<NetworkAddress> queryTargets = this.hostAddress.isLoopback()
+                                            ? List.of(this.hostAddress)
+                                            : LanRoomDirectory.findBroadcastTargets(this.hostAddress.getPort());
+        LanNetwork network = LanNetwork.open(address);
 
-        return new RoomConnection<>(opened, this.createDirectory(opened));
-    }
-
-    private @NotNull LanRoomDirectory createDirectory(@NotNull LanNetwork opened) {
-        int port = this.hostAddress.getPort();
-        List<NetworkAddress> targets = this.hostAddress.isLoopback() ? List.of(this.hostAddress) : LanRoomDirectory.findBroadcastTargets(port);
-
-        return new LanRoomDirectory(opened, NetworkClock.SYSTEM, this.identity, targets);
+        return new RoomConnection<>(network, new LanRoomDirectory(network, NetworkClock.SYSTEM, this.identity, queryTargets));
     }
 
     private void open() {
         try {
-            LanNetwork opened = LanNetwork.open(this.hostAddress.withPort(NetworkAddress.ANY_PORT));
-            LanRoomDirectory created = this.createDirectory(opened);
+            RoomConnection<NetworkAddress> opened = this.connect(this.hostAddress.withPort(NetworkAddress.ANY_PORT));
 
-            this.network   = opened;
-            this.directory = created;
-            this.list      = new RoomList<>(created);
+            this.connection = opened;
+            this.list       = new RoomList<>(opened.getDirectory());
 
             this.failure = null;
         } catch (IOException exception) {
@@ -210,25 +203,19 @@ public final class LanRoomNetwork implements RoomNetwork<NetworkAddress> {
     }
 
     private void fail(@NotNull IOException exception) {
-        LOGGER.warning("ROOM LIST: {0}", exception.getMessage());
+        LOGGER.warning("ROOMS: the room list of the local network failed: {0}", exception.getMessage());
 
         this.failure = Objects.requireNonNullElse(exception.getMessage(), exception.toString());
     }
 
     private void closeList() {
-        LanRoomDirectory opened = this.directory;
-        LanNetwork current = this.network;
+        RoomConnection<NetworkAddress> opened = this.connection;
 
-        this.network   = null;
-        this.directory = null;
-        this.list      = null;
+        this.connection = null;
+        this.list       = null;
 
         if (opened != null) {
             opened.close();
-        }
-
-        if (current != null) {
-            current.close();
         }
     }
 

@@ -76,7 +76,8 @@ public interface GameLobby<A> extends GameStartSource<A> {
      * between the host and a guest on a network that measures none, the one their lobby connection measured.
      *
      * @param peer the member's participant
-     * @return the round trip time, or {@link LatencyEstimate#UNKNOWN} for this machine's member, a member this machine does not reach and before a measurement
+     * @return the round trip time, or {@link LatencyEstimate#UNKNOWN} for this machine's member, a member this machine does not reach and
+     *         before a measurement
      */
     @NotNull LatencyEstimate getLatencyEstimate(@NotNull LockstepPeer peer);
 

@@ -5,21 +5,21 @@ import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Holds what a {@link UdpDatagramEndpoint} is opened with: the local address, the longest datagram, whether other programs share the port, and how far
- * multicast datagrams go.
+ * Holds what a {@link UdpDatagramEndpoint} is opened with: the local address, the longest datagram, whether other programs share the port,
+ * how far multicast datagrams go and whether this machine receives them.
  */
 public final class EndpointSettings {
     /**
-     * The hops a multicast datagram goes by default: only the local network.
+     * The hops of a multicast datagram by default: it stays on the local network.
      */
     public static final int DEFAULT_MULTICAST_HOPS = 1;
     /**
-     * The most hops a multicast datagram goes.
+     * The most hops of a multicast datagram.
      */
     public static final int MAXIMUM_MULTICAST_HOPS = 255;
 
     /**
-     * Builds the settings of an endpoint.
+     * Builds {@link EndpointSettings} instances.
      */
     public static final class Builder {
         private final @NotNull NetworkAddress address;
@@ -31,8 +31,9 @@ public final class EndpointSettings {
         private boolean multicastLoopback;
 
         /**
-         * Creates a {@link Builder} instance with the defaults: datagrams of at most {@value UdpDatagramEndpoint#DEFAULT_MAXIMUM_DATAGRAM_LENGTH} bytes, a
-         * port of its own, multicast on the local network that this machine receives too.
+         * Creates a {@link Builder} instance with the defaults: datagrams of at most
+         * {@value UdpDatagramEndpoint#DEFAULT_MAXIMUM_DATAGRAM_LENGTH} bytes, a port that is not shared, and multicast datagrams that stay on
+         * the local network and reach this machine too.
          *
          * @param address the local IPv4 address, with the port {@value NetworkAddress#ANY_PORT} for any free one
          */
@@ -50,7 +51,7 @@ public final class EndpointSettings {
          * Sets the longest datagram the endpoint carries.
          *
          * @param length the length in bytes, {@code 1} to {@value UdpDatagramEndpoint#LARGEST_DATAGRAM_LENGTH}
-         * @return this builder
+         * @return this instance for chaining
          * @throws IllegalArgumentException if the length is out of range
          */
         public @NotNull Builder setMaximumDatagramLength(int length) {
@@ -64,10 +65,10 @@ public final class EndpointSettings {
         }
 
         /**
-         * Sets whether other programs may bind the port too, as the port of a multicast service needs.
+         * Sets whether other programs may bind the port too, for example the known port of a multicast service.
          *
          * @param shared {@code true} to share the port, {@code false} to keep it
-         * @return this builder
+         * @return this instance for chaining
          */
         public @NotNull Builder setPortShared(boolean shared) {
             this.portShared = shared;
@@ -76,11 +77,11 @@ public final class EndpointSettings {
         }
 
         /**
-         * Sets how many networks a multicast datagram goes through.
+         * Sets the hops of a multicast datagram: {@code 1} stays on the local network, each more passes one more router.
          *
          * @param hops the hops, {@code 0} to {@value #MAXIMUM_MULTICAST_HOPS}
-         * @return this builder
-         * @throws IllegalArgumentException if the number is out of range
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if the hops are out of range
          */
         public @NotNull Builder setMulticastHops(int hops) {
             if (hops < 0 || hops > MAXIMUM_MULTICAST_HOPS) {
@@ -93,10 +94,10 @@ public final class EndpointSettings {
         }
 
         /**
-         * Sets whether the programs of this machine receive the multicast datagrams it sends.
+         * Sets whether the programs of this machine receive the multicast datagrams the endpoint sends.
          *
          * @param loopback {@code true} if they do, {@code false} otherwise
-         * @return this builder
+         * @return this instance for chaining
          */
         public @NotNull Builder setMulticastLoopback(boolean loopback) {
             this.multicastLoopback = loopback;
@@ -105,6 +106,8 @@ public final class EndpointSettings {
         }
 
         /**
+         * Builds an {@link EndpointSettings} instance of the set values.
+         *
          * @return the created {@link EndpointSettings} instance
          */
         public @NotNull EndpointSettings build() {
@@ -153,14 +156,14 @@ public final class EndpointSettings {
     }
 
     /**
-     * @return the networks a multicast datagram goes through
+     * @return the hops of a multicast datagram
      */
     public int getMulticastHops() {
         return this.multicastHops;
     }
 
     /**
-     * @return {@code true} if the programs of this machine receive the multicast datagrams it sends, {@code false} otherwise
+     * @return {@code true} if the programs of this machine receive the multicast datagrams the endpoint sends, {@code false} otherwise
      */
     public boolean isMulticastLoopback() {
         return this.multicastLoopback;

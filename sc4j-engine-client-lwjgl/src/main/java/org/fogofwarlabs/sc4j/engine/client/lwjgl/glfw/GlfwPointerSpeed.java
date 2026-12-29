@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.host.SystemPointerSpeed;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -11,6 +12,9 @@ import org.jetbrains.annotations.NotNull;
 @ApiStatus.Internal
 public final class GlfwPointerSpeed implements SystemPointerSpeed {
     private static final @NotNull String SHUTDOWN_THREAD_NAME = "sc4j-pointer-speed";
+    /**
+     * The speed that stands for no speed, also of a system whose speed cannot be read.
+     */
     private static final int NONE = -1;
 
     private final @NotNull SystemPointerSpeed system;
@@ -34,18 +38,31 @@ public final class GlfwPointerSpeed implements SystemPointerSpeed {
         this.hookInstalled = false;
     }
 
+    /**
+     * Reads the current system pointer speed.
+     *
+     * @return the speed from {@link #MINIMUM_SPEED} to {@link #MAXIMUM_SPEED}, or {@code -1} if it cannot be read
+     * @throws IllegalStateException if the platform call fails
+     */
     @Override
     public synchronized int readSpeed() {
         return this.system.readSpeed();
     }
 
     /**
-     * Sets the speed while a window of the host has the focus; without the focus it is set once a window gets it.
+     * Sets the system pointer speed for the session (not saved).
+     * <p>
+     * The speed holds while a window of the host has the focus; without the focus it is set once a window gets it.
      *
      * @param speed the speed from {@link #MINIMUM_SPEED} to {@link #MAXIMUM_SPEED}
+     * @throws IllegalStateException if the platform refuses the speed or the call fails
      */
     @Override
     public synchronized void writeSpeed(int speed) {
+        if (speed < MINIMUM_SPEED || speed > MAXIMUM_SPEED) {
+            throw Exceptions.newIllegalStateException("The pointer speed {0} is not from {1} to {2}.", speed, MINIMUM_SPEED, MAXIMUM_SPEED);
+        }
+
         this.wantedSpeed = speed;
 
         if (this.focused) {

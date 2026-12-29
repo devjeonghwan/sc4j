@@ -1,16 +1,15 @@
 package org.fogofwarlabs.sc4j.launcher.ui;
 
-import java.util.Locale;
-
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import javafx.scene.text.Text;
+import javafx.scene.text.TextFlow;
 import org.fogofwarlabs.sc4j.base.permission.Permission;
 import org.fogofwarlabs.sc4j.launcher.app.PromptRequester;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.jetbrains.annotations.NotNull;
 
-import javafx.scene.layout.Region;
-import javafx.scene.layout.VBox;
-import javafx.scene.text.Text;
-import javafx.scene.text.TextFlow;
+import java.util.Locale;
 
 /**
  * Builds the parts that the windows for questions of a mod share.
@@ -22,10 +21,8 @@ public final class PromptViewUtils {
     private static final @NotNull String ORIGIN_SEPARATOR = " | ";
     private static final @NotNull String ESCAPE_FORMAT = "\\u%04X";
     private static final @NotNull String LONG_ESCAPE_FORMAT = "\\u{%X}";
-    /**
-     * Letters and marks that Unicode does not call spaces, though they are drawn empty: the grapheme joiner, the Khmer inherent vowels, the Hangul fillers
-     * and the Braille blank.
-     */
+    // Unicode does not call these spaces, though they are drawn empty: the grapheme joiner, the Khmer inherent vowels, the Hangul fillers and
+    // the Braille blank.
     private static final @NotNull String BLANK_LETTERS = "\u034F\u17B4\u17B5\u115F\u1160\u3164\uFFA0\u2800";
 
     /**
@@ -35,8 +32,10 @@ public final class PromptViewUtils {
      * @return the created lines
      */
     public static @NotNull VBox createRequester(@NotNull PromptRequester requester) {
+        String source = requester.getModId() + ORIGIN_SEPARATOR + escape(requester.getOrigin());
+
         return LayoutUtils.createColumn(Spacing.XS, LabelUtils.createLabel(escape(requester.getModName()), "text-title"),
-                                        LabelUtils.createLabel(requester.getModId() + ORIGIN_SEPARATOR + requester.getOrigin(), "text-caption"));
+                                        LabelUtils.createLabel(source, "text-caption"));
     }
 
     /**
@@ -80,8 +79,8 @@ public final class PromptViewUtils {
     }
 
     /**
-     * Writes every character that shows nothing or that turns the direction of the text as {@code \}{@code uXXXX}, so that a name or path reads as what it
-     * is. The plain space stays.
+     * Writes every character that shows nothing or that turns the direction of the text as {@code \}{@code uXXXX}, so that a name or path
+     * reads as what it is. The plain space stays.
      *
      * @param text the text
      * @return the text to show
@@ -113,7 +112,8 @@ public final class PromptViewUtils {
     }
 
     private static boolean isVariationSelector(int codePoint) {
-        return codePoint >= 0x180B && codePoint <= 0x180F || codePoint >= 0xFE00 && codePoint <= 0xFE0F || codePoint >= 0xE0100 && codePoint <= 0xE01EF;
+        return codePoint >= 0x180B && codePoint <= 0x180F || codePoint >= 0xFE00 && codePoint <= 0xFE0F ||
+               codePoint >= 0xE0100 && codePoint <= 0xE01EF;
     }
 
 

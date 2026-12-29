@@ -31,7 +31,7 @@ public interface OutlineFont extends AutoCloseable {
         // A size that is no number fails too.
         if (!(width <= MAXIMUM_IMAGE_EXTENT && height <= MAXIMUM_IMAGE_EXTENT)) {
             throw Exceptions.newIllegalArgumentException("A glyph image of {0} by {1} pixels is larger than {2}.", width, height,
-                                                         MAXIMUM_IMAGE_EXTENT);
+                                                        MAXIMUM_IMAGE_EXTENT);
         }
     }
 

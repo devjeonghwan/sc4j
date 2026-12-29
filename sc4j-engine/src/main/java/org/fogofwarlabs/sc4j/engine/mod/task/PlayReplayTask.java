@@ -47,7 +47,8 @@ public final class PlayReplayTask implements HeadlessTask {
 
     private static final @NotNull Set<@NotNull String> VALUE_OPTIONS = Set.of(TICK_HASHES_OPTION, OUTCOME_OPTION);
 
-    private static @NotNull ReplayPlayer createPlayer(@NotNull ModPlaybackGames games, @NotNull GamePlayback replay, @NotNull LocalFile file) throws ModException, IOException {
+    private static @NotNull ReplayPlayer createPlayer(@NotNull ModPlaybackGames games, @NotNull GamePlayback replay,
+                                                      @NotNull LocalFile file) throws ModException, IOException {
         try {
             return replay.createPlayer(games, ReplayPlayer.FORWARD_ONLY);
         } catch (IllegalArgumentException exception) {

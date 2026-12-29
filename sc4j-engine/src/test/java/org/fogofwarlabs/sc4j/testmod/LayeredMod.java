@@ -4,8 +4,6 @@ import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 
 /**
  * A mod entry for the layered class loader tests that builds on a required mod: it writes which class loaders loaded itself and the required

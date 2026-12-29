@@ -1,58 +1,59 @@
 package org.fogofwarlabs.sc4j.tools.api;
 
-import org.fogofwarlabs.sc4j.check.*;
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.check.AccessMark;
+import org.fogofwarlabs.sc4j.check.ClassSummary;
+import org.fogofwarlabs.sc4j.check.ClassTable;
+import org.fogofwarlabs.sc4j.check.MemberSummary;
+import org.fogofwarlabs.sc4j.check.ModAccess;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.lang.classfile.*;
-import java.lang.classfile.constantpool.*;
-import java.lang.classfile.instruction.*;
-import java.util.*;
+import java.lang.classfile.Attributes;
+import java.lang.classfile.ClassModel;
+import java.lang.constant.MethodTypeDesc;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
 
 /**
- * Finds the engine members that mods can call, whose code reaches outside the mod folder, and that carry no decision
- * ({@code @ClosedToMods} or {@code @OpenToMods}).
+ * Finds what the engine leaves open to mods without a decision ({@code @ClosedToMods} or {@code @OpenToMods}): members whose code reaches
+ * outside the mod folder, open members that hide a refused type, and closed objects that a cast opens.
  * <p>
- * A method reaches outside if its code calls a refused member of the JDK, a library, or an engine method that reaches outside. An open mark
- * ends the chain. An engine method that a reaching method overrides or implements reaches too, also when a closed module implements it. A
- * lambda belongs to the method that creates it.
+ * A method reaches outside if its code uses a refused member of the JDK, a library, or an engine method that reaches outside
+ * ({@link CallGraph}); an open mark ends the chain.
  */
 final class OutsideScan {
     private static final @NotNull String CLASS_INITIALIZER = "<clinit>";
-
+    private static final @NotNull String VOID_RESULT = ")V";
     /**
-     * Holds one method of the engine.
+     * The names in a descriptor or generic signature: a type parameter, a type variable, an inner class of a generic class and a class, whose
+     * internal name is the group.
      */
-    private static final class Method {
-        private final @NotNull ClassSummary owner;
-        private final @NotNull MemberSummary member;
-        private final @NotNull Set<@NotNull Method> callers;
-        private final @NotNull List<@NotNull String> direct;
+    private static final @NotNull Pattern SIGNATURE_NAME = Pattern.compile("[\\w$]+:|T[^;]+;|\\.[^;<]+|L([^;<]+)");
 
-        private boolean reaching;
-        private @Nullable String reason;
-
-        private Method(@NotNull ClassSummary owner, @NotNull MemberSummary member) {
-            this.owner   = owner;
-            this.member  = member;
-            this.callers = new LinkedHashSet<>();
-            this.direct  = new ArrayList<>();
-
-            this.reaching = false;
-            this.reason   = null;
-        }
-
-        private @NotNull String describe() {
-            return this.owner.getName().replace('/', '.') + "." + this.member.describe();
-        }
+    private static @NotNull List<@NotNull String> findClassNames(@NotNull String signature) {
+        return SIGNATURE_NAME.matcher(signature).results().map(name -> name.group(1)).filter(Objects::nonNull).toList();
     }
+
 
     private final @NotNull ModAccess access;
     private final @NotNull ClassTable table;
     private final @NotNull Set<@NotNull String> harmless;
 
     private final @NotNull Map<@NotNull String, @NotNull ClassModel> classes;
-    private final @NotNull Map<@NotNull String, @NotNull Method> methods;
+    private final @NotNull Map<@NotNull String, @NotNull ClassSummary> types;
 
     /**
      * Creates an {@link OutsideScan} instance.
@@ -69,7 +70,17 @@ final class OutsideScan {
         this.harmless = harmless;
 
         this.classes = classes;
-        this.methods = new TreeMap<>();
+        this.types   = new TreeMap<>();
+
+        for (String name : classes.keySet()) {
+            ClassSummary type = table.find(name);
+
+            if (type == null) {
+                throw Exceptions.newIllegalArgumentException("The class {0} is not on the class path.", name);
+            }
+
+            this.types.put(name, type);
+        }
     }
 
     /**
@@ -79,48 +90,34 @@ final class OutsideScan {
      * @return the problems, sorted
      */
     @NotNull List<@NotNull String> findUndecided() {
-        for (String name : this.classes.keySet()) {
-            ClassSummary type = Objects.requireNonNull(this.table.find(name));
+        CallGraph graph = new CallGraph(this.access, this.table, this.harmless, this.classes, this.types);
+        Map<EngineMethod, String> reasons = new HashMap<>();
+        Deque<EngineMethod> open = new ArrayDeque<>();
+        SortedSet<String> undecided = new TreeSet<>();
 
-            for (MemberSummary member : type.getMembers().values()) {
-                if (member.isMethod()) {
-                    this.methods.put(name + "." + member.getKey(), new Method(type, member));
-                }
-            }
-        }
-
-        this.classes.forEach(this::readCalls);
-        this.linkOverrides();
-
-        Deque<Method> open = new ArrayDeque<>();
-
-        for (Method method : this.methods.values()) {
-            if (!method.direct.isEmpty()) {
-                method.reaching = true;
-                method.reason   = method.direct.getFirst();
+        for (EngineMethod method : graph.getMethods()) {
+            if (!method.getOutsideUses().isEmpty()) {
+                reasons.put(method, method.getOutsideUses().getFirst());
                 open.add(method);
             }
         }
 
-        SortedSet<String> undecided = new TreeSet<>();
-
         while (!open.isEmpty()) {
-            Method method = open.poll();
+            EngineMethod method = open.poll();
+            String chain = method.describe() + " <- " + reasons.get(method);
 
-            if (this.isOpen(method)) {
+            if (this.isMarkedOpen(method)) {
                 continue;
             }
 
             if (this.isCallable(method)) {
-                undecided.add(method.describe() + "  <- " + method.reason);
+                undecided.add(chain);
 
                 continue;
             }
 
-            for (Method caller : method.callers) {
-                if (!caller.reaching) {
-                    caller.reaching = true;
-                    caller.reason   = method.describe() + " <- " + method.reason;
+            for (EngineMethod caller : method.getCallers()) {
+                if (reasons.putIfAbsent(caller, chain) == null) {
                     open.add(caller);
                 }
             }
@@ -130,49 +127,38 @@ final class OutsideScan {
     }
 
     /**
-     * Finds the open members that hide a refused type: in a generic signature, or by an override that returns or takes a wider type.
+     * Finds the open members that hide a refused type: in a generic signature, or by a member of a supertype with wider types that calls a
+     * refused member.
      *
      * @return the problems, sorted
      */
     @NotNull List<@NotNull String> findHiddenTypes() {
         SortedSet<String> hidden = new TreeSet<>();
 
-        for (Map.Entry<String, ClassModel> entry : this.classes.entrySet()) {
-            ClassSummary type = Objects.requireNonNull(this.table.find(entry.getKey()));
-
-            if (!this.isVisible(type) || this.access.findRefusal(type, this.table) != null) {
+        for (ClassSummary type : this.types.values()) {
+            if (!this.isOpenType(type)) {
                 continue;
             }
 
-            String place = entry.getKey().replace('/', '.');
-            String signature = entry.getValue().findAttribute(Attributes.signature()).map(found -> found.signature().stringValue()).orElse(null);
-            String named = signature == null ? null : this.findRefused(signature);
+            String place = type.getName().replace('/', '.');
+            String signature = this.classes.get(type.getName()).findAttribute(Attributes.signature())
+                                                               .map(attribute -> attribute.signature().stringValue())
+                                                               .orElse(null);
+            String refused = this.findRefused(signature);
 
-            if (named != null) {
-                hidden.add(place + " has " + named + " in its generic supertypes");
+            if (refused != null) {
+                hidden.add(place + " has " + refused + " in its generic supertypes");
             }
 
             for (MemberSummary member : type.getMembers().values()) {
-                if (!member.isVisible() || member.isSynthetic() && !this.isBridge(type, member)) {
+                if (!this.isOpenMember(type, member)) {
                     continue;
                 }
 
-                if (member.isSynthetic()) {
-                    String target = this.findBridged(type, member);
+                String problem = member.isSynthetic() ? this.describeBridged(type, member) : this.describeHidden(member);
 
-                    if (target != null) {
-                        hidden.add(place + "." + member.describe() + " hides " + target);
-                    }
-
-                    continue;
-                }
-
-                if (this.access.findRefusal(type, member, this.table) == null && member.findSignature() != null) {
-                    named = this.findRefused(member.findSignature());
-
-                    if (named != null) {
-                        hidden.add(place + "." + member.describe() + " has " + named + " in its generic signature");
-                    }
+                if (problem != null) {
+                    hidden.add(place + "." + member.describe() + problem);
                 }
             }
         }
@@ -181,8 +167,8 @@ final class OutsideScan {
     }
 
     /**
-     * Finds the closed classes that a mod gets as an open engine type and could cast to another open type whose methods do something: the check of a mod
-     * sees only the open type it names. A class with an open mark on the method is left out.
+     * Finds the closed classes that a mod gets as an open engine type and could cast to another open type whose methods do something: the check
+     * of a mod sees only the open type it names. A class with an open mark on the method is left out.
      *
      * @return the problems, sorted
      */
@@ -190,72 +176,71 @@ final class OutsideScan {
         Set<String> handedOut = this.findHandedOut();
         SortedSet<String> casts = new TreeSet<>();
 
-        for (String name : this.classes.keySet()) {
-            ClassSummary type = Objects.requireNonNull(this.table.find(name));
-
-            if (type.isInterface() || this.isOpenType(type)) {
-                continue;
-            }
-
-            Map<String, ClassSummary> others = new LinkedHashMap<>();
-            Set<String> known = new LinkedHashSet<>();
-
-            for (ClassSummary supertype : this.table.findSupertypes(name)) {
-                others.put(supertype.getName(), supertype);
-
-                if (handedOut.contains(supertype.getName())) {
-                    known.add(supertype.getName());
-                }
-            }
-
-            if (known.isEmpty()) {
-                continue;
-            }
-
-            for (String handed : known) {
-                others.remove(handed);
-                this.table.findSupertypes(handed).forEach(supertype -> others.remove(supertype.getName()));
-            }
-
-            Set<String> effects = new HashSet<>();
-
-            for (ClassSummary other : others.values()) {
-                MemberSummary effect = this.isOpenType(other) ? this.findEffect(type, other) : null;
-
-                if (effect != null && effects.add(effect.getKey())) {
-                    casts.add(name.replace('/', '.') + " is handed out as " + known.iterator().next().replace('/', '.') + " and casts to "
-                              + other.getName().replace('/', '.') + "." + effect.describe());
-                }
+        for (ClassSummary type : this.types.values()) {
+            if (!type.isInterface() && !this.isOpenType(type)) {
+                this.addCasts(type, handedOut, casts);
             }
         }
 
         return List.copyOf(casts);
     }
 
+    private void addCasts(@NotNull ClassSummary type, @NotNull Set<@NotNull String> handedOut, @NotNull SortedSet<@NotNull String> casts) {
+        Map<String, ClassSummary> others = new LinkedHashMap<>();
+        Set<String> known = new LinkedHashSet<>();
+        Set<String> effects = new HashSet<>();
+
+        for (ClassSummary supertype : this.table.findSupertypes(type.getName())) {
+            others.put(supertype.getName(), supertype);
+
+            if (handedOut.contains(supertype.getName())) {
+                known.add(supertype.getName());
+            }
+        }
+
+        if (known.isEmpty()) {
+            return;
+        }
+
+        for (String name : known) {
+            others.remove(name);
+            this.table.findSupertypes(name).forEach(supertype -> others.remove(supertype.getName()));
+        }
+
+        for (ClassSummary other : others.values()) {
+            MemberSummary effect = this.isOpenType(other) ? this.findEffect(type, other) : null;
+
+            if (effect != null && effects.add(effect.getKey())) {
+                casts.add(type.getName().replace('/', '.') + " is handed out as " + known.iterator().next().replace('/', '.') + " and casts to " +
+                          other.getName().replace('/', '.') + "." + effect.describe());
+            }
+        }
+    }
+
     /**
      * Collects the open engine types that a mod gets an object of: from a field or method, or as an argument of a method that a mod implements.
+     *
+     * @return the internal names of the types
      */
     private @NotNull Set<@NotNull String> findHandedOut() {
         Set<String> handedOut = new HashSet<>();
 
-        for (String name : this.classes.keySet()) {
-            ClassSummary type = Objects.requireNonNull(this.table.find(name));
-
+        for (ClassSummary type : this.types.values()) {
             if (!this.isOpenType(type)) {
                 continue;
             }
 
             for (MemberSummary member : type.getMembers().values()) {
-                if (!member.isVisible() || this.access.findRefusal(type, member, this.table) != null) {
+                if (!this.isOpenMember(type, member)) {
                     continue;
                 }
 
-                String text = member.findSignature() != null ? member.findSignature() : member.getDescriptor();
+                String signature = member.findSignature() != null ? member.findSignature() : member.getDescriptor();
 
-                for (String part : text.substring(member.isOverridable() ? 0 : text.indexOf(')') + 1).split("[^A-Za-z0-9_/$]+")) {
-                    ClassSummary named = part.length() < 2 ? null : this.table.find(part.substring(1));
+                for (String name : findClassNames(member.isOverridable() ? signature : signature.substring(signature.indexOf(')') + 1))) {
+                    ClassSummary named = this.types.get(name);
 
-                    if (named != null && this.classes.containsKey(named.getName()) && this.isOpenType(named)) {
+                    if (named != null && this.isOpenType(named)) {
                         handedOut.add(named.getName());
                     }
                 }
@@ -265,19 +250,23 @@ final class OutsideScan {
         return handedOut;
     }
 
-    private boolean isOpenType(@NotNull ClassSummary type) {
-        return this.isVisible(type) && this.access.findRefusal(type, this.table) == null;
-    }
-
     /**
      * Finds a method of an open type that does something when it is called: one without code of its own and without a result.
+     *
+     * @param type  the closed class
+     * @param other the open type it can be cast to
+     * @return the method, or {@code null} if there is none or the closed class marks each one open
      */
     private @Nullable MemberSummary findEffect(@NotNull ClassSummary type, @NotNull ClassSummary other) {
         for (MemberSummary member : other.getMembers().values()) {
+            if (!member.isAbstract() || !member.getDescriptor().endsWith(VOID_RESULT)) {
+                continue;
+            }
+
             ClassTable.Resolved implementation = this.table.resolve(type.getName(), member.getName(), member.getDescriptor());
             AccessMark mark = implementation == null ? null : implementation.getMember().findMark();
 
-            if (member.isAbstract() && member.getDescriptor().endsWith(")V") && (mark == null || !mark.isOpen())) {
+            if (mark == null || !mark.isOpen()) {
                 return member;
             }
         }
@@ -285,125 +274,52 @@ final class OutsideScan {
         return null;
     }
 
-    private void readCalls(@NotNull String className, @NotNull ClassModel model) {
-        for (MethodModel source : model.methods()) {
-            Method method = this.methods.get(className + "." + source.methodName().stringValue() + source.methodType().stringValue());
+    /**
+     * Describes the refused type in the generic signature of a member.
+     *
+     * @param member the member
+     * @return the end of the problem, or {@code null} if there is none
+     */
+    private @Nullable String describeHidden(@NotNull MemberSummary member) {
+        String refused = this.findRefused(member.findSignature());
 
-            source.code().ifPresent(code -> {
-                for (CodeElement element : code) {
-                    switch (element) {
-                        case InvokeInstruction call -> this.addCall(method, call.owner().asInternalName(), call.name().stringValue(), call.type().stringValue());
-                        case FieldInstruction use -> this.addCall(method, use.owner().asInternalName(), use.name().stringValue(), use.type().stringValue());
-                        case InvokeDynamicInstruction dynamic -> {
-                            for (var argument : dynamic.invokedynamic().bootstrap().arguments()) {
-                                if (argument instanceof MethodHandleEntry handle) {
-                                    this.addCall(method, handle.reference().owner().asInternalName(), handle.reference().name().stringValue(),
-                                                 handle.reference().type().stringValue());
-                                }
-                            }
-                        }
-                        default -> {
-                        }
-                    }
-                }
-            });
-        }
-    }
-
-    private void addCall(@NotNull Method caller, @NotNull String ownerName, @NotNull String name, @NotNull String descriptor) {
-        ClassTable.Resolved target = ownerName.startsWith("[") ? null : this.table.resolve(ownerName, name, descriptor);
-
-        if (target == null) {
-            return;
-        }
-
-        ClassSummary owner = target.getOwner();
-
-        if (owner.getOrigin() == ClassSummary.Origin.JDK) {
-            if (!this.isHarmless(owner, target.getMember()) && (this.access.findRefusal(owner, this.table) != null
-                                                                || this.access.findRefusal(owner, target.getMember(), this.table) != null)) {
-                caller.direct.add(owner.getName().replace('/', '.') + "." + target.getMember().describe());
-            }
-
-            return;
-        }
-
-        if (!this.classes.containsKey(owner.getName())) {
-            if (!owner.getPackageName().startsWith("org/jetbrains")) {
-                caller.direct.add("library " + owner.getName().replace('/', '.') + "." + target.getMember().describe());
-            }
-
-            return;
-        }
-
-        Method called = this.methods.get(owner.getName() + "." + target.getMember().getKey());
-
-        if (called != null) {
-            called.callers.add(caller);
-        }
-
-        Method initializer = this.methods.get(owner.getName() + "." + CLASS_INITIALIZER + "()V");
-
-        if (initializer != null && !owner.getName().equals(caller.owner.getName())) {
-            initializer.callers.add(caller);
-        }
+        return refused == null ? null : " has " + refused + " in its generic signature";
     }
 
     /**
-     * Lets each method hand its reach to the engine methods it overrides or implements.
+     * Describes the refused member that a bridge calls: one with the same name and number of parameters.
+     *
+     * @param type   the class
+     * @param bridge the open synthetic method
+     * @return the end of the problem, or {@code null} if it calls no refused member
      */
-    private void linkOverrides() {
-        for (Method method : this.methods.values()) {
-            if (!method.member.isOverridable()) {
-                continue;
-            }
-
-            for (ClassSummary supertype : this.table.findSupertypes(method.owner.getName())) {
-                Method overridden = this.methods.get(supertype.getName() + "." + method.member.getKey());
-
-                if (overridden != null && overridden.member.isOverridable()) {
-                    method.callers.add(overridden);
-                }
-            }
-        }
-    }
-
-    private boolean isHarmless(@NotNull ClassSummary owner, @NotNull MemberSummary member) {
-        if (this.harmless.contains(owner.getPackageName()) || this.harmless.contains(owner.getName())
-            || this.harmless.contains(owner.getName() + "#" + member.getName()) || this.harmless.contains(owner.getName() + "#" + member.getKey())) {
-            return true;
+    private @Nullable String describeBridged(@NotNull ClassSummary type, @NotNull MemberSummary bridge) {
+        if (!bridge.isMethod()) {
+            return null;
         }
 
-        return owner.getOuterNames().stream().anyMatch(this.harmless::contains);
-    }
+        int parameters = MethodTypeDesc.ofDescriptor(bridge.getDescriptor()).parameterCount();
 
-    private boolean isVisible(@NotNull ClassSummary type) {
-        return type.isVisible() && type.getOuterNames().stream().map(this.table::find).allMatch(outer -> outer != null && outer.isVisible());
+        for (MemberSummary member : type.getMembers().values()) {
+            if (member.isMethod() && !member.isSynthetic() && member.getName().equals(bridge.getName()) &&
+                MethodTypeDesc.ofDescriptor(member.getDescriptor()).parameterCount() == parameters &&
+                this.access.findRefusal(type, member, this.table) != null) {
+                return " hides " + member.describe();
+            }
+        }
+
+        return null;
     }
 
     /**
-     * Checks whether a mod may call a method as it is marked now.
+     * Finds the first refused class a generic signature names.
+     *
+     * @param signature the signature, or {@code null} for a member without one
+     * @return the qualified class name, or {@code null} if there is none
      */
-    private boolean isCallable(@NotNull Method method) {
-        if (method.member.getName().equals(CLASS_INITIALIZER) || !method.member.isVisible() || !this.isVisible(method.owner)) {
-            return false;
-        }
-
-        return this.access.findRefusal(method.owner, this.table) == null && this.access.findRefusal(method.owner, method.member, this.table) == null;
-    }
-
-    private boolean isOpen(@NotNull Method method) {
-        AccessMark mark = method.member.findMark() != null ? method.member.findMark() : this.access.findMark(method.owner, this.table);
-
-        return mark != null && mark.isOpen();
-    }
-
-    /**
-     * Finds the first refused class a generic signature names. Its own members decide nothing: it is a name an object can hide behind.
-     */
-    private @Nullable String findRefused(@NotNull String signature) {
-        for (String part : signature.split("[^A-Za-z0-9_/$.]+")) {
-            ClassSummary type = part.length() < 2 || part.indexOf('/') < 0 ? null : this.table.find(part.substring(1));
+    private @Nullable String findRefused(@Nullable String signature) {
+        for (String name : signature == null ? List.<String>of() : findClassNames(signature)) {
+            ClassSummary type = this.table.find(name);
 
             if (type != null && this.access.findRefusal(type, this.table) != null) {
                 return type.getName().replace('/', '.');
@@ -413,26 +329,36 @@ final class OutsideScan {
         return null;
     }
 
-    private boolean isBridge(@NotNull ClassSummary type, @NotNull MemberSummary member) {
-        return member.isOverridable() && this.findBridged(type, member) != null;
+    private boolean isVisible(@NotNull ClassSummary type) {
+        return type.isVisible() && type.getOuterNames().stream().map(this.table::find).allMatch(outer -> outer != null && outer.isVisible());
+    }
+
+    private boolean isOpenType(@NotNull ClassSummary type) {
+        return this.isVisible(type) && this.access.findRefusal(type, this.table) == null;
+    }
+
+    private boolean isOpenMember(@NotNull ClassSummary type, @NotNull MemberSummary member) {
+        return member.isVisible() && this.access.findRefusal(type, member, this.table) == null;
     }
 
     /**
-     * Finds the refused member a bridge calls: one of the same name and number of parameters.
+     * Checks whether a mod may call a method as it is marked now.
+     *
+     * @param method the method
+     * @return {@code true} if a mod may call the method, {@code false} otherwise
      */
-    private @Nullable String findBridged(@NotNull ClassSummary type, @NotNull MemberSummary bridge) {
-        if (this.access.findRefusal(type, bridge, this.table) != null) {
-            return null;
+    private boolean isCallable(@NotNull EngineMethod method) {
+        return !method.getMember().getName().equals(CLASS_INITIALIZER) && this.isOpenType(method.getOwner()) &&
+               this.isOpenMember(method.getOwner(), method.getMember());
+    }
+
+    private boolean isMarkedOpen(@NotNull EngineMethod method) {
+        AccessMark mark = method.getMember().findMark();
+
+        if (mark == null) {
+            mark = this.access.findMark(method.getOwner(), this.table);
         }
 
-        for (MemberSummary member : type.getMembers().values()) {
-            if (!member.isSynthetic() && member.getName().equals(bridge.getName())
-                && member.describe().split(",").length == bridge.describe().split(",").length
-                && this.access.findRefusal(type, member, this.table) != null) {
-                return member.describe();
-            }
-        }
-
-        return null;
+        return mark != null && mark.isOpen();
     }
 }

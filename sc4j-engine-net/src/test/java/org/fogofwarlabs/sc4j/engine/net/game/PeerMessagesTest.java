@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.engine.net.game;
 
-import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
 import org.fogofwarlabs.sc4j.net.DelayedDatagramLink;
 import org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork;
 import org.fogofwarlabs.sc4j.net.LinkConditions;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.test.ManualNetworkClock;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
@@ -222,7 +222,7 @@ final class PeerMessagesTest {
         DatagramEndpoint endpoint = this.network.open();
         List<PeerRoute<NetworkAddress>> routes = List.of(new PeerRoute<>(first.getLocalPeer(), endpoint.getLocalAddress()));
         List<PeerRoute<NetworkAddress>> sharedRoutes = List.of(new PeerRoute<>(first.getLocalPeer(), endpoint.getLocalAddress()),
-                                                                  new PeerRoute<>(stranger, endpoint.getLocalAddress()));
+                                                               new PeerRoute<>(stranger, endpoint.getLocalAddress()));
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> new PeerMessages<>(endpoint, this.clock, routes, stranger));
         Assertions.assertThrows(IllegalArgumentException.class, () -> new PeerMessages<>(endpoint, this.clock, sharedRoutes, first.getLocalPeer()),
@@ -247,7 +247,7 @@ final class PeerMessagesTest {
 
         for (int index = 0; index < PARTICIPANT_COUNT; index++) {
             DelayedDatagramLink<NetworkAddress> link = new DelayedDatagramLink<>(endpoints.get(index), this.clock, LINK_SEED + index,
-                                                                                    new LinkConditions(LATENCY_MILLIS, JITTER_MILLIS, lossPercent));
+                                                                                 new LinkConditions(LATENCY_MILLIS, JITTER_MILLIS, lossPercent));
 
             this.machines.add(new PeerMessages<>(link, this.clock, routes, routes.get(index).getPeer()));
         }

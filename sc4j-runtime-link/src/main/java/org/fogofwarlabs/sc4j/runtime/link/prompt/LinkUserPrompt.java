@@ -1,9 +1,5 @@
 package org.fogofwarlabs.sc4j.runtime.link.prompt;
 
-import java.io.IOException;
-import java.util.List;
-import java.util.concurrent.CompletableFuture;
-
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.permission.Permission;
 import org.fogofwarlabs.sc4j.base.prompt.FileChoice;
@@ -12,9 +8,13 @@ import org.fogofwarlabs.sc4j.base.prompt.UserPrompt;
 import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkClient;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
 /**
- * Asks through the {@value UserPromptLinkService#SERVICE_NAME} service of the launcher that started the runtime. A question fails, and so is refused, if
- * the link is closed, closes before the answer, or carries an answer that cannot be read.
+ * Asks through the {@value UserPromptLinkService#SERVICE_NAME} service of the launcher that started the runtime. A question fails, and so is
+ * refused, if the link is closed, closes before the answer, or carries an answer that cannot be read.
  */
 public final class LinkUserPrompt implements UserPrompt {
     /**
@@ -26,6 +26,7 @@ public final class LinkUserPrompt implements UserPrompt {
     private interface Decoder<T> {
         @NotNull T decode(byte @NotNull [] payload) throws IOException;
     }
+
 
     private final @NotNull LauncherLinkClient link;
 

@@ -29,18 +29,15 @@ import org.fogofwarlabs.sc4j.example.map.ExampleMaps;
 import org.fogofwarlabs.sc4j.example.order.ExampleOrders;
 import org.fogofwarlabs.sc4j.example.order.SetTickRateCommandType;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
-import org.fogofwarlabs.sc4j.net.discovery.LanRoomDirectory;
-import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
-import org.fogofwarlabs.sc4j.net.discovery.RoomSearch;
-import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
+import org.fogofwarlabs.sc4j.net.discovery.LanRoomNetwork;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -68,7 +65,6 @@ final class ExampleNetworkGameTest {
 
     private static final @NotNull String ROOM_NAME = "duel";
     private static final @NotNull String NO_PASSWORD = "";
-    private static final int ANY_PORT = 0;
     private static final long WAIT_SECONDS = 60L;
 
     /**
@@ -180,24 +176,16 @@ final class ExampleNetworkGameTest {
     private static void waitUntil(@NotNull BooleanSupplier condition, @NotNull Runnable round) {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
 
-        while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
+        while (!condition.getAsBoolean()) {
+            Assertions.assertTrue(System.nanoTime() < deadline, "the machines did not get there in time");
+
             round.run();
         }
-
-        Assertions.assertTrue(condition.getAsBoolean(), "the machines did not get there in time");
     }
 
     private static void pollRoom(@NotNull RoomSession<?> room) {
         try {
             room.poll();
-        } catch (IOException exception) {
-            Assertions.fail(exception);
-        }
-    }
-
-    private static void pollDirectory(@NotNull LanRoomDirectory directory) {
-        try {
-            directory.poll();
         } catch (IOException exception) {
             Assertions.fail(exception);
         }
@@ -223,65 +211,34 @@ final class ExampleNetworkGameTest {
     }
 
     /**
-     * Hosts a room on a new network of this machine and publishes it in a room directory of that network.
+     * Hosts a room at a free port of this machine and publishes it.
      */
-    private static @NotNull RoomSession<InetSocketAddress> hostPublishedRoom(@NotNull RoomSessionFactory factory, @NotNull ModIdentity identity,
-                                                                             @NotNull ModRoomRules rules,
-                                                                             @NotNull RoomState room) throws IOException {
-        LanNetwork network = LanNetwork.open(new InetSocketAddress(LanRoomDirectory.LOOPBACK, ANY_PORT));
-        LanRoomDirectory directory;
-
-        try {
-            directory = new LanRoomDirectory(network, NetworkClock.SYSTEM, identity, List.of());
-        } catch (RuntimeException failure) {
-            network.close();
-
-            throw failure;
-        }
-
-        try {
-            return factory.host(network, rules, room, "host", NO_PASSWORD, directory, ROOM_NAME);
-        } catch (RuntimeException | IOException failure) {
-            directory.close();
-
-            throw failure;
+    private static @NotNull RoomSession<NetworkAddress> hostPublishedRoom(@NotNull RoomSessionFactory factory, @NotNull ModIdentity identity,
+                                                                          @NotNull ModRoomRules rules, @NotNull RoomState room) throws IOException {
+        try (LanRoomNetwork rooms = new LanRoomNetwork(identity, NetworkAddress.ofLoopback(NetworkAddress.ANY_PORT))) {
+            return factory.host(rooms, rules, room, "host", NO_PASSWORD, ROOM_NAME);
         }
     }
 
     /**
-     * Searches the rooms of the host's network from a network of the guest, checks the turn rate of the room it finds and joins it.
+     * Searches the rooms at the host's address, checks the turn rate of the room it finds and joins it.
      */
-    private static @NotNull RoomSession<InetSocketAddress> joinPublishedRoom(@NotNull RoomSessionFactory factory, @NotNull ModIdentity identity,
-                                                                             @NotNull NetworkGameSettings settings,
-                                                                             @NotNull RoomSession<InetSocketAddress> host) throws IOException {
-        LanNetwork network = LanNetwork.open(new InetSocketAddress(LanRoomDirectory.LOOPBACK, ANY_PORT));
-        List<InetSocketAddress> hosts = List.of(host.getNetwork().getLocalAddress());
-        RoomJoin<InetSocketAddress> join;
+    private static @NotNull RoomSession<NetworkAddress> joinPublishedRoom(@NotNull RoomSessionFactory factory, @NotNull ModIdentity identity,
+                                                                          @NotNull NetworkGameSettings settings,
+                                                                          @NotNull RoomSession<NetworkAddress> host) throws IOException {
+        try (LanRoomNetwork rooms = new LanRoomNetwork(identity, host.getNetwork().getLocalAddress())) {
+            waitUntil(rooms::update, () -> pollRoom(host));
 
-        try (LanRoomDirectory directory = new LanRoomDirectory(network, NetworkClock.SYSTEM, identity, hosts)) {
-            RoomSearch<InetSocketAddress> search = directory.search();
+            Assertions.assertFalse(rooms.isSearchFailed());
+            Assertions.assertEquals(1, rooms.getRooms().size(), "the guest finds the host's room");
 
-            waitUntil(search::isComplete, () -> {
-                pollRoom(host);
-                pollDirectory(directory);
-            });
-
-            Assertions.assertFalse(search.isFailed());
-            Assertions.assertEquals(1, search.getRooms().size(), "the guest finds the host's room");
-
-            FoundRoom<InetSocketAddress> found = search.getRooms().getFirst();
+            FoundRoom<NetworkAddress> found = rooms.getRooms().getFirst();
 
             Assertions.assertEquals(ROOM_NAME, found.getDescription().getRoomName());
             Assertions.assertEquals(TURN_RATE, settings.readTurnRate(found.getDescription()), "the published room carries its turn rate");
 
-            join = directory.join(found, NO_PASSWORD);
-        } catch (RuntimeException | AssertionError failure) {
-            network.close();
-
-            throw failure;
+            return factory.join(rooms, found, NO_PASSWORD, "guest");
         }
-
-        return factory.join(network, join, "guest");
     }
 
     /**
@@ -330,8 +287,8 @@ final class ExampleNetworkGameTest {
             Faction north = scenario.getContent().getFactions().get(0);
             Faction south = scenario.getContent().getFactions().get(1);
 
-            try (RoomSession<InetSocketAddress> host = hostPublishedRoom(factory, identity, rules, room);
-                 RoomSession<InetSocketAddress> guest = joinPublishedRoom(factory, identity, settings, host)) {
+            try (RoomSession<NetworkAddress> host = hostPublishedRoom(factory, identity, rules, room);
+                 RoomSession<NetworkAddress> guest = joinPublishedRoom(factory, identity, settings, host)) {
                 Runnable poll = () -> {
                     pollRoom(host);
                     pollRoom(guest);
@@ -349,11 +306,11 @@ final class ExampleNetworkGameTest {
                 guest.getLobby().request(RoomChange.ready(true));
                 waitUntil(host::isReadyToStart, poll);
 
-                NetworkGameStart<InetSocketAddress> start = host.start(SEED);
+                NetworkGameStart<NetworkAddress> start = host.start(SEED);
 
                 waitUntil(() -> guest.getLobby().getLobbyState() == LobbyState.STARTED, poll);
 
-                NetworkGameStart<InetSocketAddress> guestStart = guest.getLobby().getStart();
+                NetworkGameStart<NetworkAddress> guestStart = guest.getLobby().getStart();
 
                 Assertions.assertNotNull(guestStart);
                 assertStartSetup(start.getSetup(), south, north);

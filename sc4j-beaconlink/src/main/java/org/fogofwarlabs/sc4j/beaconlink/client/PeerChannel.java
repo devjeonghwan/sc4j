@@ -811,10 +811,10 @@ final class PeerChannel implements ParticipantChannel {
     }
 
     private void measureDelay(@NotNull ChannelFrame frame, long nowMillis) {
-        long sentMillis = frame.readBody().readInt64();
+        long roundTripMillis = nowMillis - frame.readBody().readInt64();
 
-        if (sentMillis <= nowMillis) {
-            this.latencyEstimate = LatencyEstimate.of(Math.max(0L, nowMillis - sentMillis));
+        if (roundTripMillis >= 0L) {
+            this.latencyEstimate = LatencyEstimate.of(roundTripMillis);
         }
     }
 

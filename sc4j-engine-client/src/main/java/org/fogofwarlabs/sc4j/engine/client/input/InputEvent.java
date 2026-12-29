@@ -231,19 +231,19 @@ public final class InputEvent {
     }
 
     /**
-     * Creates the {@link Type#FILES_DROPPED} event.
+     * Creates an {@link InputEvent} instance of files and folders dropped onto the window.
      *
      * @param files   the dropped files in the platform's order
      * @param folders the dropped folders in the platform's order
-     * @param x       the pointer column in framebuffer pixels
-     * @param y       the pointer row in framebuffer pixels
+     * @param x       the framebuffer column of the pointer
+     * @param y       the framebuffer row of the pointer
      * @return the created {@link InputEvent} instance
-     * @throws IllegalArgumentException if nothing is dropped
+     * @throws IllegalArgumentException if no file and no folder is given
      */
     public static @NotNull InputEvent createFilesDropped(@NotNull List<@NotNull LocalFile> files, @NotNull List<@NotNull LocalFolder> folders,
                                                          float x, float y) {
         if (files.isEmpty() && folders.isEmpty()) {
-            throw Exceptions.newIllegalArgumentException("A drop holds no file");
+            throw Exceptions.newIllegalArgumentException("A drop holds no file and no folder");
         }
 
         return new InputEvent(Type.FILES_DROPPED,
@@ -396,14 +396,18 @@ public final class InputEvent {
     }
 
     /**
-     * @return the dropped files in the platform's order, which the mod may read for the rest of the run
+     * Returns the dropped files, which may be read for the rest of the run.
+     *
+     * @return the files of a {@link Type#FILES_DROPPED} event in the platform's order, unmodifiable, otherwise an empty list
      */
     public @NotNull List<@NotNull LocalFile> getFiles() {
         return this.files;
     }
 
     /**
-     * @return the dropped folders in the platform's order, which the mod may read for the rest of the run
+     * Returns the dropped folders, which may be read with everything in them for the rest of the run.
+     *
+     * @return the folders of a {@link Type#FILES_DROPPED} event in the platform's order, unmodifiable, otherwise an empty list
      */
     public @NotNull List<@NotNull LocalFolder> getFolders() {
         return this.folders;

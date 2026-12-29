@@ -29,11 +29,7 @@ import org.fogofwarlabs.sc4j.engine.client.host.ClientUserPrompt;
 import org.fogofwarlabs.sc4j.engine.client.input.InputScript;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
-import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
-import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
-import org.fogofwarlabs.sc4j.engine.mod.ModException;
-import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
-import org.fogofwarlabs.sc4j.engine.mod.RuntimeStarter;
+import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.mod.host.JarModSource;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions;
@@ -78,7 +74,7 @@ import java.util.function.Supplier;
  * run has one ({@link LauncherReleaseReader}), else from the SC4J releases. A tool starts new runs of the runtime with its mod through
  * {@link ModRuntimeStarter}.
  * <p>
- * The run asks the user through the launcher link too; without one every question is refused. What the user allowed the mod for always and what the
+ * The run asks the user through the launcher link too; without one every question is refused. What the user always allows the mod and what the
  * command line allows ({@code --allow}) needs no question ({@link PermissionStoreUtils}).
  * <p>
  * A failure ends the run with its {@link RuntimeExitCode}: command line and settings errors with {@link RuntimeExitCode#CONFIGURATION_ERROR},
@@ -211,16 +207,16 @@ public final class RuntimeSession {
     }
 
     /**
-     * Finds the format of the replay the command line names, which the user allowed the mod to read by typing it.
+     * Finds the format of the replay the command line names. The mod may read that file, which the user named.
      */
     private static @NotNull ReplayRequest findReplay(@NotNull Path replay, @NotNull PermissionStore permissions,
                                                      @NotNull ModHost host) throws SessionFailure {
         List<? extends GameFileFormat<?>> replayFormats = host.getRun().getReplays().getFormats();
         ReplayRequest request;
 
-        try {
-            permissions.grant(Permission.ofReadFile(replay.toString()));
+        permissions.grant(Permission.ofReadFile(replay.toString()));
 
+        try {
             request = ReplayRequest.find(LocalFile.of(replay, permissions), replayFormats);
         } catch (IOException exception) {
             throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception,
@@ -346,9 +342,10 @@ public final class RuntimeSession {
         }
 
         JarModSource source = readSource(modJar);
-        ModLayout modLayout = this.resolveLayout(install, source.getManifest());
 
         this.shutdownSteps.push(source::close);
+
+        ModLayout modLayout = this.resolveLayout(install, source.getManifest());
 
         if (this.logFile == null) {
             this.openLog(modLayout.getLogDirectory(), false);
@@ -362,6 +359,10 @@ public final class RuntimeSession {
         Locale language = this.commandLine.getLanguage();
         ClientUserPrompt prompt = new ClientUserPrompt(this.createPrompt(), work.getBlocking());
         PermissionStore permissions = PermissionStoreUtils.createStore(install, modLayout, this.commandLine.getAllowed(), prompt, work.getBlocking());
+        RuntimeStarter starter = toolId == null
+                                 ? RuntimeStarter.unavailable()
+                                 : new ModRuntimeStarter(ModRuntimeStarter.findCurrentProgram(install), install, modJar, modLayout, permissions,
+                                                         this.commandLine);
         ModHostOptions options = ModHostOptions.builder(install)
                                                .setModLayout(modLayout)
                                                .setPermissions(permissions)
@@ -370,10 +371,7 @@ public final class RuntimeSession {
                                                .setArguments(this.commandLine.getModArguments())
                                                .setArgumentsTyped(!this.commandLine.isStartedByMod())
                                                .setTranslator(this.openTranslator(install, work))
-                                               .setRuntimeStarter(toolId == null
-                                                                  ? RuntimeStarter.unavailable()
-                                                                  : new ModRuntimeStarter(ModRuntimeStarter.findCurrentProgram(install), install, modJar,
-                                                                                          modLayout, permissions, this.commandLine))
+                                               .setRuntimeStarter(starter)
                                                .setWork(work)
                                                .setParentClassLoader(this.modParent)
                                                .setBeaconLinkFactory(beaconLinkSetup == null
@@ -470,14 +468,13 @@ public final class RuntimeSession {
 
     /**
      * Creates the work service of the process once the log files are open; a shutdown step closes it after everything opened later and before
-     * the log files.
+     * the log files. A JVM that shuts down before the run ends, such as on Ctrl+C, closes it too and so waits for the durable tasks.
      *
      * @return the root scope of the process's work service
      */
     private @NotNull WorkScope openWork() {
         WorkService service = WorkService.create(WorkSettings.createDefault());
 
-        // Ctrl+C and a stop of the system end the JVM without the steps of a normal end; the hook waits for the durable writes.
         service.closeOnShutdown();
         this.shutdownSteps.push(service::close);
 
@@ -567,8 +564,8 @@ public final class RuntimeSession {
     }
 
     /**
-     * Creates the prompt of the run: the windows of the launcher over its link, or none without a link; {@code --allow all} answers yes to every question
-     * for permissions instead.
+     * Creates the prompt of the run: the windows of the launcher over its link, or none without a link. {@code --allow all} answers every
+     * question for permissions with yes instead.
      *
      * @return the created prompt
      */

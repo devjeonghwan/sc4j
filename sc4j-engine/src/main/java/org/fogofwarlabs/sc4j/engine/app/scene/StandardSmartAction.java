@@ -18,11 +18,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Orders the selected units by what a right press points at, the engine default action of the standard orders: a worker on a resource
- * container gathers, a unit on an enemy unit it can attack ({@link CombatSystem#canAttack}) attacks it, and every other press moves there, as does
- * one whose order the content does not declare. One
- * order command goes out per selected unit of the local player that is not a building; the selected producers of the player set their rally
- * point there ({@link RallyAction}).
+ * Orders the selected units by what a right press points at, the engine default action of the standard orders: a worker on a resource container
+ * gathers, a unit on an enemy unit it can attack ({@link CombatSystem#canAttack}) attacks it, and every other press moves there, as does one whose
+ * order the content does not declare. One order command goes out per selected unit of the local player that is not a building; the selected producers
+ * of the player set their rally point there ({@link RallyAction}).
  */
 public class StandardSmartAction implements CommandAction {
     private final @NotNull Game game;

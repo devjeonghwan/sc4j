@@ -547,10 +547,12 @@ public final class LauncherWindow {
     }
 
     /**
-     * Quits the launcher: stops the automatic update checks, saves the window state, closes the session and closes the window.
+     * Quits the launcher: stops the automatic update checks, refuses the open questions of the running mod, saves the window state, closes the
+     * session and closes the window.
      */
     private void quit() {
         this.controller.stopChecks();
+        this.controller.getPrompts().closeAll();
         this.controller.saveWindow(new WindowState((int) this.stage.getX(), (int) this.stage.getY(),
                                                    (int) this.stage.getWidth(), (int) this.stage.getHeight(),
                                                    this.stage.isMaximized()));

@@ -55,7 +55,6 @@ import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
@@ -200,7 +199,7 @@ final class LauncherNodeTest {
         private final @NotNull List<@NotNull LauncherNode> nodes;
 
         private final @NotNull DatagramEndpoint markEndpoint;
-        private final @NotNull InetSocketAddress markAddress;
+        private final @NotNull NetworkAddress markAddress;
         private final @NotNull ByteBuffer markBuffer;
         private long markNumber;
 
@@ -209,8 +208,8 @@ final class LauncherNodeTest {
 
             this.nodes = new ArrayList<>();
 
-            this.markEndpoint = UdpDatagramEndpoint.open(new EndpointSettings.Builder(NetworkAddress.of(new InetSocketAddress(LOOPBACK, 0))).build());
-            this.markAddress  = Optional.ofNullable(this.markEndpoint.getLocalAddress()).map(org.fogofwarlabs.sc4j.net.NetworkAddress::toSocketAddress).orElse(null);
+            this.markEndpoint = UdpDatagramEndpoint.open(new EndpointSettings.Builder(NetworkAddress.ofLoopback(NetworkAddress.ANY_PORT)).build());
+            this.markAddress  = this.markEndpoint.getLocalAddress();
             this.markBuffer   = ByteBuffer.allocate(Long.BYTES);
             this.markNumber   = 0L;
         }
@@ -276,7 +275,7 @@ final class LauncherNodeTest {
             long sentNanos = System.nanoTime();
 
             while (true) {
-                InetSocketAddress source = Optional.ofNullable(this.markEndpoint.receive(this.markBuffer.clear())).map(org.fogofwarlabs.sc4j.net.NetworkAddress::toSocketAddress).orElse(null);
+                NetworkAddress source = this.markEndpoint.receive(this.markBuffer.clear());
 
                 // An earlier mark sent again arrives late; only the current one counts.
                 if (source != null && this.markBuffer.flip().getLong() == this.markNumber) {
@@ -293,7 +292,7 @@ final class LauncherNodeTest {
         }
 
         private void sendMark() throws IOException {
-            this.markEndpoint.send(this.markBuffer.clear().putLong(this.markNumber).flip(), NetworkAddress.of(this.markAddress));
+            this.markEndpoint.send(this.markBuffer.clear().putLong(this.markNumber).flip(), this.markAddress);
         }
 
         /**

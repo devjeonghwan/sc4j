@@ -1,22 +1,21 @@
 package org.fogofwarlabs.sc4j.launcher.ui;
 
-import java.util.ArrayList;
-import java.util.List;
-
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
+import javafx.scene.layout.VBox;
 import org.fogofwarlabs.sc4j.base.permission.Permission;
 import org.fogofwarlabs.sc4j.base.permission.PermissionKind;
 import org.fogofwarlabs.sc4j.launcher.app.RunPrompt;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.jetbrains.annotations.NotNull;
 
-import javafx.scene.Node;
-import javafx.scene.control.Button;
-import javafx.scene.control.CheckBox;
-import javafx.scene.layout.VBox;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Asks whether a mod may have permissions: the mod, one line for each permission and the box to allow them for always. Several permissions have a box
- * each. Deny is the default button ({@link QuestionDialog}).
+ * Asks whether a mod may have permissions: the mod, one line for each permission and the box to allow them for always. Several permissions
+ * have a box each. Deny is the default button ({@link QuestionDialog}).
  */
 public final class PermissionDialog {
     /**
@@ -33,10 +32,10 @@ public final class PermissionDialog {
         void onAnswer(@NotNull List<@NotNull Permission> allowed, boolean always);
     }
 
-    private final @NotNull QuestionDialog dialog;
-    private final @NotNull List<@NotNull CheckBox> choices;
 
+    private final @NotNull List<@NotNull CheckBox> choices;
     private final @NotNull CheckBox always;
+    private final @NotNull QuestionDialog dialog;
 
     /**
      * Creates a {@link PermissionDialog} instance. Its buttons work a moment after {@link QuestionDialog#start}.
@@ -49,7 +48,6 @@ public final class PermissionDialog {
         List<Permission> permissions = prompt.getPermissions();
         VBox lines = LayoutUtils.createColumn(Spacing.M);
         List<Node> below = new ArrayList<>();
-
         Button deny = ButtonUtils.createButton(texts.get("prompt.deny"), ButtonRole.PRIMARY);
         Button allow = ButtonUtils.createButton(texts.get("prompt.allow"), ButtonRole.SECONDARY);
 

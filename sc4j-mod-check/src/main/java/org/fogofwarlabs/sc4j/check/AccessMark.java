@@ -5,7 +5,11 @@ import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.lang.classfile.*;
+import java.lang.classfile.Annotation;
+import java.lang.classfile.AnnotationElement;
+import java.lang.classfile.AnnotationValue;
+import java.lang.classfile.AttributedElement;
+import java.lang.classfile.Attributes;
 import java.lang.classfile.attribute.RuntimeInvisibleAnnotationsAttribute;
 import java.util.List;
 
@@ -23,24 +27,30 @@ public final class AccessMark {
      * @return the mark, or {@code null} if the element has none
      */
     static @Nullable AccessMark find(@NotNull AttributedElement element) {
-        for (Annotation annotation : findAnnotations(element)) {
+        List<Annotation> annotations = element.findAttribute(Attributes.runtimeInvisibleAnnotations())
+                                              .map(RuntimeInvisibleAnnotationsAttribute::annotations).orElse(List.of());
+
+        for (Annotation annotation : annotations) {
             String descriptor = annotation.className().stringValue();
 
-            if (!descriptor.equals(CLOSED_DESCRIPTOR) && !descriptor.equals(OPEN_DESCRIPTOR)) {
-                continue;
+            if (descriptor.equals(CLOSED_DESCRIPTOR) || descriptor.equals(OPEN_DESCRIPTOR)) {
+                return new AccessMark(descriptor.equals(OPEN_DESCRIPTOR), readReason(annotation));
             }
-
-            String reason = annotation.elements().getFirst().value() instanceof AnnotationValue.OfString text ? text.stringValue() : "";
-
-            return new AccessMark(descriptor.equals(OPEN_DESCRIPTOR), reason);
         }
 
         return null;
     }
 
-    private static @NotNull List<@NotNull Annotation> findAnnotations(@NotNull AttributedElement element) {
-        return element.findAttribute(Attributes.runtimeInvisibleAnnotations()).map(RuntimeInvisibleAnnotationsAttribute::annotations).orElse(List.of());
+    private static @NotNull String readReason(@NotNull Annotation annotation) {
+        for (AnnotationElement element : annotation.elements()) {
+            if (element.value() instanceof AnnotationValue.OfString text) {
+                return text.stringValue();
+            }
+        }
+
+        return "";
     }
+
 
     private final boolean open;
     private final @NotNull String reason;

@@ -94,6 +94,17 @@ public final class ListSetting<E> extends SettingDefinition<List<E>> {
     }
 
     /**
+     * Creates the same setting whose checks also look at the file system, for elements that hold paths.
+     *
+     * @return the created setting
+     */
+    @Override
+    @NotNull ListSetting<E> withPlaceChecks() {
+        return new ListSetting<>(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), this.getDefaultValue(), this.getMessage(),
+                                 this.element.withPlaceChecks(), this.minimumCount, this.maximumCount);
+    }
+
+    /**
      * Converts a parsed JSON value to the Java value of this setting's type. A value of the wrong JSON type is not valid.
      *
      * @param json the parsed JSON value

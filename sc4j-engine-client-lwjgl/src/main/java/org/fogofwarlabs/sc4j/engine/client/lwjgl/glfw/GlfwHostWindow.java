@@ -535,7 +535,14 @@ public final class GlfwHostWindow implements HostWindow {
     public void setPointerMode(@NotNull PointerMode mode) {
         this.pointerMode = mode;
 
-        GLFW.glfwSetInputMode(this.handle, GLFW.GLFW_CURSOR, switch (this.yielding ? PointerMode.NORMAL : mode) {
+        this.applyPointerMode();
+    }
+
+    /**
+     * Applies the pointer mode, {@link PointerMode#NORMAL} while the window yields, and the pointer clip.
+     */
+    private void applyPointerMode() {
+        GLFW.glfwSetInputMode(this.handle, GLFW.GLFW_CURSOR, switch (this.yielding ? PointerMode.NORMAL : this.pointerMode) {
             case NORMAL -> GLFW.GLFW_CURSOR_NORMAL;
             case HIDDEN -> GLFW.GLFW_CURSOR_HIDDEN;
             case CAPTURED -> GLFW.GLFW_CURSOR_CAPTURED;
@@ -555,8 +562,8 @@ public final class GlfwHostWindow implements HostWindow {
     /**
      * Sets the rectangle of the content area the pointer stays in.
      * <p>
-     * The clip holds in every pointer mode while the window is focused and not minimized ({@link PointerClip#isApplied}); otherwise it is
-     * released. It is kept in framebuffer pixels and follows the content area's position and size.
+     * The clip holds in every pointer mode while the window is focused, not minimized and not yielding ({@link PointerClip#isApplied},
+     * {@link #setYielding}); otherwise it is released. It is kept in framebuffer pixels and follows the content area's position and size.
      * <p>
      * On Windows the system cursor is clipped and the window's focus changes apply or release the clip; a window that gains the focus while the
      * pointer is outside its content area, such as from a click on its title bar, applies the clip once the pointer is reported in the content
@@ -577,10 +584,10 @@ public final class GlfwHostWindow implements HostWindow {
     }
 
     /**
-     * Lets a window of the launcher come in front of this one, or ends that. A yielding window stays visible without the focus, also in full screen,
-     * leaves the pointer to the user and lets the launcher take the focus.
+     * Sets whether the window lets a window of the launcher come in front of it. A yielding window stays visible without the focus, also in
+     * full screen, leaves the pointer to the user and lets the launcher take the focus.
      *
-     * @param yielding whether the window yields
+     * @param yielding {@code true} to yield, {@code false} to end it
      */
     @Override
     public void setYielding(boolean yielding) {
@@ -592,7 +599,7 @@ public final class GlfwHostWindow implements HostWindow {
 
         // GLFW minimizes a full screen window that loses the focus unless it is told not to.
         GLFW.glfwSetWindowAttrib(this.handle, GLFW.GLFW_AUTO_ICONIFY, yielding ? GLFW.GLFW_FALSE : GLFW.GLFW_TRUE);
-        this.setPointerMode(this.pointerMode);
+        this.applyPointerMode();
 
         WindowsForeground foreground = yielding && this.isFocused() ? WindowsForeground.create() : null;
 
@@ -602,9 +609,9 @@ public final class GlfwHostWindow implements HostWindow {
     }
 
     /**
-     * Applies or releases the pointer clip when the window's focus changes; a window that gains the focus while the pointer is outside its
-     * content area leaves the system cursor alone until the pointer is reported in the content area ({@link #confinePointer}), so a drag of
-     * its title bar or frame and a click on its caption buttons stay free.
+     * Applies or gives back the pointer speed, the gamma ramp and the pointer clip when the window's focus changes; a window that gains the
+     * focus while the pointer is outside its content area leaves the system cursor alone until the pointer is reported in the content area
+     * ({@link #confinePointer}), so a drag of its title bar or frame and a click on its caption buttons stay free.
      *
      * @param focused whether the window has the input focus
      */
@@ -676,7 +683,8 @@ public final class GlfwHostWindow implements HostWindow {
     /**
      * Applies the pointer clip when it holds the pointer ({@link PointerClip#isApplied}): sets the window bounds for {@link #confinePointer} and,
      * on Windows, clips the system cursor in screen coordinates. A clip that stops holding gives a captured, focused window the whole content
-     * area and releases the system cursor in the other pointer modes; GLFW releases a captured pointer when the window loses the focus.
+     * area and releases the system cursor in the other pointer modes and while the window yields; GLFW releases a captured pointer when the
+     * window loses the focus.
      *
      * @param focused whether the window has the input focus
      */
@@ -706,7 +714,7 @@ public final class GlfwHostWindow implements HostWindow {
             return;
         }
 
-        if (this.pointerMode != PointerMode.CAPTURED) {
+        if (this.yielding || this.pointerMode != PointerMode.CAPTURED) {
             system.release();
         } else if (focused && !minimized && !this.closed) {
             system.clip(left[0], top[0], left[0] + this.getWidth(), top[0] + this.getHeight());
@@ -716,7 +724,7 @@ public final class GlfwHostWindow implements HostWindow {
     }
 
     /**
-     * Converts the pointer clip to window coordinates when it holds the pointer ({@link PointerClip#isApplied}).
+     * Converts the pointer clip to window coordinates when it holds the pointer ({@link PointerClip#isApplied}) and the window does not yield.
      *
      * @param focused whether the window has the input focus
      * @return the clip's bounds in window coordinates ({@link PointerClip#toWindowBounds}), or {@code null} while no clip applies
@@ -795,14 +803,16 @@ public final class GlfwHostWindow implements HostWindow {
 
 
     /**
-     * Asks the window to close; the host's frame loop ends before its next frame.
+     * Asks the window to close, as its close button does; the host's frame loop ends before its next frame unless the application keeps the
+     * window open ({@link HostApplication#handleCloseRequest}).
      */
     @Override
     public void requestClose() {
         GLFW.glfwSetWindowShouldClose(this.handle, true);
     }
+
     /**
-     * {@inheritDoc}
+     * Takes the request to close the window back, and restores the window if it is minimized.
      */
     @Override
     public void cancelCloseRequest() {

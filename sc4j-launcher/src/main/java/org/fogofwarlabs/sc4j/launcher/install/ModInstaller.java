@@ -32,9 +32,9 @@ import java.util.function.DoubleConsumer;
  * checksum file {@code <id>.jar.sha256}.
  * <p>
  * A downloaded jar waits in the update folder ({@link UpdateFolder#getModsDirectory()}) until it is checked: its checksum must match and the
- * launcher's checks ({@link ModCatalog#checkNewJar}) must pass: a valid manifest and images, a supported engine version, code that is open to mods and an id that no
- * other jar of {@code mods/} declares, apart from the jar it replaces. A jar whose id one installed jar declares replaces that jar, including
- * with the installed or an older release. A refused jar never joins {@code mods/}.
+ * launcher's checks ({@link ModCatalog#checkNewJar}) must pass: a valid manifest and images, a supported engine version, an id that no other
+ * jar of {@code mods/} declares, apart from the jar it replaces, and code that is open to mods. A jar whose id one installed jar declares
+ * replaces that jar, including with the installed or an older release. A refused jar never joins {@code mods/}.
  * <p>
  * The repository and release of each installed mod are recorded in {@code userdata/mod-sources.json} ({@link ModSourcesFile}) for
  * {@link #findUpdates} and {@link #findReleaseState}. Removing a mod removes its record.
@@ -105,14 +105,14 @@ public final class ModInstaller {
     /**
      * Installs a downloaded jar if it passes the launcher's checks, as {@code mods/<id>.jar} or in place of the jar it replaces, and records
      * its repository and release. Without a replaced mod, the one installed jar that declares the downloaded jar's id is replaced. A refused
-     * jar is deleted.
+     * jar is deleted. The mod keeps what it is allowed for always only if the replaced jar came from the same repository.
      *
      * @param release    the release the jar was downloaded from
      * @param downloaded the downloaded jar ({@link #download})
      * @param catalog    the mods of the install, for the id check
      * @param replaced   the installed mod the jar replaces, or {@code null} to replace the installed jar of the same id, if there is one
      * @return the installed jar, or the reasons it was refused
-     * @throws IOException if the jar cannot be moved into {@code mods/}, a jar of that name exists already, or the record cannot be written
+     * @throws IOException if the jar cannot be moved into {@code mods/}, a jar of that name exists already, or a record cannot be written
      */
     public @NotNull ModInstallResult install(@NotNull ModRelease release, @NotNull Path downloaded, @NotNull ModCatalog catalog,
                                              @Nullable ModEntry replaced) throws IOException {
@@ -137,12 +137,15 @@ public final class ModInstaller {
         Path modsDirectory = this.install.getModsDirectory();
         Path targetJar = target != null ? target.getJar() : modsDirectory.resolve(manifest.getId() + JAR_EXTENSION);
         String jarName = String.valueOf(targetJar.getFileName());
-
         ModSource previous = this.findSource(jarName);
 
-        // Removed before the jar takes its place: a failure in between only makes the new mod ask again.
+        // Removed before the jar takes its place: a failure in between only makes the mod ask again.
         if (previous == null || !previous.getRepository().toString().equals(release.getRepository().toString())) {
             this.permissionsFile.removeMod(manifest.getId());
+        }
+
+        if (target != null && target.getManifest() != null && !target.getManifest().getId().equals(manifest.getId())) {
+            this.permissionsFile.removeMod(target.getManifest().getId());
         }
 
         Files.createDirectories(modsDirectory);
@@ -225,20 +228,19 @@ public final class ModInstaller {
     }
 
     /**
-     * Removes a mod: deletes its jar and its record. Its settings, storage and logs in {@code userdata/} stay.
+     * Removes a mod: deletes what it is allowed for always, its jar and its record. Its settings, storage and logs in {@code userdata/} stay.
      *
      * @param entry the mod
-     * @throws IOException if the jar cannot be deleted, such as while the mod runs, or if the record cannot be written
+     * @throws IOException if the jar cannot be deleted, such as while the mod runs, or if a record cannot be written
      */
     public void remove(@NotNull ModEntry entry) throws IOException {
         ModManifest manifest = entry.getManifest();
-
-        Files.deleteIfExists(entry.getJar());
 
         if (manifest != null) {
             this.permissionsFile.removeMod(manifest.getId());
         }
 
+        Files.deleteIfExists(entry.getJar());
         this.record(entry.getJarName(), null);
     }
 

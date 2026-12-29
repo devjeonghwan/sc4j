@@ -25,6 +25,7 @@ SC4J(Simulation Core for Java)는 실시간 전략 게임 엔진입니다. 게�
 - 로컬 네트워크의 방과 게임. 중앙 서버 없는 Beacon.Link 방, 채팅, 귓속말, 친구, 접속 상태.
 - 모드를 보여 주고 설치, 업데이트하며, 모드 설정을 묻고 실행을 시작하는 런처. 런처가 열려 있는 동안 Beacon.Link 노드도 실행합니다.
 - 세션마다 모드 하나를 자체 클래스 로더에서 실행하는 모드 런타임.
+- 권한: 모드는 사용자가 런처의 창에서 허용한 뒤에만 자기 폴더 밖의 파일과 네트워크를 씁니다. 엔진을 거치지 않는 코드는 불러오기 전에 거부합니다.
 - 모듈별로 목록을 두고 빌드가 검사하는 엔진 API([API 정책](docs/api-policy.ko.md)).
 
 이 저장소에는 엔진, 런타임, 런처, Beacon.Link, 예제 모드 두 개가 있습니다. [`mods/example/`](mods/example/)(id `example`)은 엔진 기본 클라이언트로 만든 작은 게임이고, [`mods/example-client/`](mods/example-client/)(id `example-client`)는 자체 클라이언트를 가진 모드입니다. 예제는 모드 제작자용이며 사용자 패키지에는 들어 있지 않습니다. 스타크래프트: 리마스터 모드와 SC:R Crossover는 각자의 저장소에 있습니다: [sc4j-scr](https://github.com/fogofwarlabs/sc4j-scr), [sc4j-scr-crossover](https://github.com/fogofwarlabs/sc4j-scr-crossover).

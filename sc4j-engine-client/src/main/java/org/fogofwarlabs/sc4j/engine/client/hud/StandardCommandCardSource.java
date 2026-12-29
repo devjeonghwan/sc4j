@@ -30,9 +30,8 @@ import java.util.*;
  *     <li>for the first selected unit of the local player, in content order, every unit type it may construct ({@link ConstructAction}) or
  *     train ({@link TrainAction}), then every tech and upgrade it may research ({@link ResearchAction});</li>
  *     <li>a rally button ({@link #getRallyAction}) when the source has a rally command and that unit is a producer;</li>
- *     <li>a cancel button ({@link #findCancelAction}) when the source has a cancel command and the player may cancel what that unit makes ({@link
- * CancelAction#canCancel}), in the
- *     last cell of a full card; a building under construction shows only the cancel button.</li>
+ *     <li>a cancel button ({@link #findCancelAction}) when the source has a cancel command and the player may cancel what that unit makes
+ *     ({@link CancelAction#canCancel}), in the last cell of a full card; a building under construction shows only the cancel button.</li>
  * </ul>
  * Order buttons keep their own hotkeys; the other buttons take theirs from the {@link CommandHotkeys}. A button whose hotkey an earlier button
  * uses shows without hotkey; hotkeys are compared with the modifiers of {@link StandardCommandIssuer#COMPARED_MODIFIERS} and a character as its
@@ -60,7 +59,8 @@ public class StandardCommandCardSource implements CommandCardSource {
         private @NotNull Locale locale;
 
         /**
-         * Creates a {@link Builder} instance without cancel, production, research or rally commands, without order buttons and hotkeys, in English.
+         * Creates a {@link Builder} instance without cancel, production, research or rally commands, without order buttons and hotkeys, in
+         * English.
          *
          * @param game   the game
          * @param orders the order command of the mod's command stream

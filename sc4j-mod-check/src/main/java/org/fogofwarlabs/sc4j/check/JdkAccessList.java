@@ -4,7 +4,11 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Reads {@code jdk-access.txt}, the part of the JDK that mods may use. What no line opens is refused.
@@ -23,6 +27,10 @@ final class JdkAccessList {
     private static final @NotNull String REFUSE = "refuse";
     private static final @NotNull String ONLY = "only";
     private static final @NotNull String INSTEAD = "instead";
+
+    private static final @NotNull String COMMENT_START = "#";
+    private static final @NotNull String LIST_MARK = ":";
+    private static final int PART_COUNT = 3;
 
     private static final @NotNull String HINT_SEPARATOR = " -> ";
     private static final @NotNull String NO_HINT = "It reaches outside the mod folder.";
@@ -46,6 +54,10 @@ final class JdkAccessList {
         }
     }
 
+    private static @NotNull IllegalArgumentException newMalformedLineException(@NotNull String line) {
+        return Exceptions.newIllegalArgumentException("Malformed line of the JDK access list: {0}", line);
+    }
+
 
     private final @NotNull Map<@NotNull String, @NotNull Set<@NotNull String>> packages;
     private final @NotNull Map<@NotNull String, @NotNull String> refusedTypes;
@@ -65,7 +77,7 @@ final class JdkAccessList {
         this.packageHints = new HashMap<>();
 
         for (String line : lines) {
-            if (!line.isBlank() && !line.startsWith("#")) {
+            if (!line.isBlank() && !line.startsWith(COMMENT_START)) {
                 this.readLine(line.strip());
             }
         }
@@ -74,24 +86,38 @@ final class JdkAccessList {
     private void readLine(@NotNull String line) {
         int hintStart = line.indexOf(HINT_SEPARATOR);
         String hint = hintStart < 0 ? NO_HINT : line.substring(hintStart + HINT_SEPARATOR.length());
-        String[] parts = (hintStart < 0 ? line : line.substring(0, hintStart)).split("\\s+", 3);
-        boolean listed = parts.length > 1 && parts[1].endsWith(":");
-        String subject = parts.length < 2 ? "" : (listed ? parts[1].substring(0, parts[1].length() - 1) : parts[1]).replace('.', '/');
-        Set<String> names = parts.length < 3 ? Set.of() : Set.of(parts[2].split("\\s+"));
+        String[] parts = (hintStart < 0 ? line : line.substring(0, hintStart)).split("\\s+", PART_COUNT);
 
-        switch (parts[0]) {
+        if (parts.length < PART_COUNT - 1) {
+            throw newMalformedLineException(line);
+        }
+
+        String keyword = parts[0];
+        boolean listed = parts[1].endsWith(LIST_MARK);
+        String subject = (listed ? parts[1].substring(0, parts[1].length() - LIST_MARK.length()) : parts[1]).replace('.', '/');
+        Set<String> names = parts.length < PART_COUNT ? Set.of() : Set.of(parts[2].split("\\s+"));
+
+        if (listed ? names.isEmpty() && !keyword.equals(ONLY) : !names.isEmpty() || keyword.equals(ONLY)) {
+            throw newMalformedLineException(line);
+        }
+
+        switch (keyword) {
             case PACKAGE -> this.packages.put(subject, names);
             case INSTEAD -> this.packageHints.put(subject, hint);
-            case ONLY -> this.memberRules.computeIfAbsent(subject, key -> new ArrayList<>()).add(new MemberRule(true, names, hint));
+            case ONLY -> this.addMemberRule(subject, new MemberRule(true, names, hint));
             case REFUSE -> {
                 if (listed) {
-                    this.memberRules.computeIfAbsent(subject, key -> new ArrayList<>()).add(new MemberRule(false, names, hint));
+                    this.addMemberRule(subject, new MemberRule(false, names, hint));
                 } else {
                     this.refusedTypes.put(subject, hint);
                 }
             }
-            default -> throw Exceptions.newIllegalArgumentException("Malformed line of the JDK access list: {0}", line);
+            default -> throw newMalformedLineException(line);
         }
+    }
+
+    private void addMemberRule(@NotNull String typeName, @NotNull MemberRule rule) {
+        this.memberRules.computeIfAbsent(typeName, name -> new ArrayList<>()).add(rule);
     }
 
     /**
@@ -103,7 +129,6 @@ final class JdkAccessList {
     @Nullable String findRefusal(@NotNull ClassSummary type) {
         String packageName = type.getPackageName();
         Set<String> openTypes = this.packages.get(packageName);
-
         List<String> names = new ArrayList<>(type.getOuterNames());
 
         names.addFirst(type.getName());

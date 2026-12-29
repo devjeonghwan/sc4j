@@ -442,8 +442,8 @@ public final class LauncherController {
 
     /**
      * Runs the start checks of the launcher: reads the last update failure, removes leftover downloads and update files, and checks in the
-     * background the code of the mods ({@link InstalledMods#checkCode}) and for a newer launcher version ({@link LauncherUpdater#isAutomaticCheckAllowed}) and newer mod releases. Called once after the
-     * launcher starts.
+     * background the code of the mods ({@link InstalledMods#checkCode}), for a newer launcher version
+     * ({@link LauncherUpdater#isAutomaticCheckAllowed}) and for newer mod releases. Called once after the launcher starts.
      * <p>
      * The update checks fail quietly and repeat every {@link #UPDATE_CHECK_PERIOD} until {@link #stopChecks}.
      */

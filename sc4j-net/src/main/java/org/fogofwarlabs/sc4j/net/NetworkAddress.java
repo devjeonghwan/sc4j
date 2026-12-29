@@ -13,8 +13,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds an IP address and a port: where a socket is bound, a datagram goes to or came from. It never holds a host name, so creating, comparing and
- * printing one reaches no network. The port {@value #ANY_PORT} binds any free port.
+ * Holds an IP address and a port: where a socket is bound, or where a datagram goes to or came from. It holds no host name to look up, so creating,
+ * comparing and printing an address uses no network.
  */
 public final class NetworkAddress {
     /**
@@ -35,6 +35,9 @@ public final class NetworkAddress {
      */
     public static final int IPV6_LENGTH = 16;
 
+    private static final byte @NotNull [] EVERY_INTERFACE_IP = {0, 0, 0, 0};
+    private static final byte @NotNull [] LOOPBACK_IP = {127, 0, 0, 1};
+
     /**
      * Creates a {@link NetworkAddress} instance.
      *
@@ -47,42 +50,9 @@ public final class NetworkAddress {
         try {
             return new NetworkAddress(new InetSocketAddress(InetAddress.getByAddress(ip), port));
         } catch (UnknownHostException exception) {
-            throw Exceptions.newIllegalArgumentException(exception, "An IP address has {0} or {1} bytes, not {2}.", IPV4_LENGTH, IPV6_LENGTH, ip.length);
+            throw Exceptions.newIllegalArgumentException(exception, "An IP address has {0} or {1} bytes, not {2}.",
+                                                         IPV4_LENGTH, IPV6_LENGTH, ip.length);
         }
-    }
-
-    /**
-     * Creates a {@link NetworkAddress} instance from the text of an IP address, such as {@code 192.168.0.2}. A host name is refused, not looked up.
-     *
-     * @param ip   the text of the IP address
-     * @param port the port
-     * @return the created {@link NetworkAddress} instance
-     * @throws IllegalArgumentException if the text is no IP address or the port is out of range
-     */
-    public static @NotNull NetworkAddress parse(@NotNull String ip, int port) {
-        return new NetworkAddress(new InetSocketAddress(InetAddress.ofLiteral(ip), port));
-    }
-
-    /**
-     * Creates the address that binds a port of every interface.
-     *
-     * @param port the port, {@value #ANY_PORT} for any free one
-     * @return the created {@link NetworkAddress} instance
-     * @throws IllegalArgumentException if the port is out of range
-     */
-    public static @NotNull NetworkAddress ofEveryInterface(int port) {
-        return new NetworkAddress(new InetSocketAddress(port));
-    }
-
-    /**
-     * Creates the address of this machine that no other machine reaches.
-     *
-     * @param port the port, {@value #ANY_PORT} for any free one
-     * @return the created {@link NetworkAddress} instance
-     * @throws IllegalArgumentException if the port is out of range
-     */
-    public static @NotNull NetworkAddress ofLoopback(int port) {
-        return new NetworkAddress(new InetSocketAddress(InetAddress.getLoopbackAddress(), port));
     }
 
     /**
@@ -98,6 +68,40 @@ public final class NetworkAddress {
         }
 
         return new NetworkAddress(address);
+    }
+
+    /**
+     * Creates a {@link NetworkAddress} instance from the text of an IP address, such as {@code 192.168.0.2}. A host name is refused, not looked up.
+     *
+     * @param ip   the text of the IP address
+     * @param port the port
+     * @return the created {@link NetworkAddress} instance
+     * @throws IllegalArgumentException if the text is no IP address or the port is out of range
+     */
+    public static @NotNull NetworkAddress parse(@NotNull String ip, int port) {
+        return new NetworkAddress(new InetSocketAddress(InetAddress.ofLiteral(ip), port));
+    }
+
+    /**
+     * Creates a {@link NetworkAddress} instance that binds a port on every IPv4 interface of this machine, {@code 0.0.0.0}.
+     *
+     * @param port the port, {@value #ANY_PORT} for any free one
+     * @return the created {@link NetworkAddress} instance
+     * @throws IllegalArgumentException if the port is out of range
+     */
+    public static @NotNull NetworkAddress ofEveryInterface(int port) {
+        return of(EVERY_INTERFACE_IP, port);
+    }
+
+    /**
+     * Creates a {@link NetworkAddress} instance of the IPv4 loopback address, {@code 127.0.0.1}, which only this machine reaches.
+     *
+     * @param port the port, {@value #ANY_PORT} for any free one
+     * @return the created {@link NetworkAddress} instance
+     * @throws IllegalArgumentException if the port is out of range
+     */
+    public static @NotNull NetworkAddress ofLoopback(int port) {
+        return of(LOOPBACK_IP, port);
     }
 
     /**
@@ -149,7 +153,7 @@ public final class NetworkAddress {
     }
 
     /**
-     * @return {@code true} if the address stands for every interface ({@link #ofEveryInterface}), {@code false} otherwise
+     * @return {@code true} if the IP address stands for every interface of this machine, {@code false} otherwise
      */
     public boolean isEveryInterface() {
         return this.address.getAddress().isAnyLocalAddress();
@@ -164,7 +168,7 @@ public final class NetworkAddress {
 
 
     /**
-     * Returns the same IP address at another port.
+     * Creates a {@link NetworkAddress} instance of the same IP address at another port.
      *
      * @param port the port
      * @return the created {@link NetworkAddress} instance
@@ -184,7 +188,7 @@ public final class NetworkAddress {
     }
 
     /**
-     * @return a hash code of the IP address and the port
+     * @return the hash code of the IP address and the port
      */
     @Override
     public int hashCode() {

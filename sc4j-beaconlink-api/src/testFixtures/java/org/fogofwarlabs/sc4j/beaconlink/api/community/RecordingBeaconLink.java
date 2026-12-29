@@ -8,15 +8,16 @@ import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 /**
- * Fakes Beacon.Link for tests of the community screens: every session it opens is registered at one node, its community part is a given
- * session (for example a {@link RecordingCommunitySession}) and its room searches find a fixed list of rooms at once. Nothing is bound or
- * sent; publishing, joining and channels are refused.
+ * Fakes Beacon.Link for tests of the community and room screens: every session it opens is registered at one node while that node observes an
+ * address, its community part is a given session (for example a {@link RecordingCommunitySession}) and its room searches find a fixed list of
+ * rooms at once. Nothing is bound or sent; publishing, joining and channels are refused.
  */
 public final class RecordingBeaconLink implements BeaconLink {
     /**
@@ -116,22 +117,19 @@ public final class RecordingBeaconLink implements BeaconLink {
     }
 
     /**
-     * Holds a session registered at one node whose community part is the given one; its searches find the fixed rooms and it opens no channels.
+     * Holds a session at one node whose community part is the given one; its searches find the fixed rooms and it opens no channels.
      */
     private final class Session implements BeaconLinkSession {
         private final @NotNull CommunitySession community;
         private final @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms;
-        private final @Nullable InetSocketAddress observedAddress;
 
         private final @NotNull LinkParticipant participant;
 
         private boolean closed;
 
-        private Session(@NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms,
-                        @Nullable InetSocketAddress observedAddress) {
-            this.community       = community;
-            this.rooms           = rooms;
-            this.observedAddress = observedAddress;
+        private Session(@NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms) {
+            this.community = community;
+            this.rooms     = rooms;
 
             this.participant = LinkParticipant.of(createPlayer(), SESSION_CONNECTION);
 
@@ -154,7 +152,7 @@ public final class RecordingBeaconLink implements BeaconLink {
          */
         @Override
         public @NotNull List<@NotNull LinkNode> getNodes() {
-            return List.of(new Node(this.observedAddress));
+            return List.of(new Node(RecordingBeaconLink.this.observedAddress));
         }
 
         /**
@@ -162,7 +160,7 @@ public final class RecordingBeaconLink implements BeaconLink {
          */
         @Override
         public @Nullable InetSocketAddress getObservedAddress() {
-            return this.observedAddress;
+            return RecordingBeaconLink.this.observedAddress;
         }
 
         /**
@@ -170,7 +168,7 @@ public final class RecordingBeaconLink implements BeaconLink {
          */
         @Override
         public boolean isRegistered() {
-            return this.observedAddress != null;
+            return RecordingBeaconLink.this.observedAddress != null;
         }
 
         /**
@@ -226,9 +224,16 @@ public final class RecordingBeaconLink implements BeaconLink {
 
         /**
          * Receives the waiting datagrams and carries out the due work. The recorded session has none.
+         *
+         * @throws IOException if the socket of the sessions fails ({@link RecordingBeaconLink#setSocketFailure})
          */
         @Override
-        public void poll() {
+        public void poll() throws IOException {
+            IOException socketFailure = RecordingBeaconLink.this.socketFailure;
+
+            if (socketFailure != null) {
+                throw socketFailure;
+            }
         }
 
         /**
@@ -333,13 +338,14 @@ public final class RecordingBeaconLink implements BeaconLink {
 
     private final @NotNull CommunitySession community;
     private final @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms;
-    private final @Nullable InetSocketAddress observedAddress;
 
     private final @Nullable String accountName;
 
     private final @NotNull List<@NotNull String> displayNames;
 
+    private @Nullable InetSocketAddress observedAddress;
     private @Nullable LinkFailure failure;
+    private @Nullable IOException socketFailure;
 
     /**
      * Creates a {@link RecordingBeaconLink} instance.
@@ -351,15 +357,25 @@ public final class RecordingBeaconLink implements BeaconLink {
      */
     public RecordingBeaconLink(@NotNull CommunitySession community, @NotNull List<@NotNull FoundRoom<LinkParticipant>> rooms,
                                @Nullable InetSocketAddress observedAddress, @Nullable String accountName) {
-        this.community       = community;
-        this.rooms           = List.copyOf(rooms);
-        this.observedAddress = observedAddress;
+        this.community = community;
+        this.rooms     = List.copyOf(rooms);
 
         this.accountName = accountName;
 
         this.displayNames = new ArrayList<>();
 
-        this.failure = null;
+        this.observedAddress = observedAddress;
+        this.failure         = null;
+        this.socketFailure   = null;
+    }
+
+    /**
+     * Sets the address the node observes for every session, which registers the sessions at the node.
+     *
+     * @param observedAddress the address, or {@code null} for sessions that no node registered
+     */
+    public void setObservedAddress(@Nullable InetSocketAddress observedAddress) {
+        this.observedAddress = observedAddress;
     }
 
     /**
@@ -369,6 +385,15 @@ public final class RecordingBeaconLink implements BeaconLink {
      */
     public void setFailure(@Nullable LinkFailure failure) {
         this.failure = failure;
+    }
+
+    /**
+     * Sets the failure every poll of a session throws, as a session whose socket broke does.
+     *
+     * @param socketFailure the failure, or {@code null} for none
+     */
+    public void setSocketFailure(@Nullable IOException socketFailure) {
+        this.socketFailure = socketFailure;
     }
 
     /**
@@ -396,6 +421,6 @@ public final class RecordingBeaconLink implements BeaconLink {
     public @NotNull BeaconLinkSession open() {
         this.displayNames.add(this.accountName == null ? GUEST_NAME : this.accountName);
 
-        return new Session(this.community, this.rooms, this.observedAddress);
+        return new Session(this.community, this.rooms);
     }
 }

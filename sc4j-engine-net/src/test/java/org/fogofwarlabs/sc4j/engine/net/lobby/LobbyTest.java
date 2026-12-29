@@ -1,14 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
-import org.fogofwarlabs.sc4j.net.LatencyEstimate;
-import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.engine.content.type.Faction;
-import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.file.GameFileStart;
+import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
@@ -73,7 +71,7 @@ final class LobbyTest {
 
     private static final int LISTED_NAME_LENGTH = 16;
 
-    private static final long MEASURED_ROUND_TRIP_MILLIS = 37L;
+    private static final @NotNull LatencyEstimate MEASURED_LATENCY = LatencyEstimate.of(37L);
 
     /**
      * Tests a condition of the polled lobbies.
@@ -285,13 +283,13 @@ final class LobbyTest {
         private final @NotNull LanNetwork network;
         private final @NotNull Set<@NotNull NetworkAddress> blocked;
 
-        private LatencyEstimate roundTripMillis;
+        private @NotNull LatencyEstimate latencyEstimate;
 
         private BlockingNetwork(@NotNull LanNetwork network) {
             this.network = network;
             this.blocked = new HashSet<>();
 
-            this.roundTripMillis = LatencyEstimate.UNKNOWN;
+            this.latencyEstimate = LatencyEstimate.UNKNOWN;
         }
 
         @Override
@@ -319,7 +317,7 @@ final class LobbyTest {
 
                 @Override
                 public @NotNull LatencyEstimate getLatencyEstimate(@NotNull NetworkAddress peer) {
-                    return BlockingNetwork.this.roundTripMillis;
+                    return BlockingNetwork.this.latencyEstimate;
                 }
 
                 @Override
@@ -828,20 +826,20 @@ final class LobbyTest {
         Assertions.assertEquals(guest.getNetwork().getLocalAddress(), hostStart.getRoutes().get(1).getAddress());
 
         Game recordedGame = this.scenario.createGame(guestStart.getSetup());
-        GameFileStart recordingStart = guestStart.createFileStart(recordedGame);
+        GameFileStart fileStart = guestStart.createFileStart(recordedGame);
 
         Assertions.assertEquals(room.getMembers().stream().map(RoomMember::getName).toList(),
-                                recordingStart.getMembers().stream().map(GameFileStart.Member::getName).toList(), "the members in peer order");
-        Assertions.assertSame(recordedGame.getPlayer(SCOUT_SLOT), recordingStart.getMembers().getFirst().findPlayer());
-        Assertions.assertTrue(recordingStart.getMembers().get(1).isObserver());
-        Assertions.assertSame(guestStart.getRules(), recordingStart.findRules());
+                                fileStart.getMembers().stream().map(GameFileStart.Member::getName).toList(), "the members in peer order");
+        Assertions.assertSame(recordedGame.getPlayer(SCOUT_SLOT), fileStart.getMembers().getFirst().findPlayer());
+        Assertions.assertTrue(fileStart.getMembers().get(1).isObserver());
+        Assertions.assertSame(guestStart.getRules(), fileStart.findRules());
         Assertions.assertNotEquals(GameFileSummary.NO_RECORDING_TIME, hostStart.getStartMillis(), "the host's start holds its start time");
         Assertions.assertEquals(hostStart.getStartMillis(), guestStart.getStartMillis(), "every machine takes the host's start time");
-        Assertions.assertEquals(hostStart.getStartMillis(), recordingStart.getRecordingMillis(), "the replay records the start time");
+        Assertions.assertEquals(hostStart.getStartMillis(), fileStart.getRecordingMillis(), "the replay records the start time");
 
         NetworkGameStart<NetworkAddress> rebuilt = new NetworkGameStart<>(guestStart.getSessionId(), null, guestStart.getRules(),
-                                                                             guestStart.getSetup(), guestStart.getRoom(), guestStart.getRoutes(),
-                                                                             guestStart.getLocalPeer());
+                                                                          guestStart.getSetup(), guestStart.getRoom(), guestStart.getRoutes(),
+                                                                          guestStart.getLocalPeer());
         LockstepPeer unrouted = new LockstepPeer(guestStart.getRoutes().size());
 
         Assertions.assertFalse(rebuilt.isAuthenticatedByRoomKey(), "a start built without a room key leaves the datagrams to the network");
@@ -1069,7 +1067,7 @@ final class LobbyTest {
 
         BlockingNetwork blocking = new BlockingNetwork(new LanNetwork(this.memory.open()));
         LobbyGuest<NetworkAddress> second = new LobbyGuest<>(blocking, RoomJoin.direct(host.getNetwork().getLocalAddress(), ""),
-                                                                this.clock, identity, this.codec, this.hostMaps, "blocked");
+                                                             this.clock, identity, this.codec, this.hostMaps, "blocked");
 
         this.networks.add(blocking);
         this.lobbies.add(second);
@@ -1106,7 +1104,7 @@ final class LobbyTest {
         BlockingNetwork measuring = new BlockingNetwork(new LanNetwork(this.memory.open()));
 
         this.networks.add(measuring);
-        measuring.roundTripMillis = LatencyEstimate.of(MEASURED_ROUND_TRIP_MILLIS);
+        measuring.latencyEstimate = MEASURED_LATENCY;
 
         LobbyGuest<NetworkAddress> second = this.join(measuring, host, identity, this.hostMaps, "");
 
@@ -1124,8 +1122,8 @@ final class LobbyTest {
         Assertions.assertTrue(host.getLatencyEstimate(hostMembers.get(1).getPeer()).isKnown(), "the lobby connection measures the guest");
         Assertions.assertEquals(LatencyEstimate.UNKNOWN, first.getLatencyEstimate(firstMembers.get(2).getPeer()),
                                 "a network of plain sockets measures no other guest");
-        Assertions.assertEquals(LatencyEstimate.of(MEASURED_ROUND_TRIP_MILLIS), second.getLatencyEstimate(secondMembers.get(0).getPeer()), "the measured host");
-        Assertions.assertEquals(LatencyEstimate.of(MEASURED_ROUND_TRIP_MILLIS), second.getLatencyEstimate(secondMembers.get(1).getPeer()), "the measured guest");
+        Assertions.assertEquals(MEASURED_LATENCY, second.getLatencyEstimate(secondMembers.get(0).getPeer()), "the measured host");
+        Assertions.assertEquals(MEASURED_LATENCY, second.getLatencyEstimate(secondMembers.get(1).getPeer()), "the measured guest");
         Assertions.assertEquals(LatencyEstimate.UNKNOWN, second.getLatencyEstimate(secondMembers.get(2).getPeer()), "the own member");
     }
 
@@ -1133,7 +1131,7 @@ final class LobbyTest {
     void a_guest_whose_host_does_not_answer_closes_its_lobby_and_later_polls_do_nothing() throws IOException {
         NetworkAddress unused = new LanNetwork(this.memory.open()).getLocalAddress();
         LobbyGuest<NetworkAddress> guest = new LobbyGuest<>(this.open(), RoomJoin.direct(unused, ""),
-                                                               this.clock, createIdentity("1.0.0", 1), this.codec, this.hostMaps, "guest");
+                                                            this.clock, createIdentity("1.0.0", 1), this.codec, this.hostMaps, "guest");
 
         this.lobbies.add(guest);
 
@@ -1475,7 +1473,7 @@ final class LobbyTest {
         RoomState hostOnly = this.createRoom(this.createDuelSlots(), 2)
                                  .withJoined(new RoomMember(new LockstepPeer(LobbyHost.HOST_PEER_NUMBER), "host", false, LobbyMapState.PRESENT));
         LobbyGuest<NetworkAddress> guest = new LobbyGuest<>(this.open(), RoomJoin.direct(hostNetwork.getLocalAddress(), ""),
-                                                               this.clock, createIdentity("1.0.0", 1), this.codec, this.hostMaps, "guest");
+                                                            this.clock, createIdentity("1.0.0", 1), this.codec, this.hostMaps, "guest");
 
         this.lobbies.add(guest);
 
@@ -1719,20 +1717,20 @@ final class LobbyTest {
     }
 
     private @NotNull LobbyHost<NetworkAddress> host(@NotNull SessionIdentity identity, @NotNull List<@NotNull RoomSlot> slots, int capacity,
-                                                       @NotNull String password) throws IOException {
+                                                    @NotNull String password) throws IOException {
         return this.host(identity, slots, capacity, password, new ScenarioRules());
     }
 
     private @NotNull LobbyHost<NetworkAddress> host(@NotNull SessionIdentity identity, @NotNull List<@NotNull RoomSlot> slots, int capacity,
-                                                       @NotNull String password, @NotNull RoomRules rules) throws IOException {
+                                                    @NotNull String password, @NotNull RoomRules rules) throws IOException {
         return this.host(this.open(), identity, slots, capacity, password, rules);
     }
 
     private @NotNull LobbyHost<NetworkAddress> host(@NotNull GameNetwork<NetworkAddress> network, @NotNull SessionIdentity identity,
-                                                       @NotNull List<@NotNull RoomSlot> slots, int capacity,
-                                                       @NotNull String password, @NotNull RoomRules rules) throws IOException {
+                                                    @NotNull List<@NotNull RoomSlot> slots, int capacity,
+                                                    @NotNull String password, @NotNull RoomRules rules) throws IOException {
         LobbyHost<NetworkAddress> lobby = new LobbyHost<>(network, this.clock, identity, this.codec, this.hostMaps, rules,
-                                                             this.createRoom(slots, capacity), "host", password);
+                                                          this.createRoom(slots, capacity), "host", password);
 
         this.lobbies.add(lobby);
 
@@ -1745,15 +1743,15 @@ final class LobbyTest {
     }
 
     private @NotNull LobbyGuest<NetworkAddress> join(@NotNull LobbyHost<NetworkAddress> host, @NotNull SessionIdentity identity,
-                                                        @NotNull LobbyMaps maps, @NotNull String password) throws IOException {
+                                                     @NotNull LobbyMaps maps, @NotNull String password) throws IOException {
         return this.join(this.open(), host, identity, maps, password);
     }
 
     private @NotNull LobbyGuest<NetworkAddress> join(@NotNull GameNetwork<NetworkAddress> network, @NotNull LobbyHost<NetworkAddress> host,
-                                                        @NotNull SessionIdentity identity, @NotNull LobbyMaps maps,
-                                                        @NotNull String password) throws IOException {
+                                                     @NotNull SessionIdentity identity, @NotNull LobbyMaps maps,
+                                                     @NotNull String password) throws IOException {
         LobbyGuest<NetworkAddress> lobby = new LobbyGuest<>(network, RoomJoin.direct(host.getNetwork().getLocalAddress(), password),
-                                                               this.clock, identity, this.codec, maps, "guest " + this.lobbies.size());
+                                                            this.clock, identity, this.codec, maps, "guest " + this.lobbies.size());
 
         this.lobbies.add(lobby);
 

@@ -1,11 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.client.input;
 
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -105,21 +107,39 @@ final class InputEventTest {
     }
 
     @Test
-    void file_drop_events_hold_a_copy_of_the_files_at_the_pointer() {
-        List<org.fogofwarlabs.sc4j.base.file.LocalFile> files = List.of(LocalFile.of(Path.of("first.rep")), LocalFile.of(Path.of("second.rep")));
-        InputEvent dropped = InputEvent.createFilesDropped(files, List.of(), POINTER_X, POINTER_Y);
+    void file_drop_events_hold_a_copy_of_the_files_and_folders_at_the_pointer() {
+        List<LocalFile> files = new ArrayList<>(List.of(LocalFile.of(Path.of("first.rep")), LocalFile.of(Path.of("second.rep"))));
+        List<LocalFolder> folders = new ArrayList<>(List.of(LocalFolder.of(Path.of("maps"))));
+        List<LocalFile> droppedFiles = List.copyOf(files);
+        List<LocalFolder> droppedFolders = List.copyOf(folders);
+        InputEvent dropped = InputEvent.createFilesDropped(files, folders, POINTER_X, POINTER_Y);
         InputEvent moved = dropped.createAt(POINTER_Y, POINTER_X);
 
+        files.clear();
+        folders.clear();
+
         Assertions.assertEquals(InputEvent.Type.FILES_DROPPED, dropped.getType());
-        Assertions.assertEquals(files, dropped.getFiles());
+        Assertions.assertEquals(droppedFiles, dropped.getFiles());
+        Assertions.assertEquals(droppedFolders, dropped.getFolders());
         Assertions.assertEquals(POINTER_X, dropped.getX());
         Assertions.assertTrue(dropped.hasPosition());
         Assertions.assertFalse(dropped.isPointerEvent());
-        Assertions.assertEquals(files, moved.getFiles());
+        Assertions.assertEquals(droppedFiles, moved.getFiles());
+        Assertions.assertEquals(droppedFolders, moved.getFolders());
         Assertions.assertEquals(POINTER_Y, moved.getX());
         Assertions.assertThrows(UnsupportedOperationException.class, () -> dropped.getFiles().clear());
-        Assertions.assertThrows(IllegalArgumentException.class, () -> InputEvent.createFilesDropped(List.of(), List.of(), POINTER_X, POINTER_Y));
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> dropped.getFolders().clear());
         Assertions.assertTrue(InputEvent.createPointerMoved(POINTER_X, POINTER_Y).getFiles().isEmpty());
+        Assertions.assertTrue(InputEvent.createPointerMoved(POINTER_X, POINTER_Y).getFolders().isEmpty());
+    }
+
+    @Test
+    void a_file_drop_holds_at_least_one_file_or_folder() {
+        InputEvent dropped = InputEvent.createFilesDropped(List.of(), List.of(LocalFolder.of(Path.of("maps"))), POINTER_X, POINTER_Y);
+
+        Assertions.assertTrue(dropped.getFiles().isEmpty());
+        Assertions.assertEquals(1, dropped.getFolders().size());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> InputEvent.createFilesDropped(List.of(), List.of(), POINTER_X, POINTER_Y));
     }
 
     @Test

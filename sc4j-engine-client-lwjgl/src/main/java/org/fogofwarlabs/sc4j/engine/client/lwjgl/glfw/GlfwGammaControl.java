@@ -106,6 +106,7 @@ public final class GlfwGammaControl implements GammaControl {
     private final @NotNull GlfwHostWindow window;
 
     private short @Nullable [] requestedRamp;
+
     private long gammaMonitor;
     private short @Nullable [] appliedGammaRamp;
     private short @Nullable [] originalGammaRamp;
@@ -118,7 +119,8 @@ public final class GlfwGammaControl implements GammaControl {
     GlfwGammaControl(@NotNull GlfwHostWindow window) {
         this.window = window;
 
-        this.requestedRamp     = null;
+        this.requestedRamp = null;
+
         this.gammaMonitor      = MemoryUtil.NULL;
         this.appliedGammaRamp  = null;
         this.originalGammaRamp = null;
@@ -144,7 +146,7 @@ public final class GlfwGammaControl implements GammaControl {
     }
 
     /**
-     * Applies the ramp last asked for, or gives the monitor its original ramp back while the window is not focused.
+     * Applies the requested ramp ({@link #apply}) while the window has the focus, otherwise gives the monitor its original ramp back.
      *
      * @param focused {@code true} if the window has the focus, {@code false} otherwise
      */

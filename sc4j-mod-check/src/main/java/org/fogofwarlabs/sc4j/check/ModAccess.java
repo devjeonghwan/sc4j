@@ -9,7 +9,10 @@ import java.io.InputStream;
 import java.lang.module.ModuleFinder;
 import java.lang.module.ModuleReference;
 import java.nio.charset.StandardCharsets;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 /**
  * Answers what mods may name: the open part of the JDK ({@code jdk-access.txt}, written by hand), the packages of the engine modules mods see
@@ -115,19 +118,16 @@ public final class ModAccess {
      * @return the reason for the mod author, or {@code null} if a mod may use it
      */
     public @Nullable String findRefusal(@NotNull ClassSummary owner, @NotNull MemberSummary member, @NotNull ClassTable table) {
-        if (owner.getOrigin() == ClassSummary.Origin.JDK) {
-            String hint = this.jdk.findRefusal(owner, member);
-
-            return hint != null ? hint : this.findDescriptorRefusal(member.getDescriptor(), table);
-        }
-
         AccessMark mark = member.findMark();
+        String hint = null;
 
-        if (mark != null && !mark.isOpen()) {
-            return mark.getReason();
+        if (owner.getOrigin() == ClassSummary.Origin.JDK) {
+            hint = this.jdk.findRefusal(owner, member);
+        } else if (mark != null && !mark.isOpen()) {
+            hint = mark.getReason();
         }
 
-        return this.findDescriptorRefusal(member.getDescriptor(), table);
+        return hint != null ? hint : this.findDescriptorRefusal(member.getDescriptor(), table);
     }
 
     /**

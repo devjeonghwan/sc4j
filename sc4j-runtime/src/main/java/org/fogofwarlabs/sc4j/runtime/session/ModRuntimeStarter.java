@@ -1,17 +1,13 @@
 package org.fogofwarlabs.sc4j.runtime.session;
 
-import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.fogofwarlabs.sc4j.base.permission.Permission;
 import org.fogofwarlabs.sc4j.base.permission.PermissionStore;
+import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.fogofwarlabs.sc4j.engine.mod.RuntimeStarter;
 import org.fogofwarlabs.sc4j.engine.mod.StartedRuntime;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.install.ModLayout;
-import org.fogofwarlabs.sc4j.install.runtime.ClasspathRuntimeProgram;
-import org.fogofwarlabs.sc4j.install.runtime.InstalledRuntimeProgram;
-import org.fogofwarlabs.sc4j.install.runtime.RuntimeCommand;
-import org.fogofwarlabs.sc4j.install.runtime.RuntimeProcess;
-import org.fogofwarlabs.sc4j.install.runtime.RuntimeProgram;
+import org.fogofwarlabs.sc4j.install.runtime.*;
 import org.fogofwarlabs.sc4j.runtime.RuntimeMain;
 import org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments;
 import org.jetbrains.annotations.NotNull;
@@ -29,8 +25,8 @@ import java.util.List;
  * Creates the commands of new runs of the runtime with the mod of a runtime session: the install's runtime program
  * ({@link InstalledRuntimeProgram}) when the running runtime is the install's, else the class path of the running JVM
  * ({@link ClasspathRuntimeProgram}), as a run from the sources is; then {@code --install}, {@code --mod}, the mod's settings file, storage and
- * log folders, the language of the run when its command line names one, what the run is allowed, and the mod arguments after {@code --}. The new
- * run has the working folder of this one, so a relative path in its arguments names the same file.
+ * log folders, the language and the script inspector of the run when its command line names them, the permissions of the run, and the mod
+ * arguments after {@code --}. The new run has the working folder of this one, so a relative path in its arguments names the same file.
  */
 final class ModRuntimeStarter implements RuntimeStarter {
     private static final @NotNull String CLASS_PATH_PROPERTY = "java.class.path";
@@ -41,7 +37,7 @@ final class ModRuntimeStarter implements RuntimeStarter {
      * Finds the program that starts the runtime the way the running one was started: the install's program when the running runtime's classes
      * are in the install's runtime folder, else the class path of the running JVM with the JVM options of a run from the sources.
      *
-     * @param install     the install
+     * @param install the install
      * @return the program
      */
     static @NotNull RuntimeProgram findCurrentProgram(@NotNull InstallLayout install) {
@@ -124,8 +120,11 @@ final class ModRuntimeStarter implements RuntimeStarter {
     }
 
     /**
-     * Creates the command of a new run: the running mod and its files, the permissions this run has and the mod arguments. The mod chooses neither JVM
-     * options nor environment variables.
+     * Creates the command of a new run: the running mod and its files, the permissions this run has and the mod arguments. The mod chooses
+     * neither JVM options nor environment variables.
+     *
+     * @param modArguments the arguments of the mod in the new run
+     * @return the created command
      */
     @NotNull RuntimeCommand createCommand(@NotNull List<@NotNull String> modArguments) {
         RuntimeArguments.Builder arguments = new RuntimeArguments.Builder().setInstall(this.install.getRoot())
@@ -143,6 +142,8 @@ final class ModRuntimeStarter implements RuntimeStarter {
             arguments.addAllowed(permission);
         }
 
-        return new RuntimeCommand.Builder(this.program).addArguments(arguments.build().toArguments()).setWorkingDirectory(Path.of("").toAbsolutePath()).build();
+        return new RuntimeCommand.Builder(this.program).addArguments(arguments.build().toArguments())
+                                                       .setWorkingDirectory(Path.of("").toAbsolutePath())
+                                                       .build();
     }
 }

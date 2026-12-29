@@ -54,8 +54,8 @@ public interface ClientHost extends AutoCloseable {
 
     /**
      * Runs the frame loop of an application until the window is asked to close and the application lets it
-     * ({@link HostApplication#handleCloseRequest}), or a frame returns {@link FrameResult#LAST}. The calling thread must not wait for the user
-     * inside the loop ({@link NoWaitSection}).
+     * ({@link HostApplication#handleCloseRequest}), or a frame returns {@link FrameResult#LAST}. The whole loop is a {@link NoWaitSection}: code
+     * in it does not wait for the user.
      * <p>
      * Each frame calls {@link HostApplication#beginFrame}, polls the events and calls {@link HostApplication#runFrame}; a presented frame then
      * waits under {@link HostApplication#getFrameRateLimit} ({@link FramePacer}).
@@ -77,7 +77,7 @@ public interface ClientHost extends AutoCloseable {
         Runnable poll = this::pollEvents;
 
         try (var ignored = NoWaitSection.enter()) {
-            while (this.isOpen(window, application)) {
+            while (this.isKeptOpen(window, application)) {
                 profile.beginFrame();
                 application.beginFrame();
                 events.measure(poll);
@@ -109,7 +109,14 @@ public interface ClientHost extends AutoCloseable {
         }
     }
 
-    private boolean isOpen(@NotNull HostWindow window, @NotNull HostApplication application) {
+    /**
+     * Asks the application about a close request of the window and takes the request back if the application keeps the window open.
+     *
+     * @param window      the window
+     * @param application the application
+     * @return {@code true} if the loop goes on, {@code false} if the window closes
+     */
+    private boolean isKeptOpen(@NotNull HostWindow window, @NotNull HostApplication application) {
         if (!window.isCloseRequested()) {
             return true;
         }

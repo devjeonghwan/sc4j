@@ -1,11 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.net.lobby;
 
-import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.test.ManualNetworkClock;
 import org.fogofwarlabs.sc4j.net.transfer.TransferDownload;
 import org.fogofwarlabs.sc4j.net.transfer.TransferFailure;
@@ -411,24 +412,24 @@ final class MapExchangeTest {
         MapExchange<NetworkAddress> host = this.open(new GeneratedMaps(small, other, Long.MAX_VALUE, 0L));
         MapExchange<NetworkAddress> guest = this.open(new FolderLobbyMaps(folders, MAP_EXTENSION));
         NetworkAddress hostAddress = this.networks.getFirst().getLocalAddress();
-        Path partial = folders.getPartialFile(HexFormat.of().formatHex(small.getDigest()));
+        LocalFile partial = folders.getPartialFile(HexFormat.of().formatHex(small.getDigest()));
 
         host.offer(small);
         guest.request(hostAddress, small);
         this.pollUntil(() -> guest.getProgress() > 0);
 
         Assertions.assertEquals(LobbyMapState.TRANSFERRING, guest.getState());
-        Assertions.assertTrue(Files.size(partial) > 0L, "the download writes into the partial file");
+        Assertions.assertTrue(partial.getSize() > 0L, "the download writes into the partial file");
 
         guest.request(hostAddress, missing);
 
-        long held = Files.size(partial);
+        long held = partial.getSize();
 
         Assertions.assertTrue(held > 0L, "the canceled download leaves its bytes");
 
         guest.request(hostAddress, small);
 
-        Assertions.assertEquals(held, Files.size(partial), "the next download resumes after the bytes left behind");
+        Assertions.assertEquals(held, partial.getSize(), "the next download resumes after the bytes left behind");
 
         TransferDownload<NetworkAddress> download = Objects.requireNonNull(guest.getDownload());
 

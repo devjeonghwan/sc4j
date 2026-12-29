@@ -1,6 +1,5 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
-import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
@@ -13,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
 import org.fogofwarlabs.sc4j.engine.net.room.RoomSession;
 import org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
 import org.jetbrains.annotations.NotNull;
@@ -93,7 +93,7 @@ final class NetworkGameSceneTest {
         LanNetwork hostNetwork = new LanNetwork(memory.open());
         RoomSession<NetworkAddress> host = first.hostRoom(hostNetwork, HOST_NAME);
         RoomSession<NetworkAddress> joiner = second.joinRoom(new LanNetwork(memory.open()),
-                                                                RoomJoin.direct(hostNetwork.getLocalAddress(), NO_PASSWORD), JOINER_NAME);
+                                                             RoomJoin.direct(hostNetwork.getLocalAddress(), NO_PASSWORD), JOINER_NAME);
         Runnable poll = () -> pollRooms(host, joiner);
 
         waitUntil(() -> {

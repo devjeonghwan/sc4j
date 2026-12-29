@@ -9,7 +9,6 @@ import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
-import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.manifest.settings.*;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
@@ -151,7 +150,7 @@ final class StandardOptionsPopupTest {
             Assertions.assertEquals(GAME_SPEED, settings.get(EngineSettings.GAME_SPEED));
             Assertions.assertEquals(SCROLL_SPEED, settings.get(EngineSettings.SCROLL_SPEED));
 
-            Map<String, Object> saved = new SettingValuesFile(InstallLayout.of(storage.toAbsolutePath()).getModLayout(scenario.getHost().getRun().getIdentity().getModId()).getSettingsFile()).read();
+            Map<String, Object> saved = new SettingValuesFile(ClientLaunchScenario.getModLayout(storage).getSettingsFile()).read();
 
             Assertions.assertEquals("borderless", saved.get(EngineSettings.WINDOW_MODE.getName()));
             Assertions.assertEquals((long) GAME_SPEED, saved.get(EngineSettings.GAME_SPEED.getName()));
@@ -239,7 +238,7 @@ final class StandardOptionsPopupTest {
             Assertions.assertFalse(scenario.getClient().getLayers().contains(popup), "OK left the popup open.");
             Assertions.assertEquals(CHOSEN_ZOOM, options.get(ZOOM.getKey()));
 
-            Map<String, Object> saved = new SettingValuesFile(InstallLayout.of(storage.toAbsolutePath()).getModLayout(scenario.getHost().getRun().getIdentity().getModId()).getOptionsFile()).read();
+            Map<String, Object> saved = new SettingValuesFile(ClientLaunchScenario.getModLayout(storage).getOptionsFile()).read();
 
             Assertions.assertEquals((long) CHOSEN_ZOOM, saved.get(ZOOM.getName()));
         }

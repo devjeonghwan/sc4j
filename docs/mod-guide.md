@@ -187,13 +187,14 @@ To install a jar by hand, put it into `<install>/mods/`.
 Result: the run ends with exit code 0, and the last log lines are:
 
 ```text
-... INFO  [main] ModHost - IDENTITY: my-mod 0.1.0 (engine 0.4, content ..., data ...)
-... INFO  [main] MyMod - MOD: headless run of my-mod 0.1.0 (engine 0.4, content ..., data ...)
+... INFO  [main] ModHost - IDENTITY: my-mod 0.1.0 (engine 0.5, content ..., data ...)
+... INFO  [main] MyMod - MOD: headless run of my-mod 0.1.0 (engine 0.5, content ..., data ...)
 ... INFO  [main] RuntimeSession - RUNTIME END: exit code 0 (SUCCESS)
 ```
 
 - The start scripts use the install's Java runtime `<install>/java` when it exists, else the JDK of `JAVA_HOME`, else `java` on the `PATH` (JDK 25).
 - Mod arguments follow `--` ([section 4.4](#44-runtime-command-line)).
+- A run without the launcher has nobody to ask: what needs a permission is refused unless `--allow` grants it ([section 2.17.7](#2177-run-without-the-launcher)).
 
 ### 1.6 Run from the launcher
 
@@ -384,9 +385,9 @@ Example: [`ExampleRules`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/ex
 #### 2.2.1 Start from the standard ruleset
 
 - `StandardRuleset.define(builder)` registers the engine's standard systems in their canonical order: spatial index, path finding, movement, collision, visibility, economy, requirements, combat, projectiles, rally points, production, research, construction, harvest, orders, trigger variables, triggers, computer players, animations.
-- It also registers the tick phases (computer players, orders, construction, production, research, movement, collision, projectiles, visibility, triggers, animations), the pool capacities, the engine behaviors of the `StandardOrders` and an initializer of the start resources.
+- It also registers the tick phases (computer players, orders, construction, production, research, movement, collision, projectiles, visibility, triggers, animations), the pool capacities, the engine behaviors of the standard orders the content declares and an initializer of the start resources.
 - `StandardRulesetSettings` gives what several parts share: pools, motion model, requirements, build reach, arrival and group arrival, resource search range, computer settings and decision interval, trigger interval and timers, extra triggers and trigger variables, how a map's triggers and variables are found, start resources.
-- It also takes the mod's own behaviors (`addBehaviors`) and commands (`StandardCommands.Builder.addCommand`, ids from `StandardCommands.FIRST_MOD_ID`).
+- It also takes the mod's own behaviors (`addBehaviors`) and commands (`StandardCommands.Builder.addCommand`, ids from `StandardCommands.FIRST_MOD_ID`, 32).
 - The mod replaces any part after the call by key: `useSystem(CombatSystem.KEY, ...)` keeps the position, and phases name keys.
 
 #### 2.2.2 The game definition
@@ -415,8 +416,9 @@ Systems and maps:
 
 Default systems:
 
-- A system the mod leaves out gets its default when the definition is built, after the mod's systems: requirements (the declarative system without declared requirements), `UnlimitedEconomy`, `ScanningSpatialIndex`, `OmniscientVisibility`, `StraightLinePathfinding`, `NoCollision`, `NoOrders`, `InstantHitProjectiles`, `NoProduction`, `NoResearch`, `NoConstruction`, `NoRallyPoints`.
-- So every system takes the ones it uses with `getSystem` in its `attach` and never checks whether they exist.
+- A system the mod leaves out has the default of its key (`SystemKey.hasDefault()`): requirements (`StandardRequirementSystem` without declared requirements), `UnlimitedEconomy`, `ScanningSpatialIndex`, `OmniscientVisibility`, `StraightLinePathfinding`, `NoCollision`, `NoOrders`, `InstantHitProjectiles`, `NoProduction`, `NoResearch`, `NoConstruction`, `NoRallyPoints`.
+- The game creates and attaches a default when it is asked for the key the first time. So every system takes the ones it uses with `getSystem` in its `attach` and never checks whether they exist.
+- A key of the mod's own gets a default the same way, `SystemKey.of("weather", WeatherSystem.class, NoWeather::new)`. A default keeps no state, declares no columns and holds no resources.
 - Movement, combat, harvest, triggers, computer players and animations have no default: a system that needs one of them fails its `attach` without it, and one that only uses it when it is there asks `findSystem`.
 
 Units that are placed, see, find paths and move need the spatial index, path finding, movement, collision and visibility, with the phases orders, movement, collision, visibility. They read the topology and terrain of the game's map and the game's unit bounds; none of them is given a terrain or a grid:
@@ -508,6 +510,7 @@ Roles:
 - Transformation is an optional system: a game that uses it registers `TransformationSystem.KEY` (`new StandardTransformationSystem()`, listed as a tick phase); the standard ruleset does not, and without it the player actions answer `UNSUPPORTED`.
   - `checkTransformation(unit, type)`, `startTransformation(unit, type)` (spends the cost), `cancelTransformation(unit)` (back to the previous type, refund), `isTransforming`, `findRunningTransformation`, `getRemainingTime` and `setRemainingTime`.
   - `StandardTransformationSystem` checks the owner, completion, the type's `transformations`, the requirement (`BUILD_UNIT` of the target with the unit as actor; `checkRequirement` in a subclass asks something else) and the cost; `new StandardTransformationSystem(refundPercent)` sets the refund share.
+  - The standard commands transform and cancel over the network (`commands.getTransformCommand()`, `getCancelTransformationCommand()`).
   - A unit that becomes a structure checks its site, where it does not block itself, and takes the target type at the start; any other unit takes it at the end. A game whose structures line up differently overrides `findSitePosition` (the unit's position by default), and one whose collision boxes do not lie around the center of the footprint `findUnitPosition` (the center of the site by default).
   - A transforming unit stays complete; it loses its orders (`releaseOrders` in a subclass keeps some, such as the queued ones) and stops where it is. A unit without order when its transformation completes or is cancelled gets the idle order of its type.
   - `TransformationStartingEvent` adds a game's own refusals (`setRefusal(verdict)`); previews ask it too, so its listeners change nothing. Events: `TransformationStartedEvent`, `TransformationCompletedEvent`, `TransformationCancelledEvent`.
@@ -523,7 +526,8 @@ Phases:
   - The simulation's tick listeners hear each one (`TickListener.onSetupTick(game)`, a default that does nothing).
   - A listener added before the setup ticks submits the effects a setup tick raised with the tick `TickEffects.SETUP_TICK`, which the journal never keeps for a rollback and plays at its next play step like any tick's effects (`SoundEffectListener` does so).
 - The motion state of a movement system (`MotionState`, `MovementSystem.getMotionState()`) is internal to the engine; a game changes motion with the `MovementSystem` change methods.
-- `MovementSystem` changes motion at once with `translate(unit, dx, dy)` (position, destination and waypoint together), `setHeading(unit, direction)` and `setSpeed(unit, speed)`; a system that cannot throws `UnsupportedOperationException`.
+- `MovementSystem` changes motion at once with `translate(unit, dx, dy)` (position, destination and waypoint together), `place(unit, x, y)` (position only), `setHeading(unit, direction)` and `setSpeed(unit, speed)`; a system that cannot throws `UnsupportedOperationException`.
+- `place` keeps the destination, the speed and the heading, so a unit that heads somewhere goes on from the new position; `stop(unit)` afterwards keeps it there.
 - `MovementSystem.setImmovable(unit, true)` stops a unit where it is and makes it hold its position (`isImmovable`): the standard collision does not push it and the standard placement counts it as a blocker; a destination or `setImmovable(unit, false)` ends it.
 - `PathfindingSystem.hasRoom(unit, x, y)` and `isClear(unit, fromX, fromY, toX, toY)` answer for the unit's size and movement layer; `StraightLinePathfinding` answers `true`.
 - A unit in the game off the map (`Unit.isInWorld()` is `false`) runs no order behavior and is no path obstacle.
@@ -535,7 +539,7 @@ Systems with resources:
 
 - A system that holds resources outside the game, such as a script machine, implements `AutoCloseable`.
 - When `Game.create` fails once the attach of the systems began, it closes every system whose attach was called (the failed one included) in reverse attach order, each once, and adds a failure while closing to the thrown one as suppressed.
-- A created game closes none of its systems, so its owner releases what they hold.
+- Whoever creates a game closes it after its last tick (`Game.close()`), which closes these systems in reverse attach order, each once. The engine's scenes, network games and playbacks close the games they create; a mod closes the games it creates itself.
 
 #### 2.2.5 Events
 
@@ -800,7 +804,8 @@ Example: [`ExampleOrders`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/e
 
 #### 2.3.1 Orders
 
-- The standard order types (`idle`, `guard`, `move`, `stop`, `attack`, `attack-move`, `patrol`, `hold-position`, `gather`, `return-resources`, `build`, `load`, `unload`) are declared in the `orders` section of `content.json` with their `targetKind` (`none`, `point`, `unit`, `point-or-unit`), or created and registered with `StandardOrders.create("my-mod").register(content)`. The ruleset gives them their engine behaviors.
+- The standard order types (`idle`, `guard`, `move`, `stop`, `attack`, `attack-move`, `patrol`, `hold-position`, `gather`, `return-resources`, `build`, `load`, `unload`) are declared in the `orders` section of `content.json` with their `targetKind` (`none`, `point`, `unit`, `point-or-unit`), or created and registered with `StandardOrders.create("my-mod").register(content)`. `StandardOrders.find(schema)` finds the declared ones; only `move` is required. The ruleset gives them their engine behaviors.
+- The enum `StandardOrder` names the engine orders: `orders.getType(StandardOrder.MOVE)`, or `findType(order)`, which gives `null` for an order the content does not declare.
 - An `OrderType` is content with `interruptible`, `queueable` (both default `true`) and a `targetKind` (`OrderTargetKind`: `NONE`, `POINT`, `UNIT`, `POINT_OR_UNIT`, the default), and as an ability `energyCost`, `cooldown`, `castRange` and `targets` ([section 2.2.12](#2212-abilities-and-energy)).
 - Its `OrderBehavior` (`MoveBehavior`, `AttackBehavior`, `GatherBehavior`, `BuildBehavior`, ...) is registered per game, by the ruleset or with `new StandardOrderSystem((game, behaviors) -> behaviors.register(move, new MoveBehavior(16)))` (arrival distance 16 world units).
 - An order is aimed at an `OrderTarget`: `NONE`, `ofPoint`, `ofUnit`, `of(x, y, unit)`; a `MutableOrderTarget` is kept for hot paths, and `OrderContext.getScratchTarget()` in behaviors.
@@ -820,7 +825,7 @@ Example: [`ExampleOrders`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/e
 
 #### 2.3.2 Player actions
 
-`game.getPlayerActions()` (`PlayerActions`) is what a player does: `issueOrder`, `issueGroupOrder`, `assignOrder`, `train`, `research`, `upgrade`, `build`, `cancel`, `cancelResearch`, `transform`, `cancelTransformation`, `setRallyPoint`, `surrender`, each returning the `ActionVerdict` of what it did, and the `check*` methods without action.
+`game.getPlayerActions()` (`PlayerActions`) is what a player does: `issueOrder`, `issueGroupOrder`, `assignOrder`, `train`, `research`, `upgrade`, `build`, `cancelTraining`, `cancelConstruction`, `cancelResearch`, `transform`, `cancelTransformation`, `setRallyPoint`, `surrender`, each returning the `ActionVerdict` of what it did, and the `check*` methods without action.
 
 Requests:
 
@@ -855,9 +860,9 @@ Trusted orders:
 #### 2.3.3 Commands
 
 - Every player action is a command of a `CommandRegistry` of `CommandType`s with fixed ids, sent through a `CommandSink` and applied by the game's `Simulation` from its `TickInputs` before the tick phases.
-- `StandardCommands` holds the engine ones at ids 0 to 8: `IssueOrderCommandType`, `TrainUnitCommandType`, `ConstructBuildingCommandType`, `CancelProductionCommandType`, `SetRallyPointCommandType`, `ResearchTechCommandType`, `ResearchUpgradeCommandType`, `CancelResearchCommandType`, `SurrenderCommandType`. They act through the player actions.
-- The mod's own command types get ids from `StandardCommands.FIRST_MOD_ID` (`StandardCommands.Builder.addCommand`).
-- A game with a transformation system adds `TransformUnitCommandType` and `CancelTransformationCommandType` as its own command types; they act through `PlayerActions.transform` and `cancelTransformation`.
+- `StandardCommands` holds the engine ones at ids 0 to 10: `IssueOrderCommandType`, `TrainUnitCommandType`, `ConstructBuildingCommandType`, `CancelProductionCommandType`, `SetRallyPointCommandType`, `ResearchTechCommandType`, `ResearchUpgradeCommandType`, `CancelResearchCommandType`, `SurrenderCommandType`, `TransformUnitCommandType`, `CancelTransformationCommandType`. They act through the player actions.
+- The mod's own command types get ids from `StandardCommands.FIRST_MOD_ID` (32; the ids 11 to 31 are kept for the engine) (`StandardCommands.Builder.addCommand`).
+- The two transformation commands act through `PlayerActions.transform` and `cancelTransformation`; without a transformation system the actions answer `UNSUPPORTED`.
 - Training, construction, cancel, rally point, research, upgrade, research cancel and surrender: send `commands.getTrainCommand().create(game, building, type)` and the others through a `CommandSink`. The ruleset's production, construction, research and rally point systems run them.
 - A command names units by `EntityRef` (`EntityPool.createRef`, `resolve`: a reference to a freed or reused slot resolves to nothing; commands, columns, hashes and snapshots carry it as one 64-bit value) and content by its index in the definition.
 - Replays and network turns carry commands: change ids or encoding only with a new mod version.
@@ -878,7 +883,7 @@ Example: [`ExampleMaps`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/exa
 
 #### 2.4.1 Map model and grids
 
-- A `MapModel` holds the map's name, its grid topology (`getTopology()`, the tile grid of its terrain), its terrain, start locations, preplaced units, content settings and typed extensions (`MapDataKey<T>`: `map.get(StandardMapData.KEY)`); a mod keeps its own map data under its own key.
+- A `MapModel` holds the map's name, its grid topology (`getTopology()`, the tile grid of its terrain), its terrain, start locations, preplaced units, content settings and typed extensions (`DataKey<T>`: `map.get(StandardMapData.KEY)`); a mod keeps its own map data under its own key.
 - A preplaced resource container names a kind and an amount, `0` for an emptied one (`new PreplacedUnit(type, slot, x, y, kind, 0)`); one without kind holds what the game's harvest system gives its type.
 - A loaded map is shared by every game of it and does not change.
 - A `GridTopology` lays cells over the world plane: `SquareGridTopology` (square cells) or `IsometricGridTopology` (diamond cells, for example 64 by 32 world units).
@@ -940,7 +945,7 @@ Example: [`ExampleMaps`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/exa
 - A map names unit types and resource kinds by content id (`"type": "my-mod:gold-mine"`).
 - A map may also replace initial table values: `content` (kind, type id, property name, value) and `playerContent` (per slot).
 - The victory rule is `"victory": "annihilation"` (a player without units loses) or `"elimination"` (a player without buildings loses).
-- Read maps with `new JsonMapLoader(schema)` (the built `ContentDefinition`, or the mod's `ContentRegistry` once its types are registered) into a `MapCatalog`, which gives each map its `MapReference` (name, size and digest), and set it as the definition's maps (`setMaps(catalog)`).
+- Read maps with `new JsonMapLoader(schema).load(file)` (the built `ContentDefinition`, or the mod's `ContentRegistry` once its types are registered) into a `MapCatalog`, which gives each map its `MapReference` (name, size and digest), and set it as the definition's maps (`setMaps(catalog)`).
 - The victory rule and triggers run in the standard ruleset's trigger system, victory rule first, or in `new StandardTriggerSystem.Builder().addTriggers(data.getTriggers()).build()` with the map's `StandardMapData` (`context.findMap()` in the factory).
 - The map builds its trigger objects by type name from the loader's `JsonTriggerTypes` (`JsonTriggerTypes.STANDARD` lists the types and fields).
   - A `create-units` action names its `unitType` and `location`.
@@ -965,9 +970,9 @@ Example: [`ExampleMaps`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/exa
 ```
 
 - A mod adds its own top-level fields as sections: `new JsonMapSections.Builder().addSection("decorations", reader, writer).build()`, passed to `JsonMapLoader` and `JsonMapWriter`.
-  - The reader runs after the engine fields and before the triggers, whose readers may use its data: it stores its data with `MapModel.Builder.set(MapDataKey, value)` and may change the terrain, such as the passability under a decoration (`TerrainGrid.setPassable`, `setBuildable`).
+  - The reader runs after the engine fields and before the triggers, whose readers may use its data: it stores its data with `MapModel.Builder.set(DataKey, value)` and may change the terrain, such as the passability under a decoration (`TerrainGrid.setPassable`, `setBuildable`).
   - The writer returns the section's JSON value from the map, or `null` to leave it out.
-- Write maps with `new JsonMapWriter(types, sections).write(map, file)`; `JsonMapLoader` reads the file back into an equal map. Victory rules are written as triggers; content settings are not written.
+- Write maps with `new JsonMapWriter(types, sections).write(map, file)` into a `LocalFile`; `JsonMapLoader` reads the file back into an equal map. Victory rules are written as triggers; content settings are not written.
   - The written legend is the legend the map was read with (`StandardMapData.getLegend()`); the sections change the terrain again when the file is read.
 
 #### 2.4.4 Projection
@@ -982,20 +987,13 @@ A new install's storage is empty. A mod that keeps maps in the storage ships the
 
 ```java
 private static void copySeeds(ModContext context) throws IOException {
-    for (String file : List.of("maps/first-field.json")) {
-        Path target = context.getFiles().resolve(file);
-
-        if (Files.exists(target)) {
-            continue;
-        }
-
-        try (InputStream input = MyMod.class.getClassLoader().getResourceAsStream("my-mod/seed/" + file)) {
+    for (String path : List.of("maps/first-field.json")) {
+        try (InputStream input = MyMod.class.getClassLoader().getResourceAsStream("my-mod/seed/" + path)) {
             if (input == null) {
-                throw new IOException("The mod jar has no seed file " + file);
+                throw new IOException("The mod jar has no seed file " + path);
             }
 
-            Files.createDirectories(target.getParent());
-            Files.copy(input, target);
+            context.getFiles().getFile(path).writeNew(input.readAllBytes());
         }
     }
 }
@@ -1029,17 +1027,28 @@ Example: an own client in the [example client package](../mods/example-client/sr
 
 - The engine's `ClientShell` opens window, audio and input on the client platform at the size and display mode of the engine settings, creates the first scene with the mod's `ClientFactory` and runs frames on a `SceneClient` (`getRun()`, `getLaunchRequest()`, `getPlatform()`, `getDisplay()`, `Canvas`, `AudioMixer`, cursor surface).
 - A screen is a `ClientScene` (`open`, `update`, `draw`, `handleInput`, `close`).
-- Switch with `client.getScenes().replace(...)` (the `SceneSwitcher`), put popups, dialogs and overlays on `client.getLayers()` (the `UiLayerStack`), end with `client.requestQuit()`.
+- Switch with `client.getScenes().replace(...)` (the `SceneSwitcher`), put popups, dialogs and overlays on `client.getLayers()` (the `UiLayerStack`), end with `client.requestQuit()`, which never asks.
 - A scene covers the current scene for a while, for example a loading screen, with `client.getScenes().cover(scene)` and takes it off with `uncover()`.
   - The covering scene is current: it is updated, drawn, handed the input and asked for the frame context, the renderer and text input.
   - The covered scene stays open with the running pointer drag (`getCoveredScene()`).
   - The switches made meanwhile (`switchTo`, `replace`, `clearPendingScene`) change the covered scene, which is current again after `uncover()`.
   - A covering scene that passes input on hands the event to `getCoveredScene().handleInput(event)`.
+- When the user closes the window, the client asks the scene (`handleCloseRequest()`). The default lets the client end; a scene that returns `true` keeps it open, asks the player itself and then calls `client.requestQuit()`. Every further close request comes to the scene again.
 - A scene that renders with its own render passes returns a `FrameRenderer` from `findFrameRenderer()`: it renders into the window's target (`client.getGraphicsDevice()`) before the canvas drawing, and the client draws no background under it.
 - A scene that loads for longer than a frame calls `client.presentFrame()` between its steps to show its progress; streamed sounds such as the music keep playing.
 - A scene loads before it shows in `prepare(LoadingService)`: it queues `LoadingTask`s, which the engine loading scene (`StandardLoadingScene`) advances once a frame and shows with their progress (`getQueueProgress()`) before it hands over. `open` takes what the tasks loaded and loads it itself when the scene was not prepared. The default queues nothing; a game with its own loading scene may leave it unused.
 - A mod's own loading scene extends `LoadingScene` and draws it. Covering an open scene (`cover`), for example after its graphics changed, it prepares that scene, advances its tasks, prepares it again until it queues none, and takes itself off; a scene therefore queues only what it still has to load. `findLoadedScene`, `advanceLoading`, `finishLoading` and `cancelLoading` change which scene loads, how its tasks run, what follows and whether its tasks end when another scene loads in its place or the loading scene closes.
 - A scene with a draw throttle of its own calls `client.skipFrame()` in its update: that frame is neither drawn nor presented nor paced, and the next frame polls the window events and runs at once (the last frame is always drawn).
+- Work that ended on another thread comes back to the frame thread through `client.getFrameLane()`, a `WorkLane`: its tasks run in the update of a frame, before the scenes, also while the window is minimized. `client.getFrameLane(scope)` drops the waiting tasks once the scope closes. The frame thread never waits for a task of it.
+- `client.captureFrame(file)` saves the next drawn frame as a PNG file. The file is written on another thread, and the future gives it once it is saved:
+
+```java
+LocalFolder screenshots = client.getRun().getContext().getFiles().getStorageFolder().getFolder("screenshots");
+
+client.captureFrame(screenshots.getFreeFile("screenshot.png")).whenCompleteAsync((file, failure) ->
+        this.showMessage(failure == null ? "Saved " + file.getName() + "." : "The screenshot was not saved."), client.getFrameLane());
+```
+
 - The window input pairs presses with `client.getDoublePresses()` and stamps them with `client.readInputTime()` (`setInputClock` sets another clock, for example the platform's tick clock).
 - Two presses of a button within `setTimeLimit` milliseconds and `setDistanceLimit` pixels of each other across and down are a double press; `client.getDoublePresses().setDistanceLimit(0)` needs the same pixel.
 - Client-wide input handlers (`client.addInputHandler(handler)`, `removeInputHandler`, an `InputHandler`) see every input event before the layers and the scene, in the order they were added, the pointer in logical units.
@@ -1106,12 +1115,12 @@ Presses and hover:
 
 #### 2.5.5 Text input and file drops
 
-- Text input and file drops reach the scene through the `SceneClient`, so a game hooks no host window.
+- Text input, dropped files and dropped folders reach the scene through the `SceneClient`, so a game hooks no host window.
 - The client takes the window's input method (IME) compositions and routes them like keys: to the top layer that takes text (`UiLayer.isTakingText()`: its focused widget is a text input, `Widget.isTextInput()`), else to a scene that takes text (`ClientScene.isTakingText()`).
 - It turns the input method on only while one of them takes text and cancels a composition that nothing shows.
 - The events are `COMPOSITION_CHANGED` (`getComposition()`: the text being composed and its cursor), `COMPOSITION_COMMITTED` (`getText()`) and `COMPOSITION_CANCELED`; a widget takes them in `handleCompositionChanged`, `handleCompositionCommitted` and `handleCompositionCanceled`.
 - `TextInput` and the `Console` show the composition at the cursor and insert the committed text.
-- A file drop (`FILES_DROPPED`, `getFiles()`, at the pointer) goes where a press would go: the widget under the pointer (`handleFilesDropped(files)`), else the scene.
+- A drop (`FILES_DROPPED` at the pointer: `getFiles()` as `LocalFile`s, `getFolders()` as `LocalFolder`s) goes where a press would go: the widget under the pointer (`handleFilesDropped(files, folders)`), else the scene. The mod may read what the user dropped for the rest of the run.
 - Key events carry the character their key types on the player's keyboard layout (`getKeyCharacter()`).
 - Tests drive compositions with the headless window's `HeadlessTextInputMethod` (`compose`, `commit`, `cancel`).
 
@@ -1295,12 +1304,13 @@ Client actions:
 - Rules stay in the simulation: the actions (`OrderAction`, `TrainAction`, `ConstructAction`, `ResearchAction`, `RallyAction`, `CancelAction`) refuse with the `ActionVerdict` of `PlayerActions.check*`.
 - `OrderAction` checks each unit's order with its target (`checkOrder(request, unit, type, target, queued)`, with the preview of the action's command), and before a target is known (the command card, a refusal) with the unit and its own position, a target every target kind takes.
 - `StandardCommandCardSource` (`Builder`) offers what the selected unit's type lists (`PlayerActions.getConstructionOffers`, `getTrainingOffers`, `getResearchOffers`, `getUpgradeOffers`, from `UnitProperties.BUILDS`, `TRAINS`, `RESEARCHES`, `UPGRADES`) and the game's requirements make attainable for it (`RequirementResult.isAttainable`, `ProductionSystem.isOffered`).
+  - `new StandardCommandCardSource.Builder(game, orderCommand, names)` needs the order command only; `setCancellation`, `setProduction` and the other setters add the commands of the mod's stream, and a card without a cancel command has no cancel button (`findCancelAction`).
 - Command card pages are optional. A `CommandDisplay` holds its open `CommandPage` (`getPage()`, `CommandPage.ROOT` at first, `openPage(page)`, `closePage()`); the engine `CommandCard` keeps one and a display without pages stays on the root page.
   - `new OpenPageAction(display, page)` opens a page from a button or key; `new OpenPageAction(display, CommandPage.ROOT)` is a back button.
   - The screen asks the source with the open page, `createButtons(player, selection, capacity, page)`, whose default calls the method without the page.
   - The screen closes the page when the selection changes, when the action that waited for its target while the page was open waits no longer, and on Escape while no action waits, whatever button holds Escape.
 - `ConstructAction` checks the pointed site with the preview of the build action its command executes (`PlayerActions.build`), so it refuses a site the order would be refused at, such as one the rules refuse when the construction system checks the site on order.
-- `CancelAction` shows and submits a cancel only when the preview of its command's request allows it (`PlayerActions.cancel`, `cancelResearch`), so the cancel rules of the game's systems decide the cancel button too.
+- `CancelAction` shows and submits a cancel only when the preview of its command's request allows it (`PlayerActions.cancelTraining`, `cancelConstruction`, `cancelResearch`), so the cancel rules of the game's systems decide the cancel button too.
 - The placement footprint shows `PlacementRules.checkSite` and `checkCell` per cell of the site grid (squares or isometric diamonds) as the local player knows the site.
 - `HudTexts.describe(verdict, names)` gives a refusal's line.
 
@@ -1360,9 +1370,9 @@ Update:
 
 #### 2.5.12 Platform and drawing
 
-- `ClientPlatform` chooses every device: `createHost()` (windows with input, cursor, input method and `getGraphicsDevice()`), `openAudio()`, `getSoundCodecs()` (WAV everywhere, also Ogg Vorbis on `LwjglPlatform`), `getVideoDecoder()`, `getOutlineFontReader()` and the optional `getExtras()` (`PlatformExtras.findPointerSpeed()`, `findTickClock()`, `findGammaControl(window)`).
+- `ClientPlatform` chooses every device: `createHost()` (windows with input, cursor, input method and `getGraphicsDevice()`), `openAudio()`, `getSoundCodecs()` (WAV everywhere, also Ogg Vorbis on `LwjglPlatform`), `getVideoDecoder()`, `getOutlineFontReader()` and the optional `getExtras()` (`PlatformExtras.findPointerSpeed()`, `findTickClock()`, `findGammaControl(window)`). `HostTickClock.readElapsedTicks()` tells how far the tick counter ran on since the last shared reading.
 - The application selects it: `LwjglPlatform` with `FfmpegVideoDecoder` on the desktop (its OpenGL context version is a constructor option, 3.3 by default), `HeadlessPlatform` in tests and tools.
-- The runtime sets the platform with `ModHostOptions.setClientPlatform`; a windowed launch without a platform fails.
+- The runtime sets the platform with `ModHostOptions.Builder.setClientPlatform`; a windowed launch without a platform fails.
 - `Canvas` draws the interface: textures, `drawDistanceField` glyphs of a `GlyphAtlas`, shapes; into the window or a `RenderTarget` (`begin(target, width, height)`).
 - Canvas state: the transform (`translate`, `scale`, `rotate`, `transform(Affine2)`), `setOpacity`, `setBlendMode`/`getBlendMode` (`BlendMode.ADDITIVE` among the presets) and `setClip`. `save()` returns a `CanvasState`; closing it, usually by `try`, restores all four. Every drawing starts with the identity transform, full opacity, `ALPHA_COVERAGE` and no clip of its own. A clip passes through the transform as the rectangle around it.
 - `uploadTexture(width, height, colors, sampling)` takes the `TextureSampling`; `PictureRenderer` takes it when created. `TextureSampling.LINEAR` smooths enlarged pictures and is what the engine's own look uses, `PICTURE` keeps their pixels sharp.
@@ -1370,7 +1380,7 @@ Update:
 - Outline fonts: `ClientPlatform.getOutlineFontReader().read(bytes)` reads an `OutlineFont` (TrueType; `stb_truetype` on the desktop, the JDK's `AwtOutlineFont` headless) with `OutlineMetrics`, advances, bounds, kerning, `renderCoverage` and `renderDistanceField`; a `GlyphRendering` (`CoverageRendering` with an overridable `transfer`, `DistanceFieldRendering`) makes the `GlyphImage`.
 - `ChainFont` (package `engine.client.text`) is the `Font` of outline fonts: `new ChainFont.Builder().addSource(font, size).addSource(fallback, size).build()`; each character comes from the first source with its glyph, else the first source's missing glyph; a subclass overrides `selectSource` for another order. The first source gives the baseline (`getBaseline()`) and line height; glyphs are made when first drawn and kept for one canvas pixel scale; the chain does not close its outline fonts.
 - The engine default look (`StandardLook`) draws with a `ChainFont` of the JDK's `Dialog` font, which falls back to the system's fonts; a game that fixes its look puts its own font in its pack.
-- `PlatformFonts` (package `base.system`) finds installed font files by file name: `PlatformFonts.ofSystem().findFont(List.of("arial.ttf"))` returns the first name found in the operating system's font folders, or `null`.
+- `PlatformFonts` (package `base.system`) reads installed fonts by file name: `PlatformFonts.ofSystem().findFont(List.of("arial.ttf"))` returns the contents of the first name found in the operating system's font folders, or `null`; `hasFont(names)` only asks. It needs no permission.
 - A renderer's own drawing uses the `GraphicsDevice`: `createTexture` (`TexelFormat`, `TextureSampling`), `createTextureArray`, `createTextureBuffer`, `createRenderTarget` (colour targets by index), `createShaderProgram` (a `ShaderSource` in a language of `GraphicsCapabilities.getShaderLanguages()`, for example `ShaderLanguage.GLSL_330`; typed uniforms `getIntUniform`, `getFloatUniform`, `getVector2Uniform`, `getVector4Uniform`), `createVertexBuffer` (`VertexLayout`).
 - Then `beginPass(target)`: viewport, scissor, `BlendMode`, `ColorMask`, `clear`, `setProgram`, `setTexture`, `draw`, `copyToTexture`, `end`.
 - `createLayout(TextureSpec)` decides how the device stores a spec (size, `TexelFormat`, levels, layers, `Swizzle`): a format the device takes natively (`GraphicsCapabilities.isNative`) as given, a block format otherwise decoded (`BC1`, `BC2`, `BC3`, `BC7` to `RGBA8`, `BC4` to `R8`, `BC5` to `RG8`). `createTexture(layout, sampling)` and `createTextureArray(layout, sampling)` take the layout.
@@ -1401,7 +1411,7 @@ Update:
 - `AudioMixer.createStreamingSound(bus, stream, decoder)` plays a long sound without decoding it whole: the decoder, for example the background lane of `client.getWork()`, decodes the next part while one plays.
 - `client.getMusic()` is a `MusicPlaylist`: `play(resources, tracks)` streams a list of pack sounds and fades from the list before over `getFadeMilliseconds()`; an empty list fades out. The tracks of a list play in turn; a subclass picks the next one (`selectNextTrack`). The example mod's look plays its menu track this way.
 - `MusicPlayer.setVolumeSource(volume)` makes the player follow a `VolumeSource` (for example a `SettingVolume` of the run's options), with its ducking and fades multiplied in. A silent volume stops the track; the mod starts a track again when it hears the volume rise, as a listener added after the player.
-- The platform packages for mods are `engine.client.platform` (`ClientPlatform`, `PlatformExtras`), `engine.client.render` (`HostWindow.getGraphicsDevice()`), `engine.client.audio` (`ClientPlatform.openAudio()`) and the `engine.client.host` interfaces (`ClientPlatform.createHost()`; `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `setPointerClip` (a `PointerClip` the pointer stays in while the window is focused, in every pointer mode; `getPointerClip` gives it back), `createCursorSurface`, focus, clipboard, dropped files, `getTextInputMethod`; `SystemPointerSpeed`, `HostTickClock`). The packages under `engine.client.lwjgl` are internal ([section 4.7](#47-api-and-versions)).
+- The platform packages for mods are `engine.client.platform` (`ClientPlatform`, `PlatformExtras`), `engine.client.render` (`HostWindow.getGraphicsDevice()`), `engine.client.audio` (`ClientPlatform.openAudio()`) and the `engine.client.host` interfaces (`ClientPlatform.createHost()`; `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `setPointerClip` (a `PointerClip` the pointer stays in while the window is focused, in every pointer mode; `findPointerClip` gives it back), `createCursorSurface`, focus, clipboard, `getTextInputMethod`; `SystemPointerSpeed`, `HostTickClock`). The packages under `engine.client.lwjgl` are internal ([section 4.7](#47-api-and-versions)).
 
 #### 2.5.13 The engine default client
 
@@ -1409,7 +1419,7 @@ A mod that registers its games and no client gets the engine default client (`St
 
 - The look is a `ClientLook`: font, theme, shown names, team colours, the game screen's world (`createWorld`, by default `StandardGameWorld`, shapes without pictures) and command card, sounds (`play(ClientSound)`), music (`playMusic(ClientMusic)`) and the pictures behind the loading and outcome scenes (`drawLoadingPicture`, `drawOutcomePicture`). The defaults play and draw nothing.
 - `StandardLook.Builder` makes the engine look with the mod's names (`setNames`), command card keys (`setHotkeys`) and team colours (`setTeamColors`).
-- `StandardClient` holds what the scenes share: the client, the games, the look, the engine texts, player names, setup descriptions, replay recording, saves, network rooms and button sounds.
+- `StandardClient` holds what the scenes share: the client, the games, the look, the engine texts, player names, setup descriptions, replay recording (`createRecording`), saves (`storeSave`), network rooms and button sounds. The stored replays and saves are those of the run (`run.getReplays()`, `run.getSaves()`, [section 2.8.1](#281-replay-and-save-formats)).
 
 Scenes:
 
@@ -1425,8 +1435,8 @@ Scenes:
   - A mod with a replay screen of its own registers the same commands: `new ReplayCommands(player, view, selection, follow).register(registry)`, again with each screen of a new game.
   - The players they view are `ReplayCommands.findViewablePlayers(game)` (the human and computer slots in slot order); a replay panel's player button calls `viewNextPlayer()`, the same step as `/view next`.
 - Options (`StandardOptionsPopup`): the mod's in-game options, then the engine settings its manifest lists in `engineSettings`; sound and music volume, interface size, display mode, vertical sync, frame limit, game speed and scroll speed show as lists of choices ([section 2.11.4](#2114-engine-settings)).
-- Local network (`LanScene`, `RoomScene`): host a room on a map, join a listed room or a typed address, choose a faction, ready, start, room chat. The game plays in `NetworkGameScene`, with chat and `/whisper` ([section 2.9.4](#294-rooms-and-lobbies)). A run with `--join <host:port>` opens the room.
-- Beacon.Link (`LinkScene`): the room list of the internet with a filter (search, latency, players, closed rooms), host a public or private room with a password, join a listed room. The room itself is the same `RoomScene`. A run with `--join beaconlink:<room id>` joins the room once a search that reaches a node finds it. Chat, friends and presence stay in the launcher.
+- Local network (`LanScene`, `RoomScene`): host a room on a map, join a listed room or a typed address or host name, choose a faction, ready, start, room chat. The game plays in `NetworkGameScene`, with chat and `/whisper` ([section 2.9.4](#294-rooms-and-lobbies)). A run with `--join <host:port>` opens the room.
+- Beacon.Link (`LinkScene`): the room list of the internet with a filter (search, latency, players, closed rooms), host a public or private room with a password, join a listed room. The room itself is the same `RoomScene`; the session of the room list goes on during it. A run with `--join beaconlink:<room id>` joins the room once a search that reaches a node finds it. Chat, friends and presence stay in the launcher.
 - Notifications (`StandardNotifications`): unit ready, construction done, under attack and a producer that starts waiting, with the look's sounds, and the messages triggers send to the player (`TriggerMessageSentEvent`), as they are and without a sound.
 
 Own client:
@@ -1435,7 +1445,7 @@ Own client:
 - `SessionScene` (under the game, network and replay scenes) builds each screen with the look's world and the scroll speed setting; a subclass changes the screen's parts by overriding `configureScreen(builder)`, which runs before the build. The screen keeps a sighting memory of the structures by default; `builder.setSightingMemory(null)` there turns it off.
   - Its console and command registry live as long as the scene, so the message lines and `/perf` stay when it shows another session, such as the new game of a restarted replay.
   - The commands of each screen, of its session (`SessionCommands`) and of the scene (`registerCommands(registry)`, called for each screen) join the registry when the screen opens and leave it (`unregister`) when the screen closes.
-- `LocalGameScene` is the shared part of a local game scene: a new game from a setup or one loaded from a save, pacing at the game speed, the replay recording, the pause of the game menu. A subclass creates the session (`createSession(context, game)`, with or without a local player) and shows what follows the decided game (`onDecided(game, replay)`).
+- `LocalGameScene` is the shared part of a local game scene: a new game from a setup or one loaded from a save, pacing at the game speed, the replay recording, the pause of the game menu. The scene closes the game it created or loaded. A subclass creates the session (`createSession(context, game)`, with or without a local player) and shows what follows the decided game (`onDecided(game, replay)`).
 - `ClientLook.createWorld` gives the game screen the mod's own world; `drawLoadingPicture`, `drawOutcomePicture` and `playMusic` give pictures and music to the engine scenes.
 
 Example: the default client in [`ExampleMod`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/ExampleMod.java) and [`ExampleLookFactory`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/client/ExampleLookFactory.java); an own client in the [example client package](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/) ([`ExampleClientFactory`](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/ExampleClientFactory.java), [`TitleScene`](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/TitleScene.java), [`WatchScene`](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/WatchScene.java) over `LocalGameScene`, [`ExampleLook`](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/ExampleLook.java), [`ExampleWorld`](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/ExampleWorld.java)).
@@ -1467,7 +1477,7 @@ Result: `ControllerKind.COMPUTER` slots run on every machine of a network game, 
 Goal: JavaScript that runs in the game, with the same results on every machine.
 
 1. Open one `ScriptRuntime` in `load` and close it in `close` ([section 2.7.1](#271-runtime-and-machines)).
-2. Create a script machine per game and give it host functions ([section 2.7.2](#272-calls-and-values)).
+2. Create a script machine per game in a system of the game, which closes it with the game ([section 2.2.4](#224-systems-roles-and-phases)), and give it host functions ([section 2.7.2](#272-calls-and-values)).
 3. Add the machine to the game's state ([section 2.7.4](#274-script-state)).
 
 ```java
@@ -1488,9 +1498,9 @@ Result: the script runs on the machine's own thread and calls the host function;
 
 #### 2.7.1 Runtime and machines
 
-- `ScriptRuntime.open(work)` loads the wasmtime library and the precompiled QuickJS build from the folder that the system property `org.fogofwarlabs.sc4j.wasmtime.librarypath` names: `lib/natives` of an install, set by its start script, or `build/sc4j-run/script-natives`, which the mod plugin stages and sets for `run` and the mod's tests. `ScriptRuntime.open(folder, work)` names the folder itself.
+- `ScriptRuntime.open(work)` loads the wasmtime library and the precompiled QuickJS build from the folder that the system property `org.fogofwarlabs.sc4j.wasmtime.librarypath` names: `lib/natives` of an install, set by its start script, or `build/sc4j-run/script-natives`, which the mod plugin stages and sets for `run` and the mod's tests.
 - The machines' threads belong to the given work scope, such as the run's (`ModContext.getWork()`).
-- Opening loads the library and the build, so a mod opens one runtime in `load`, keeps it for its run and closes it in `close` after every machine it created; a tool or a test does the same around its work.
+- Opening loads the library and the build, so a mod opens one runtime in `load`, keeps it for its run and closes it in `close` after every machine it created; a machine that a system of a game holds closes with the game (`Game.close()`), so the system implements `AutoCloseable`; a tool or a test does the same around its work.
 - The machines of one runtime share the compiled code, and a runtime is thread-safe.
 - `runtime.createMachine(new ScriptMachineSettings.Builder(seed).build())` creates a `ScriptMachine`.
 - A machine is heavy: a thread with a stack of 304 MiB, which Windows commits at its start, and two stores whose memory grows with the script heap. Create one machine per game or per isolated mod, never one per unit or player.
@@ -1552,8 +1562,9 @@ Budgets:
 
 - A script machine of `setDebuggable(true)` runs the debug build of QuickJS, whose memory, fuel and state hash differ from those of the release build.
 - `machine.findDebugger()` gives its `ScriptDebugger`: breakpoints, stepping, pauses with frames, scopes and values (`ScriptDebugValue`); their Javadoc describes them.
-- The DevTools inspector (`org.fogofwarlabs.sc4j.engine.script.inspector`): `ScriptInspector(name, work)` gives Chrome and Edge DevTools a console and a debugger on a debuggable machine (`ScriptMachineSettings.Builder.setDebuggable(true)`) through the `Runtime` and `Debugger` domains of the Chrome DevTools Protocol.
-- `start(port)` listens on `127.0.0.1` only (`0` picks a free port; `getFrontendUrl()` gives the `devtools://` address) and accepts only loopback hosts and no origin, `devtools://` or `http://127.0.0.1`/`http://localhost` with a valid port; `stop()` closes it.
+- The DevTools inspector (`org.fogofwarlabs.sc4j.engine.script.inspector`): `ScriptInspector` gives Chrome and Edge DevTools a console and a debugger on a debuggable machine (`ScriptMachineSettings.Builder.setDebuggable(true)`) through the `Runtime` and `Debugger` domains of the Chrome DevTools Protocol.
+- A run started with `--script-inspector <port>` has one: `run.getServices().findScriptInspector()` starts it at the first call and gives it, `null` without the option or if the port cannot be used. The user of the run decides so, since whoever reaches the port runs code in the game.
+- It listens on `127.0.0.1` only until the run ends (port `0` picks a free one; the log and `getFrontendUrl()` give the `devtools://` address) and accepts only loopback hosts and no origin, `devtools://` or `http://127.0.0.1`/`http://localhost` with a valid port.
 - The mod attaches one target at a time (`attach(ScriptInspectorTarget)`, `detach(target)`):
   - its name and its debugger;
   - the sources of its script files (DevTools lists them and sets breakpoints in them);
@@ -1567,7 +1578,7 @@ Budgets:
 Goal: the mod's games are recorded as replays, saved and loaded again.
 
 1. Register a replay format and a save format in `load` ([section 2.8.1](#281-replay-and-save-formats)).
-2. Record each game in the run's first replay format and write it to the replay folder.
+2. Record each game in the run's first replay format and store it in the replays of the run (`run.getReplays()`).
 3. Play replays back with a `ReplayPlayer` ([section 2.8.2](#282-playing-a-replay)).
 4. Give every part of the game with state between ticks a snapshot form ([section 2.8.3](#283-state-snapshots-of-a-mods-parts)).
 
@@ -1593,10 +1604,10 @@ Example: [`ExampleMod`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/exam
 
 Recording:
 
-- A replay format also records: `createRecording(start, checkpointInterval)`, a `GameRecording` set as the simulation's recorder, or returned by `NetworkGameFactory.createRecorder(start)` for a network game.
-- The `RecordingStart` holds the game, the session's members in order with their names and players, the network session's rules, the recording time and the game's own start data by `StartDataKey` for the file header.
-  - `RecordingStart.of(game)` for a game without session, `NetworkGameStart.createRecordingStart(game)` for a network game; `with(key, value)` adds the mod's data.
-  - The simulation reads no clock: the app sets the recording time (`Builder.setRecordingMillis(epochMillis)`, `withRecordingMillis(epochMillis)`; `GameFileSummary.NO_RECORDING_TIME` for none); the default local game scene uses the current time; a network game records the host's start time (`NetworkGameStart.getStartMillis()`, sent with the start), so every machine writes the same replay; the `simulate` task sets none, so every run writes the same replay.
+- A replay format also records: `createRecording(start, checkpointInterval)` gives a `GameRecording`, set as the simulation's recorder, or returned by `NetworkGameFactory.createRecorder(start)` for a network game.
+- The `GameFileStart` holds what a replay or a saved game is written of: the game between two ticks, the session's members in order with their names and players, the network session's rules, the time and the mod's own data by `DataKey`.
+  - `GameFileStart.of(game)` for a game without session, `NetworkGameStart.createFileStart(game)` for a network game; `with(key, value)` adds the mod's data, and `findMember(player)` gives the member of a player.
+  - The simulation reads no clock: the app sets the time of the recording or the save (`Builder.setRecordingMillis(epochMillis)`, `withRecordingMillis(epochMillis)`; `GameFileSummary.NO_RECORDING_TIME` for none); the default local game scene uses the current time; a network game records the host's start time (`NetworkGameStart.getStartMillis()`, sent with the start), so every machine writes the same replay; the `simulate` task sets none, so every run writes the same replay.
 - `GameFileSummary` holds, beside the map, tick and players, the session's members (`getMembers()`: name and slot, none for an observer) and the recording time (`getRecordingMillis()`); the engine replay format writes both, a format of its own passes them to the summary's constructor.
 - `readSummary` of the engine formats also reads a file of another mod version or content: `GameFileSummary.findMismatch()` names the differing part (`null` for the run's own identity); `read` still refuses it (`SessionIdentityException`), and `GameFileListScene` shows it grey, marked as another version.
 - The recorder also hears the session's commands the game does not run, such as a chat line, through `Simulation.recordSessionCommand` and `TickRecorder.recordSessionCommand`.
@@ -1604,28 +1615,36 @@ Recording:
   - Its id, `DepartureCommandType.ID`, is the one id no `CommandRegistry` holds (`CommandRegistry.MAXIMUM_ID_COUNT`), so a turn writer refuses to queue it and a turn a participant sends with it is refused.
   - An observer's departure reaches the recorder as a session command without player.
   - How the member left and its reason stay with the session (`PeerDeparture`, `PeerDepartureListener`); they may differ between machines.
-- The mod records in its first replay format, `ModRun.findRecordingFormat()`, and `ModRun.writeReplay(recording, baseName)` writes the recording to the replay folder under the base name with the format's `getFileExtension()`.
+- The mod records in its first replay format, `run.getReplays().findWritingFormat()`, `null` if it registered none.
 
-Replay library:
+The replays and the saved games of the run:
 
-- `ReplayLibrary` (`engine.app`) keeps a mod's replays in a folder (`new ReplayLibrary(run)` for the run's replay folder and formats, or a folder and formats of the app's own).
-  - `list()` lists the files the formats read, newest recording first (`findRecordingTime(entry)`: the summary's recording time, else the file's time); `delete(entry)` deletes one.
-  - `store(recording)` writes a recording in the first format under a name of its recording time (`createName`, `game-yyyyMMdd-HHmmss`, a number added when the name is taken), or of the current time when the header holds none or the format cannot read it back.
-  - `read(file)` reads a replay for playback through the format that recognizes it; the engine default replay scene plays files through it.
-  - For a live game: `saveAtEnd(file, writer)` writes the automatic file once per game, `saveStalled(file, writer)` from a `SimulationWatchdog`'s stall listener until then, and `saveCopy(written, target)` copies it under a chosen name.
-  - `getLastWritten()` is the file written last in the running game; `startGame()` forgets it, so a new game never offers the replay of an earlier one.
-- The engine default client stores its games' replays through `StandardClient.getReplays()`, and `GameFileListScene.createReplayList` lists them.
+- `run.getReplays()` and `run.getSaves()` are a `GameFileLibrary` (`engine.file`) each: the folder (`replays/`, `saves/`) and the mod's formats of the kind, the first of which writes new files. A mod with a folder of its own creates one, `new GameFileLibrary(folder, formats)`.
+  - `list()` gives the files of the folder the formats read as `GameFileEntry`s, newest recording first (`getRecordingTime()`: the time in the file, else the file's time).
+  - `findEntry(file)` reads the entry of a file anywhere else, such as one the user picked or dropped; `null` if no format recognizes it.
+  - `store(contents)` stores a game under a name of its recording time (`createName`, `game-yyyyMMdd-HHmmss`, with a number when the name is taken); `store(contents, baseName)` takes a chosen name and replaces the file of that name. Both give the written file.
+  - `rename(entry, baseName)` renames a stored game; copying and deleting are done on the file, `entry.getFile().delete()`.
+  - `readPlayback(file)` and `readSave(file)` read a file, in the folder or anywhere else, through the format that recognizes it.
+- An `AutomaticReplay` stores the replay of a running game by itself, every write to the same file: `new AutomaticReplay(run.getReplays(), recording::write)`, or over one `LocalFile` such as the replay of the last game.
+  - `storeAtEnd()` stores it once at the end; `storeStalled()`, the stall listener of a `SimulationWatchdog`, stores the commands so far while a tick stalls.
+  - `findStored()` gives the file, `null` before the first write. A new game takes a new instance.
+- The engine default client stores its games' replays in `run.getReplays()`, and `GameFileListScene.createReplayList` lists them.
 
 Saving:
 
-- A save format also saves and loads games: `writeSave(game)` writes the file of a game between ticks, `readSave(contents)` returns a `SavedGame` whose `createGame(games)` creates the game of its setup with the saved state.
-- The mod saves in its first save format: `ModRun.writeSave(game, baseName)` writes to the save folder under the base name with the format's `getFileExtension()`; `ModRun.readSave(file)` reads a file through the save format that recognizes it.
-- The engine default client saves a local game from the game menu (Save) and loads it from the main menu (Load, the list of `GameFileListScene.createSaveList`) into a `StandardGameScene`.
+- A save format saves and loads games: `writeSave(start)` writes the file of the game of a `GameFileStart` between two ticks, `readSave(contents)` returns a `SavedGame` whose `createGame(games)` creates the game of its setup with the saved state. The caller closes that game.
+- The mod saves in its first save format. `writeSave` runs between two ticks; storing the contents may run on another thread:
 
-Files:
+```java
+GameFileLibrary saves    = run.getSaves();
+GameFileStart   start    = GameFileStart.of(game).withRecordingMillis(System.currentTimeMillis());
+byte[]          contents = saves.writeSave(start);
 
-- Keep files in the storage (`replays/`, `saves/`).
-- `GameFileListScene` lists them.
+run.getContext().getWork().getBlocking().submit("store save", () -> saves.store(contents));
+```
+
+- The engine save format keeps the members and the time of the start (`EngineSave.getMembers()`, `getSavingMillis()`), so a loaded game of a session knows its players.
+- The engine default client saves a local game from the game menu (Save, `StandardClient.storeSave(start)`) and loads it from the main menu (Load, the list of `GameFileListScene.createSaveList`) into a `StandardGameScene`.
 
 #### 2.8.2 Playing a replay
 
@@ -1648,6 +1667,7 @@ Playback from a format:
   - it adds its tick listeners to its simulation before it runs its setup ticks, so that they hear them too (`TickListener.onSetupTick`; a listener added to the returned simulation hears none of them);
   - it returns a `ReplayStart` with the simulation and inputs that also decide the end, and needs neither `restoreStart` nor `createInputs`.
 - One playback plays any number of games.
+- A game that `createStart` or `createPlayer` created is closed with its start; a mod that creates a game for a playback itself closes it.
 
 Seeking back:
 
@@ -1705,23 +1725,25 @@ The local section of a snapshot is in [section 3.1.3](#313-per-machine-state-und
 
 Goal: a game that several machines play together, on the local network or over Beacon.Link.
 
-1. Open a `GameNetwork`: a `LanNetwork` on the local network or a `LinkNetwork` of a Beacon.Link session ([section 2.9.2](#292-networks-ports-and-authentication)).
-2. Host a room with a `LobbyHost`, or join one with a `LobbyGuest` ([section 2.9.4](#294-rooms-and-lobbies)).
-3. Drive the game with a `NetworkGame` over the lobby: poll it every frame and start it once the room is ready ([section 2.9.5](#295-the-network-game-driver)).
+1. Open a `RoomNetwork`: `run.createLanRooms()` for the local network or `new LinkRoomNetwork(beaconLink)` for Beacon.Link ([section 2.9.4](#294-rooms-and-lobbies)). It needs no permission of the user.
+2. Host a room, or join one of its list, with a `RoomSessionFactory`, which gives a `RoomSession`.
+3. Drive the game with the session: poll it every frame and start it once the room is ready ([section 2.9.5](#295-the-network-game-driver)).
 4. Show the session in the client with `SessionFactory.createNetwork`.
 
 ```java
-ModGames games = run.findGames();
-LanNetwork network = LanNetwork.open(new InetSocketAddress(LanNetwork.DEFAULT_PORT));
-LobbyHost<InetSocketAddress> lobby = new LobbyHost<>(network, NetworkClock.SYSTEM, run.getIdentity(), games.getSetupCodec(), games.getLobbyMaps(),
-                                                     new StandardRoomRules(), room, "Host", "");
+ModGames            games    = run.requireGames();
+NetworkGameSettings settings = new NetworkGameSettings(run.getGameDefinition().getTickRate());
+RoomSessionFactory  factory  = new RoomSessionFactory(client.getWork(), NetworkClock.SYSTEM, run.getIdentity(), games, settings,
+                                                      run.getReplays().findWritingFormat());
 
-lobby.publish(new LanRoomDirectory(network, NetworkClock.SYSTEM, run.getIdentity()), "My room");
+ModRoomRules   rules = games.createRoomRules(settings);
+RoomState      room  = rules.createRoom(map, settings.createTurnBasedRules(settings.getDefaultTurnRate()));
+LanRoomNetwork rooms = run.createLanRooms();
 
-NetworkGame<InetSocketAddress> game = new NetworkGame<>(client.getWork(), lobby, NetworkClock.SYSTEM, games);
+RoomSession<NetworkAddress> session = factory.host(rooms, rules, room, "Host", "", "My room");
 ```
 
-Result: other machines of the local network find the room, join it and play the game in lockstep; `game.poll()` runs the network every frame, and `game.start(seed)` starts the game once `lobby.isReadyToStart()`.
+Result: other machines of the local network find the room, join it and play the game in lockstep; `session.poll()` runs the network every frame, and `session.start(seed)` starts the game once `session.isReadyToStart()`.
 
 The engine room parts do these steps for a mod's games ([section 2.9.4](#294-rooms-and-lobbies)): [`RoomSession`](../sc4j-engine-net/src/main/java/org/fogofwarlabs/sc4j/engine/net/room/RoomSession.java), [`GameChat`](../sc4j-engine-net/src/main/java/org/fogofwarlabs/sc4j/engine/net/room/GameChat.java), [`NetworkGameSettings`](../sc4j-engine-net/src/main/java/org/fogofwarlabs/sc4j/engine/net/room/NetworkGameSettings.java), [`ModRoomRules`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/mod/room/ModRoomRules.java), and [`ModGames.createRoomRules`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/mod/ModGames.java) with `NetworkGameSettings.createTurnRateData`.
 
@@ -1731,15 +1753,16 @@ Example: [`ExampleGames`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/ex
 
 - `sc4j-engine-net` runs lockstep games: every machine runs the simulation and exchanges commands in turns.
 - `sc4j-net` is the network layer without the simulation (package `org.fogofwarlabs.sc4j.net`: links, ports, `udp`, `reliable`, `transfer`, `discovery`).
-- `sc4j-engine-net` is the game layer over it (`engine.net.transport`, `engine.net.lobby`, `engine.net.game`).
+- `sc4j-engine-net` is the game layer over it (`engine.net.transport`, `engine.net.lobby`, `engine.net.room`, `engine.net.game`).
 - `sc4j-beaconlink-api` holds the Beacon.Link and community interfaces (`beaconlink.api`, `beaconlink.api.community`), `sc4j-beaconlink-chat` the channel chat (`beaconlink.chat`).
-- `sc4j-net-nat` maps ports and checks the firewall for the Beacon.Link client and the launcher.
-- A mod gets all of them through `sc4j-engine`.
+- A mod gets these through `sc4j-engine`.
+- The modules behind them (the Beacon.Link client, port mapping and the firewall check of `sc4j-net-nat`) are closed to mods. A socket of the mod's own comes from `NetworkAccess` ([section 2.17.5](#2175-sockets-of-the-mods-own)).
 
 #### 2.9.2 Networks, ports and authentication
 
 - `GameNetwork<A>`: one datagram link shared by port (`DatagramPorts`), the wire form of its addresses (`AddressCodec`) and the reachability of its peers (`PeerReachability`).
-- `LanNetwork` is one UDP socket (a host on port 6120, `LanNetwork.DEFAULT_PORT`); `LinkNetwork` is a Beacon.Link session.
+- `LanNetwork` is one UDP socket (a host on port 6120, `LanNetwork.DEFAULT_PORT`), whose addresses are `NetworkAddress`es (`NetworkAddress.parse("192.168.0.7", 6120)`, an IP address, never a host name); `LinkNetwork` is a Beacon.Link session.
+- Every datagram of a `LanNetwork` starts with a mark of the engine's local network, and one without it is dropped. So it talks to no other program and needs no permission.
 - Ports: 1 lobby, 2 game, 3 transfer, 4 room discovery, 5 game messages; 16 to 255 (`GameNetwork.FIRST_MOD_PORT`) are the mod's.
 
 Game datagrams on the local network:
@@ -1765,7 +1788,7 @@ Game datagrams on the local network:
 Room directories:
 
 - `RoomDirectory<A>` (package `discovery`): `publish(RoomDescription, password)` returns a `PublishedRoom`, `search()` a `RoomSearch<A>` (`getRooms()` own identity, `getOtherRooms()` other versions with `FoundRoom.getJoinRefusal()`, `isComplete()`), `join(room, password)` a `RoomJoin<A>`; the owner calls `poll()`.
-- `LanRoomDirectory(network, clock, identity)` queries the loopback and every broadcast address at port 6120 itself (or the targets given); `LinkRoomDirectory(linkNetwork)` is the same over Beacon.Link.
+- `LanRoomDirectory(network, clock, identity)` queries the loopback and every broadcast address at port 6120 itself (or the targets given); `LinkRoomDirectory(linkNetwork)` is the same over Beacon.Link. A `RoomNetwork` opens both for its rooms.
   - A withdrawn LAN room sends a farewell to the addresses that searched in the last 1.5 s (`LanRoomDirectory.SEARCH_MILLIS`); their running searches drop it at once (`RoomSearch.isWithdrawn(room)`, `false` by default).
 - `RoomJoin.direct(address, password)` joins a typed address.
 - `PublishedRoom.isCheckingPassword()` (`false` by default) says that the network checks the guests' password itself, so the host's lobby does not check it again: a Beacon.Link `HostedRoom` does, and its `LinkRoomJoin` greets without the password.
@@ -1801,12 +1824,16 @@ Lobbies:
 
 Room sessions (package `engine.net.room`):
 
-- `RoomSessionFactory` hosts a room (`host`: a `LobbyHost`, published in a room directory if one is given) or joins one (`join`: a `LobbyGuest`) on any `GameNetwork` and gives a `RoomSession`.
+- `RoomNetwork<A>` (package `net.discovery`) finds, hosts and joins rooms, the same way on the local network (`LanRoomNetwork`) and on Beacon.Link (`LinkRoomNetwork`).
+  - `update()` each frame carries out the searches and returns `true` when one was completed; `getRooms()` gives the rooms of the last one, `refresh()` searches again at once, `isSearchFailed()` tells that it could ask nobody.
+  - `getState()` is a `RoomNetworkState` (`CONNECTING`, `READY`, `FAILED`, `CLOSED`), and `describeFailure(locale)` says why it reaches nobody.
+  - An open room keeps its connection after the room network closed, and on Beacon.Link the session, too.
+- `RoomSessionFactory` hosts a room (`host(rooms, rules, room, hostName, password, roomName)`: a `LobbyHost` that is published in the room list) or joins one (`join(rooms, found, password, name)` from the list, `join(rooms, RoomJoin.direct(address, password), name)` at a typed address: a `LobbyGuest`) and gives a `RoomSession`. Both also take a `GameNetwork` of the mod's own.
 - A `RoomSession` is the `NetworkGame` over the lobby with the parts of its `NetworkGameFactory`, by default a `StandardNetworkGameFactory`: the links, timeouts and snapshot interval of the `NetworkGameSettings` and the recording of the started game in the replay format given to its `RoomSessionFactory`, or none (`getRecording()`; `StandardClient.createRoomSessionFactory` passes the run's first replay format).
   - `RoomGames.createNetworkGameFactory(settings, clock, format)` gives each room's factory; a mod overrides it, for example with a subclass of `StandardNetworkGameFactory`.
   - `reportReady()` reports the ready stage of the start barrier: the first tick waits for every machine, and a machine that does not report within the settings' ready drop time (`NetworkGameSettings.getReadyDropMillis()`, by default the transport's drop time of a disconnected participant; `withReadyDropMillis`) is removed.
   - `runDueTicks(elapsedMilliseconds)` runs the due ticks, `isDecided()` tells a final outcome, `close()` closes the lobby and the network.
-- `GameChat` (`RoomSession.createChat()`) sends a line to every other machine (`send`) or to the member of a name (`sendTo`), at most 120 code points.
+- `GameChat` (`RoomSession.createChat()`) sends a line to every other machine (`send`) or to the member of a name (`sendTo`), at most 120 code points. `send` and `sendTo` return the line as the others read it, `receive()` the next line that arrived, or `null`; a `RoomChatLine` holds the writer, the name and the text.
 - `NetworkGameSettings(tickRate)` gives the turn rates (`getTurnRates()`, `getDefaultTurnRate()`), the turn-based rules (`createTurnBasedRules(turnRate)`), link conditions, timeouts and the snapshot interval. `createTurnRateData()` publishes the turn rate as one byte of room mod data, and `readTurnRate(description)` reads it.
 - `ModRoomRules` (package `engine.mod.room`) are the room rules of a mod's games: the room slots from the playing slots of `ModGames.createSetup`, the members' factions, the map's neutral players, and the mod data from a `RoomModData` hook (`setModData`).
 - `ModGames.createRoomRules(settings)` gives the rules of the mod's rooms, which the default client and the `network-game` task use: by default `ModRoomRules` with `settings.createTurnRateData()`. A mod overrides it for rules of its own, such as a subclass with its own limits.
@@ -1822,7 +1849,7 @@ Maps in the lobby:
   - the lobby empties it with `truncate()` first when the bytes are known bad: contents that fail the size or the digest, a map larger than it takes, a failed write;
   - `getMaximumLength()` is the largest map it takes (a larger one fails before any byte is written, `TransferFailure.TOO_LARGE`);
   - `keep()` keeps the complete map once its size and digest are checked.
-- `FileMapReceiver.open(file, maximumLength, keeper)` holds a map of any size in a file, `MemoryMapReceiver(maximumLength, keeper)` in memory.
+- `FileMapReceiver.open(file, maximumLength, keeper)` holds a map of any size in a `LocalFile`, `MemoryMapReceiver(maximumLength, keeper)` in memory.
 - The default `FolderLobbyMaps` over `context.createMapFolders()`:
   - finds maps by size and digest in `maps/` (`findFile(map)`; a file of another size is not read; each file's digest is kept while its size and modification time stay);
   - sends them from their files;
@@ -1844,6 +1871,7 @@ Maps in the lobby:
 - `isFinished()`, `finish()` (answers until the departure is acknowledged, at most 2 s).
 - A network that fails at the leave or after it, such as a closed one, ends the departure at once (`leave` and `poll()` do not throw, `isFinished()` is `true`).
 - The `GameSource` gives `createGame(setup)` and `getCommands()`.
+- `close()` closes the network, the source, the session and the game.
 - The factory optionally gives the time the game is created, the game and message links, the timeouts, the session's extension points, the recorder and its own transport, simulation, inputs wrapper, session and wait policy.
 - `addDesyncListener(listener)` and `addDepartureListener(listener)` (with their `remove` methods) hear the desyncs the session detects and the departures it takes, in the order the listeners were added; the factory's `createSession` gets the two receivers that call them.
 - After the start `getMessages()` and `getStartBarrier()` give the game's `PeerMessages` and `StartBarrier`.
@@ -1875,7 +1903,7 @@ Snapshots and rollback:
 - The engine default delay policy (`AdaptiveDelayPolicy`, from `NetworkGameFactory.createDelayPolicy()`, one instance per session):
   - predicts at most its rollback target and turns the one-way ticks beyond it into delay (`setRollbackTarget`, by default the rules' rollback depth);
   - may predict more during the opening of the game (`setOpening(openingTarget, openingMillis)`, none by default);
-  - runs a game whose rollback work per tick (a tick's share of the captures, a restore and the re-simulation) once exceeds its budget, a share of a tick's time (`setBudgetPercent`, `DEFAULT_BUDGET_PERCENT`), in delay mode for the rest of the game (`isOverBudget()`, logged at INFO).
+  - switches to delay mode after 3 evaluations in a row (`setDelayEvaluations`) in which its rollback work per tick is above the budget (`setBudgetPercent`, 50 % of a tick's time) or a frame with a rollback is above the frame limit (`RollbackCostModel.setFramePercent`), and back after 3 (`setRecoveryEvaluations`) at or below the recovery share (`setRecoveryPercent`, 30 %) and within the frame limit. It compares only after a warm-up of 32 captures and 96 ticks (`setWarmUp`). Both switches are logged at INFO; `isOverBudget()` tells the mode.
 - The session's `TimelineCosts` (`RollbackSession.findTimelineCosts()`) hold the measured times and, per part of the shared state, its bytes, its capture time and how often it was written or copied (`getPartCosts()`, `SnapshotPartCost`).
 - The report of a whole session (`SESSION PROFILE`, `TimelineProfileSource`) names the 8 parts whose captures take longest.
 - The session's timeline holds snapshot buffers only for the snapshots of the rules' rollback depth plus one spare (`Timeline.setRewindDepth`, `Timeline.SPARE_BUFFERS`) and captures into the buffers of released snapshots.
@@ -1939,7 +1967,7 @@ Every layer has an engine default and a replace point:
 - `offer(key, source)`, or `offer(key, payload, source)` for a known size and digest without reading the source up front.
 - `request(peer, key, sink)`.
 - A payload larger than the sink's `getMaximumLength()` fails before any byte is written (`TransferFailure.TOO_LARGE`).
-- A `FileTransferSink` locks its file against other sinks until it is closed.
+- `FileTransferSource.open(file)` and `FileTransferSink.open(file, maximumLength)` take a `LocalFile`; a sink locks its file against other sinks until it is closed.
 
 #### 2.9.10 Beacon.Link rooms
 
@@ -1952,9 +1980,9 @@ Session:
 - `--account <dir>` names the account, else the run uses the guest account `Guest` (`BeaconLink.GUEST_NAME`). The launcher passes all of them.
 - `BeaconLink.open()` returns a `BeaconLinkSession`, one connection of the account (`getParticipant()`: `LinkParticipant`, player and connection number).
 - Calls only start work; the session's thread calls `poll()` in its loop and `close()` at the end.
+- `isRegistered()` is `true` while a node is registered, so rooms are listed, hosted and joined.
 - `getFailure()` (`LinkFailure`) says why no node is reachable; `getNodes()` gives each node's state.
 - `getConnectivity()` (`LinkConnectivity`) says whether direct connections to other players are likely to work: `RESTRICTED` when the nodes observed the session at different ports ([protocol](beaconlink/protocol.md#registration-and-observed-address)).
-- `getFirewallState()` (`FirewallState` of `sc4j-net-nat`) says what the firewall does with connections other machines start to the process: `NO_RULE` and `BLOCKED` stop direct connections. `addListener(LinkSessionListener)` hears its changes (`onFirewallStateChanged`) inside `poll()`; the mod shows any guidance.
 
 Rooms:
 
@@ -2024,7 +2052,7 @@ Other parts:
 - `BeaconLinkSession.signOutOtherDevices()` ends the account's other connections.
 - `ChannelChat` (`beaconlink.chat`, `sc4j-beaconlink-chat`) runs the channel chat. Its log takes a channel's first content without join notices and with its lines as backlog (`ChatEntry.isBacklog()`), and never announces the session's own player.
 - `CommunityText` names the community texts by text key (`community.*`, `getTranslationKey()`) and reads them from its catalog (`community.properties`, `_ko`, `_zh`; English for other languages).
-- Community screens use the room filter `RoomFilter` (`engine.app.lobby`, `sc4j-engine`), the widgets `ChatLogBox` and `TableBox` (`engine.client.ui`, `sc4j-engine-client`) and the hosted map list `RecentMaps` (`engine.map.storage`, `sc4j-engine-sim`).
+- Community screens use the room filter `RoomFilter` (`engine.app.lobby`, `sc4j-engine`), the widgets `ChatLogBox` and `TableBox` (`engine.client.ui`, `sc4j-engine-client`) and the list of recent items `RecentItems` (`base.file`, `sc4j-base`: `RecentItems.read(file)`, newest first, 10 by default), for example of the maps a player hosted.
 - Wire: [protocol reference](beaconlink/protocol.md); running a node: [operator guide](beaconlink/operator.md).
 
 ### 2.11 Expose settings
@@ -2042,13 +2070,13 @@ Goal: settings the player sets in the launcher before the run, and options the m
 ```
 
 ```java
-Path dataFolder = context.getSettings().get(SettingKey.of("dataFolder", Path.class));
+LocalFolder    dataFolder  = context.getFiles().getFolder(context.getSettings().get(SettingKey.of("dataFolder", String.class)));
 IntegerSetting cameraShake = new IntegerSetting("cameraShake", LocalizedText.of(Map.of("en", "Camera shake (%)")), null, false, 100, null, 0, 100);
 
 registration.registerOptions(SettingsSchema.of(List.of(cameraShake)));
 ```
 
-Result: the launcher shows a folder picker for the data folder and keeps the mod at `WARNING` until it is set; the run reads the folder, and the camera shake is kept in `options.json` of the storage (`ModRun.getOptions()`).
+Result: the launcher shows a folder picker for the data folder and keeps the mod at `WARNING` until it is set; the run asks the user once whether the mod may read the folder and then reads it, and the camera shake is kept in `options.json` of the storage (`ModRun.getOptions()`).
 
 Example: the example's [`sc4j-mod.json`](../mods/example/src/main/resources/sc4j-mod.json) declares no settings of its own and lists eight engine settings in `engineSettings`; the launcher and the default client's [`StandardOptionsPopup`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/app/scene/StandardOptionsPopup.java) show them in a `SettingsForm`.
 
@@ -2061,7 +2089,7 @@ Example: the example's [`sc4j-mod.json`](../mods/example/src/main/resources/sc4j
 - The launcher shows and validates the mod's settings and saves `userdata/mods/<id>/settings.json`, without the values equal to their defaults.
   - A shared setting keeps its value, and a setting the form does not show keeps its saved value (`SettingValueStore.write(schema, values)`).
   - So a setting follows its default, also a mod's `engineDefaults`.
-- The run reads them by typed key: `ModContext.getSettings().get(SettingKey.of("dataDirectory", Path.class))`.
+- The run reads them by typed key: `ModContext.getSettings().get(SettingKey.of("scoreLimit", Integer.class))`. The value of a `directory` or `file` setting is the path as text (`String.class`).
 - A `choice` with `"localeDefault": true` names locales in its options (`enUS`, `ko-KR`) and defaults to the option of the user's locale (`koKR` for Korean in Korea), else to `default`.
   - The mod host resolves the run's settings, in-game options and launch options for the run's locale (`ModContext.getLocale()`), the launcher its form and the settings check of its mod list for its display language (`SettingsSchema.withLocale(locale)`).
   - A value equal to that default is not saved, so the setting follows the user's locale until the user picks another option, and the mod declares no option of its own for it.
@@ -2074,12 +2102,13 @@ Directory settings have a folder picker and three optional fields:
 - `check.contains`: relative paths the folder must hold all of; `check.containsAny`: relative paths it must hold at least one of (for example the program of each platform's build). Else `message` is shown.
 - `detect`: uninstall entry names (`uninstallEntries`) and folder names below the program folders (`programFolders`).
   - While the setting is empty, the launcher and the runtime look there read-only and save the first folder that passes `check`.
+  - The launcher checks that the folder is there; it does not look at a folder of another computer (`\\server\share`), since that would connect to it. The run checks only the text.
   - The program folders are those of Windows; on macOS `/Applications` and `~/Applications`.
   - On Linux and macOS also `drive_c/Program Files (x86)` and `drive_c/Program Files` of the Wine prefixes at their default places (`WINEPREFIX`, `~/.wine`, Steam Proton `steamapps/compatdata/<app>/pfx`, Lutris `~/Games/<game>`, Bottles, CrossOver).
   - Uninstall entries are read on Windows only.
 - `shared`: a name under which mods share one value, saved in `userdata/shared-settings.json`.
 
-The mod reads it with `ModContext.getSettings().get(SettingKey.of(key, Path.class))`.
+The mod reads the path with `ModContext.getSettings().get(SettingKey.of(key, String.class))` and opens the folder with `ModContext.getFiles().getFolder(path)`. The setting is no permission: the user is asked when the mod first uses the folder ([section 2.17.4](#2174-permissions)).
 
 #### 2.11.3 In-game options
 
@@ -2110,24 +2139,56 @@ The mod reads it with `ModContext.getSettings().get(SettingKey.of(key, Path.clas
 - A client run then takes the mod arguments after `--` as those options: `--<key> <value>`, a `boolean` option as a flag, a list option once per element, a `PairSetting` or `DecimalPairSetting` as its text such as `--window 640x480` (`SettingArgumentsUtils.parse` and `toArguments`). There are no positional arguments.
 - `registerLaunchOptions(schema, aliases)` adds aliases, short or alternative names that start with `-` and stand for an option (`Map.of("-h", "help")`; checked with `SettingArgumentsUtils.checkAliases`).
 - The runtime checks the arguments with `ModHost.readLaunchOptions` (unknown options or invalid values end the run with exit code 2), and the launch request carries them (`LaunchRequest.getOptions()`).
-- A mod without launch options reads `ModContext.getArguments()` itself.
+- A mod without launch options reads `ModContext.getArguments()` itself, a `ProgramArguments` ([section 2.14](#214-headless-tasks-and-mod-tools)).
 
 ### 2.12 Translation
 
 Goal: texts shown to the user in the user's language, and texts other players write translated for this user.
 
-1. Keep the mod's own texts in text catalogs, one per language, and read them for the run's current locale.
+1. Keep the mod's own texts in text catalogs, one per language, and read them through a `TextTable` for the run's current locale.
 2. Send texts that players write, such as chat lines, to the run's translator.
 3. To change the language while the run lasts, call `ModContext.setLocale(locale)`; listeners added with `addLocaleListener` rebuild what shows the old texts.
 
 ```java
-TranslationContext chat = new TranslationContext.Builder().setTextKind("chat line").build();
+TranslationContext chat    = new TranslationContext.Builder().setTextKind("chat line").build();
 TranslationRequest request = new TranslationRequest.Builder(text, context.getLocale()).setContext(chat).build();
 
-context.getTranslator().translate(request).thenAccept(translation -> show(translation.getTranslatedText()));
+context.getTranslator().translate(request).thenAcceptAsync(translation -> this.show(translation.getTranslatedText()), client.getFrameLane());
 ```
 
-Result: with a translation model installed in the launcher the line arrives translated; without one the request answers `UNAVAILABLE` and the line stays as it is.
+Result: with a translation model installed in the launcher the line arrives translated, on the frame thread; without one the request answers `UNAVAILABLE` and the line stays as it is.
+
+- The future completes on a worker thread, so what it does to the client goes through `SceneClient.getFrameLane()` (`thenAcceptAsync(..., lane)`, [section 2.5.1](#251-client-shell-and-scenes)).
+
+A text table:
+
+```java
+enum MenuText implements TranslatedText {
+    START_GAME("menu.start"), QUIT("menu.quit");
+
+    private final String translationKey;
+
+    MenuText(String translationKey) {
+        this.translationKey = translationKey;
+    }
+
+    @Override
+    public String getTranslationKey() {
+        return this.translationKey;
+    }
+}
+
+TextCatalog         catalog = new TextCatalog("mymod.texts.menu", MyMod.class.getClassLoader());
+TextTable<MenuText> texts   = new TextTable<>(catalog, MenuText.class, context::getLocale);
+
+String label = texts.get(MenuText.START_GAME);
+```
+
+- The catalog `mymod.texts.menu` is the resource `mymod/texts/menu.properties` in English with one file per other language (`menu_ko.properties`), in UTF-8, with `{0}`, `{1}` for values (`texts.format(text, values)`).
+- The table checks at its creation that the catalog has every text of the enum. It reads the texts again when the locale changed; any other read allocates nothing.
+- `TextCatalog.find(key, locale)` returns `null` for a key the catalog does not have, for texts that only some keys have.
+
+The engine's texts and models:
 
 - Engine HUD texts are text keys (`HudText`, catalog `hud.properties` with `hud_ko.properties`), read once per locale through the `TextCatalog` (`base.text`) into `HudTexts`, which `GameScreen` creates for the locale its builder gets and hands to its widgets.
 - A change of the locale reaches the engine parts:
@@ -2162,6 +2223,9 @@ ModHost host = TestModHost.open(TestModHost.readManifest(MyMod.class), new MyMod
 
 Result: the mod is booted through the engine's `ModHost` (no jar, no fakes) with its install in a scratch folder; `host.launch(...)`, `host.runTool(...)` or an offscreen client run against it.
 
+- A test's own code and a mod instance booted by it are not checked ([section 2.17.1](#2171-what-a-mod-may-use)); `checkMod` checks the jar.
+- The storage folder works as in a run. Nobody can be asked in a test, so a place outside it is refused, except a path among the mod arguments of `open`, which counts as typed by the user. `setPermissions(store)` of the options gives the run a `PermissionStore` of the test, with grants of its own.
+
 Example: [`ExampleModTest`](../mods/example/src/test/java/org/fogofwarlabs/sc4j/example/ExampleModTest.java), [`ExampleClientScenario`](../mods/example-client/src/test/java/org/fogofwarlabs/sc4j/exampleclient/client/ExampleClientScenario.java) (an offscreen client).
 
 In the test's process:
@@ -2169,7 +2233,7 @@ In the test's process:
 - `TestModHost.open(manifest, mod, folder, arguments...)` boots a mod instance.
 - `ModHost.open(JarModSource.read(jar), TestModHost.createOptions(folder).build())` boots the built jar in its own class loader as the runtime does.
 - Offscreen tests: create a `SceneClient` over an `ImageCanvas` with a silent audio device from `host.getRun()` (the headless platform), start it with `host.findClient()`, send input with `client.handleInput` and run `client.runFrame`.
-- `ImageIO.write(canvas.getImage(), "png", file)` saves a picture.
+- `ImageIO.write(canvas.getImage(), "png", file)` saves a picture in the test.
 
 Input scripts:
 
@@ -2204,11 +2268,15 @@ registration.registerHeadlessTask(new HeadlessTask() {
 
     @Override
     public void run(ModRun run, LaunchRequest request) throws ModException {
-        run.getContext().getLogger().info("MAPS: {0}", run.findGames().getMaps().size());
+        run.getContext().getLogger().info("MAPS: {0}", run.requireGames().getMaps().size());
     }
 });
 registration.registerTool("maps", (run, arguments) -> {
-    System.out.println(run.findGames().getMaps().size());
+    if (!arguments.isEmpty()) {
+        throw ModException.create("Tool maps takes no arguments: {0}", arguments);
+    }
+
+    System.out.println(run.requireGames().getMaps().size());
 
     return 0;
 });
@@ -2221,7 +2289,7 @@ Example: the `maps` tool of [`ExampleMod`](../mods/example/src/main/java/org/fog
 Tasks:
 
 - The runtime's `--task <name>` runs a `HeadlessTask` (no window, audio or input): `getName()`, `run(ModRun, LaunchRequest)`.
-- Its arguments are the mod arguments after `--` (`TaskArguments` reads them and refuses unknown ones).
+- Its arguments are the mod arguments after `--`, read with `run.getContext().getArguments().parseOptions(name, valueOptions, flags)`, which refuses unknown ones.
 - `registerGames` gives every mod the engine's default tasks ([section 4.3](#43-default-headless-tasks)).
   - A mod that registers its games (`registerGames(definition -> new MyGames(...))`, a `ModGames`: maps, a setup of computer players, a game of a setup, its end and outcome, setup codec, commands, lobby maps) has the engine's default tasks (`engine.mod.task`); a task of its own with the same name replaces one.
   - A mod whose maps, lobby and network games are its own registers only what playback needs (`registerPlaybackGames(definition -> setup -> ...)`, a `ModPlaybackGames`: a game of a setup) and has `play-replay` alone.
@@ -2229,9 +2297,50 @@ Tasks:
 Mod tools:
 
 - `SC4J.bat tool <mod id> <tool id> [arguments]` (Linux and macOS `SC4J`, Windows console `SC4J-cli.exe`) starts the runtime with `--tool <tool id> -- <arguments>` in the caller's current folder.
-- The runtime loads the mod as for a game and runs the `ModTool` it registered (`int run(ModRun, List<String>)`) instead of a client.
+- The runtime loads the mod as for a game and runs the `ModTool` it registered (`int run(ModRun, ProgramArguments)`) instead of a client.
 - The tool's arguments are not the mod's (`ModContext.getArguments()` is empty), and its return value is the exit status.
+- The tool runs without the launcher's windows: what it may do beyond its arguments comes from `--allow` right after `tool` (`SC4J.bat tool --allow network my-mod upload`, [section 2.17.7](#2177-run-without-the-launcher)).
 - `tool` lists the tools of the installed mods with their descriptions, `tool <mod id>` those of one mod.
+
+Arguments:
+
+```java
+registration.registerTool("pack", (run, arguments) -> {
+    ProgramOptions options = arguments.parseOptions("pack", Set.of("--source", "--output", "--level"), Set.of("--quiet"));
+    LocalFolder    source  = options.findFolder("--source");
+    LocalFile      output  = options.findSaveFile("--output");
+
+    if (source == null || output == null) {
+        throw ModException.create("Tool pack needs --source <folder> and --output <file>");
+    }
+
+    int level = options.readInt("--level", 6, 0, 9);
+
+    try {
+        new MyPacker(level, options.has("--quiet")).pack(source, output);
+    } catch (IOException exception) {
+        throw ModException.create(exception, "Cannot write {0}", output);
+    }
+
+    return 0;
+});
+```
+
+- `ProgramArguments` holds the arguments of the run (`ModContext.getArguments()`) or of a tool: `getTexts()`, or `parseOptions(name, valueOptions, flags)` for `--option value` and flags in any order, which throws a `ModException` for an unknown, repeated or incomplete option.
+- A path the user typed is the permission for the run, to read (`getFile`, `getFolder`, `findFile`, `findFolder`) or to write (`getSaveFile`, `getSaveFolder`, `findSaveFile`, `findSaveFolder`). Relative paths start at the folder the program was started in.
+- `getFile(text)` and its siblings take only an argument, or the value of an argument `--key=value`; another text is an `IllegalArgumentException`. Other paths go through `ModContext.getFiles()`.
+
+A tool that runs the mod:
+
+```java
+StartedRuntime game = run.getContext().getRuntimeStarter().start(List.of("--map", "maps/built.json"));
+
+return game.waitFor();
+```
+
+- `RuntimeStarter.start(modArguments)` starts the mod again in a process of its own with the arguments after `--`, for example to show a map the tool built. `StartedRuntime` waits for its end (`waitFor()`, `waitFor(duration)`) or stops it (`stop()`).
+- The new run has the storage folder, the console and the permissions of the tool's run. A path in the arguments is only a text there, so hand over files of the storage folder or places the tool may use already.
+- Only the run of a tool can start another one; anywhere else `start` throws an `UnsupportedOperationException`.
 
 ### 2.15 A mod inside this repository
 
@@ -2243,7 +2352,7 @@ Goal: a mod that builds against the engine projects of this repository, like the
 Result: the engine dependency is the engine projects, and the install is `build/dev-install/`.
 
 - The example mods use the same plugin as a mod of its own repository.
-- Checks: `checkOtherGameNames` of every mod under `mods/` (names no other game) and the root `determinismCheck` on the example ([`tools/determinism-check`](../tools/determinism-check/): local, network, Beacon.Link, rollback and replay runs in separate JVMs give the same tick hashes, [section 3.1](#31-determinism-shared-and-local-state)).
+- Checks: `checkOtherGameNames` of every mod under `mods/` (names no other game) and the root `determinismCheck` on the example ([`tools/determinism-check`](../tools/determinism-check/): local, network, Beacon.Link, rollback and replay runs in separate JVMs give the same tick hashes, [section 3.1](#31-determinism-shared-and-local-state)). `checkMod` checks each mod jar as in a mod's own repository ([section 2.17.1](#2171-what-a-mod-may-use)).
 - Tests run the jar through `TestModHost` (`ExampleModTest`) and the own client offscreen (`ExampleClientScenario`).
 - `checkSimulationDeterminism` checks the engine's simulation packages by the rules of [section 3.1.1](#311-rules-for-simulation-code).
 
@@ -2251,7 +2360,7 @@ Result: the engine dependency is the engine projects, and the install is `build/
 
 Goal: players install the mod from the launcher.
 
-1. Publish a GitHub release of the mod's repository with the jar and its checksum.
+1. Publish a GitHub release of the mod's repository with the jar and its checksum. The jar has to pass `checkMod` ([section 2.17.1](#2171-what-a-mod-may-use)); the launcher refuses one that does not.
 2. Add the mod to the catalog [`fogofwarlabs/sc4j-mods`](https://github.com/fogofwarlabs/sc4j-mods).
 
 | Release asset | Content |
@@ -2273,10 +2382,204 @@ The catalog's `mods.json` (`"format": 1`) has one entry per mod:
 
 Result: the launcher lists the mod in the user's language and installs the latest release.
 
-The catalog reader `sc4j-catalog` reads what is published:
+A mod asks for a newer SC4J release with `ModServices.findReleaseStatus()` ([section 3.2](#32-mod-lifecycle)); the catalog reader itself is closed to mods.
 
-- SC4J releases (`ReleaseCheck`, `catalog.github`, tags read as `SemanticVersion` of `sc4j-base`) and the mod catalog (`catalog.mods`).
-- `ReleaseCheck.read(new ReleaseClient(ReleaseClient.GITHUB_API, executor), ReleaseCheck.DEFAULT_REPOSITORY, Sc4jVersion.CURRENT)` reads the latest SC4J release over the network; call it off the frame thread.
+### 2.17 Files, network and permissions
+
+Goal: read and write files, open sockets and websites from a mod.
+
+1. Keep the mod's own files in its storage folder with `context.getFiles()`: nobody is asked.
+2. For another place, let the user pick it in a file window, or name its path: the user is asked once.
+3. Handle a refusal like a missing file: `PermissionDeniedException` is an `IOException`.
+4. Run `.\gradlew.bat checkMod`: it finds what a mod may not use.
+
+```java
+LocalFile notes = context.getFiles().getStorageFolder().getFile("notes/latest.txt");
+
+notes.writeText("Second mission done");
+
+String text = notes.exists() ? notes.readText() : "";
+```
+
+Result: the file `userdata/mods/<id>/notes/latest.txt`, written without a question.
+
+A mod reaches files, folders and the network only through the engine. The engine asks the user in a window of the launcher before a mod gets anything outside its own folder.
+
+#### 2.17.1 What a mod may use
+
+The mod check reads the class files of the mod jar and of the mods it requires, and refuses every class, method and field that is not open to mods. It runs in `checkMod` during the build, in the launcher, and in the runtime before a class of the mod is loaded. No setting turns it off.
+
+- Open: the engine modules `sc4j-base`, `sc4j-mod-manifest`, `sc4j-engine-core`, `sc4j-engine-asset`, `sc4j-engine-sim`, `sc4j-engine-net`, `sc4j-engine-client`, `sc4j-engine-script`, `sc4j-engine`, `sc4j-net`, `sc4j-beaconlink-api`, `sc4j-beaconlink-chat` and `sc4j-translate`, without the packages `engine.mod.host` and `engine.script.wasmtime`.
+- Open from the JDK: `java.lang`, `java.math`, `java.text`, `java.time`, `java.util` with its concurrency, streams, regular expressions and zip streams, streams and buffers (`java.io`, `java.nio`), `java.lang.foreign` memory of an `Arena`, digests, signatures and ciphers, drawing into a `BufferedImage` with `java.awt`, and `javax.imageio` over streams.
+- Closed: the other modules of SC4J and the libraries of the runtime (LWJGL, FFmpeg and others).
+- A single member of an open class can be closed, for example because it takes a `java.nio.file.Path`. Such a member is there for the engine, tools and tests.
+- Libraries in the mod jar are checked like the mod's own classes.
+
+| Refused | Use instead |
+|---|---|
+| `java.nio.file`, `java.io.File`, `FileInputStream`, `FileOutputStream`, `FileReader`, `FileWriter`, `RandomAccessFile`, file channels | `LocalFile` and `LocalFolder` ([section 2.17.2](#2172-files)) |
+| `PrintStream`, `PrintWriter` and `Formatter` with a file name | the same classes over `LocalFile.openOutput()` |
+| `ZipFile`, `JarFile` | `ZipInputStream`, `JarInputStream` over `LocalFile.openInput()` |
+| `java.net` sockets and connections, `InetAddress`, `java.net.http`, network channels | rooms ([section 2.9](#29-network-games-and-beaconlink-rooms)), `NetworkAccess` ([section 2.17.5](#2175-sockets-of-the-mods-own)) |
+| `ProcessBuilder`, `Process`, `ProcessHandle`, `Runtime.exec` | `RuntimeStarter` in a tool ([section 2.14](#214-headless-tasks-and-mod-tools)) |
+| `System.load`, `System.loadLibrary`, `Linker`, `SymbolLookup`, `MemorySegment.reinterpret` | nothing: a mod has no native code |
+| `Class.forName`, `java.lang.reflect`, method handles by name, class loaders of the mod's own | an interface, a constructor reference or `ServiceLoader` |
+| `System.getenv`, `System.getProperties`, `System.setProperty` | settings and launch options ([section 2.11](#211-expose-settings)), `System.getProperty` |
+| `ObjectInputStream`, `Properties.loadFromXML` | `DataInputStream`, `Properties.load` |
+| `java.util.logging` file and socket handlers | `ModContext.getLogger()` |
+| `java.awt` windows, clipboard, `Desktop`, `Robot` | the client platform ([section 2.5.12](#2512-platform-and-drawing)), `ModContext.openWebsite` |
+
+`checkMod` lists every refused name with the class that uses it and what to use instead:
+
+```text
+code.refused (java.nio.file.Files): Use LocalFile and LocalFolder. In: com.example.mymod.SaveFile
+```
+
+- The full list is written to `build/reports/sc4j/mod-check.txt`. `check`, `run` and `installMod` run the check first.
+- `code.missing` names something the engine version does not have, `code.unreadable` a class file the check cannot read, `archive.entry` an entry of the jar that is not accepted.
+- In the launcher such a mod has the status `ERROR` with "The mod uses code that is not allowed." or "The mod does not fit this engine version.".
+
+#### 2.17.2 Files
+
+`ModContext.getFiles()` (`ModFiles`) gives the mod's files:
+
+- `getStorageFolder()` is the mod's own folder `userdata/mods/<id>/`; `getMapsFolder()`, `getReplaysFolder()`, `getSavesFolder()` and `getCacheFolder()` are folders in it. They need no permission.
+- `getFile(path)` and `getFolder(path)` take a path relative to the storage folder, which cannot leave it, or an absolute path of any place, which needs a permission when it is used.
+
+`LocalFile` and `LocalFolder` (package `base.file`):
+
+- They name a place; creating one touches no disk and asks nothing.
+- `LocalFile` reads (`readAllBytes`, `readText`, `openInput`, `openChannel`) and writes (`write`, `writeText`, `writeNew`, `openOutput`, `openAppend`). `write` and `writeText` replace the whole file or leave it as it was, and create the missing folders. `writeNew` writes only a file that does not exist yet and returns whether it did.
+- `copyTo`, `moveTo` and `delete` need no stream. `getLocation()` is the absolute path as text, for a saved setting or a message.
+- `LocalFolder` gives what is in it: `getFile(path)`, `getFolder(path)`, `getFiles()`, `getFolders()`, `getAllFiles()` with the subfolders, and `getFreeFile(name)`, which adds `-2`, `-3` and so on to a name that is taken.
+- `getFile(path)` of a folder throws an `IllegalArgumentException` for a text that leads out of the folder. For a text from a saved file, a network message or the user, `findFile(path)` and `findFolder(path)` return `null` instead, and also when nothing is there.
+- `exists()` is `false` for a file that may not be read.
+- A file that came from a folder uses the permission of that folder, so one answer covers all its files.
+
+Read and write large files on `ModContext.getWork().getBlocking()`, not on the frame thread.
+
+#### 2.17.3 File windows
+
+The file windows of the launcher let the user pick a place. The pick is the permission for the run; no question follows.
+
+```java
+FileChoice choice = new FileChoice.Builder().addExtension("json").setFileName("my-map.json").build();
+
+context.getFiles().chooseSaveFile(choice).thenAcceptAsync(file -> {
+    if (file == null) {
+        return;
+    }
+
+    try {
+        file.write(contents);
+    } catch (IOException exception) {
+        context.getLogger().exception(LogLevel.WARNING, exception, "The map was not written to {0}", file);
+    }
+}, context.getWork().getBlocking());
+```
+
+- `chooseFile(choice)`, `chooseFiles(choice)` and `chooseFolder(choice)` pick files or a folder to read, `chooseSaveFile(choice)` a file to write.
+- The future gives `null` (an empty list for `chooseFiles`) when the user cancelled or the run has no window. It completes on a worker thread; use `thenAcceptAsync` with `SceneClient.getFrameLane()` for what the screen shows.
+- `FileChoice.Builder` sets the extensions without a dot (none: every file), the folder the window opens in (`setStartFolder`) and the name of a file to save (`setFileName`, at most 120 characters). The launcher writes the window's title and the names of the file types.
+- `chooseSaveFile` needs at least one extension. The window adds the first one to a name without any of them and asks before it replaces a file.
+- Files and folders the user drops on the window are permitted to read in the same way ([section 2.5.5](#255-text-input-and-file-drops)).
+
+#### 2.17.4 Permissions
+
+A `Permission` (package `base.permission`) names what the user can allow:
+
+| Permission | Allows |
+|---|---|
+| `Permission.ofReadFolder(path)` | reading a folder with everything in it |
+| `Permission.ofWriteFolder(path)` | reading, writing and deleting in a folder with everything in it |
+| `Permission.ofReadFile(path)` | reading one file |
+| `Permission.ofWriteFile(path)` | reading, writing and deleting one file |
+| `Permission.ofNetwork()` | sockets of the mod's own ([section 2.17.5](#2175-sockets-of-the-mods-own)) |
+
+A mod needs no call for them: a file, folder or socket asks by itself when it is first used, and the calling thread waits for the answer. Ask ahead where it fits the player better, for example in a menu:
+
+```java
+LocalFolder folder     = context.getFiles().getFolder(path);
+Permission  permission = Permission.ofReadFolder(folder.getLocation());
+
+context.getPermissions().request(permission).thenAcceptAsync(status -> {
+    if (status == PermissionStatus.GRANTED) {
+        this.openImport(folder);
+    } else {
+        this.showImportRefused();
+    }
+}, client.getFrameLane());
+```
+
+- `request(permissions...)` asks for all undecided ones in one window and never waits. The status is `GRANTED` when every one is granted, else `DENIED`; `getStatus(permission)` tells each one (`GRANTED`, `DENIED`, `UNDECIDED`) without asking.
+- The frame thread and a tick never wait for an answer. An undecided place used there throws a `PermissionDeniedException` at once, so ask ahead or use the file on a worker thread.
+
+The window:
+
+- It belongs to the launcher, not to the mod: its title is the mod's name, with the id and the repository, and it names each place or the network. A mod gives no text for it.
+- "Always allow" keeps the answer for later runs of the mod; the mod's page in the launcher lists such permissions and removes them. Without it the answer is valid until the run ends.
+- "Deny" is the default, and a refusal is valid until the run ends: a mod cannot ask again. A place the user picks afterwards in a file window is allowed.
+- Updating the mod keeps its permissions. Removing the mod, or installing it from another repository, removes them.
+- SC4J's own files (its programs, the mod jars, accounts, the storage folders of other mods) are always refused.
+- A mod loaded by another one with `requires` uses the permissions of the running mod.
+
+Handling a refusal:
+
+- `PermissionDeniedException` is an `IOException`, so code that handles a missing file handles a refusal too. `getPermission()` tells what is missing.
+- Offer the feature without the file or the network, and say in the mod's own screen what does not work.
+- Test it with `.\gradlew.bat run '-Psc4j.allowAll=false'`, which refuses everything undecided ([section 2.17.7](#2177-run-without-the-launcher)).
+
+#### 2.17.5 Sockets of the mod's own
+
+Rooms on the local network and on Beacon.Link, their chat and `PeerMessages` need no permission ([section 2.9](#29-network-games-and-beaconlink-rooms)). For a protocol the engine does not speak, `ModContext.getNetwork()` (`NetworkAccess`, package `net.access`) opens UDP sockets with `Permission.ofNetwork()`:
+
+```java
+NetworkAccess    network  = context.getNetwork();
+EndpointSettings settings = new EndpointSettings.Builder(NetworkAddress.ofEveryInterface(NetworkAddress.ANY_PORT)).build();
+
+try (UdpDatagramEndpoint endpoint = network.openEndpoint(settings)) {
+    NetworkAddress server = network.findAddresses("example.org", 7000).getFirst();
+    ByteBuffer     answer = ByteBuffer.allocate(settings.getMaximumDatagramLength());
+
+    endpoint.send(ByteBuffer.wrap(request), server);
+
+    if (endpoint.waitForDatagram(Duration.ofSeconds(2)) && server.equals(endpoint.receive(answer))) {
+        this.readAnswer(answer.flip());
+    }
+}
+```
+
+- `findAddresses(host, port)` looks a name up and `waitForDatagram(timeout)` waits, so run them on `ModContext.getWork().getBlocking()`. `receive(buffer)` never waits and returns `null` when nothing arrived.
+- `EndpointSettings.Builder` sets the local address, the longest datagram (`setMaximumDatagramLength`, 1200 by default, at most 65507), a port shared with other programs (`setPortShared`) and the reach of multicast (`setMulticastHops`, `setMulticastLoopback`).
+- `join(group, interface)` and `leave(group, interface)` receive a multicast group on one of `getInterfaces()`. `getComputerName()` is this machine's name on its network.
+- `NetworkAddress` is an IP address with a port: `parse(ip, port)`, `ofLoopback(port)`, `ofEveryInterface(port)`. It never looks a name up.
+- The mod closes its endpoints, at the latest in `Mod.close()`.
+- TCP connections and HTTP are not open to mods.
+
+#### 2.17.6 Websites
+
+`ModContext.openWebsite(address)` opens an `http` or `https` address in the user's browser. The launcher shows the whole address and asks each time; the future tells whether it was opened, and is `false` in a run without a window. A mod gets nothing back from the website.
+
+#### 2.17.7 Run without the launcher
+
+The windows belong to the launcher. In a run without one, what the user allowed for always still counts, and everything undecided is refused and logged. `--allow` in front of `--` allows more, once per permission:
+
+```powershell
+sc4j-runtime --mod my-mod.jar --allow network --allow read-folder=C:\Data
+SC4J.bat tool --allow write-folder=C:\Export my-mod export
+```
+
+| Option | Allows |
+|---|---|
+| `--allow network` | sockets of the mod's own |
+| `--allow read-file=<file>`, `--allow write-file=<file>` | one file |
+| `--allow read-folder=<folder>`, `--allow write-folder=<folder>` | a folder with everything in it |
+| `--allow all` | everything the mod asks for; the log names each one (`ALLOWED without asking: ...`) |
+
+- `--allow all` still refuses SC4J's own files, and the mod check stays. File windows and websites count as cancelled.
+- The Gradle task `run` passes `--allow all`, so nothing is refused while a mod is developed. Read the log for what a player would be asked.
+- `.\gradlew.bat run '-Psc4j.allowAll=false'`, or `sc4jMod { allowAll = false }` in `build.gradle`, runs the mod without it, to test refusals. `--args='--allow read-folder=C:\Data'` allows only what it names.
+- A path among the mod's or the tool's arguments is a permission of its own ([section 2.14](#214-headless-tasks-and-mod-tools)).
 
 ## 3. Concepts
 
@@ -2410,6 +2713,7 @@ Required mods:
 
 - A mod can build on other mods: it names them in the manifest's `requires` ([section 4.1](#41-manifest-fields)) and compiles against their jars without bundling them.
 - The runtime loads each required jar for the mod; the jars stay separate and the mod uses their classes.
+- The required mods share the run of the mod: its storage folder and its permissions ([section 2.17.4](#2174-permissions)). The mod check covers their jars too.
 
 The mod host:
 
@@ -2421,9 +2725,10 @@ The mod host:
 - `load(ModContext, ModRegistration)`: open and check what the mod needs, then register. A `ModException` refuses the run; release what was opened before throwing.
 - `ModContext` gives:
   - the manifest (`getManifest()`) and the settings (`getSettings()`, `SettingValues`);
-  - the mod's files (`getFiles()`, `ModFiles`: storage, options file, maps, replays, saves, cache) and its map folders (`createMapFolders()`);
+  - the mod's files (`getFiles()`, `ModFiles`: storage, maps, replays, saves, cache and any other place, [section 2.17.2](#2172-files)) and its map folders (`createMapFolders()`);
+  - sockets of the mod's own (`getNetwork()`), the permissions (`getPermissions()`) and websites (`openWebsite(address)`), all in [section 2.17](#217-files-network-and-permissions);
   - the current locale (`getLocale()`: the launcher's language, else the system's, until the mod changes it with `setLocale`; `addLocaleListener` hears the changes);
-  - the mod arguments (`getArguments()`), the logger (`getLogger()`) and the translator (`getTranslator()`, [section 2.12](#212-translation));
+  - the mod arguments (`getArguments()`, `ProgramArguments`), the logger (`getLogger()`), the translator (`getTranslator()`, [section 2.12](#212-translation)) and the starter of new runs for tools (`getRuntimeStarter()`, [section 2.14](#214-headless-tasks-and-mod-tools));
   - the run's work scope (`getWork()`): the threads, executors and loops of the run, closed after `Mod.close()`; the client's and each game session's scopes are its children.
 - Read resources through the mod's class loader.
 - The registration closes when `load` returns. Keep what the run needs in the objects you register; the run reaches the context through `ModRun.getContext()`.
@@ -2446,14 +2751,14 @@ The mod host:
 
 What the run gives:
 
-- `ModRun` is what the run is given: the context, identity, game definition, games (`findGames()`, `findPlaybackGames()`), resource provider, formats, options and services (`getServices().findBeaconLink()`).
+- `ModRun` is what the run is given: the context, identity, game definition, games (`findGames()`, `requireGames()`, `findPlaybackGames()`, `requirePlaybackGames()`), resource provider, replays and saved games (`getReplays()`, `getSaves()`, [section 2.8](#28-replays-and-saved-games)), options, local network rooms (`createLanRooms()`) and services (`getServices()`: `findBeaconLink()`, `findReleaseStatus()`, `findScriptInspector()`).
 - `LaunchRequest` is what to start: the task (`getTask()`), the requested replay (`getReplay()`, a `ReplayRequest` with the file and the mod's format it is in) or game to join (`getJoin()`, a `JoinTarget`: an address `host:port` or a Beacon.Link room `beaconlink:<room id>`), and the values of the client's launch options (`getOptions()`).
 
 Release status:
 
-- The runtime offers the mod the status of the engine's check for a newer SC4J release (`ModRun.getServices().findReleaseStatus()`, a `ReleaseStatus` of `sc4j-catalog`; `null` in tests and tools).
+- The runtime offers the mod the status of the engine's check for a newer SC4J release (`ModRun.getServices().findReleaseStatus()`, a `ReleaseStatus` of `manifest.version`; `null` in tests and tools).
 - It reads the latest release once, on its own thread, when the mod first asks for it (`getState()`: `CHECKING`, `UP_TO_DATE`, `UPDATE_AVAILABLE`, or `UNKNOWN` when the read failed; `getLatestVersion()`, `getRunningVersion()`), so a menu asks it on every frame and runs no check of its own.
-- A run that a launcher started takes the launcher's own look over the launcher link (a `ReleaseReader` of `ReleaseStatus.ofReader`, the release service `ReleaseCodecUtils.SERVICE_NAME`) and reads the release itself only when the launcher has not looked.
+- A run that a launcher started takes the launcher's own look over the launcher link and reads the release itself only when the launcher has not looked.
 - A test gives a fixed status with `ModHostOptions.builder(install).setReleaseStatus(ReleaseStatus.of(running, state, latest))`.
 
 Native libraries:
@@ -2461,7 +2766,7 @@ Native libraries:
 - Before any native backend loads, the runtime sets up where they load their libraries from (LWJGL, JavaCPP for FFmpeg and CTranslate2, llama.cpp, wasmtime for scripts): `lib/natives` of the runtime folder, with their caches in its `.cache`.
 - The mod plugin stages the natives of the script host for `run` and the mod's tests ([section 2.7.1](#271-runtime-and-machines)).
 - A property that is already set (by the start script, a Gradle task or the command line) keeps its value.
-- A mod sets no native library property.
+- A mod sets no native library property and loads no native library ([section 2.17.1](#2171-what-a-mod-may-use)).
 
 ### 3.3 Content packs
 
@@ -2470,8 +2775,8 @@ A standard data pack holds JSON definitions, PNG pictures and WAV or Ogg Vorbis 
 #### 3.3.1 Pack parts and resources
 
 - A pack has four parts:
-  - `PackSource` reads its files (folder, zip archive or class loader resources);
-  - `PackAssets` is the resource provider over them (`PackAssets.openResources(loader, root)`);
+  - `PackSource` reads its files (a `LocalFolder`, a zip archive as a `LocalFile`, or class loader resources);
+  - `PackAssets` is the resource provider over them (`PackAssets.openResources(loader, root)`, `PackAssets.open(folder)`, `PackAssets.open(zipFile)`);
   - `PackContentReader` reads its content file through the content schema;
   - `PackAnimationReader` (inside the content reader) reads its animations.
 - The resource formats (`pack.json`, sprite sheets, tilesets, fonts, pictures, files) are the Javadoc of package `org.fogofwarlabs.sc4j.engine.resource.pack` ([package-info](../sc4j-engine-asset/src/main/java/org/fogofwarlabs/sc4j/engine/resource/pack/package-info.java)).
@@ -2479,7 +2784,7 @@ A standard data pack holds JSON definitions, PNG pictures and WAV or Ogg Vorbis 
 - The client reads every picture, sound, font and file through the registered `ResourceProvider`: `provider.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("soldier"))`.
 - A `ResourceType<T>` is an open key with the model class of its resources; the engine types (`ResourceTypes`: sprite sheet, palette, tile graphics, tileset legend, picture, sound, string table, font, raw file) load the models of `sc4j-engine-asset`.
 - In `pack.json` each type reads one section (`spriteSheets`, `tilesets`, `pictures`, `sounds`, `fonts`, `files`, ...) from resource ids to pack paths.
-- Every picture of a sprite sheet, tileset, font or picture is a PNG file; other formats are refused.
+- Every picture of a sprite sheet, tileset, font or picture is a PNG or JPEG file (`PictureCodecs.STANDARD`); other formats are refused. A JPEG picture has no transparency.
 - A sprite sheet definition lists its layers by role (`"layers": [{"role": "color", "image": "soldier.png"}, {"role": "team_mask", "image": "soldier_team.png"}]`); a scalar role reads one channel (`"channel"`: `red`, `green`, `blue` or `alpha`; a palette PNG through its palette colours and transparency), and `"trimmed": true` cuts every frame to its visible pixels.
   - `TextureSampling.LINEAR`, the default of `VisualSprites`, blends the pixels at a cell's edge with the neighbouring cell. Leave one transparent pixel at the cell edges, use `"trimmed": true` (every frame then gets a transparent border of its edge colours) or draw with `TextureSampling.PICTURE`.
   - Without `"channel"` every scalar role reads red, `shadow` and the mod's own roles too. A shadow picture that is black with transparency names `"channel": "alpha"`.
@@ -2604,7 +2909,7 @@ Links and free lists:
 
 ### 3.5 One application model
 
-The engine owns the process: a mod registers parts, never a loop or a `main`.
+The engine owns the process: a mod registers parts, never a loop or a `main`. It reaches files, the network and other programs only through the engine ([section 2.17](#217-files-network-and-permissions)).
 
 | Run | What runs |
 |---|---|
@@ -2651,13 +2956,14 @@ The engine owns the process: a mod registers parts, never a loop or a `main`.
 | compile | every source set of the mod, in whichever project of the build owns it, against the SC4J mod API of the plugin's version: the engine modules the runtime provides; not packed |
 | `processResources` | writes `version` and `engine` into `sc4j-mod.json` |
 | `jar` | `build/libs/<id>.jar`, reproducible (no timestamps, fixed order, duplicates fail), `LICENSE` and `NOTICE` in `META-INF/`; fails when `sc4j-mod.json` names another id, other versions or a missing entry class, or a licence file is missing |
-| `run` | runs the jar in the plugin's engine runtime with the install's user data (or `build/sc4j-run`); `--args='--task simulate'` passes runtime options, `--debug-jvm` waits for a debugger |
+| `checkMod` | checks that the jar and the mods it requires use only what is open to mods, with the report `build/reports/sc4j/mod-check.txt` ([section 2.17.1](#2171-what-a-mod-may-use)); `check`, `run` and `installMod` depend on it |
+| `run` | runs the jar in the plugin's engine runtime with the install's user data (or `build/sc4j-run`) and `--allow all`, unless `sc4jMod.allowAll` is `false` or `--args` holds an `--allow` ([section 2.17.7](#2177-run-without-the-launcher)); `--args='--task simulate'` passes runtime options, `--debug-jvm` waits for a debugger |
 | `installMod` | copies the jar into `<install>/mods/` (Gradle property `sc4j.install`, or `sc4jMod.install`) |
 | `prepareRun` | stages the native libraries of the engine runtime for `run` in `build/sc4j-run/natives` |
 | `prepareScriptNatives` | stages the script host natives for `run` and the mod's tests in `build/sc4j-run/script-natives` |
 | `runBeaconLinkNode` | runs a Beacon.Link node of the plugin's engine on `127.0.0.1:7455` with its state in `build/sc4j-run/beaconlink-node`, for tests of Beacon.Link rooms ([section 2.9.11](#2911-testing-network-code)); `--args` passes node options, a `--state` or `--bind` there replaces the default |
 | `<source set>Javadoc` | the Javadoc of each source set of `sc4jMod.sourceSets` other than `main` (`modJavadoc` for `mod`), unless its project has that task; `check` runs it |
-| `sc4jMod` | `id` (optional, must equal the manifest `id`; needed when a build task writes the manifest), `sourceSets` (more source sets in the jar), `install`, `licenses` (files of `META-INF/`, by default `LICENSE` and `NOTICE` of the root project) |
+| `sc4jMod` | `id` (optional, must equal the manifest `id`; needed when a build task writes the manifest), `sourceSets` (more source sets in the jar), `install`, `allowAll` (`run` with `--allow all`, `true` by default; Gradle property `sc4j.allowAll`), `licenses` (files of `META-INF/`, by default `LICENSE` and `NOTICE` of the root project) |
 
 - `jar`, `run`, `runBeaconLinkNode` and `installMod` form the group `sc4j`.
 - The JVM of `run` and of the runtime prints warnings that LWJGL calls `sun.misc.Unsafe`; they do not stop the run.
@@ -2695,15 +3001,17 @@ A mod that registers its games has these tasks; a mod that registers only its pl
 | `--translation-preset <id>` | the installed translation preset used without the launcher |
 | `--translation-device automatic\|cpu` | the device of that preset's model (default: `automatic`) |
 | `--language <tag>` | the user's language, such as `en` or `ko` (default: the system's) |
+| `--allow <permission>` | allow the mod for this run (repeatable): `network`, `read-file=<file>`, `write-file=<file>`, `read-folder=<dir>`, `write-folder=<dir>` or `all` ([section 2.17.7](#2177-run-without-the-launcher)) |
+| `--script-inspector <port>` | open the debugger of the mod's scripts on this port of this computer ([section 2.7.5](#275-debugging-and-devtools)) |
 | `--task <name>` | run a headless task of the mod ([section 4.3](#43-default-headless-tasks)) |
 | `--replay <file>` | play a replay (passed to the client or the task) |
 | `--join <host:port>\|beaconlink:<room id>` | join a game (passed to the client or the task) |
 | `--input-script <file>` | feed the client's input from an input script ([section 2.13](#213-write-tests)) |
 | `--tool <id>` | run a tool of the mod with the arguments after `--`, instead of the game |
-| `-- <arguments>` | mod arguments (`ModContext.getArguments()`), or the tool's arguments |
+| `-- <arguments>` | mod arguments (`ModContext.getArguments()`), or the tool's arguments; a path in them is a permission |
 
 - Beacon.Link is offered only with `--seeds`, `--seed` or `--peers`.
-- The launcher starts the runtime with the mod's settings, storage and log folders and its own display language (`--language`).
+- The launcher starts the runtime with the mod's settings, storage and log folders and its own display language (`--language`), and shows the run's permission, file and website windows over the launcher link.
 - The command line and the exit codes are one contract of the module `sc4j-runtime-link` (`RuntimeArguments`, `RuntimeExitCode`), which the launcher writes and the runtime reads.
 
 | Exit code | Meaning |
@@ -2723,7 +3031,7 @@ The launcher shows a status per installed mod (`--list` prints it on the command
 |---|---|
 | `READY` | none: the mod can be started |
 | `WARNING` | the saved pre-run settings need a fix: a required value is missing, a value fails its checks, or the settings file cannot be read |
-| `ERROR` | a broken jar or manifest, an unsupported engine version, a missing image, an id that another installed mod has, or a `requires` mod that is missing, installed more than once or in a version that does not satisfy the requirement |
+| `ERROR` | a broken jar or manifest, code that is not open to mods ([section 2.17.1](#2171-what-a-mod-may-use)), an unsupported engine version, a missing image, an id that another installed mod has, or a `requires` mod that is missing, installed more than once or in a version that does not satisfy the requirement |
 
 ### 4.6 Mod storage folders
 
@@ -2741,11 +3049,13 @@ An install holds `launcher/`, `runtime/`, `mods/` and, once used, `userdata/`.
 | `userdata/mods/<id>/cache/` | the mod's cache |
 | `userdata/logs/<id>/` | the log folder, with `sc4j.log` |
 | `userdata/shared-settings.json` | values of `shared` settings |
+| `userdata/permissions.json` | the permissions the user allowed the mods for always |
 
 ### 4.7 API and versions
 
 - The API is the public and protected classes and members of the engine modules listed in the [API policy](api-policy.md#1-what-the-api-is), recorded in `api/*.api`. The Javadoc of each class is its contract.
-- Elements marked `@ApiStatus.Internal`, such as the packages under `engine.client.lwjgl`, are not API ([API policy 2](api-policy.md#2-internal-elements)); [section 2.5.12](#2512-platform-and-drawing) names the platform packages to use instead.
+- A mod may use the part of it that is open to mods; the mod check refuses the rest ([section 2.17.1](#2171-what-a-mod-may-use), [API policy 2.2](api-policy.md#22-elements-closed-to-mods)).
+- Elements marked `@ApiStatus.Internal`, such as the packages under `engine.client.lwjgl`, are not API ([API policy 2.1](api-policy.md#21-internal-elements)); [section 2.5.12](#2512-platform-and-drawing) names the platform packages to use instead.
 - The SC4J version is a semantic version; its `MAJOR.MINOR` is the engine API version (`EngineVersion.CURRENT`), which the mod plugin writes into the manifest's `engine` field.
 - A major may break mods, a minor only adds; at 0.x anything may change, visible as `.api` diffs.
 - Changed simulation results raise at least the minor version; replays and saved games do not cross engine versions ([API policy 4](api-policy.md#4-determinism-replays-and-saved-games)).
@@ -2756,3 +3066,63 @@ An install holds `launcher/`, `runtime/`, `mods/` and, once used, `userdata/`.
 - Put the licence files and a notice into the jar, and the required notation into the manifest's `license` and `description`.
 - Example: the example mods hold no third-party files; their icons and banners are drawn from [`docs/branding/example-mod/`](branding/example-mod/) and [`docs/branding/example-client-mod/`](branding/example-client-mod/).
 - Never put files of another game's installation into a jar or repository; read them at run time through a directory setting ([section 2.11.2](#2112-directory-settings)).
+
+### 4.9 Moving from 0.4.0 to 0.5.0
+
+A mod built for 0.4.0 is built again for 0.5.0: set `sc4jVersion`, fix what the compiler and `checkMod` report, and rebuild the mods it requires first.
+
+Files, network and the run:
+
+| 0.4.0 | 0.5.0 |
+|---|---|
+| `java.nio.file.Path`, `Files` in the mod's code and in engine calls | `LocalFile`, `LocalFolder` (`base.file`) |
+| `install.ModFiles` with `Path` | `engine.mod.ModFiles` with `LocalFile` and `LocalFolder` |
+| `SettingKey.of(key, Path.class)` for a `directory` or `file` setting | `SettingKey.of(key, String.class)`, then `ModFiles.getFolder(path)` or `getFile(path)` |
+| `ModContext.getArguments()` as `List<String>` | `ProgramArguments` (`getTexts()`) |
+| `ModTool.run(ModRun, List<String>)` | `ModTool.run(ModRun, ProgramArguments)` |
+| `TaskArguments` | `ProgramArguments.parseOptions`, `ProgramOptions` |
+| `RuntimeStarter.createCommand(arguments)` | `RuntimeStarter.start(arguments)`, `StartedRuntime` |
+| `InputEvent.getFiles()` with `Path`, `Widget.handleFilesDropped(files)` | `getFiles()` and `getFolders()`, `handleFilesDropped(files, folders)` |
+| `InetSocketAddress` | `NetworkAddress` (`net`) |
+| `UdpDatagramEndpoint.open(address)` | `ModContext.getNetwork().openEndpoint(settings)` |
+| `SocketAddressCodec` | `NetworkAddressCodec` |
+| `LanNetwork` and `LanRoomDirectory` opened by the mod for its rooms | `ModRun.createLanRooms()` (`LanRoomNetwork`) |
+| `LanRoomDirectory.findBroadcastTargets(port)`, `getQueryTargets()` | `NetworkAccess.getInterfaces()`, `LocalInterface.getBroadcastAddresses()` |
+| `catalog.ReleaseStatus`, `ReleaseState` | `manifest.version.ReleaseStatus`, `ReleaseState` |
+| `new ScriptInspector(...).start()` | `ModServices.findScriptInspector()` with `--script-inspector <port>` |
+| `PlatformFonts.findFont(names)` as `Path`, `getFolders()` | `findFont(names)` as the bytes of the font, `hasFont(names)` |
+| `engine.map.storage.RecentMaps` | `base.file.RecentItems` |
+
+Games, replays and saved games:
+
+| 0.4.0 | 0.5.0 |
+|---|---|
+| `RecordingStart` | `GameFileStart` |
+| `NetworkGameStart.createRecordingStart(game)` | `createFileStart(game)` |
+| `GameFileFormat.writeSave(game)`, `EngineSaveFormat.createSave(game)` | the same with a `GameFileStart` |
+| `ModRun.getReplayFormats()`, `writeReplay(...)`, `findRecordingFormat()` | `ModRun.getReplays()` (`GameFileLibrary`): `getFormats()`, `store(contents, name)`, `findWritingFormat()` |
+| `ModRun.getSaveFormats()`, `writeSave(...)`, `readSave(file)` | `ModRun.getSaves()` (`GameFileLibrary`) |
+| `engine.app.ReplayLibrary`, `GameFileListUtils` | `engine.file.GameFileLibrary`, `AutomaticReplay` |
+| `StandardClient.getReplays()`, `storeReplay(recording)` | `ModRun.getReplays()`, `AutomaticReplay` |
+| `engine.app.GameFileEntry` | `engine.file.GameFileEntry` |
+| `StartDataKey`, `MapDataKey` | `engine.content.type.DataKey` |
+| a game the mod created and forgot | `Game.close()` once it is no longer used |
+| `SystemRegistry.useDefault(key, factory)` | `SystemKey.of(name, type, factory)` |
+| `StandardOrders.getMove()` and the other getters | `getType(StandardOrder.MOVE)`, `findType(order)` |
+| `StandardCommands.FIRST_MOD_ID` 9 | 32; command ids of the mod start there |
+| `DeclarativeRequirementSystem` | `StandardRequirementSystem` |
+| a `VisibilitySystem` of the mod's own | also implements `isCloaked(unit)` |
+
+Network games and the client:
+
+| 0.4.0 | 0.5.0 |
+|---|---|
+| `LobbyChatLine` | `RoomChatLine` |
+| `GameChat.createLocalLine(text)`, `receive()` as `String`, `sendTo` as `boolean` | the `RoomChatLine` that `send`, `sendTo` and `receive` return |
+| `getRoundTripMillis(peer)`, `UNKNOWN_ROUND_TRIP`, `ParticipantChannel.getDelayMillis()`, `UNKNOWN_DELAY` | `getLatencyEstimate(peer)`, `getLatencyEstimate()` |
+| `HostWindow.getDisplayMode()`, `getPointerClip()`, `getClipboardText()` | `findDisplayMode()`, `findPointerClip()`, `findClipboardText()` |
+| `StandardCommandCardSource.getCancelAction()` | `findCancelAction()` |
+| `StandardCommandCardSource.Builder` with a cancel command | `setCancellation(command)` |
+| `GameFileListScene.getSelectedEntry()`, `getBackdrop()` | `findSelectedEntry()`, `findBackdrop()` |
+| `MapFolders.getSaveFolder()` | `findSaveFolder()` |
+| `LinkScene.getNetwork()` | `findRoomNetwork()` |

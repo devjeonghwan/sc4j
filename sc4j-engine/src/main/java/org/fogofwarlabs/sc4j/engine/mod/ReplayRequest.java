@@ -21,7 +21,8 @@ public final class ReplayRequest {
      * @return the created {@link ReplayRequest} instance, or {@code null} if the file is in none of the formats
      * @throws IOException if the file cannot be read
      */
-    public static @Nullable ReplayRequest find(@NotNull LocalFile file, @NotNull List<? extends @NotNull GameFileFormat<?>> formats) throws IOException {
+    public static @Nullable ReplayRequest find(@NotNull LocalFile file,
+                                               @NotNull List<? extends @NotNull GameFileFormat<?>> formats) throws IOException {
         GameFileFormat<?> format = GameFileFormat.find(formats, file.readAllBytes());
 
         return format == null ? null : new ReplayRequest(file, format);

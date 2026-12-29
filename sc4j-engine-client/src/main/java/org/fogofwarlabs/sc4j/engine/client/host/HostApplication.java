@@ -23,9 +23,9 @@ public interface HostApplication {
     @NotNull FrameResult runFrame() throws IOException;
 
     /**
-     * Called when the window was asked to close, before the next frame. The default lets it close.
+     * Called before the next frame when the window was asked to close ({@link HostWindow#isCloseRequested}). The default lets it close.
      *
-     * @return {@code true} to keep the window open, for example to ask the player first, {@code false} to end the loop
+     * @return {@code true} to keep the window open, such as to ask the player first, {@code false} to end the loop
      */
     default boolean handleCloseRequest() {
         return false;

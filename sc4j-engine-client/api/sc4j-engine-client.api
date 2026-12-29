@@ -1328,6 +1328,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.host.WindowInput {
 
 public final class org.fogofwarlabs.sc4j.engine.client.host.WindowSettings {
   public boolean isDecorated();
+  public boolean isHidden();
   public boolean isScaledToMonitor();
   public int getHeight();
   public int getMinimumHeight();
@@ -1341,6 +1342,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.host.WindowSettings {
 public final class org.fogofwarlabs.sc4j.engine.client.host.WindowSettings$Builder {
   public org.fogofwarlabs.sc4j.engine.client.host.WindowSettings build();
   public org.fogofwarlabs.sc4j.engine.client.host.WindowSettings$Builder setDecorated(boolean);
+  public org.fogofwarlabs.sc4j.engine.client.host.WindowSettings$Builder setHidden(boolean);
   public org.fogofwarlabs.sc4j.engine.client.host.WindowSettings$Builder setMinimumSize(int, int);
   public org.fogofwarlabs.sc4j.engine.client.host.WindowSettings$Builder setScaledToMonitor(boolean);
 }

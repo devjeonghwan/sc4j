@@ -2237,7 +2237,7 @@ In the test's process:
 
 Input scripts:
 
-- The runtime's `--input-script <file>` feeds a client run window input from a text file, one step per line: `wait N`, `pause MS`, `key NAME [shift+ctrl+alt]`, `keydown`, `keyup`, `keyrepeat`, `type TEXT`, `move X,Y`, `click X,Y [left|right|middle]`, `press`, `release`, `scroll N`, `shot FILE`, `exit`.
+- The runtime's `--input-script <file>` feeds a client run window input from a text file, one step per line: `wait N`, `pause MS`, `key NAME [shift+ctrl+alt]`, `keydown`, `keyup`, `keyrepeat`, `type TEXT`, `move X,Y`, `click X,Y [left|right|middle]`, `press`, `release`, `scroll N`, `shot FILE`, `exit`. With `--hidden` the client shows no window and plays no sound.
 - Points are fractions of the framebuffer, and `#` starts a comment.
 - `wait N` holds the following steps until the client has drawn `N` more frames; a frame skipped with `skipFrame` does not count.
 - `shot FILE` saves the next drawn frame; the following steps run once the file is written.
@@ -3006,6 +3006,7 @@ A mod that registers its games has these tasks; a mod that registers only its pl
 | `--replay <file>` | play a replay (passed to the client or the task) |
 | `--join <host:port>\|beaconlink:<room id>` | join a game (passed to the client or the task) |
 | `--input-script <file>` | feed the client's input from an input script ([section 2.13](#213-write-tests)) |
+| `--hidden` | run the client without showing its window and without sound |
 | `--tool <id>` | run a tool of the mod with the arguments after `--`, instead of the game |
 | `-- <arguments>` | mod arguments (`ModContext.getArguments()`), or the tool's arguments; a path in them is a permission |
 

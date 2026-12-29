@@ -40,7 +40,8 @@ public interface HostWindow extends AutoCloseable {
     /**
      * Applies a display mode when it differs from the applied one. Leaving windowed mode remembers the window bounds;
      * returning to it restores them, or the given size centered on the primary monitor when none were remembered. Without a
-     * primary monitor video mode a fullscreen or borderless request is recorded but changes nothing.
+     * primary monitor video mode a fullscreen or borderless request is recorded but changes nothing. A window that stays hidden
+     * ({@link WindowSettings#isHidden}) takes every mode as windowed mode.
      *
      * @param mode          the display mode
      * @param defaultWidth  the windowed width when no bounds were remembered, in the units of the window's size
@@ -208,7 +209,7 @@ public interface HostWindow extends AutoCloseable {
     void center();
 
     /**
-     * Shows the window.
+     * Shows the window, unless it stays hidden ({@link WindowSettings#isHidden}).
      */
     void show();
 

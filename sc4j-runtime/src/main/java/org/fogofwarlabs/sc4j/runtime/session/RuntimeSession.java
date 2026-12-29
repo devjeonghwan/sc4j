@@ -441,6 +441,7 @@ public final class RuntimeSession {
                                           .setJoin(join)
                                           .setOptions(options)
                                           .setInputScript(inputScript)
+                                          .setHidden(this.commandLine.isHidden())
                                           .build();
     }
 

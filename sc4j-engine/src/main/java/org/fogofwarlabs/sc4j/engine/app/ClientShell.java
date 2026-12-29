@@ -29,12 +29,13 @@ import java.util.concurrent.TimeUnit;
  * Runs a mod's client on a window of a {@link ClientPlatform}: the engine's main loop of every mod with a client.
  * <p>
  * It opens the platform's host and a window titled with the manifest's name in the user's locale, at the size and in the display mode of the
- * run's engine settings ({@link EngineSettings}), the window's {@link ClientDisplay}, the {@link DeviceCanvas} of the window's
- * {@link GraphicsDevice}, the platform's audio (or silence without a usable output), the window's cursor surface and the window input (with the
- * client's double-press detector and input clock, {@link SceneClient#getDoublePresses}, {@link SceneClient#readInputTime}). It starts the mod's
- * first scene on a {@link SceneClient}, which also runs the input script of the launch request ({@link LaunchRequest#findInputScript()}), and
- * runs the frames on the {@link ClientHost} until the window is closed or a scene asks the client to end. Then it closes the scenes, the cursor
- * surface, the audio, the canvas, the display and the host in reverse order.
+ * run's engine settings ({@link EngineSettings}), the window's {@link ClientDisplay}, the {@link DeviceCanvas} of the window's {@link
+ * GraphicsDevice}, the platform's audio (or silence without a usable output), the window's cursor surface and the window input (with the
+ * client's double-press detector and input clock, {@link SceneClient#getDoublePresses}, {@link SceneClient#readInputTime}). A hidden client
+ * ({@link LaunchRequest#isHidden()}) keeps its window hidden and is silent. It starts the mod's first scene on a {@link SceneClient}, which
+ * also runs the input script of the launch request ({@link LaunchRequest#findInputScript()}), and runs the frames on the {@link ClientHost}
+ * until the window is closed or a scene asks the client to end. Then it closes the scenes, the cursor surface, the audio, the canvas, the
+ * display and the host in reverse order.
  * <p>
  * Each frame hands the polled input to the scenes, runs the client's frame on the framebuffer and presents it, at the vertical sync and under
  * the frame limit in effect ({@link ClientDisplay#getAppliedVsync}, {@link ClientDisplay#getAppliedFrameLimit}). A frame the scene skipped
@@ -82,7 +83,10 @@ public final class ClientShell implements HostApplication {
         String title = context.getManifest().getName().get(context.getLocale().toLanguageTag());
         int width = settings.get(EngineSettings.WINDOW_WIDTH);
         int height = settings.get(EngineSettings.WINDOW_HEIGHT);
-        WindowSettings windowSettings = WindowSettings.builder(title, width, height).setScaledToMonitor(true).build();
+        WindowSettings windowSettings = WindowSettings.builder(title, width, height)
+                                                      .setScaledToMonitor(true)
+                                                      .setHidden(request.isHidden())
+                                                      .build();
 
         try (ClientHost host = platform.createHost()) {
             HostWindow window = host.createWindow(windowSettings);
@@ -92,7 +96,7 @@ public final class ClientShell implements HostApplication {
 
             try (ClientDisplay display = new ClientDisplay(window, settings);
                  DeviceCanvas canvas = device.createCanvas();
-                 AudioMixer audio = new AudioMixer(openAudio(platform));
+                 AudioMixer audio = new AudioMixer(openAudio(platform, request));
                  CursorSurface cursor = window.createCursorSurface();
                  SceneClient client = new SceneClient(platform, run, request, display, canvas, audio, cursor)) {
                 WindowInput input = window.createInput(client::handleInput, client.getDoublePresses(), client::readInputTime);
@@ -111,7 +115,11 @@ public final class ClientShell implements HostApplication {
         }
     }
 
-    private static @NotNull AudioDevice openAudio(@NotNull ClientPlatform platform) {
+    private static @NotNull AudioDevice openAudio(@NotNull ClientPlatform platform, @NotNull LaunchRequest request) {
+        if (request.isHidden()) {
+            return new SilentAudioDevice(System::nanoTime);
+        }
+
         try {
             return platform.openAudio();
         } catch (RuntimeException | LinkageError exception) {

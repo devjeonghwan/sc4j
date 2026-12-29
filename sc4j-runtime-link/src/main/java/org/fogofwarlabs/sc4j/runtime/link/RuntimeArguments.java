@@ -17,7 +17,8 @@ import java.util.*;
  *              [--account <dir>] [--seeds <file>] [--seed <host:port>]... [--peers <file>] [--no-port-mapping]
  *              [--launcher-link <file>] [--translation-preset <id>] [--translation-device automatic|cpu] [--language <tag>]
  *              [--allow <permission>]... [--started-by-mod]
- *              [--task <name>] [--replay <file>] [--join <address>|beaconlink:<room id>] [--input-script <file>] [--tool <id>]
+ *              [--task <name>] [--replay <file>] [--join <address>|beaconlink:<room id>] [--input-script <file>] [--hidden]
+ *              [--tool <id>]
  *              [-- <mod, task or tool arguments>]
  *}
  * {@link #parse} reads a process's arguments, {@link #toArguments} writes them back. Paths are absolute and normalized.
@@ -32,7 +33,8 @@ import java.util.*;
  * <p>
  * Only {@code --seed} and {@code --allow} may be given more than once. A node address, a game to join and a translation device are kept as
  * written. {@code --task} runs a headless task of the mod instead of its client; {@code --input-script} feeds the client's input from a
- * script file and takes no task; {@code --tool} runs a tool of the mod and takes no task, replay, game to join or input script.
+ * script file and {@code --hidden} runs the client without showing its window and without sound; both take no task.
+ * {@code --tool} runs a tool of the mod and takes none of these options.
  */
 public final class RuntimeArguments {
     /**
@@ -62,6 +64,7 @@ public final class RuntimeArguments {
                                                   --replay <file>            play a replay (passed to the client or the task)
                                                   --join <target>            join a game at host:port or beaconlink:<room id> (passed to the client or the task)
                                                   --input-script <file>      feed the client's input from an input script, such as for automated tests
+                                                  --hidden                   run the client without showing its window and without sound
                                                   --tool <id>                run a tool of the mod with the arguments after --, instead of the game
                                                   --help                     print this text
                                                 Beacon.Link is offered only with --seeds, --seed or --peers.
@@ -93,6 +96,7 @@ public final class RuntimeArguments {
     private static final @NotNull String REPLAY_OPTION = "--replay";
     private static final @NotNull String JOIN_OPTION = "--join";
     private static final @NotNull String INPUT_SCRIPT_OPTION = "--input-script";
+    private static final @NotNull String HIDDEN_OPTION = "--hidden";
     private static final @NotNull String TOOL_OPTION = "--tool";
     private static final @NotNull String HELP_OPTION = "--help";
     private static final @NotNull String SHORT_HELP_OPTION = "-h";
@@ -137,6 +141,7 @@ public final class RuntimeArguments {
         private @Nullable Path replay;
         private @Nullable String join;
         private @Nullable Path inputScript;
+        private boolean hidden;
         private @Nullable String tool;
 
         private final @NotNull List<@NotNull String> modArguments;
@@ -172,6 +177,7 @@ public final class RuntimeArguments {
             this.replay      = null;
             this.join        = null;
             this.inputScript = null;
+            this.hidden      = false;
             this.tool        = null;
 
             this.modArguments = new ArrayList<>();
@@ -442,6 +448,18 @@ public final class RuntimeArguments {
         }
 
         /**
+         * Sets whether the client runs without showing its window and without sound ({@code --hidden}).
+         *
+         * @param hidden whether the client is hidden
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setHidden(boolean hidden) {
+            this.hidden = hidden;
+
+            return this;
+        }
+
+        /**
          * Sets the tool to run ({@code --tool}).
          *
          * @param tool the tool id, or {@code null} to run the game
@@ -469,20 +487,23 @@ public final class RuntimeArguments {
          * Builds a {@link RuntimeArguments} instance from the builder's values.
          *
          * @return the built {@link RuntimeArguments} instance
-         * @throws IllegalArgumentException if the mod jar is missing without {@code --help}, a tool comes with a task, a replay, a game to join or an input script, or a task comes with an input script
+         * @throws IllegalArgumentException if the mod jar is missing without {@code --help}, a tool comes with a task, a replay, a game to join, an input script or {@code --hidden}, or a task comes with an input script or {@code --hidden}
          */
         public @NotNull RuntimeArguments build() {
             if (this.mod == null && !this.help) {
                 throw Exceptions.newIllegalArgumentException("The option {0} is required.", MOD_OPTION);
             }
 
-            if (this.tool != null && (this.task != null || this.replay != null || this.join != null || this.inputScript != null)) {
-                throw Exceptions.newIllegalArgumentException("The option {0} runs no game; it takes no {1}, {2}, {3} or {4}.",
-                                                             TOOL_OPTION, TASK_OPTION, REPLAY_OPTION, JOIN_OPTION, INPUT_SCRIPT_OPTION);
+            boolean clientOnly = this.inputScript != null || this.hidden;
+
+            if (this.tool != null && (this.task != null || this.replay != null || this.join != null || clientOnly)) {
+                throw Exceptions.newIllegalArgumentException("The option {0} runs no game; it takes no {1}, {2}, {3}, {4} or {5}.",
+                                                             TOOL_OPTION, TASK_OPTION, REPLAY_OPTION, JOIN_OPTION, INPUT_SCRIPT_OPTION, HIDDEN_OPTION);
             }
 
-            if (this.task != null && this.inputScript != null) {
-                throw Exceptions.newIllegalArgumentException("The option {0} runs no client; it takes no {1}.", TASK_OPTION, INPUT_SCRIPT_OPTION);
+            if (this.task != null && clientOnly) {
+                throw Exceptions.newIllegalArgumentException("The option {0} runs no client; it takes no {1} or {2}.",
+                                                             TASK_OPTION, INPUT_SCRIPT_OPTION, HIDDEN_OPTION);
             }
 
             return new RuntimeArguments(this);
@@ -491,8 +512,8 @@ public final class RuntimeArguments {
 
     /**
      * Parses the runtime's process arguments. Every option but {@code --seed} and {@code --allow} may be given once, {@code --mod} is required
-     * unless {@code --help} is given, {@code --tool} takes no task, replay, game to join or input script, and {@code --task} takes no input
-     * script. A relative path starts at the current folder.
+     * unless {@code --help} is given, {@code --tool} takes no task, replay, game to join, input script or {@code --hidden}, and {@code --task} takes
+     * no input script or {@code --hidden}. A relative path starts at the current folder.
      *
      * @param arguments the process arguments
      * @return the created {@link RuntimeArguments} instance
@@ -518,6 +539,7 @@ public final class RuntimeArguments {
             switch (argument) {
                 case NO_PORT_MAPPING_OPTION -> builder.setPortMapping(false);
                 case STARTED_BY_MOD_OPTION -> builder.setStartedByMod(true);
+                case HIDDEN_OPTION -> builder.setHidden(true);
                 case HELP_OPTION, SHORT_HELP_OPTION -> builder.setHelp(true);
                 case MOD_OPTION, INSTALL_OPTION, SETTINGS_OPTION, STORAGE_OPTION, LOG_OPTION,
                      ACCOUNT_OPTION, SEEDS_OPTION, SEED_OPTION, PEERS_OPTION,
@@ -659,6 +681,7 @@ public final class RuntimeArguments {
     private final @Nullable Path replay;
     private final @Nullable String join;
     private final @Nullable Path inputScript;
+    private final boolean hidden;
     private final @Nullable String tool;
 
     private final @NotNull List<@NotNull String> modArguments;
@@ -696,6 +719,7 @@ public final class RuntimeArguments {
         this.replay      = builder.replay;
         this.join        = builder.join;
         this.inputScript = builder.inputScript;
+        this.hidden      = builder.hidden;
         this.tool        = builder.tool;
 
         this.modArguments = List.copyOf(builder.modArguments);
@@ -863,6 +887,13 @@ public final class RuntimeArguments {
     }
 
     /**
+     * @return {@code true} if the client runs without showing its window and without sound ({@code --hidden}), {@code false} otherwise
+     */
+    public boolean isHidden() {
+        return this.hidden;
+    }
+
+    /**
      * @return the id of the mod's tool to run ({@code --tool}), or {@code null} to run the game
      */
     public @Nullable String findTool() {
@@ -931,6 +962,11 @@ public final class RuntimeArguments {
         addOption(arguments, REPLAY_OPTION, this.replay);
         addOption(arguments, JOIN_OPTION, this.join);
         addOption(arguments, INPUT_SCRIPT_OPTION, this.inputScript);
+
+        if (this.hidden) {
+            arguments.add(HIDDEN_OPTION);
+        }
+
         addOption(arguments, TOOL_OPTION, this.tool);
 
         if (!this.modArguments.isEmpty()) {

@@ -986,6 +986,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.JoinTarget {
 
 public final class org.fogofwarlabs.sc4j.engine.mod.LaunchRequest {
   public boolean isHeadless();
+  public boolean isHidden();
   public boolean isInputScripted();
   public java.lang.String findTask();
   public java.nio.file.Path findInputScript();
@@ -997,6 +998,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.LaunchRequest {
 
 public final class org.fogofwarlabs.sc4j.engine.mod.LaunchRequest$Builder {
   public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest build();
+  public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest$Builder setHidden(boolean);
   public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest$Builder setInputScript(java.nio.file.Path);
   public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest$Builder setJoin(org.fogofwarlabs.sc4j.engine.mod.JoinTarget);
   public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest$Builder setOptions(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues);

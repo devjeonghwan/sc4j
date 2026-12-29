@@ -102,6 +102,15 @@ final class RuntimeArgumentsTest {
     }
 
     @Test
+    void parse_should_read_a_client_run_with_a_hidden_window_and_write_it_back() {
+        RuntimeArguments arguments = RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--hidden", "--", "--ums", "x"});
+
+        Assertions.assertTrue(arguments.isHidden());
+        Assertions.assertEquals(arguments.toArguments(), RuntimeArguments.parse(arguments.toArguments().toArray(String[]::new)).toArguments());
+        Assertions.assertFalse(RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--", "--hidden"}).isHidden());
+    }
+
+    @Test
     void parse_should_read_the_permissions_and_options_of_a_run_started_by_a_mod_and_write_them_back() {
         Path folder = Path.of("maps").toAbsolutePath();
         RuntimeArguments arguments = RuntimeArguments.parse(new String[]{
@@ -156,6 +165,10 @@ final class RuntimeArgumentsTest {
                                 () -> RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--tool", "check", "--input-script", "a.txt"}));
         Assertions.assertThrows(IllegalArgumentException.class,
                                 () -> RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--task", "simulate", "--input-script", "a.txt"}));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--tool", "check", "--hidden"}));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--task", "simulate", "--hidden"}));
     }
 
     @Test

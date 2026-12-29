@@ -227,7 +227,8 @@ public final class GlfwHostWindow implements HostWindow {
     /**
      * Applies a display mode when it differs from the applied one. Leaving windowed mode remembers the window bounds;
      * returning to it restores them, or the given size centered on the primary monitor when none were remembered. Without a
-     * primary monitor video mode a fullscreen or borderless request is recorded but changes nothing.
+     * primary monitor video mode a fullscreen or borderless request is recorded but changes nothing. A window that stays hidden
+     * ({@link WindowSettings#isHidden}) takes every mode as windowed mode.
      *
      * @param mode          the display mode
      * @param defaultWidth  the windowed width when no bounds were remembered, in the units of the window's size
@@ -235,11 +236,13 @@ public final class GlfwHostWindow implements HostWindow {
      */
     @Override
     public void setDisplayMode(@NotNull DisplayMode mode, int defaultWidth, int defaultHeight) {
-        if (mode == this.displayMode) {
+        DisplayMode applied = this.settings.isHidden() ? DisplayMode.WINDOWED : mode;
+
+        if (applied == this.displayMode) {
             return;
         }
 
-        this.changeDisplayMode(mode, defaultWidth, defaultHeight);
+        this.changeDisplayMode(applied, defaultWidth, defaultHeight);
         // The pointer clip follows the content area.
         this.applyPointerClip();
     }
@@ -892,11 +895,13 @@ public final class GlfwHostWindow implements HostWindow {
     }
 
     /**
-     * Shows the window.
+     * Shows the window, unless it stays hidden ({@link WindowSettings#isHidden}).
      */
     @Override
     public void show() {
-        GLFW.glfwShowWindow(this.handle);
+        if (!this.settings.isHidden()) {
+            GLFW.glfwShowWindow(this.handle);
+        }
     }
 
     /**

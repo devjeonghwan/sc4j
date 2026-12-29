@@ -43,6 +43,22 @@ final class UdpDatagramEndpointTest {
         return payload;
     }
 
+    /**
+     * Checks with a socket of the JDK whether the system lets a multicast datagram leave from an interface.
+     */
+    private static boolean canSendMulticast(@NotNull LocalInterface localInterface) {
+        byte[] payload = createPayload();
+
+        try (MulticastSocket socket = new MulticastSocket()) {
+            socket.setNetworkInterface(localInterface.toNetworkInterface());
+            socket.send(new DatagramPacket(payload, payload.length, NetworkAddress.parse(GROUP_IP, socket.getLocalPort()).toSocketAddress()));
+
+            return true;
+        } catch (IOException exception) {
+            return false;
+        }
+    }
+
     @Test
     void a_datagram_should_arrive_with_the_address_of_its_sender() throws IOException {
         try (UdpDatagramEndpoint first = open(LOOPBACK);
@@ -126,9 +142,10 @@ final class UdpDatagramEndpointTest {
     void multicast_should_work_beside_a_socket_of_the_jdk_on_the_same_port() throws IOException {
         List<LocalInterface> interfaces = LocalInterface.findAll().stream()
                                                         .filter(localInterface -> !localInterface.isLoopback() && localInterface.isMulticast())
+                                                        .filter(UdpDatagramEndpointTest::canSendMulticast)
                                                         .toList();
 
-        Assumptions.assumeFalse(interfaces.isEmpty(), "this machine has no multicast interface");
+        Assumptions.assumeFalse(interfaces.isEmpty(), "this machine sends no multicast datagrams");
 
         LocalInterface localInterface = interfaces.getFirst();
         NetworkInterface jdkInterface = localInterface.toNetworkInterface();

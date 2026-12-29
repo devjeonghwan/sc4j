@@ -242,8 +242,10 @@ public class GameFileSummary {
      */
     public @Nullable String findMemberName(int slotIndex) {
         for (Member member : this.members) {
-            if (member.slot != null && member.slot.getSlotIndex() == slotIndex) {
-                return member.name;
+            PlayerSlot slot = member.findSlot();
+
+            if (slot != null && slot.getSlotIndex() == slotIndex) {
+                return member.getName();
             }
         }
 

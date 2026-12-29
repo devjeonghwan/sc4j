@@ -11,7 +11,6 @@ import org.fogofwarlabs.sc4j.engine.file.*;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
-import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.DepartureCommandType;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
@@ -36,8 +35,7 @@ import java.util.function.LongSupplier;
  * <p>
  * File layout ({@link DataOutputStream}, big-endian), inside the frame of the engine file formats ({@link IdentityFileFrame}): the magic {@code SC4R}
  * (four bytes), the format version (two bytes), the session identity ({@link SessionIdentity#write}), the setup ({@link GameSetupCodec#write}), the
- * end tick (four bytes), the number of session members (two bytes) and each member's name ({@link DataOutputStream#writeUTF}) and slot index (two
- * bytes, {@value #OBSERVER_SLOT} for an observer), the recording time in milliseconds since the epoch (eight bytes,
+ * end tick (four bytes), the session members ({@link GameFileMemberUtils#write}), the recording time in milliseconds since the epoch (eight bytes,
  * {@link GameFileSummary#NO_RECORDING_TIME} for none), a byte {@value #START_SNAPSHOT} and the start snapshot ({@link StateSnapshot#write}) or a byte
  * {@value #NO_START_SNAPSHOT}, then the records in tick order. Each record is a kind byte and the ticks since the previous record (four bytes; the
  * first counts from the start tick). A command ({@value #COMMAND_RECORD}) adds the player's slot index (one byte), the command id (two bytes;
@@ -103,10 +101,6 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
      * The byte of a replay recorded from a later tick, before its start snapshot.
      */
     private static final int START_SNAPSHOT = 1;
-    /**
-     * The slot index of a member that observes.
-     */
-    private static final int OBSERVER_SLOT = -1;
 
     /**
      * Records a game in the engine replay format.
@@ -283,7 +277,8 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
         Game game = start.getGame();
         StateSnapshot snapshot = game.getClock().getTick() == 0 ? null : StateSnapshot.capture(game).withoutLocalSection();
 
-        return new ReplayRecorder(this.identity, game.getSetup(), GameFileMemberUtils.create(start), start.getRecordingMillis(), snapshot, checkpointInterval);
+        return new ReplayRecorder(this.identity, game.getSetup(), GameFileMemberUtils.create(start), start.getRecordingMillis(), snapshot,
+                                  checkpointInterval);
     }
 
     /**

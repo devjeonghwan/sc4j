@@ -11,8 +11,8 @@ import java.util.function.Supplier;
  * by identity.
  * <p>
  * A key may hold a default ({@link #of(String, Class, Supplier)}): the system a game uses when its definition registers none under the key. The
- * game creates and attaches it when it is asked for the key the first time, so a default keeps no state, declares no columns, registers no state
- * part and holds no resources.
+ * game creates and attaches it when it is asked for the key the first time, also during a tick, so a default keeps no state, declares no
+ * columns, registers no state part and no event listener, and holds no resources.
  * <p>
  * Each key holds a lookup position unique in the JVM, given in creation order, by which the systems of a game find a system with one array
  * read; it never enters state, hash or snapshot.
@@ -50,6 +50,7 @@ public final class SystemKey<S extends GameSystem> {
                                                                   @NotNull Supplier<? extends @NotNull S> defaultSystem) {
         return new SystemKey<>(name, type, defaultSystem);
     }
+
 
     private final @NotNull String name;
     private final @NotNull Class<S> type;

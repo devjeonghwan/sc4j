@@ -23,6 +23,7 @@ import java.util.List;
  * A mod with checks of its own extends the class: its {@link #check} tests them and leaves the rest to the inherited one.
  * {@snippet :
  * public final class SiegeRequirementSystem extends StandardRequirementSystem {
+ *     @Override
  *     public <T extends ContentType> @NotNull RequirementResult check(@NotNull RequirementAction<T> action, @NotNull T type,
  *                                                                     @NotNull Player player, @Nullable Unit actor) {
  *         return this.isUnderSiege(player) ? StandardRequirementResult.UNAVAILABLE : super.check(action, type, player, actor);

@@ -24,12 +24,12 @@ import java.util.function.LongSupplier;
  * recorded so far.
  * <p>
  * A recording starts at the game's tick when the recorder is created, from the setup or from a start snapshot. The recorder encodes each
- * command's payload when the command runs. It is used on the game's thread.
+ * command's payload when the command runs. It is used on the game's thread; only {@link #createReplay()} may be called from any thread, also while a
+ * tick runs.
  */
 public final class ReplayRecorder implements TickRecorder {
     /**
-     * Guards the commands, the checkpoints and the end tick: the thread of the ticks writes them, and a watchdog's thread reads them for the replay of
-     * a stalled tick.
+     * Guards the commands, the checkpoints and the end tick, which the game's thread writes and any thread reads for a replay.
      */
     private final @NotNull Object lock;
 
@@ -125,7 +125,7 @@ public final class ReplayRecorder implements TickRecorder {
             throw Exceptions.newIllegalStateException("The replay recorder records tick {0}, its next tick is {1}.", tick, this.endTick);
         }
 
-        // The hash is computed outside the lock: a tick that stalls in it must not hold up the replay of the stalled tick.
+        // Computes the hash outside the lock, so that a tick that stalls in it does not hold up a replay.
         StateCheckpoint checkpoint = this.checkpointSchedule.isHashTick(tick) ? new StateCheckpoint(tick, tickHash.getAsLong()) : null;
 
         synchronized (this.lock) {
@@ -192,8 +192,8 @@ public final class ReplayRecorder implements TickRecorder {
      */
     public @NotNull EngineReplay createReplay() {
         synchronized (this.lock) {
-            return new EngineReplay(this.identity, this.setup, this.members, this.recordingMillis, this.startSnapshot, this.endTick, this.commands,
-                                    this.checkpoints);
+            return new EngineReplay(this.identity, this.setup, this.members, this.recordingMillis, this.startSnapshot, this.endTick,
+                                    this.commands, this.checkpoints);
         }
     }
 }

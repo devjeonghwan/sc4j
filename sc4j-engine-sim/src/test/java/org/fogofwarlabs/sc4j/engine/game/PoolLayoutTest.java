@@ -55,6 +55,7 @@ final class PoolLayoutTest {
         private @Nullable FreeListPolicy policy;
         private @Nullable EntityAllocator<Unit> allocator;
         private int chainLength;
+        private int playerCount;
 
         private NativeUnits() {
             this.spawnedSlots = new ArrayList<>();
@@ -62,10 +63,13 @@ final class PoolLayoutTest {
             this.policy      = null;
             this.allocator   = null;
             this.chainLength = 0;
+            this.playerCount = 0;
         }
 
         @Override
         public void declareColumns(@NotNull ColumnRegistrar registrar) {
+            this.playerCount = registrar.getPlayerCount();
+
             registrar.addColumn(Unit.KIND, NEXT_FREE);
         }
 
@@ -280,6 +284,7 @@ final class PoolLayoutTest {
         NativeUnits firstUnits = first.getSystem(NATIVE_UNITS);
         NativeUnits secondUnits = second.getSystem(NATIVE_UNITS);
 
+        Assertions.assertEquals(first.getPlayerCount(), firstUnits.playerCount, "the columns are declared for the players of the game");
         Assertions.assertNotSame(firstUnits.policy, secondUnits.policy);
         Assertions.assertSame(firstUnits.policy, first.getPool(Unit.KIND).getPolicy());
         Assertions.assertSame(first.getPool(Unit.KIND), firstUnits.allocator != null ? firstUnits.allocator.getPool() : null);

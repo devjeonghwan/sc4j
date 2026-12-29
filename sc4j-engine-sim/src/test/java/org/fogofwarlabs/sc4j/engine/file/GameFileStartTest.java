@@ -36,10 +36,10 @@ final class GameFileStartTest {
         Player second = game.getPlayer(1);
         SessionRules rules = SessionRules.TICK_STAMPED_DEFAULTS;
         GameFileStart start = new GameFileStart.Builder(game).addMember("Morgan", second)
-                                                               .addMember("Robin", null)
-                                                               .addMember("Kim", first)
-                                                               .setRules(rules)
-                                                               .build();
+                                                             .addMember("Robin", null)
+                                                             .addMember("Kim", first)
+                                                             .setRules(rules)
+                                                             .build();
 
         Assertions.assertSame(game, start.getGame());
         Assertions.assertSame(rules, start.findRules());

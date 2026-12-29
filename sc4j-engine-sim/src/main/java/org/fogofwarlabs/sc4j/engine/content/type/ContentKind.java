@@ -25,7 +25,7 @@ public final class ContentKind<T extends ContentType> {
     private static final @NotNull Pattern NAME_PATTERN = Pattern.compile("[A-Za-z0-9_.-]+");
 
     /**
-     * The lookup position of the next kind.
+     * The lookup position of the next created kind.
      */
     private static final @NotNull AtomicInteger NEXT_LOOKUP_POSITION = new AtomicInteger();
 
@@ -85,7 +85,7 @@ public final class ContentKind<T extends ContentType> {
     }
 
     /**
-     * @return the position of the kind in lookup tables, unique among the kinds of the process; it follows the order in which the kinds were created and is never part of a saved or hashed state
+     * @return the lookup position of the kind, unique in the JVM and given in creation order; it never enters state, hash or snapshot
      */
     @ApiStatus.Internal
     public int getLookupPosition() {

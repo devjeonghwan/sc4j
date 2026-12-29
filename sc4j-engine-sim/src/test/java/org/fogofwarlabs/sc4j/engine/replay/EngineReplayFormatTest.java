@@ -133,13 +133,13 @@ final class EngineReplayFormatTest {
     }
 
     @Test
-    void the_summary_holds_the_members_and_the_recording_time_of_the_recording_start() throws IOException {
+    void the_summary_holds_the_members_and_the_recording_time_of_the_start() throws IOException {
         Game recordedGame = this.scenario.createGame(this.scenario.createSetup(ReplayGameScenario.SEED));
         PlayerSlot firstSlot = GameFileSummary.findPlayingSlots(recordedGame.getSetup().getPlayers()).getFirst();
         GameFileStart start = new GameFileStart.Builder(recordedGame).addMember("first", recordedGame.getPlayer(firstSlot.getSlotIndex()))
-                                                                       .addMember("watcher", null)
-                                                                       .setRecordingMillis(RECORDING_MILLIS)
-                                                                       .build();
+                                                                     .addMember("watcher", null)
+                                                                     .setRecordingMillis(RECORDING_MILLIS)
+                                                                     .build();
         GameRecording recording = this.format.createRecording(start, ReplayGameScenario.CHECKPOINT_INTERVAL);
         byte[] contents = recording.write();
         GameFileSummary summary = this.format.readSummary(contents);

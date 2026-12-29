@@ -39,7 +39,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.IntStream;
 
 /**
  * Tests the game definition and setup: engine defaults, closing on build, validation, entity kinds and what a game takes from each.

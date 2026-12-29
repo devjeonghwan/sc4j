@@ -4,7 +4,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Identifies one typed value a mod keeps beside an engine model, such as a part of a map
- * ({@link org.fogofwarlabs.sc4j.engine.map.MapModel#find}) or a value of a recording's start
+ * ({@link org.fogofwarlabs.sc4j.engine.map.MapModel#find}) or a value of the start of a game file
  * ({@link org.fogofwarlabs.sc4j.engine.file.GameFileStart#find}). Keys are compared by identity and kept as constants; the name is part of no
  * file.
  * {@snippet :

@@ -166,6 +166,7 @@ final class StandardRulesetTest {
         Assertions.assertSame(commands.getTransformCommand(), commands.getRegistry().get(StandardCommands.TRANSFORM_ID));
         Assertions.assertSame(commands.getCancelTransformationCommand(), commands.getRegistry().get(StandardCommands.CANCEL_TRANSFORMATION_ID));
         Assertions.assertSame(own, commands.getRegistry().get(MOD_COMMAND_ID));
+        Assertions.assertNull(commands.getRegistry().find(StandardCommands.FIRST_MOD_ID - 1), "the ids after the engine commands stay free");
         Assertions.assertTrue(commands.getRegistry().isFrozen());
         Assertions.assertThrows(IllegalArgumentException.class, () -> new StandardCommands.Builder().addCommand(commands.getTrainCommand()));
     }

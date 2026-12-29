@@ -130,7 +130,7 @@ public final class GameFileStart {
         }
 
         /**
-         * Sets the time the game is recorded, such as the wall-clock time of its first recorded tick.
+         * Sets the time the game is recorded or saved, such as the wall-clock time of the first recorded tick.
          *
          * @param epochMillis the time in milliseconds since the epoch, or {@link GameFileSummary#NO_RECORDING_TIME} to record none
          * @return this instance for chaining
@@ -225,7 +225,8 @@ public final class GameFileStart {
     }
 
     /**
-     * @return the time the game is recorded in milliseconds since the epoch, or {@link GameFileSummary#NO_RECORDING_TIME} if the start holds none
+     * @return the time the game is recorded or saved in milliseconds since the epoch, or {@link GameFileSummary#NO_RECORDING_TIME} if the start
+     *         holds none
      */
     public long getRecordingMillis() {
         return this.recordingMillis;
@@ -293,7 +294,7 @@ public final class GameFileStart {
     }
 
     /**
-     * Returns a copy of this start with another time the game is recorded.
+     * Returns a copy of this start with another time the game is recorded or saved.
      *
      * @param epochMillis the time in milliseconds since the epoch, or {@link GameFileSummary#NO_RECORDING_TIME} to record none
      * @return the copy

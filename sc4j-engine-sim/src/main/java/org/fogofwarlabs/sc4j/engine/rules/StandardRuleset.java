@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.engine.computer.ComputerPlayerSystem;
 import org.fogofwarlabs.sc4j.engine.computer.StandardComputerController;
 import org.fogofwarlabs.sc4j.engine.computer.StandardComputerPlayerSystem;
 import org.fogofwarlabs.sc4j.engine.content.economy.ResourceCost;
+import org.fogofwarlabs.sc4j.engine.content.type.OrderType;
 import org.fogofwarlabs.sc4j.engine.economy.*;
 import org.fogofwarlabs.sc4j.engine.entity.Projectile;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -77,7 +78,8 @@ import java.util.function.BiConsumer;
  * the gather order) and build ({@link BuildBehavior}); moves and attack-moves end for a unit that arrives with its group ({@link GroupArrival})
  * when the settings give a group arrival distance. A game that has a cargo system ({@link CargoSystem}, which the ruleset does not register)
  * also gets load ({@link LoadBehavior} with {@link LoadBehavior#DEFAULT_REACH}) and unload ({@link UnloadBehavior} with the settings' arrival
- * distance). The settings' own registrations run after them.
+ * distance). The settings' own registrations run after them. The content declares every order named here; without one the creation of a game
+ * fails.
  * <p>
  * The commands are the settings' {@link StandardCommands} ({@link #getCommands()}).
  */
@@ -190,19 +192,21 @@ public class StandardRuleset {
         int groupArrivalDistance = this.settings.getGroupArrivalDistance();
         GroupArrival groupArrival = groupArrivalDistance > 0 ? new GroupArrival(groupArrivalDistance) : null;
 
-        behaviors.register(orders.getType(StandardOrder.GUARD), new GuardBehavior(combat, orders.getType(StandardOrder.ATTACK)));
+        OrderType attack = orders.getType(StandardOrder.ATTACK);
+        OrderType gather = orders.getType(StandardOrder.GATHER);
+        OrderType returnResources = orders.getType(StandardOrder.RETURN_RESOURCES);
+
+        behaviors.register(orders.getType(StandardOrder.GUARD), new GuardBehavior(combat, attack));
         behaviors.register(orders.getType(StandardOrder.MOVE), new MoveBehavior(arrivalDistance, groupArrival));
         behaviors.register(orders.getType(StandardOrder.STOP), new StopBehavior());
-        behaviors.register(orders.getType(StandardOrder.ATTACK), new AttackBehavior(combat));
+        behaviors.register(attack, new AttackBehavior(combat));
         behaviors.register(orders.getType(StandardOrder.ATTACK_MOVE), new AttackMoveBehavior(combat, arrivalDistance, groupArrival));
         behaviors.register(orders.getType(StandardOrder.PATROL), new PatrolBehavior(game, combat, arrivalDistance));
         behaviors.register(orders.getType(StandardOrder.HOLD_POSITION), new HoldPositionBehavior(combat));
-        behaviors.register(orders.getType(StandardOrder.GATHER), new GatherBehavior(harvest, orders.getType(StandardOrder.RETURN_RESOURCES),
-                                                                                    this.settings.getResourceSearchRange()));
-        behaviors.register(orders.getType(StandardOrder.RETURN_RESOURCES),
-                           new ReturnResourcesBehavior(harvest, orders.getType(StandardOrder.GATHER)));
-        behaviors.register(orders.getType(StandardOrder.BUILD), new BuildBehavior(construction, this.settings.getBuildReach(),
-                                                                                  this.settings.isBuilderStaying()));
+        behaviors.register(gather, new GatherBehavior(harvest, returnResources, this.settings.getResourceSearchRange()));
+        behaviors.register(returnResources, new ReturnResourcesBehavior(harvest, gather));
+        behaviors.register(orders.getType(StandardOrder.BUILD),
+                           new BuildBehavior(construction, this.settings.getBuildReach(), this.settings.isBuilderStaying()));
 
         CargoSystem cargo = game.findSystem(CargoSystem.KEY);
 

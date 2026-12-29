@@ -7,7 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Gives a factory that runs after the systems were created every system of the game, defaults included.
+ * Gives the event listener factories of a new game every system of the game, defaults included.
  */
 final class SystemSetContext implements SystemContext {
     private final @NotNull GameSetup setup;
@@ -30,7 +30,7 @@ final class SystemSetContext implements SystemContext {
     }
 
     /**
-     * @return the setup of the game
+     * @return the setup of the new game
      */
     @Override
     public @NotNull GameSetup getSetup() {
@@ -38,7 +38,7 @@ final class SystemSetContext implements SystemContext {
     }
 
     /**
-     * @return the map of the game, or {@code null} for none
+     * @return the map of the new game, or {@code null} if the game definition has no maps
      */
     @Override
     public @Nullable MapModel findMap() {

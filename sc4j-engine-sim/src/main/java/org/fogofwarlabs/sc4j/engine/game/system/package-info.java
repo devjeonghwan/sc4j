@@ -10,8 +10,7 @@
  * <p>
  * The replaceable engine systems have their interfaces and keys in their own packages. Every system is reached by its key
  * ({@link org.fogofwarlabs.sc4j.engine.game.Game#getSystem}, {@link org.fogofwarlabs.sc4j.engine.game.Game#findSystem}). A key may hold the
- * default a game uses when its definition registers no system under the key ({@link
- * org.fogofwarlabs.sc4j.engine.game.system.SystemKey#hasDefault()}).
- * Smaller differences inside a system are event listeners ({@link org.fogofwarlabs.sc4j.engine.event.EventBus}).
+ * default ({@link org.fogofwarlabs.sc4j.engine.game.system.SystemKey#hasDefault()}) a game uses when its definition registers no system under the
+ * key. Smaller differences inside a system are event listeners ({@link org.fogofwarlabs.sc4j.engine.event.EventBus}).
  */
 package org.fogofwarlabs.sc4j.engine.game.system;

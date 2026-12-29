@@ -949,6 +949,45 @@ final class GameTest {
     }
 
     @Test
+    void close_should_close_each_system_once_in_reverse_attach_order_and_keep_the_state_readable() {
+        List<String> closes = new ArrayList<>();
+        ClosingSystem shared = new ClosingSystem("shared", closes, false, false);
+        Game game = Game.create(new GameDefinition.Builder()
+                                        .useSystem(FIRST_CLOSING, context -> shared)
+                                        .useSystem(PLAIN, context -> attachedGame -> {
+                                        })
+                                        .useSystem(SECOND_CLOSING, context -> new ClosingSystem("second", closes, false, false))
+                                        .useSystem(THIRD_CLOSING, context -> shared)
+                                        .build(), createSetup(SEED));
+        long stateHash = game.computeStateHash();
+
+        game.close();
+        game.close();
+
+        Assertions.assertEquals(List.of("shared", "second"), closes);
+        Assertions.assertEquals(stateHash, game.computeStateHash());
+    }
+
+    @Test
+    void close_should_close_every_system_and_throw_the_first_failure_with_the_later_ones_suppressed() {
+        List<String> closes = new ArrayList<>();
+        Game game = Game.create(new GameDefinition.Builder()
+                                        .useSystem(FIRST_CLOSING, context -> new ClosingSystem("first", closes, false, true))
+                                        .useSystem(SECOND_CLOSING, context -> new ClosingSystem("second", closes, false, false))
+                                        .useSystem(THIRD_CLOSING, context -> new ClosingSystem("third", closes, false, true))
+                                        .build(), createSetup(SEED));
+        IllegalStateException failure = Assertions.assertThrows(IllegalStateException.class, game::close);
+
+        Assertions.assertEquals(List.of("third", "second", "first"), closes);
+        Assertions.assertInstanceOf(IOException.class, failure.getCause());
+        Assertions.assertEquals("third", failure.getCause().getMessage());
+        Assertions.assertEquals(1, failure.getCause().getSuppressed().length);
+        Assertions.assertEquals("first", failure.getCause().getSuppressed()[0].getMessage());
+        Assertions.assertDoesNotThrow(game::close);
+        Assertions.assertEquals(3, closes.size());
+    }
+
+    @Test
     void units_reuse_slots_in_the_fixed_pool_order() {
         Game game = createGame(SEED);
         EntityPool<Unit> units = game.getPool(Unit.KIND);

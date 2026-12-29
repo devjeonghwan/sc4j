@@ -13,9 +13,8 @@ import java.util.List;
 
 /**
  * Holds the command stream of a game of {@link StandardRuleset}: the engine command types at fixed ids ({@link #ORDER_ID} up to
- * {@link #CANCEL_TRANSFORMATION_ID}) and a mod's own command types from {@link #FIRST_MOD_ID}, frozen in one
- * {@link CommandRegistry}. Every engine command acts through the game's player actions, which refuse what the game has no system for. Replays and
- * network turns carry the ids.
+ * {@link #CANCEL_TRANSFORMATION_ID}) and a mod's own command types from {@link #FIRST_MOD_ID}, frozen in one {@link CommandRegistry}. Every
+ * engine command acts through the game's player actions, which refuse what the game has no system for. Replays and network turns carry the ids.
  */
 public final class StandardCommands {
     /**

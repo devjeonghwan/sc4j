@@ -99,9 +99,8 @@ final class StandardCommandCardSourceTest {
         StandardCommandCardSource.Builder builder = new StandardCommandCardSource.Builder(game, new IssueOrderCommandType(ORDER_ID),
                                                                                           type -> type.getId().getName());
 
-        builder.setCancellation(new CancelProductionCommandType(CANCEL_ID));
-
-        return builder.setProduction(new TrainUnitCommandType(TRAIN_ID), new ConstructBuildingCommandType(CONSTRUCT_ID));
+        return builder.setCancellation(new CancelProductionCommandType(CANCEL_ID))
+                      .setProduction(new TrainUnitCommandType(TRAIN_ID), new ConstructBuildingCommandType(CONSTRUCT_ID));
     }
 
     /**
@@ -254,6 +253,33 @@ final class StandardCommandCardSourceTest {
         session.runTick();
 
         Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(building.getIndex()), "the construction is cancelled");
+    }
+
+    @Test
+    void a_source_without_a_cancel_command_shows_no_cancel_button() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        SkirmishScenario content = skirmish.getScenario();
+        Game game = skirmish.getSession().getGame();
+        Player player = skirmish.getSession().getLocalPlayer();
+
+        Assertions.assertNotNull(player);
+
+        StandardCommandCardSource source = createBuilder(game).setCancellation(null).build();
+        Unit keep = SkirmishScenario.spawnUnit(game, player, content.getKeep(), KEEP_X, KEEP_Y);
+        Unit worker = SkirmishScenario.spawnUnit(game, player, content.getKeeper(), KEEP_X, KEEP_Y);
+
+        Assertions.assertNotNull(keep);
+        Assertions.assertNotNull(worker);
+
+        game.getSystem(EconomySystem.KEY).setAmount(player, content.getGold(), GOLD);
+
+        Unit building = placeBuilding(game.getSystem(ConstructionSystem.KEY), worker, content);
+
+        Assertions.assertTrue(game.getSystem(ProductionSystem.KEY).enqueue(game.getPlayerActions().getRequest(player), keep, content.getKeeper(),
+                                                                          OrderTarget.NONE).isAllowed());
+        Assertions.assertNull(source.findCancelAction());
+        Assertions.assertFalse(getLabels(source.createButtons(player, List.of(keep), CARD_CELLS)).contains(CANCEL_LABEL));
+        Assertions.assertTrue(source.createButtons(player, List.of(building), CARD_CELLS).isEmpty());
     }
 
     @Test

@@ -1,6 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.client.host;
 
-import java.time.Duration;
+import org.fogofwarlabs.sc4j.base.permission.ClosedToMods;
+import org.fogofwarlabs.sc4j.base.permission.Permission;
+import org.fogofwarlabs.sc4j.base.prompt.FileChoice;
+import org.fogofwarlabs.sc4j.base.prompt.FileChoiceKind;
+import org.fogofwarlabs.sc4j.base.prompt.UserPrompt;
+import org.jetbrains.annotations.NotNull;
+
 import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.CompletableFuture;
@@ -10,69 +16,79 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
-import org.fogofwarlabs.sc4j.base.permission.ClosedToMods;
-import org.fogofwarlabs.sc4j.base.permission.Permission;
-import org.fogofwarlabs.sc4j.base.prompt.FileChoice;
-import org.fogofwarlabs.sc4j.base.prompt.FileChoiceKind;
-import org.fogofwarlabs.sc4j.base.prompt.UserPrompt;
-import org.jetbrains.annotations.NotNull;
-
 /**
- * Lets the game's window step aside ({@link HostWindow#setYielding}) before another prompt shows its window, and come back after the answer. The window
- * changes on its own thread, once per frame ({@link #update}); a question that no frame takes in time is sent anyway.
+ * Asks through another prompt after the game's window stepped aside ({@link HostWindow#setYielding}); the window comes back once every question is
+ * answered.
+ * <p>
+ * Any thread asks. The window changes on its own thread, once per frame ({@link #update}). A question waits for that frame for half a second at
+ * most, and not at all before the first frame.
  */
 @ClosedToMods("Use ModFiles, Permissions and ModContext.openWebsite.")
 public final class ClientUserPrompt implements UserPrompt {
-    private static final @NotNull Duration FRAME_WAIT = Duration.ofMillis(500);
+    /**
+     * The longest wait of a question for a frame that makes the window step aside.
+     */
+    private static final long FRAME_WAIT_MILLISECONDS = 500;
 
     private final @NotNull UserPrompt prompt;
     private final @NotNull Executor executor;
 
-    private final @NotNull AtomicInteger openQuestions;
-    private final @NotNull Queue<@NotNull CompletableFuture<Void>> waiting;
+    private final @NotNull AtomicInteger openQuestionCount;
+    /**
+     * The questions that wait for the window to step aside.
+     */
+    private final @NotNull Queue<@NotNull CompletableFuture<Void>> waitingQuestions;
 
+    /**
+     * Whether frames run, which a question can wait for.
+     */
     private volatile boolean updated;
     private boolean yielding;
 
     /**
-     * Creates a {@link ClientUserPrompt} instance without a window.
+     * Creates a {@link ClientUserPrompt} instance whose window has drawn no frame yet.
      *
      * @param prompt   the prompt that asks the user
-     * @param executor sends the questions
+     * @param executor the executor that hands the questions to the prompt
      */
     public ClientUserPrompt(@NotNull UserPrompt prompt, @NotNull Executor executor) {
         this.prompt   = prompt;
         this.executor = executor;
 
-        this.openQuestions = new AtomicInteger();
-        this.waiting       = new ConcurrentLinkedQueue<>();
+        this.openQuestionCount = new AtomicInteger();
+        this.waitingQuestions  = new ConcurrentLinkedQueue<>();
 
         this.updated  = false;
         this.yielding = false;
     }
 
     /**
-     * Makes the window step aside or come back; the client host calls it once per frame on the window's thread.
+     * Makes the window step aside for open questions or come back after the last answer. The client's loop calls it once per frame on the
+     * window's thread.
      *
      * @param window the game's window
      */
     public void update(@NotNull HostWindow window) {
-        boolean wanted = this.openQuestions.get() > 0;
+        boolean asked = this.openQuestionCount.get() > 0;
 
         this.updated = true;
 
-        if (wanted != this.yielding) {
-            this.yielding = wanted;
-            window.setYielding(wanted);
+        if (asked != this.yielding) {
+            this.yielding = asked;
+
+            window.setYielding(asked);
         }
 
-        if (wanted) {
-            CompletableFuture<Void> question = this.waiting.poll();
+        if (!asked) {
+            return;
+        }
 
-            while (question != null) {
-                question.complete(null);
-                question = this.waiting.poll();
-            }
+        CompletableFuture<Void> question = this.waitingQuestions.poll();
+
+        while (question != null) {
+            question.complete(null);
+
+            question = this.waitingQuestions.poll();
         }
     }
 
@@ -110,18 +126,26 @@ public final class ClientUserPrompt implements UserPrompt {
         return this.send(() -> this.prompt.openWebsite(address));
     }
 
+    /**
+     * Sends a question once the window stepped aside.
+     *
+     * @param question asks the other prompt
+     * @param <T>      the type of the answer
+     * @return the future of the answer
+     */
     private <T> @NotNull CompletableFuture<T> send(@NotNull Supplier<@NotNull CompletableFuture<T>> question) {
         CompletableFuture<Void> ready = new CompletableFuture<>();
 
-        this.openQuestions.incrementAndGet();
+        this.openQuestionCount.incrementAndGet();
 
         if (this.updated) {
-            ready.completeOnTimeout(null, FRAME_WAIT.toMillis(), TimeUnit.MILLISECONDS);
-            this.waiting.add(ready);
+            ready.completeOnTimeout(null, FRAME_WAIT_MILLISECONDS, TimeUnit.MILLISECONDS);
+            this.waitingQuestions.add(ready);
         } else {
             ready.complete(null);
         }
 
-        return ready.thenComposeAsync(ignored -> question.get(), this.executor).whenComplete((answer, failure) -> this.openQuestions.decrementAndGet());
+        return ready.thenComposeAsync(ignored -> question.get(), this.executor)
+                    .whenComplete((answer, failure) -> this.openQuestionCount.decrementAndGet());
     }
 }

@@ -645,11 +645,11 @@ public abstract class Widget {
     }
 
     /**
-     * Takes files and folders dropped onto the widget; at least one of the lists holds something.
+     * Takes files and folders dropped onto the widget. At least one of the lists is not empty.
      *
      * @param files   the dropped files in the platform's order
      * @param folders the dropped folders in the platform's order
-     * @return {@code true} if the widget took the files, {@code false} to let the layer handle them
+     * @return {@code true} if the widget took the drop, {@code false} to let the layer handle it
      */
     public boolean handleFilesDropped(@NotNull List<@NotNull LocalFile> files, @NotNull List<@NotNull LocalFolder> folders) {
         return false;

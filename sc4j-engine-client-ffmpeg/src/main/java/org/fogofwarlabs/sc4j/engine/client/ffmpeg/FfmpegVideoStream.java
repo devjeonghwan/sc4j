@@ -86,12 +86,13 @@ final class FfmpegVideoStream implements VideoStream {
     private static final @NotNull String FORMAT_LIST_OPTION = "format_whitelist";
     private static final @NotNull String PROTOCOL_LIST_OPTION = "protocol_whitelist";
     private static final @NotNull String CODEC_LIST_OPTION = "codec_whitelist";
+
     /**
-     * The containers a clip may have. The list formats of FFmpeg (DASH, HLS, SDP, concat) open other addresses and files.
+     * The containers a clip may have; none of them opens another address or file.
      */
     private static final @NotNull String FORMATS = "matroska,webm";
     /**
-     * The protocols a clip may open: none, its bytes come from memory.
+     * The protocols a clip may open: none, since its bytes come from memory.
      */
     private static final @NotNull String PROTOCOLS = "none";
     /**

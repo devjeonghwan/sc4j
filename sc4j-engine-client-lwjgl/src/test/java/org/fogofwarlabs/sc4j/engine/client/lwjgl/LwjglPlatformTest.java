@@ -50,6 +50,7 @@ final class LwjglPlatformTest {
             int second = clock.readTicks();
 
             Assertions.assertTrue(Integer.toUnsignedLong(second - first) <= CLOCK_TOLERANCE_MILLISECONDS);
+            Assertions.assertTrue(Integer.toUnsignedLong(clock.readElapsedTicks()) <= CLOCK_TOLERANCE_MILLISECONDS);
         }
     }
 

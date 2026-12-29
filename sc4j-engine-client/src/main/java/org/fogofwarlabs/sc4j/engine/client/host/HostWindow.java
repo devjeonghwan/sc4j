@@ -99,11 +99,6 @@ public interface HostWindow extends AutoCloseable {
     boolean isCloseRequested();
 
     /**
-     * Keeps a window open that was asked to close, and shows it again if it is minimized.
-     */
-    void cancelCloseRequest();
-
-    /**
      * @return {@code true} if the window has the input focus, {@code false} otherwise
      */
     boolean isFocused();
@@ -172,6 +167,14 @@ public interface HostWindow extends AutoCloseable {
     void setPointerClip(@Nullable PointerClip clip);
 
     /**
+     * Sets whether the window lets a window of the launcher come in front of it. A yielding window stays visible without the focus, also in
+     * full screen, leaves the pointer to the user and lets the launcher take the focus.
+     *
+     * @param yielding {@code true} to yield, {@code false} to end it
+     */
+    void setYielding(boolean yielding);
+
+    /**
      * Moves the pointer to a point of the content area; nothing moves while the window is not focused or where the platform does not allow it.
      *
      * @param x the column in window coordinates
@@ -188,10 +191,15 @@ public interface HostWindow extends AutoCloseable {
 
 
     /**
-     * Asks the window to close; the scene may ask the player first
-     * ({@link HostApplication#handleCloseRequest}), else the frame loop ends before its next frame.
+     * Asks the window to close, as its close button does; the host's frame loop ends before its next frame unless the application keeps the
+     * window open ({@link HostApplication#handleCloseRequest}).
      */
     void requestClose();
+
+    /**
+     * Takes the request to close the window back, and restores the window if it is minimized.
+     */
+    void cancelCloseRequest();
 
     /**
      * Centers the window, frame included, in the primary monitor's work area, first shrinking a window larger than the work area.
@@ -203,14 +211,6 @@ public interface HostWindow extends AutoCloseable {
      * Shows the window.
      */
     void show();
-
-    /**
-     * Lets a window of the launcher come in front of this one, or ends that. A yielding window stays visible without the focus, also in full screen,
-     * leaves the pointer to the user and lets the launcher take the focus.
-     *
-     * @param yielding whether the window yields
-     */
-    void setYielding(boolean yielding);
 
     /**
      * Presents the frame drawn into the window's target ({@link GraphicsDevice#getWindowTarget}).

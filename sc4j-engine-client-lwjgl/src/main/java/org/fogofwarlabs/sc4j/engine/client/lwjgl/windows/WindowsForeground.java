@@ -1,17 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.client.lwjgl.windows;
 
-import java.lang.foreign.Arena;
-import java.lang.foreign.FunctionDescriptor;
-import java.lang.foreign.Linker;
-import java.lang.foreign.MemorySegment;
-import java.lang.foreign.SymbolLookup;
-import java.lang.foreign.ValueLayout;
-import java.lang.invoke.MethodHandle;
-
 import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.lang.foreign.*;
+import java.lang.invoke.MethodHandle;
 
 /**
  * Lets another process bring its window to the front through {@code AllowSetForegroundWindow} of {@code user32.dll}. Windows allows it only from the
@@ -60,15 +55,19 @@ public final class WindowsForeground {
     }
 
     /**
-     * Lets the process that started this one, the launcher, bring its window to the front until the next input.
+     * Lets the process that started this one bring its window to the front, until the user's next input elsewhere.
      *
-     * @return {@code true} if it may, {@code false} if there is no such process or Windows refused
+     * @return {@code true} if it may, {@code false} if there is no such process or the call failed
      */
     public boolean allowParent() {
         ProcessHandle parent = ProcessHandle.current().parent().orElse(null);
 
+        if (parent == null) {
+            return false;
+        }
+
         try {
-            return parent != null && (int) this.allowSetForegroundWindow.invokeExact((int) parent.pid()) != 0;
+            return (int) this.allowSetForegroundWindow.invokeExact((int) parent.pid()) != 0;
         } catch (Throwable exception) {
             return false;
         }

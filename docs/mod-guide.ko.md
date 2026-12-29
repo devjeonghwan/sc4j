@@ -187,13 +187,14 @@ jar를 손으로 설치하려면 `<install>/mods/`에 넣습니다.
 결과: 실행이 종료 코드 0으로 끝나고, 마지막 로그 줄은 다음과 같습니다.
 
 ```text
-... INFO  [main] ModHost - IDENTITY: my-mod 0.1.0 (engine 0.4, content ..., data ...)
-... INFO  [main] MyMod - MOD: headless run of my-mod 0.1.0 (engine 0.4, content ..., data ...)
+... INFO  [main] ModHost - IDENTITY: my-mod 0.1.0 (engine 0.5, content ..., data ...)
+... INFO  [main] MyMod - MOD: headless run of my-mod 0.1.0 (engine 0.5, content ..., data ...)
 ... INFO  [main] RuntimeSession - RUNTIME END: exit code 0 (SUCCESS)
 ```
 
 - 시작 스크립트는 설치본의 Java 런타임 `<install>/java`가 있으면 그것을, 없으면 `JAVA_HOME`의 JDK를, 그것도 없으면 `PATH`의 `java`를 씁니다(JDK 25).
 - 모드 인자는 `--` 뒤에 씁니다([4.4절](#44-런타임-명령줄)).
+- 런처 없이 실행하면 물어볼 곳이 없습니다. 권한이 필요한 일은 `--allow`로 허용하지 않으면 거부됩니다([2.17.7절](#2177-런처-없이-실행)).
 
 ### 1.6 런처에서 실행
 
@@ -384,9 +385,9 @@ registration.getGameDefinition()
 #### 2.2.1 표준 규칙 세트에서 시작
 
 - `StandardRuleset.define(builder)`는 엔진의 표준 시스템을 정해진 순서로 등록합니다: 공간 색인, 길 찾기, 이동, 충돌, 시야, 경제, 요구 조건, 전투, 투사체, 집결 지점, 생산, 연구, 건설, 채집, 명령, 트리거 변수, 트리거, 컴퓨터 플레이어, 애니메이션.
-- 틱 단계(컴퓨터 플레이어, 명령, 건설, 생산, 연구, 이동, 충돌, 투사체, 시야, 트리거, 애니메이션), 풀 용량, `StandardOrders`의 엔진 행동, 시작 자원 초기화도 등록합니다.
+- 틱 단계(컴퓨터 플레이어, 명령, 건설, 생산, 연구, 이동, 충돌, 투사체, 시야, 트리거, 애니메이션), 풀 용량, 콘텐츠가 선언한 표준 명령의 엔진 행동, 시작 자원 초기화도 등록합니다.
 - `StandardRulesetSettings`는 여러 부분이 함께 쓰는 것을 줍니다: 풀, 이동 모델, 요구 조건, 건설 거리, 도착과 집단 도착, 자원 탐색 범위, 컴퓨터 설정과 결정 간격, 트리거 간격과 타이머, 추가 트리거와 트리거 변수, 맵의 트리거와 변수를 찾는 방법, 시작 자원.
-- 모드 자신의 행동(`addBehaviors`)과 커맨드(`StandardCommands.Builder.addCommand`, id는 `StandardCommands.FIRST_MOD_ID`부터)도 받습니다.
+- 모드 자신의 행동(`addBehaviors`)과 커맨드(`StandardCommands.Builder.addCommand`, id는 `StandardCommands.FIRST_MOD_ID`인 32부터)도 받습니다.
 - 모드는 호출 뒤에 어느 부분이든 키로 바꿉니다: `useSystem(CombatSystem.KEY, ...)`은 자리를 유지하고, 단계는 키를 가리킵니다.
 
 #### 2.2.2 게임 정의
@@ -415,8 +416,9 @@ registration.getGameDefinition()
 
 기본 시스템:
 
-- 모드가 빼놓은 시스템은 정의를 만들 때 모드의 시스템 뒤에 기본값을 받습니다: 요구 조건(선언된 요구 조건이 없는 선언형 시스템), `UnlimitedEconomy`, `ScanningSpatialIndex`, `OmniscientVisibility`, `StraightLinePathfinding`, `NoCollision`, `NoOrders`, `InstantHitProjectiles`, `NoProduction`, `NoResearch`, `NoConstruction`, `NoRallyPoints`.
-- 그래서 모든 시스템은 쓰는 시스템을 `attach`에서 `getSystem`으로 받고, 있는지 확인하지 않습니다.
+- 모드가 빼놓은 시스템은 키의 기본값을 씁니다(`SystemKey.hasDefault()`): 요구 조건(선언된 요구 조건이 없는 `StandardRequirementSystem`), `UnlimitedEconomy`, `ScanningSpatialIndex`, `OmniscientVisibility`, `StraightLinePathfinding`, `NoCollision`, `NoOrders`, `InstantHitProjectiles`, `NoProduction`, `NoResearch`, `NoConstruction`, `NoRallyPoints`.
+- 게임은 그 키를 처음 물을 때 기본값을 만들고 붙입니다. 그래서 모든 시스템은 쓰는 시스템을 `attach`에서 `getSystem`으로 받고, 있는지 확인하지 않습니다.
+- 모드 자신의 키도 같은 방식으로 기본값을 가집니다: `SystemKey.of("weather", WeatherSystem.class, NoWeather::new)`. 기본값은 상태를 두지 않고, 열을 선언하지 않고, 자원을 쥐지 않습니다.
 - 이동, 전투, 채집, 트리거, 컴퓨터 플레이어, 애니메이션에는 기본값이 없습니다. 이 중 하나가 필요한 시스템은 그것 없이 `attach`에 실패하고, 있을 때만 쓰는 시스템은 `findSystem`으로 묻습니다.
 
 놓이고, 보고, 길을 찾고, 움직이는 유닛에는 공간 색인, 길 찾기, 이동, 충돌, 시야와 명령, 이동, 충돌, 시야 단계가 필요합니다. 이 시스템들은 게임 맵의 토폴로지와 지형, 게임의 유닛 경계를 읽으며, 지형이나 격자를 따로 받지 않습니다.
@@ -507,9 +509,10 @@ registration.getGameDefinition()
   - stat 효과는 mod 몫입니다: `StatModifier`가 `query.getUnit()`의 상태를 읽고, `StatusAppliedEvent`와 `StatusEndedEvent` 리스너가 속도 stat을 위해 `MovementSystem.recalculateSpeed`를 부릅니다.
 - 변형은 선택 시스템입니다: 쓰는 게임이 `TransformationSystem.KEY`를 등록합니다(`new StandardTransformationSystem()`, 틱 단계로 나열). 표준 규칙 세트는 등록하지 않으며, 없으면 플레이어 행동이 `UNSUPPORTED`로 답합니다.
   - `checkTransformation(unit, type)`, `startTransformation(unit, type)`(비용을 냄), `cancelTransformation(unit)`(이전 타입으로, 환불), `isTransforming`, `findRunningTransformation`, `getRemainingTime`, `setRemainingTime`.
-  - `StandardTransformationSystem`은 소유자, 완성, 타입의 `transformations`, 요구 조건(유닛을 행위자로 한 목표 타입의 `BUILD_UNIT`), 비용을 검사합니다. `new StandardTransformationSystem(refundPercent)`가 환불 비율을 정합니다.
-  - 구조물이 되는 유닛은 자리를 검사하고(자기 자신은 막지 않음) 시작할 때 목표 타입이 됩니다. 다른 유닛은 끝날 때 바뀝니다. 구조물을 다르게 맞추는 게임은 `findSitePosition`(기본은 유닛 위치)을 재정의합니다.
-  - 변형 중인 유닛은 완성 상태 그대로이고, 명령을 잃고 그 자리에 멈춥니다. 변형이 끝나거나 취소될 때 명령이 없는 유닛은 자기 타입의 대기 명령을 받습니다.
+  - `StandardTransformationSystem`은 소유자, 완성, 타입의 `transformations`, 요구 조건(유닛을 행위자로 한 목표 타입의 `BUILD_UNIT`. 하위 클래스의 `checkRequirement`는 다른 것을 물을 수 있음), 비용을 검사합니다. `new StandardTransformationSystem(refundPercent)`가 환불 비율을 정합니다.
+  - 표준 커맨드가 네트워크로 변형하고 취소합니다(`commands.getTransformCommand()`, `getCancelTransformationCommand()`).
+  - 구조물이 되는 유닛은 자리를 검사하고(자기 자신은 막지 않음) 시작할 때 목표 타입이 됩니다. 다른 유닛은 끝날 때 바뀝니다. 구조물을 다르게 맞추는 게임은 `findSitePosition`(기본은 유닛 위치)을, 충돌 상자가 자리의 중심을 둘러싸지 않는 게임은 `findUnitPosition`(기본은 자리의 중심)을 재정의합니다.
+  - 변형 중인 유닛은 완성 상태 그대로이고, 명령을 잃고(하위 클래스의 `releaseOrders`는 대기열의 명령 같은 일부를 남길 수 있음) 그 자리에 멈춥니다. 변형이 끝나거나 취소될 때 명령이 없는 유닛은 자기 타입의 대기 명령을 받습니다.
   - `TransformationStartingEvent`는 게임 자신의 거부를 더합니다(`setRefusal(verdict)`). 미리 보기도 묻기 때문에 리스너는 아무것도 바꾸지 않습니다. 이벤트: `TransformationStartedEvent`, `TransformationCompletedEvent`, `TransformationCancelledEvent`.
 
 단계:
@@ -523,7 +526,8 @@ registration.getGameDefinition()
   - 시뮬레이션의 틱 리스너는 그때마다 듣습니다(`TickListener.onSetupTick(game)`, 아무것도 하지 않는 기본 구현).
   - 준비 틱 전에 더한 리스너는 준비 틱이 낸 효과를 틱 `TickEffects.SETUP_TICK`으로 제출합니다. 저널은 이를 롤백용으로 보관하지 않고, 다른 틱의 효과처럼 다음 재생 단계에서 재생합니다(`SoundEffectListener`가 이렇게 합니다).
 - 이동 시스템의 이동 상태(`MotionState`, `MovementSystem.getMotionState()`)는 엔진 내부입니다. 게임은 `MovementSystem` 변경 메서드로 이동을 바꿉니다.
-- `MovementSystem`은 `translate(unit, dx, dy)`(위치, 목적지, 경유점을 함께), `setHeading(unit, direction)`, `setSpeed(unit, speed)`로 이동을 바로 바꿉니다. 못 하는 시스템은 `UnsupportedOperationException`을 던집니다.
+- `MovementSystem`은 `translate(unit, dx, dy)`(위치, 목적지, 경유점을 함께), `place(unit, x, y)`(위치만), `setHeading(unit, direction)`, `setSpeed(unit, speed)`로 이동을 바로 바꿉니다. 못 하는 시스템은 `UnsupportedOperationException`을 던집니다.
+- `place`는 목적지, 속도, 방향을 그대로 두므로, 어딘가로 가던 유닛은 새 위치에서 계속 갑니다. 뒤이어 `stop(unit)`을 부르면 그 자리에 섭니다.
 - `MovementSystem.setImmovable(unit, true)`는 유닛을 그 자리에 세우고 자리를 지키게 합니다(`isImmovable`): 표준 충돌은 밀지 않고 표준 배치는 막는 유닛으로 셉니다. 목적지나 `setImmovable(unit, false)`가 이를 끝냅니다.
 - `PathfindingSystem.hasRoom(unit, x, y)`와 `isClear(unit, fromX, fromY, toX, toY)`는 유닛의 크기와 이동 층으로 답합니다. `StraightLinePathfinding`은 `true`로 답합니다.
 - 게임 안에 있지만 맵 밖에 있는 유닛(`Unit.isInWorld()`가 `false`)은 명령 행동을 돌리지 않고 경로 장애물이 아닙니다.
@@ -535,7 +539,7 @@ registration.getGameDefinition()
 
 - 스크립트 머신처럼 게임 밖의 자원을 가진 시스템은 `AutoCloseable`을 구현합니다.
 - 시스템 붙이기가 시작된 뒤 `Game.create`가 실패하면, `attach`가 호출된 모든 시스템(실패한 것 포함)을 붙인 역순으로 한 번씩 닫고, 닫다가 난 실패는 던진 실패에 suppressed로 더합니다.
-- 만들어진 게임은 시스템을 닫지 않으므로 그 소유자가 시스템이 가진 것을 풉니다.
+- 게임을 만든 쪽은 마지막 틱 뒤에 게임을 닫습니다(`Game.close()`). 이때 이런 시스템을 붙인 순서의 반대로 한 번씩 닫습니다. 엔진의 씬, 네트워크 게임, 재생은 자기가 만든 게임을 닫으며, 모드는 직접 만든 게임을 닫습니다.
 
 #### 2.2.5 이벤트
 
@@ -800,7 +804,8 @@ sink.submit(player, train, train.create(game, building, type));
 
 #### 2.3.1 명령
 
-- 표준 명령 타입(`idle`, `guard`, `move`, `stop`, `attack`, `attack-move`, `patrol`, `hold-position`, `gather`, `return-resources`, `build`, `load`, `unload`)은 `content.json`의 `orders` 절에 `targetKind`(`none`, `point`, `unit`, `point-or-unit`)와 함께 선언하거나, `StandardOrders.create("my-mod").register(content)`로 만들어 등록합니다. 규칙 세트가 엔진 행동을 줍니다.
+- 표준 명령 타입(`idle`, `guard`, `move`, `stop`, `attack`, `attack-move`, `patrol`, `hold-position`, `gather`, `return-resources`, `build`, `load`, `unload`)은 `content.json`의 `orders` 절에 `targetKind`(`none`, `point`, `unit`, `point-or-unit`)와 함께 선언하거나, `StandardOrders.create("my-mod").register(content)`로 만들어 등록합니다. 선언된 타입은 `StandardOrders.find(schema)`가 찾으며, `move`만 꼭 있어야 합니다. 규칙 세트가 엔진 행동을 줍니다.
+- 열거형 `StandardOrder`가 엔진 명령을 가리킵니다: `orders.getType(StandardOrder.MOVE)`, 또는 콘텐츠가 선언하지 않은 명령이면 `null`을 주는 `findType(order)`.
 - `OrderType`은 `interruptible`, `queueable`(둘 다 기본값 `true`), `targetKind`(`OrderTargetKind`: `NONE`, `POINT`, `UNIT`, 기본값 `POINT_OR_UNIT`)를 가진 콘텐츠이며, 능력으로는 `energyCost`, `cooldown`, `castRange`, `targets`([2.2.12절](#2212-능력과-에너지))를 가집니다.
 - 그 `OrderBehavior`(`MoveBehavior`, `AttackBehavior`, `GatherBehavior`, `BuildBehavior`, ...)는 게임마다 규칙 세트가 등록하거나 `new StandardOrderSystem((game, behaviors) -> behaviors.register(move, new MoveBehavior(16)))`로 등록합니다(도착 거리 16 월드 단위).
 - 명령은 `OrderTarget`을 겨냥합니다: `NONE`, `ofPoint`, `ofUnit`, `of(x, y, unit)`. 자주 쓰는 경로에는 `MutableOrderTarget`을 두고, 행동에서는 `OrderContext.getScratchTarget()`을 씁니다.
@@ -820,7 +825,7 @@ sink.submit(player, train, train.create(game, building, type));
 
 #### 2.3.2 플레이어 행동
 
-`game.getPlayerActions()`(`PlayerActions`)는 플레이어가 하는 일입니다: `issueOrder`, `issueGroupOrder`, `assignOrder`, `train`, `research`, `upgrade`, `build`, `cancel`, `cancelResearch`, `transform`, `cancelTransformation`, `setRallyPoint`, `surrender`. 각각 한 일의 `ActionVerdict`를 돌려주며, 행동 없이 검사만 하는 `check*` 메서드도 있습니다.
+`game.getPlayerActions()`(`PlayerActions`)는 플레이어가 하는 일입니다: `issueOrder`, `issueGroupOrder`, `assignOrder`, `train`, `research`, `upgrade`, `build`, `cancelTraining`, `cancelConstruction`, `cancelResearch`, `transform`, `cancelTransformation`, `setRallyPoint`, `surrender`. 각각 한 일의 `ActionVerdict`를 돌려주며, 행동 없이 검사만 하는 `check*` 메서드도 있습니다.
 
 요청:
 
@@ -855,9 +860,9 @@ sink.submit(player, train, train.create(game, building, type));
 #### 2.3.3 커맨드
 
 - 모든 플레이어 행동은 고정 id를 가진 `CommandType`의 `CommandRegistry`에 속한 커맨드이며, `CommandSink`로 보내고, 게임의 `Simulation`이 틱 단계 전에 `TickInputs`에서 적용합니다.
-- `StandardCommands`는 엔진 커맨드를 id 0부터 8까지 가집니다: `IssueOrderCommandType`, `TrainUnitCommandType`, `ConstructBuildingCommandType`, `CancelProductionCommandType`, `SetRallyPointCommandType`, `ResearchTechCommandType`, `ResearchUpgradeCommandType`, `CancelResearchCommandType`, `SurrenderCommandType`. 모두 플레이어 행동을 거칩니다.
-- 모드 자신의 커맨드 타입은 `StandardCommands.FIRST_MOD_ID`부터 id를 받습니다(`StandardCommands.Builder.addCommand`).
-- 변형 시스템이 있는 게임은 `TransformUnitCommandType`과 `CancelTransformationCommandType`을 자기 커맨드 타입으로 더합니다. 둘은 `PlayerActions.transform`과 `cancelTransformation`을 거칩니다.
+- `StandardCommands`는 엔진 커맨드를 id 0부터 10까지 가집니다: `IssueOrderCommandType`, `TrainUnitCommandType`, `ConstructBuildingCommandType`, `CancelProductionCommandType`, `SetRallyPointCommandType`, `ResearchTechCommandType`, `ResearchUpgradeCommandType`, `CancelResearchCommandType`, `SurrenderCommandType`, `TransformUnitCommandType`, `CancelTransformationCommandType`. 모두 플레이어 행동을 거칩니다.
+- 모드 자신의 커맨드 타입은 `StandardCommands.FIRST_MOD_ID`(32. id 11부터 31까지는 엔진 몫)부터 id를 받습니다(`StandardCommands.Builder.addCommand`).
+- 두 변형 커맨드는 `PlayerActions.transform`과 `cancelTransformation`을 거칩니다. 변형 시스템이 없으면 행동이 `UNSUPPORTED`로 답합니다.
 - 훈련, 건설, 취소, 집결 지점, 연구, 업그레이드, 연구 취소, 항복: `commands.getTrainCommand().create(game, building, type)`과 다른 커맨드를 `CommandSink`로 보냅니다. 규칙 세트의 생산, 건설, 연구, 집결 지점 시스템이 실행합니다.
 - 커맨드는 유닛을 `EntityRef`로(`EntityPool.createRef`, `resolve`: 풀렸거나 다시 쓰인 슬롯의 참조는 아무것도 가리키지 않으며, 커맨드, 열, 해시, 스냅샷은 64비트 값 하나로 싣습니다), 콘텐츠를 정의 안의 인덱스로 가리킵니다.
 - 리플레이와 네트워크 턴이 커맨드를 실으므로, id나 인코딩은 새 모드 버전에서만 바꿉니다.
@@ -878,7 +883,7 @@ sink.submit(player, train, train.create(game, building, type));
 
 #### 2.4.1 맵 모델과 격자
 
-- `MapModel`은 맵의 이름, 격자 토폴로지(`getTopology()`, 지형의 타일 격자), 지형, 시작 위치, 미리 놓인 유닛, 콘텐츠 설정, 타입이 있는 확장(`MapDataKey<T>`: `map.get(StandardMapData.KEY)`)을 가집니다. 모드는 자기 맵 데이터를 자기 키 아래에 둡니다.
+- `MapModel`은 맵의 이름, 격자 토폴로지(`getTopology()`, 지형의 타일 격자), 지형, 시작 위치, 미리 놓인 유닛, 콘텐츠 설정, 타입이 있는 확장(`DataKey<T>`: `map.get(StandardMapData.KEY)`)을 가집니다. 모드는 자기 맵 데이터를 자기 키 아래에 둡니다.
 - 미리 놓인 자원 용기는 종류와 양을 정하며, 비운 것은 `0`입니다(`new PreplacedUnit(type, slot, x, y, kind, 0)`). 종류가 없으면 게임의 채집 시스템이 그 타입에 주는 것을 가집니다.
 - 읽은 맵은 그 맵의 모든 게임이 함께 쓰며 바뀌지 않습니다.
 - `GridTopology`는 셀을 월드 평면에 놓습니다: `SquareGridTopology`(정사각 셀)나 `IsometricGridTopology`(마름모 셀, 예를 들어 64×32 월드 단위).
@@ -940,7 +945,7 @@ sink.submit(player, train, train.create(game, building, type));
 - 맵은 유닛 타입과 자원 종류를 콘텐츠 id로 가리킵니다(`"type": "my-mod:gold-mine"`).
 - 맵은 테이블 초깃값도 바꿀 수 있습니다: `content`(종류, 타입 id, 속성 이름, 값)와 `playerContent`(슬롯별).
 - 승리 규칙은 `"victory": "annihilation"`(유닛이 없는 플레이어가 짐)이나 `"elimination"`(건물이 없는 플레이어가 짐)입니다.
-- 맵을 `new JsonMapLoader(schema)`(만들어진 `ContentDefinition`, 또는 타입을 등록한 뒤의 모드 `ContentRegistry`)로 `MapCatalog`에 읽으면, 카탈로그가 맵마다 `MapReference`(이름, 크기, 다이제스트)를 줍니다. 이를 정의의 맵으로 정합니다(`setMaps(catalog)`).
+- 맵을 `new JsonMapLoader(schema).load(file)`(만들어진 `ContentDefinition`, 또는 타입을 등록한 뒤의 모드 `ContentRegistry`)로 `MapCatalog`에 읽으면, 카탈로그가 맵마다 `MapReference`(이름, 크기, 다이제스트)를 줍니다. 이를 정의의 맵으로 정합니다(`setMaps(catalog)`).
 - 승리 규칙과 트리거는 표준 규칙 세트의 트리거 시스템에서 승리 규칙부터 돌거나, 맵의 `StandardMapData`(팩토리의 `context.findMap()`)와 함께 `new StandardTriggerSystem.Builder().addTriggers(data.getTriggers()).build()`에서 돕니다.
 - 맵은 로더의 `JsonTriggerTypes`에서 타입 이름으로 트리거 객체를 만듭니다(`JsonTriggerTypes.STANDARD`가 타입과 필드를 나열).
   - `create-units` 행동은 `unitType`과 `location`을 정합니다.
@@ -965,9 +970,9 @@ sink.submit(player, train, train.create(game, building, type));
 ```
 
 - 모드는 자기 최상위 필드를 절로 더합니다: `new JsonMapSections.Builder().addSection("decorations", reader, writer).build()`를 `JsonMapLoader`와 `JsonMapWriter`에 넘깁니다.
-  - reader는 엔진 필드 뒤, 트리거 전에 돌며 트리거의 reader가 그 데이터를 쓸 수 있습니다: 데이터를 `MapModel.Builder.set(MapDataKey, value)`로 두고 지형을 바꿀 수 있습니다(장식 아래 통행 `TerrainGrid.setPassable`, `setBuildable`).
+  - reader는 엔진 필드 뒤, 트리거 전에 돌며 트리거의 reader가 그 데이터를 쓸 수 있습니다: 데이터를 `MapModel.Builder.set(DataKey, value)`로 두고 지형을 바꿀 수 있습니다(장식 아래 통행 `TerrainGrid.setPassable`, `setBuildable`).
   - writer는 맵에서 절의 JSON 값을 돌려주고, 뺄 때는 `null`입니다.
-- 맵은 `new JsonMapWriter(types, sections).write(map, file)`로 씁니다. `JsonMapLoader`가 같은 맵으로 다시 읽습니다. 승리 규칙은 트리거로 쓰고 콘텐츠 설정은 쓰지 않습니다.
+- 맵은 `new JsonMapWriter(types, sections).write(map, file)`로 `LocalFile`에 씁니다. `JsonMapLoader`가 같은 맵으로 다시 읽습니다. 승리 규칙은 트리거로 쓰고 콘텐츠 설정은 쓰지 않습니다.
   - 쓰는 범례는 맵을 읽은 범례입니다(`StandardMapData.getLegend()`). 절은 파일을 읽을 때 지형을 다시 바꿉니다.
 
 #### 2.4.4 투영
@@ -982,20 +987,13 @@ sink.submit(player, train, train.create(game, building, type));
 
 ```java
 private static void copySeeds(ModContext context) throws IOException {
-    for (String file : List.of("maps/first-field.json")) {
-        Path target = context.getFiles().resolve(file);
-
-        if (Files.exists(target)) {
-            continue;
-        }
-
-        try (InputStream input = MyMod.class.getClassLoader().getResourceAsStream("my-mod/seed/" + file)) {
+    for (String path : List.of("maps/first-field.json")) {
+        try (InputStream input = MyMod.class.getClassLoader().getResourceAsStream("my-mod/seed/" + path)) {
             if (input == null) {
-                throw new IOException("The mod jar has no seed file " + file);
+                throw new IOException("The mod jar has no seed file " + path);
             }
 
-            Files.createDirectories(target.getParent());
-            Files.copy(input, target);
+            context.getFiles().getFile(path).writeNew(input.readAllBytes());
         }
     }
 }
@@ -1029,17 +1027,28 @@ private static void copySeeds(ModContext context) throws IOException {
 
 - 엔진의 `ClientShell`은 엔진 설정의 크기와 화면 모드로 클라이언트 플랫폼에서 창, 오디오, 입력을 열고, 모드의 `ClientFactory`로 첫 씬을 만들고, `SceneClient`에서 프레임을 돌립니다(`getRun()`, `getLaunchRequest()`, `getPlatform()`, `getDisplay()`, `Canvas`, `AudioMixer`, 커서 표면).
 - 화면은 `ClientScene`입니다(`open`, `update`, `draw`, `handleInput`, `close`).
-- `client.getScenes().replace(...)`(`SceneSwitcher`)로 전환하고, 팝업, 대화상자, 오버레이는 `client.getLayers()`(`UiLayerStack`)에 두며, `client.requestQuit()`로 끝냅니다.
+- `client.getScenes().replace(...)`(`SceneSwitcher`)로 전환하고, 팝업, 대화상자, 오버레이는 `client.getLayers()`(`UiLayerStack`)에 두며, 묻지 않고 끝내는 `client.requestQuit()`로 끝냅니다.
 - 로딩 화면처럼 잠시 현재 씬을 덮는 씬은 `client.getScenes().cover(scene)`로 덮고 `uncover()`로 걷습니다.
   - 덮은 씬이 현재 씬입니다: 갱신되고, 그려지고, 입력을 받고, 프레임 컨텍스트, 렌더러, 텍스트 입력을 질문받습니다.
   - 덮인 씬은 진행 중인 포인터 드래그와 함께 열린 채 남습니다(`getCoveredScene()`).
   - 그동안의 전환(`switchTo`, `replace`, `clearPendingScene`)은 덮인 씬을 바꾸며, 덮인 씬은 `uncover()` 뒤에 다시 현재 씬이 됩니다.
   - 입력을 넘기는 덮은 씬은 이벤트를 `getCoveredScene().handleInput(event)`에 넘깁니다.
+- 사용자가 창을 닫으면 클라이언트가 씬에 묻습니다(`handleCloseRequest()`). 기본값은 클라이언트를 끝내게 둡니다. `true`를 돌려주는 씬은 클라이언트를 열어 두고, 플레이어에게 직접 물은 뒤 `client.requestQuit()`를 부릅니다. 닫기 요청은 올 때마다 다시 씬에 옵니다.
 - 자기 렌더 패스로 그리는 씬은 `findFrameRenderer()`에서 `FrameRenderer`를 돌려줍니다: 캔버스 그리기 전에 창의 대상(`client.getGraphicsDevice()`)에 그리며, 클라이언트는 그 아래에 배경을 그리지 않습니다.
 - 한 프레임보다 오래 읽는 씬은 단계 사이에 `client.presentFrame()`을 불러 진행을 보여 줍니다. 음악 같은 스트리밍 소리는 계속 재생됩니다.
 - 씬은 보이기 전에 `prepare(LoadingService)`에서 읽습니다: `LoadingTask`를 넣으면 엔진 로딩 씬(`StandardLoadingScene`)이 매 프레임 한 번 진행시키고 진행(`getQueueProgress()`)을 보여 준 뒤 넘깁니다. `open`은 작업이 읽은 것을 쓰고, 준비되지 않은 씬이면 직접 읽습니다. 기본은 아무것도 넣지 않으며, 자기 로딩 씬을 가진 게임은 쓰지 않아도 됩니다.
 - 모드의 로딩 씬은 `LoadingScene`을 상속해 화면을 그립니다. 그래픽이 바뀐 뒤처럼 열린 씬을 덮으면(`cover`) 그 씬을 준비하고 작업을 진행시키며, 씬이 아무것도 넣지 않을 때까지 다시 준비한 뒤 스스로 걷힙니다. 그래서 씬은 아직 읽어야 할 것만 넣습니다. `findLoadedScene`, `advanceLoading`, `finishLoading`, `cancelLoading`으로 어느 씬이 로딩하는지, 작업을 어떻게 돌리는지, 그 뒤에 무엇이 오는지, 다른 씬이 대신 로딩하거나 로딩 씬이 닫힐 때 작업을 끝내는지를 바꿉니다.
 - 자기 그리기 조절이 있는 씬은 갱신에서 `client.skipFrame()`을 부릅니다: 그 프레임은 그리지도, 내보내지도, 속도를 맞추지도 않으며, 다음 프레임은 창 이벤트를 받고 바로 돕니다(마지막 프레임은 항상 그림).
+- 다른 스레드에서 끝난 일은 `WorkLane`인 `client.getFrameLane()`으로 프레임 스레드에 돌아옵니다. 그 작업은 프레임의 갱신에서 씬보다 먼저 돌며, 창이 최소화된 동안에도 돕니다. `client.getFrameLane(scope)`은 스코프가 닫히면 기다리던 작업을 버립니다. 프레임 스레드는 이 작업을 기다리지 않습니다.
+- `client.captureFrame(file)`은 다음에 그린 프레임을 PNG 파일로 저장합니다. 파일은 다른 스레드에서 쓰며, 저장이 끝나면 future가 그 파일을 줍니다:
+
+```java
+LocalFolder screenshots = client.getRun().getContext().getFiles().getStorageFolder().getFolder("screenshots");
+
+client.captureFrame(screenshots.getFreeFile("screenshot.png")).whenCompleteAsync((file, failure) ->
+        this.showMessage(failure == null ? "Saved " + file.getName() + "." : "The screenshot was not saved."), client.getFrameLane());
+```
+
 - 창 입력은 `client.getDoublePresses()`로 누름을 짝짓고 `client.readInputTime()`으로 시각을 찍습니다(`setInputClock`으로 플랫폼의 틱 시계 같은 다른 시계를 정함).
 - 한 버튼을 `setTimeLimit` 밀리초 안에, 가로와 세로로 각각 `setDistanceLimit` 픽셀 안에서 두 번 누르면 두 번 누름(double press)입니다. `client.getDoublePresses().setDistanceLimit(0)`은 같은 픽셀을 요구합니다.
 - 클라이언트 전체 입력 처리기(`client.addInputHandler(handler)`, `removeInputHandler`, `InputHandler`)는 더한 순서대로 레이어와 씬보다 먼저 모든 입력 이벤트를 논리 단위의 포인터로 봅니다.
@@ -1106,12 +1115,12 @@ private static void copySeeds(ModContext context) throws IOException {
 
 #### 2.5.5 텍스트 입력과 파일 놓기
 
-- 텍스트 입력과 파일 놓기는 `SceneClient`를 거쳐 씬에 닿으므로 게임은 호스트 창을 건드리지 않습니다.
+- 텍스트 입력, 놓은 파일, 놓은 폴더는 `SceneClient`를 거쳐 씬에 닿으므로 게임은 호스트 창을 건드리지 않습니다.
 - 클라이언트는 창의 입력기(IME) 조합을 받아 키처럼 보냅니다: 텍스트를 받는 맨 위 레이어(`UiLayer.isTakingText()`: 포커스된 위젯이 텍스트 입력, `Widget.isTextInput()`)로, 없으면 텍스트를 받는 씬(`ClientScene.isTakingText()`)으로.
 - 입력기는 그중 하나가 텍스트를 받는 동안만 켜고, 아무도 보여 주지 않는 조합은 취소합니다.
 - 이벤트는 `COMPOSITION_CHANGED`(`getComposition()`: 조합 중인 텍스트와 커서), `COMPOSITION_COMMITTED`(`getText()`), `COMPOSITION_CANCELED`이며, 위젯은 `handleCompositionChanged`, `handleCompositionCommitted`, `handleCompositionCanceled`에서 받습니다.
 - `TextInput`과 `Console`은 조합을 커서 자리에 보여 주고 확정된 텍스트를 넣습니다.
-- 파일 놓기(`FILES_DROPPED`, `getFiles()`, 포인터 위치)는 누름이 갈 곳으로 갑니다: 포인터 아래의 위젯(`handleFilesDropped(files)`), 없으면 씬.
+- 놓기(포인터 위치의 `FILES_DROPPED`: `LocalFile`의 `getFiles()`, `LocalFolder`의 `getFolders()`)는 누름이 갈 곳으로 갑니다: 포인터 아래의 위젯(`handleFilesDropped(files, folders)`), 없으면 씬. 사용자가 놓은 것은 실행이 끝날 때까지 모드가 읽을 수 있습니다.
 - 키 이벤트는 플레이어의 자판 배열에서 그 키가 입력하는 문자를 가집니다(`getKeyCharacter()`).
 - 테스트는 헤드리스 창의 `HeadlessTextInputMethod`(`compose`, `commit`, `cancel`)로 조합을 만듭니다.
 
@@ -1295,12 +1304,13 @@ HUD 위젯:
 - 규칙은 시뮬레이션에 남습니다: 행동(`OrderAction`, `TrainAction`, `ConstructAction`, `ResearchAction`, `RallyAction`, `CancelAction`)은 `PlayerActions.check*`의 `ActionVerdict`로 거부합니다.
 - `OrderAction`은 유닛마다 명령을 표적과 함께 검사하고(`checkOrder(request, unit, type, target, queued)`, 행동 커맨드의 미리 보기), 표적을 알기 전(커맨드 카드, 거부)에는 모든 표적 종류가 받는 표적인 유닛 자신의 위치로 검사합니다.
 - `StandardCommandCardSource`(`Builder`)는 선택한 유닛의 타입이 나열하고(`PlayerActions.getConstructionOffers`, `getTrainingOffers`, `getResearchOffers`, `getUpgradeOffers`, `UnitProperties.BUILDS`, `TRAINS`, `RESEARCHES`, `UPGRADES`에서) 게임의 요구 조건이 그 유닛에 얻을 수 있게 하는 것(`RequirementResult.isAttainable`, `ProductionSystem.isOffered`)을 제시합니다.
+  - `new StandardCommandCardSource.Builder(game, orderCommand, names)`에는 명령 커맨드만 필요합니다. `setCancellation`, `setProduction`과 다른 setter가 모드 스트림의 커맨드를 더하며, 취소 커맨드가 없는 카드에는 취소 버튼이 없습니다(`findCancelAction`).
 - 커맨드 카드 페이지는 선택 사항입니다. `CommandDisplay`는 열린 `CommandPage`를 가집니다(`getPage()`, 처음은 `CommandPage.ROOT`, `openPage(page)`, `closePage()`). 엔진 `CommandCard`는 하나를 가지고, 페이지가 없는 표시는 뿌리 페이지에 머뭅니다.
   - `new OpenPageAction(display, page)`는 버튼이나 키로 페이지를 엽니다. `new OpenPageAction(display, CommandPage.ROOT)`는 뒤로 버튼입니다.
   - 화면은 열린 페이지와 함께 소스에 묻습니다: `createButtons(player, selection, capacity, page)`, 기본값은 페이지 없는 메서드를 부릅니다.
   - 화면은 선택이 바뀔 때, 페이지가 열린 동안 표적을 기다리던 행동이 더 기다리지 않을 때, 기다리는 행동이 없는 동안의 Escape에 페이지를 닫습니다. Escape를 가진 버튼이 무엇이든 그렇습니다.
 - `ConstructAction`은 커맨드가 실행하는 건설 행동의 미리 보기(`PlayerActions.build`)로 가리킨 부지를 검사하므로, 건설 시스템이 명령 시 부지를 검사할 때 규칙이 거부하는 부지처럼 명령이 거부될 부지를 거부합니다.
-- `CancelAction`은 커맨드 요청의 미리 보기가 허용할 때만(`PlayerActions.cancel`, `cancelResearch`) 취소를 보여 주고 제출하므로, 게임 시스템의 취소 규칙이 취소 버튼도 정합니다.
+- `CancelAction`은 커맨드 요청의 미리 보기가 허용할 때만(`PlayerActions.cancelTraining`, `cancelConstruction`, `cancelResearch`) 취소를 보여 주고 제출하므로, 게임 시스템의 취소 규칙이 취소 버튼도 정합니다.
 - 배치 영역은 로컬 플레이어가 아는 부지대로 부지 격자의 셀(정사각이나 쿼터뷰 마름모)마다 `PlacementRules.checkSite`와 `checkCell`을 보여 줍니다.
 - `HudTexts.describe(verdict, names)`는 거부의 문구를 줍니다.
 
@@ -1360,9 +1370,9 @@ HUD 위젯:
 
 #### 2.5.12 플랫폼과 그리기
 
-- `ClientPlatform`이 모든 장치를 고릅니다: `createHost()`(입력, 커서, 입력기, `getGraphicsDevice()`를 가진 창), `openAudio()`, `getSoundCodecs()`(어디서나 WAV, `LwjglPlatform`에서는 Ogg Vorbis도), `getVideoDecoder()`, `getOutlineFontReader()`, 선택적인 `getExtras()`(`PlatformExtras.findPointerSpeed()`, `findTickClock()`, `findGammaControl(window)`).
+- `ClientPlatform`이 모든 장치를 고릅니다: `createHost()`(입력, 커서, 입력기, `getGraphicsDevice()`를 가진 창), `openAudio()`, `getSoundCodecs()`(어디서나 WAV, `LwjglPlatform`에서는 Ogg Vorbis도), `getVideoDecoder()`, `getOutlineFontReader()`, 선택적인 `getExtras()`(`PlatformExtras.findPointerSpeed()`, `findTickClock()`, `findGammaControl(window)`). `HostTickClock.readElapsedTicks()`는 함께 쓰는 마지막 읽기 뒤로 틱 카운터가 얼마나 갔는지 알려 줍니다.
 - 애플리케이션이 플랫폼을 고릅니다: 데스크톱에서는 `FfmpegVideoDecoder`와 함께 `LwjglPlatform`(OpenGL 컨텍스트 버전은 생성자 옵션, 기본값 3.3), 테스트와 도구에서는 `HeadlessPlatform`.
-- 런타임은 `ModHostOptions.setClientPlatform`으로 플랫폼을 정하며, 플랫폼 없는 창 실행은 실패합니다.
+- 런타임은 `ModHostOptions.Builder.setClientPlatform`으로 플랫폼을 정하며, 플랫폼 없는 창 실행은 실패합니다.
 - `Canvas`는 인터페이스를 그립니다: 텍스처, `GlyphAtlas`의 `drawDistanceField` 글리프, 도형. 창이나 `RenderTarget`에 그립니다(`begin(target, width, height)`).
 - 캔버스 상태: 변환(`translate`, `scale`, `rotate`, `transform(Affine2)`), `setOpacity`, `setBlendMode`/`getBlendMode`(프리셋에 `BlendMode.ADDITIVE`가 있음), `setClip`. `save()`는 `CanvasState`를 돌려주고, 보통 `try`로 이것을 닫으면 넷을 모두 되돌립니다. 그리기마다 항등 변환, 완전 불투명, `ALPHA_COVERAGE`, 자기 클립 없음으로 시작합니다. 클립은 변환을 거친 사각형을 감싸는 사각형입니다.
 - `uploadTexture(width, height, colors, sampling)`은 `TextureSampling`을 받고, `PictureRenderer`는 만들 때 받습니다. `TextureSampling.LINEAR`는 확대한 그림을 부드럽게 하며 엔진 자체 룩이 쓰고, `PICTURE`는 픽셀을 선명하게 둡니다.
@@ -1370,7 +1380,7 @@ HUD 위젯:
 - 윤곽 글꼴: `ClientPlatform.getOutlineFontReader().read(bytes)`가 `OutlineFont`(TrueType. 데스크톱에서는 `stb_truetype`, 헤드리스에서는 JDK의 `AwtOutlineFont`)를 읽으며, 이 글꼴은 `OutlineMetrics`, 전진 폭, 경계, 커닝, `renderCoverage`, `renderDistanceField`를 줍니다. `GlyphRendering`(재정의할 수 있는 `transfer`를 가진 `CoverageRendering`, `DistanceFieldRendering`)이 `GlyphImage`를 만듭니다.
 - `ChainFont`(패키지 `engine.client.text`)는 윤곽 글꼴의 `Font`입니다: `new ChainFont.Builder().addSource(font, size).addSource(fallback, size).build()`. 각 글자는 그 글리프가 있는 첫 소스에서, 없으면 첫 소스의 빠진 글리프로 그립니다. 다른 순서는 하위 클래스가 `selectSource`를 재정의합니다. 기준선(`getBaseline()`)과 줄 높이는 첫 소스가 정합니다. 글리프는 처음 그릴 때 만들어 캔버스 픽셀 배율 하나 동안 둡니다. 체인은 윤곽 글꼴을 닫지 않습니다.
 - 엔진 기본 모습(`StandardLook`)은 JDK `Dialog` 글꼴의 `ChainFont`로 그리며, 이 글꼴은 시스템 글꼴로 대체됩니다. 모양을 고정할 게임은 자기 글꼴을 pack에 넣습니다.
-- `PlatformFonts`(패키지 `base.system`)는 설치된 글꼴 파일을 파일 이름으로 찾습니다: `PlatformFonts.ofSystem().findFont(List.of("arial.ttf"))`는 운영체제 글꼴 폴더에서 처음 찾은 이름을 돌려주며, 없으면 `null`입니다.
+- `PlatformFonts`(패키지 `base.system`)는 설치된 글꼴을 파일 이름으로 읽습니다: `PlatformFonts.ofSystem().findFont(List.of("arial.ttf"))`는 운영체제 글꼴 폴더에서 처음 찾은 이름의 내용을 돌려주며, 없으면 `null`입니다. `hasFont(names)`는 있는지만 묻습니다. 권한이 필요 없습니다.
 - 렌더러 자신의 그리기는 `GraphicsDevice`를 씁니다: `createTexture`(`TexelFormat`, `TextureSampling`), `createTextureArray`, `createTextureBuffer`, `createRenderTarget`(인덱스별 색 대상), `createShaderProgram`(`GraphicsCapabilities.getShaderLanguages()`의 언어로 쓴 `ShaderSource`, 예를 들어 `ShaderLanguage.GLSL_330`. 타입이 있는 유니폼 `getIntUniform`, `getFloatUniform`, `getVector2Uniform`, `getVector4Uniform`), `createVertexBuffer`(`VertexLayout`).
 - 그다음 `beginPass(target)`: 뷰포트, 시저, `BlendMode`, `ColorMask`, `clear`, `setProgram`, `setTexture`, `draw`, `copyToTexture`, `end`.
 - `createLayout(TextureSpec)`은 장치가 스펙(크기, `TexelFormat`, 레벨, 레이어, `Swizzle`)을 어떻게 저장할지 정합니다: 장치가 그대로 받는 형식(`GraphicsCapabilities.isNative`)은 그대로, 아니면 블록 형식을 풀어서 저장합니다(`BC1`, `BC2`, `BC3`, `BC7`은 `RGBA8`, `BC4`는 `R8`, `BC5`는 `RG8`). `createTexture(layout, sampling)`과 `createTextureArray(layout, sampling)`은 레이아웃을 받습니다.
@@ -1401,7 +1411,7 @@ HUD 위젯:
 - `AudioMixer.createStreamingSound(bus, stream, decoder)`는 긴 소리를 통째로 디코딩하지 않고 재생합니다: 디코더(예를 들어 `client.getWork()`의 백그라운드 레인)가 한 조각이 재생되는 동안 다음 조각을 디코딩합니다.
 - `client.getMusic()`은 `MusicPlaylist`입니다: `play(resources, tracks)`는 팩 소리 목록을 스트리밍하며 `getFadeMilliseconds()` 동안 앞 목록에서 페이드합니다. 빈 목록은 페이드 아웃합니다. 목록의 곡은 차례로 재생되며, 하위 클래스가 다음 곡을 고릅니다(`selectNextTrack`). 예제 모드의 룩은 이렇게 메뉴 곡을 재생합니다.
 - `MusicPlayer.setVolumeSource(volume)`는 플레이어가 `VolumeSource`(예를 들어 실행 옵션의 `SettingVolume`)를 따르게 하며, 더킹과 페이드가 곱해집니다. 소리 없는 음량은 곡을 멈추며, 모드는 플레이어 뒤에 더한 리스너로 음량이 오르는 것을 듣고 곡을 다시 시작합니다.
-- 모드용 플랫폼 패키지는 `engine.client.platform`(`ClientPlatform`, `PlatformExtras`), `engine.client.render`(`HostWindow.getGraphicsDevice()`), `engine.client.audio`(`ClientPlatform.openAudio()`), `engine.client.host` 인터페이스(`ClientPlatform.createHost()`. `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `setPointerClip`(창에 포커스가 있는 동안 모든 포인터 모드에서 포인터가 머무는 `PointerClip`. `getPointerClip`이 그 값을 줌), `createCursorSurface`, 포커스, 클립보드, 놓은 파일, `getTextInputMethod`. `SystemPointerSpeed`, `HostTickClock`)입니다. `engine.client.lwjgl` 아래 패키지는 내부용입니다([4.7절](#47-api와-버전)).
+- 모드용 플랫폼 패키지는 `engine.client.platform`(`ClientPlatform`, `PlatformExtras`), `engine.client.render`(`HostWindow.getGraphicsDevice()`), `engine.client.audio`(`ClientPlatform.openAudio()`), `engine.client.host` 인터페이스(`ClientPlatform.createHost()`. `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `setPointerClip`(창에 포커스가 있는 동안 모든 포인터 모드에서 포인터가 머무는 `PointerClip`. `findPointerClip`이 그 값을 줌), `createCursorSurface`, 포커스, 클립보드, `getTextInputMethod`. `SystemPointerSpeed`, `HostTickClock`)입니다. `engine.client.lwjgl` 아래 패키지는 내부용입니다([4.7절](#47-api와-버전)).
 
 #### 2.5.13 엔진 기본 클라이언트
 
@@ -1409,7 +1419,7 @@ HUD 위젯:
 
 - 모습은 `ClientLook`입니다: 글꼴, 테마, 보이는 이름, 팀 색, 게임 화면의 월드(`createWorld`, 기본은 그림 없이 도형으로 그리는 `StandardGameWorld`)와 명령 카드, 소리(`play(ClientSound)`), 음악(`playMusic(ClientMusic)`), 로딩 씬과 결과 씬 뒤의 그림(`drawLoadingPicture`, `drawOutcomePicture`). 기본값은 아무것도 재생하거나 그리지 않습니다.
 - `StandardLook.Builder`는 모드의 이름(`setNames`), 명령 카드 키(`setHotkeys`), 팀 색(`setTeamColors`)으로 엔진 모습을 만듭니다.
-- `StandardClient`는 씬들이 함께 쓰는 것을 가집니다: 클라이언트, 게임, 모습, 엔진 텍스트, 플레이어 이름, 설정 설명, 리플레이 기록, 저장, 네트워크 방, 버튼 소리.
+- `StandardClient`는 씬들이 함께 쓰는 것을 가집니다: 클라이언트, 게임, 모습, 엔진 텍스트, 플레이어 이름, 설정 설명, 리플레이 기록(`createRecording`), 저장(`storeSave`), 네트워크 방, 버튼 소리. 저장된 리플레이와 저장 게임은 실행의 것입니다(`run.getReplays()`, `run.getSaves()`, [2.8.1절](#281-리플레이와-저장-형식)).
 
 씬:
 
@@ -1425,8 +1435,8 @@ HUD 위젯:
   - 자기 리플레이 화면을 가진 모드도 같은 명령을 등록합니다: `new ReplayCommands(player, view, selection, follow).register(registry)`. 새 게임의 화면마다 다시 등록합니다.
   - 보는 플레이어는 `ReplayCommands.findViewablePlayers(game)`(사람과 컴퓨터 슬롯, 슬롯 순서)입니다. 리플레이 패널의 플레이어 버튼은 `/view next`와 같은 단계인 `viewNextPlayer()`를 부릅니다.
 - 옵션(`StandardOptionsPopup`): 모드의 게임 내 옵션, 그 뒤에 매니페스트가 `engineSettings`에 나열한 엔진 설정. 소리와 음악 음량, 인터페이스 크기, 화면 모드, 수직 동기화, 프레임 제한, 게임 속도, 스크롤 속도는 선택 목록으로 보입니다([2.11.4절](#2114-엔진-설정)).
-- 로컬 네트워크(`LanScene`, `RoomScene`): 맵을 골라 방을 열고, 목록의 방이나 입력한 주소에 참가하고, 진영 선택, 준비, 시작, 방 채팅. 게임은 채팅과 `/whisper`를 가진 `NetworkGameScene`에서 합니다([2.9.4절](#294-방과-로비)). `--join <host:port>`로 시작한 실행은 그 방을 엽니다.
-- Beacon.Link(`LinkScene`): 필터(검색, 지연 시간, 인원, 닫힌 방)가 있는 인터넷 방 목록, 비밀번호를 건 공개 또는 비공개 방 열기, 목록의 방 참가. 방 안은 같은 `RoomScene`입니다. `--join beaconlink:<방 id>`로 실행하면 노드에 닿은 검색이 그 방을 찾는 대로 참가합니다. 채팅, 친구, 접속 상태는 런처에 있습니다.
+- 로컬 네트워크(`LanScene`, `RoomScene`): 맵을 골라 방을 열고, 목록의 방이나 입력한 주소, 호스트 이름에 참가하고, 진영 선택, 준비, 시작, 방 채팅. 게임은 채팅과 `/whisper`를 가진 `NetworkGameScene`에서 합니다([2.9.4절](#294-방과-로비)). `--join <host:port>`로 시작한 실행은 그 방을 엽니다.
+- Beacon.Link(`LinkScene`): 필터(검색, 지연 시간, 인원, 닫힌 방)가 있는 인터넷 방 목록, 비밀번호를 건 공개 또는 비공개 방 열기, 목록의 방 참가. 방 안은 같은 `RoomScene`이며, 그동안에도 방 목록의 세션이 이어집니다. `--join beaconlink:<방 id>`로 실행하면 노드에 닿은 검색이 그 방을 찾는 대로 참가합니다. 채팅, 친구, 접속 상태는 런처에 있습니다.
 - 알림(`StandardNotifications`): 유닛 준비, 건설 완료, 공격받음, 대기를 시작한 생산자를 모습의 소리와 함께 알리고, 트리거가 플레이어에게 보낸 메시지(`TriggerMessageSentEvent`)를 소리 없이 그대로 보여 줍니다.
 
 자체 클라이언트:
@@ -1435,7 +1445,7 @@ HUD 위젯:
 - `SessionScene`(게임, 네트워크, 리플레이 씬의 바탕)은 모습의 월드와 스크롤 속도 설정으로 화면을 만듭니다. 하위 클래스는 빌드 전에 도는 `configureScreen(builder)`를 덮어써 화면의 부분을 바꿉니다. 화면은 기본으로 건물의 목격 기억을 두며, 거기서 `builder.setSightingMemory(null)`로 끕니다.
   - 콘솔과 명령 레지스트리는 씬과 같이 살므로, 재시작한 리플레이의 새 게임처럼 다른 세션을 보여도 메시지 줄과 `/perf`가 남습니다.
   - 화면의 명령, 세션의 명령(`SessionCommands`), 씬의 명령(화면마다 부르는 `registerCommands(registry)`)은 화면이 열릴 때 레지스트리에 들어가고 화면이 닫힐 때 나갑니다(`unregister`).
-- `LocalGameScene`은 로컬 게임 씬의 공통 부분입니다: 설정에서 만든 새 게임이나 저장에서 불러온 게임, 게임 속도의 페이싱, 리플레이 기록, 게임 메뉴의 일시정지. 하위 클래스는 세션을 만들고(`createSession(context, game)`, 로컬 플레이어가 있거나 없음) 결정된 게임 다음에 보일 것을 보여 줍니다(`onDecided(game, replay)`).
+- `LocalGameScene`은 로컬 게임 씬의 공통 부분입니다: 설정에서 만든 새 게임이나 저장에서 불러온 게임, 게임 속도의 페이싱, 리플레이 기록, 게임 메뉴의 일시정지. 씬은 자기가 만들거나 불러온 게임을 닫습니다. 하위 클래스는 세션을 만들고(`createSession(context, game)`, 로컬 플레이어가 있거나 없음) 결정된 게임 다음에 보일 것을 보여 줍니다(`onDecided(game, replay)`).
 - `ClientLook.createWorld`는 게임 화면에 모드 자신의 월드를 주고, `drawLoadingPicture`, `drawOutcomePicture`, `playMusic`은 엔진 씬에 그림과 음악을 줍니다.
 
 예제: 기본 클라이언트는 [`ExampleMod`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/ExampleMod.java)와 [`ExampleLookFactory`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/client/ExampleLookFactory.java), 자체 클라이언트는 [예제 클라이언트 패키지](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/)([`ExampleClientFactory`](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/ExampleClientFactory.java), [`TitleScene`](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/TitleScene.java), `LocalGameScene` 위의 [`WatchScene`](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/WatchScene.java), [`ExampleLook`](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/ExampleLook.java), [`ExampleWorld`](../mods/example-client/src/main/java/org/fogofwarlabs/sc4j/exampleclient/client/ExampleWorld.java)).
@@ -1467,7 +1477,7 @@ HUD 위젯:
 목표: 모든 기계에서 같은 결과를 내며 게임 안에서 도는 JavaScript.
 
 1. `load`에서 `ScriptRuntime` 하나를 열고 `close`에서 닫습니다([2.7.1절](#271-런타임과-머신)).
-2. 게임마다 스크립트 머신을 만들고 호스트 함수를 줍니다([2.7.2절](#272-호출과-값)).
+2. 게임마다 스크립트 머신을 게임의 시스템 안에 만들고(게임이 닫힐 때 시스템이 닫음, [2.2.4절](#224-시스템-역할-단계)) 호스트 함수를 줍니다([2.7.2절](#272-호출과-값)).
 3. 머신을 게임의 상태에 더합니다([2.7.4절](#274-스크립트-상태)).
 
 ```java
@@ -1488,9 +1498,9 @@ machine.run("main.js", "log('hello');");
 
 #### 2.7.1 런타임과 머신
 
-- `ScriptRuntime.open(work)`는 시스템 속성 `org.fogofwarlabs.sc4j.wasmtime.librarypath`가 가리키는 폴더에서 wasmtime 라이브러리와 미리 컴파일한 QuickJS 빌드를 읽습니다: 설치본의 `lib/natives`(시작 스크립트가 정함)나, 모드 플러그인이 준비해 `run`과 모드의 테스트에 정하는 `build/sc4j-run/script-natives`. `ScriptRuntime.open(folder, work)`는 폴더를 직접 정합니다.
+- `ScriptRuntime.open(work)`는 시스템 속성 `org.fogofwarlabs.sc4j.wasmtime.librarypath`가 가리키는 폴더에서 wasmtime 라이브러리와 미리 컴파일한 QuickJS 빌드를 읽습니다: 설치본의 `lib/natives`(시작 스크립트가 정함)나, 모드 플러그인이 준비해 `run`과 모드의 테스트에 정하는 `build/sc4j-run/script-natives`.
 - 머신의 스레드는 실행의 범위(`ModContext.getWork()`) 같은 주어진 작업 범위에 속합니다.
-- 열기가 라이브러리와 빌드를 읽으므로, 모드는 `load`에서 런타임 하나를 열어 실행 동안 두고, 만든 모든 머신 뒤에 `close`에서 닫습니다. 도구나 테스트도 자기 일 앞뒤로 같게 합니다.
+- 열기가 라이브러리와 빌드를 읽으므로, 모드는 `load`에서 런타임 하나를 열어 실행 동안 두고, 만든 모든 머신 뒤에 `close`에서 닫습니다. 게임의 시스템이 가진 머신은 게임과 함께 닫히므로(`Game.close()`) 그 시스템은 `AutoCloseable`을 구현합니다. 도구나 테스트도 자기 일 앞뒤로 같게 합니다.
 - 한 런타임의 머신은 컴파일한 코드를 함께 쓰며, 런타임은 스레드에 안전합니다.
 - `runtime.createMachine(new ScriptMachineSettings.Builder(seed).build())`는 `ScriptMachine`을 만듭니다.
 - 머신은 무겁습니다: Windows가 시작할 때 확정하는 304 MiB 스택의 스레드 하나와, 스크립트 힙과 함께 커지는 저장소 둘. 머신은 게임마다나 격리된 모드마다 하나 만들며, 유닛이나 플레이어마다 만들지 않습니다.
@@ -1552,8 +1562,9 @@ machine.run("main.js", "log('hello');");
 
 - `setDebuggable(true)`의 스크립트 머신은 QuickJS의 디버그 빌드로 돌며, 메모리, 연료, 상태 해시가 릴리즈 빌드와 다릅니다.
 - `machine.findDebugger()`는 그 `ScriptDebugger`를 줍니다: 중단점, 단계 실행, 프레임, 범위, 값(`ScriptDebugValue`)을 가진 일시 정지. 자세한 것은 Javadoc에 있습니다.
-- DevTools 검사기(`org.fogofwarlabs.sc4j.engine.script.inspector`): `ScriptInspector(name, work)`는 Chrome DevTools Protocol의 `Runtime`과 `Debugger` 도메인으로 디버그 가능한 머신(`ScriptMachineSettings.Builder.setDebuggable(true)`)에 Chrome과 Edge DevTools의 콘솔과 디버거를 줍니다.
-- `start(port)`는 `127.0.0.1`에서만 듣고(`0`은 빈 포트를 고름. `getFrontendUrl()`은 `devtools://` 주소를 줌), 루프백 호스트와, 출처 없음, `devtools://`, 올바른 포트의 `http://127.0.0.1`/`http://localhost` 출처만 받습니다. `stop()`은 닫습니다.
+- DevTools 검사기(`org.fogofwarlabs.sc4j.engine.script.inspector`): `ScriptInspector`는 Chrome DevTools Protocol의 `Runtime`과 `Debugger` 도메인으로 디버그 가능한 머신(`ScriptMachineSettings.Builder.setDebuggable(true)`)에 Chrome과 Edge DevTools의 콘솔과 디버거를 줍니다.
+- `--script-inspector <port>`로 시작한 실행에는 검사기가 있습니다: `run.getServices().findScriptInspector()`가 처음 부를 때 시작해서 주며, 옵션이 없거나 포트를 쓸 수 없으면 `null`입니다. 포트에 닿는 쪽은 게임 안에서 코드를 돌릴 수 있으므로, 실행하는 사용자가 정합니다.
+- 실행이 끝날 때까지 `127.0.0.1`에서만 듣고(포트 `0`은 빈 포트를 고름. 로그와 `getFrontendUrl()`이 `devtools://` 주소를 줌), 루프백 호스트와, 출처 없음, `devtools://`, 올바른 포트의 `http://127.0.0.1`/`http://localhost` 출처만 받습니다.
 - 모드는 한 번에 대상 하나를 붙입니다(`attach(ScriptInspectorTarget)`, `detach(target)`):
   - 대상의 이름과 디버거;
   - 스크립트 파일의 소스(DevTools가 나열하고 거기에 중단점을 둠);
@@ -1567,7 +1578,7 @@ machine.run("main.js", "log('hello');");
 목표: 모드의 게임을 리플레이로 기록하고, 저장하고, 다시 불러옵니다.
 
 1. `load`에서 리플레이 형식과 저장 형식을 등록합니다([2.8.1절](#281-리플레이와-저장-형식)).
-2. 게임마다 실행의 첫 리플레이 형식으로 기록하고 리플레이 폴더에 씁니다.
+2. 게임마다 실행의 첫 리플레이 형식으로 기록하고 실행의 리플레이(`run.getReplays()`)에 저장합니다.
 3. `ReplayPlayer`로 리플레이를 재생합니다([2.8.2절](#282-리플레이-재생)).
 4. 틱 사이에 상태를 가진 게임의 모든 부분에 스냅샷 형태를 줍니다([2.8.3절](#283-모드-부분의-상태-스냅샷)).
 
@@ -1593,10 +1604,10 @@ registration.registerSaveFormat(files -> new EngineSaveFormat(files.getIdentity(
 
 기록:
 
-- 리플레이 형식은 기록도 합니다: `createRecording(start, checkpointInterval)`, 시뮬레이션의 기록기로 정하는 `GameRecording`, 또는 네트워크 게임이면 `NetworkGameFactory.createRecorder(start)`가 돌려주는 것.
-- `RecordingStart`는 파일 머리에 들어갈 게임, 세션 구성원(순서대로, 이름과 플레이어와 함께), 네트워크 세션의 규칙, 녹화 시각, `StartDataKey`별 게임 자신의 시작 데이터를 가집니다.
-  - 세션 없는 게임은 `RecordingStart.of(game)`, 네트워크 게임은 `NetworkGameStart.createRecordingStart(game)`이며, `with(key, value)`로 모드의 데이터를 더합니다.
-  - 시뮬레이션은 시계를 읽지 않습니다: 앱이 녹화 시각을 넣습니다(`Builder.setRecordingMillis(epochMillis)`, `withRecordingMillis(epochMillis)`. 없으면 `GameFileSummary.NO_RECORDING_TIME`). 기본 로컬 게임 장면은 지금 시각을 넣습니다. 네트워크 게임은 시작과 함께 오는 호스트의 시작 시각(`NetworkGameStart.getStartMillis()`)을 넣으므로 모든 기계가 같은 리플레이를 씁니다. `simulate` 태스크는 넣지 않으므로 모든 실행이 같은 리플레이를 씁니다.
+- 리플레이 형식은 기록도 합니다: `createRecording(start, checkpointInterval)`이 `GameRecording`을 주며, 이를 시뮬레이션의 기록기로 정하거나 네트워크 게임이면 `NetworkGameFactory.createRecorder(start)`에서 돌려줍니다.
+- `GameFileStart`는 리플레이나 저장 게임을 쓸 바탕을 가집니다: 두 틱 사이의 게임, 세션 구성원(순서대로, 이름과 플레이어와 함께), 네트워크 세션의 규칙, 시각, `DataKey`별 모드 자신의 데이터.
+  - 세션 없는 게임은 `GameFileStart.of(game)`, 네트워크 게임은 `NetworkGameStart.createFileStart(game)`이며, `with(key, value)`로 모드의 데이터를 더하고, `findMember(player)`가 플레이어의 구성원을 줍니다.
+  - 시뮬레이션은 시계를 읽지 않습니다: 앱이 녹화나 저장 시각을 넣습니다(`Builder.setRecordingMillis(epochMillis)`, `withRecordingMillis(epochMillis)`. 없으면 `GameFileSummary.NO_RECORDING_TIME`). 기본 로컬 게임 장면은 지금 시각을 넣습니다. 네트워크 게임은 시작과 함께 오는 호스트의 시작 시각(`NetworkGameStart.getStartMillis()`)을 넣으므로 모든 기계가 같은 리플레이를 씁니다. `simulate` 태스크는 넣지 않으므로 모든 실행이 같은 리플레이를 씁니다.
 - `GameFileSummary`는 맵, 틱, 플레이어 말고도 세션 구성원(`getMembers()`: 이름과 슬롯, 관전자는 슬롯 없음)과 녹화 시각(`getRecordingMillis()`)을 가집니다. 엔진 리플레이 형식은 둘 다 쓰고, 자기 형식은 요약의 생성자에 넘깁니다.
 - 엔진 형식의 `readSummary`는 다른 모드 버전이나 내용의 파일도 읽습니다: `GameFileSummary.findMismatch()`가 다른 부분을 말합니다(실행 자신의 정체성이면 `null`). `read`는 그래도 거부하고(`SessionIdentityException`), `GameFileListScene`은 그 파일을 회색으로, 다른 버전이라고 표시해 보여 줍니다.
 - 기록기는 채팅 줄처럼 게임이 돌리지 않는 세션 커맨드도 `Simulation.recordSessionCommand`와 `TickRecorder.recordSessionCommand`로 듣습니다.
@@ -1604,28 +1615,36 @@ registration.registerSaveFormat(files -> new EngineSaveFormat(files.getIdentity(
   - 그 id `DepartureCommandType.ID`는 어떤 `CommandRegistry`도 갖지 않는 id(`CommandRegistry.MAXIMUM_ID_COUNT`)이므로, 턴 작성기는 그것을 넣지 않고 참가자가 그 id로 보낸 턴은 거부됩니다.
   - 관전자의 이탈은 플레이어 없는 세션 커맨드로 기록기에 닿습니다.
   - 구성원이 떠난 방식과 이유는 세션에 남습니다(`PeerDeparture`, `PeerDepartureListener`). 이것은 기계마다 다를 수 있습니다.
-- 모드는 첫 리플레이 형식 `ModRun.findRecordingFormat()`으로 기록하며, `ModRun.writeReplay(recording, baseName)`은 기록을 리플레이 폴더에 기본 이름과 형식의 `getFileExtension()`으로 씁니다.
+- 모드는 첫 리플레이 형식인 `run.getReplays().findWritingFormat()`으로 기록합니다. 등록한 형식이 없으면 `null`입니다.
 
-리플레이 보관함:
+실행의 리플레이와 저장 게임:
 
-- `ReplayLibrary`(`engine.app`)는 모드의 리플레이를 폴더 하나에 둡니다(실행의 리플레이 폴더와 형식은 `new ReplayLibrary(run)`, 앱 자신의 폴더와 형식도 됩니다).
-  - `list()`는 형식이 읽는 파일을 최근 녹화부터 나열합니다(`findRecordingTime(entry)`: 요약의 녹화 시각, 없으면 파일 시각). `delete(entry)`는 하나를 지웁니다.
-  - `store(recording)`는 기록을 첫 형식으로 녹화 시각의 이름(`createName`, `game-yyyyMMdd-HHmmss`, 이름이 있으면 번호를 붙임)으로 씁니다. 헤더에 시각이 없거나 형식이 헤더를 다시 읽지 못하면 지금 시각의 이름입니다.
-  - `read(file)`은 리플레이를 알아보는 형식으로 재생용으로 읽습니다. 엔진 기본 리플레이 장면은 이것으로 파일을 재생합니다.
-  - 진행 중인 게임: `saveAtEnd(file, writer)`는 게임마다 한 번 자동 파일을 쓰고, 그 전까지 `SimulationWatchdog`의 멈춤 리스너에서 `saveStalled(file, writer)`가 쓰고, `saveCopy(written, target)`는 고른 이름으로 복사합니다.
-  - `getLastWritten()`은 진행 중인 게임에서 마지막으로 쓴 파일입니다. `startGame()`이 잊으므로 새 게임이 앞 게임의 리플레이를 내밀지 않습니다.
-- 엔진 기본 클라이언트는 게임의 리플레이를 `StandardClient.getReplays()`로 저장하고, `GameFileListScene.createReplayList`가 나열합니다.
+- `run.getReplays()`와 `run.getSaves()`는 각각 `GameFileLibrary`(`engine.file`)입니다: 폴더(`replays/`, `saves/`)와 그 종류의 모드 형식을 가지며, 첫 형식이 새 파일을 씁니다. 자기 폴더를 가진 모드는 직접 만듭니다: `new GameFileLibrary(folder, formats)`.
+  - `list()`는 폴더에서 형식이 읽는 파일을 `GameFileEntry`로, 최근 녹화부터 줍니다(`getRecordingTime()`: 파일에 든 시각, 없으면 파일 시각).
+  - `findEntry(file)`은 사용자가 고르거나 놓은 파일처럼 다른 곳에 있는 파일의 항목을 읽습니다. 알아보는 형식이 없으면 `null`입니다.
+  - `store(contents)`는 게임을 녹화 시각의 이름(`createName`, `game-yyyyMMdd-HHmmss`, 이름이 있으면 번호를 붙임)으로 저장하고, `store(contents, baseName)`은 고른 이름으로 저장하며 그 이름의 파일을 바꿉니다. 둘 다 쓴 파일을 돌려줍니다.
+  - `rename(entry, baseName)`은 저장된 게임의 이름을 바꿉니다. 복사와 삭제는 파일에 합니다: `entry.getFile().delete()`.
+  - `readPlayback(file)`과 `readSave(file)`은 폴더 안이나 다른 곳의 파일을, 그것을 알아보는 형식으로 읽습니다.
+- `AutomaticReplay`는 진행 중인 게임의 리플레이를 스스로 저장하며, 늘 같은 파일에 씁니다: `new AutomaticReplay(run.getReplays(), recording::write)`, 또는 마지막 게임의 리플레이 같은 `LocalFile` 하나.
+  - `storeAtEnd()`는 끝에서 한 번 저장합니다. `SimulationWatchdog`의 멈춤 리스너인 `storeStalled()`는 틱이 멈춘 동안 그때까지의 커맨드를 저장합니다.
+  - `findStored()`는 그 파일을 주며, 처음 쓰기 전에는 `null`입니다. 새 게임에는 새 인스턴스를 씁니다.
+- 엔진 기본 클라이언트는 게임의 리플레이를 `run.getReplays()`에 저장하고, `GameFileListScene.createReplayList`가 나열합니다.
 
 저장:
 
-- 저장 형식은 게임을 저장하고 불러오기도 합니다: `writeSave(game)`은 틱 사이의 게임 파일을 쓰고, `readSave(contents)`는 `SavedGame`을 돌려주며 그 `createGame(games)`가 저장된 상태로 설정의 게임을 만듭니다.
-- 모드는 첫 저장 형식으로 저장합니다: `ModRun.writeSave(game, baseName)`은 저장 폴더에 기본 이름과 형식의 `getFileExtension()`으로 쓰고, `ModRun.readSave(file)`은 파일을 알아보는 저장 형식으로 읽습니다.
-- 엔진 기본 클라이언트는 로컬 게임을 게임 메뉴(저장)에서 저장하고 주 메뉴(불러오기, `GameFileListScene.createSaveList`의 목록)에서 `StandardGameScene`으로 불러옵니다.
+- 저장 형식은 게임을 저장하고 불러옵니다: `writeSave(start)`는 `GameFileStart`의 게임을 두 틱 사이에 파일로 쓰고, `readSave(contents)`는 `SavedGame`을 돌려주며 그 `createGame(games)`가 저장된 상태로 설정의 게임을 만듭니다. 그 게임은 부른 쪽이 닫습니다.
+- 모드는 첫 저장 형식으로 저장합니다. `writeSave`는 두 틱 사이에 돌며, 내용을 저장하는 일은 다른 스레드에서 해도 됩니다:
 
-파일:
+```java
+GameFileLibrary saves    = run.getSaves();
+GameFileStart   start    = GameFileStart.of(game).withRecordingMillis(System.currentTimeMillis());
+byte[]          contents = saves.writeSave(start);
 
-- 파일은 저장 폴더(`replays/`, `saves/`)에 둡니다.
-- `GameFileListScene`이 이를 나열합니다.
+run.getContext().getWork().getBlocking().submit("store save", () -> saves.store(contents));
+```
+
+- 엔진 저장 형식은 시작의 구성원과 시각을 둡니다(`EngineSave.getMembers()`, `getSavingMillis()`). 그래서 불러온 세션 게임도 자기 플레이어를 압니다.
+- 엔진 기본 클라이언트는 로컬 게임을 게임 메뉴(저장, `StandardClient.storeSave(start)`)에서 저장하고 주 메뉴(불러오기, `GameFileListScene.createSaveList`의 목록)에서 `StandardGameScene`으로 불러옵니다.
 
 #### 2.8.2 리플레이 재생
 
@@ -1648,6 +1667,7 @@ registration.registerSaveFormat(files -> new EngineSaveFormat(files.getIdentity(
   - 준비 틱을 돌리기 전에 시뮬레이션에 틱 리스너를 더해 리스너도 그 틱을 듣게 합니다(`TickListener.onSetupTick`. 돌려준 시뮬레이션에 더한 리스너는 하나도 듣지 못함);
   - 끝도 정하는 시뮬레이션과 입력을 가진 `ReplayStart`를 돌려주며, `restoreStart`와 `createInputs`는 필요 없습니다.
 - 재생 하나로 게임을 몇 개든 재생합니다.
+- `createStart`나 `createPlayer`가 만든 게임은 그 시작과 함께 닫힙니다. 재생할 게임을 직접 만든 모드는 직접 닫습니다.
 
 뒤로 탐색:
 
@@ -1705,23 +1725,25 @@ registration.registerSaveFormat(files -> new EngineSaveFormat(files.getIdentity(
 
 목표: 로컬 네트워크나 Beacon.Link로 여러 기계가 함께 하는 게임.
 
-1. `GameNetwork`를 엽니다: 로컬 네트워크의 `LanNetwork`나 Beacon.Link 세션의 `LinkNetwork`([2.9.2절](#292-네트워크-포트-인증)).
-2. `LobbyHost`로 방을 열거나 `LobbyGuest`로 방에 참가합니다([2.9.4절](#294-방과-로비)).
-3. 로비 위의 `NetworkGame`으로 게임을 이끕니다: 프레임마다 폴링하고, 방이 준비되면 시작합니다([2.9.5절](#295-네트워크-게임-드라이버)).
+1. `RoomNetwork`를 엽니다: 로컬 네트워크는 `run.createLanRooms()`, Beacon.Link는 `new LinkRoomNetwork(beaconLink)`([2.9.4절](#294-방과-로비)). 권한이 필요 없습니다.
+2. `RoomSessionFactory`로 방을 열거나 목록의 방에 참가합니다. `RoomSession`이 나옵니다.
+3. 세션으로 게임을 이끕니다: 프레임마다 폴링하고, 방이 준비되면 시작합니다([2.9.5절](#295-네트워크-게임-드라이버)).
 4. `SessionFactory.createNetwork`로 클라이언트에 세션을 보여 줍니다.
 
 ```java
-ModGames games = run.findGames();
-LanNetwork network = LanNetwork.open(new InetSocketAddress(LanNetwork.DEFAULT_PORT));
-LobbyHost<InetSocketAddress> lobby = new LobbyHost<>(network, NetworkClock.SYSTEM, run.getIdentity(), games.getSetupCodec(), games.getLobbyMaps(),
-                                                     new StandardRoomRules(), room, "Host", "");
+ModGames            games    = run.requireGames();
+NetworkGameSettings settings = new NetworkGameSettings(run.getGameDefinition().getTickRate());
+RoomSessionFactory  factory  = new RoomSessionFactory(client.getWork(), NetworkClock.SYSTEM, run.getIdentity(), games, settings,
+                                                      run.getReplays().findWritingFormat());
 
-lobby.publish(new LanRoomDirectory(network, NetworkClock.SYSTEM, run.getIdentity()), "My room");
+ModRoomRules   rules = games.createRoomRules(settings);
+RoomState      room  = rules.createRoom(map, settings.createTurnBasedRules(settings.getDefaultTurnRate()));
+LanRoomNetwork rooms = run.createLanRooms();
 
-NetworkGame<InetSocketAddress> game = new NetworkGame<>(client.getWork(), lobby, NetworkClock.SYSTEM, games);
+RoomSession<NetworkAddress> session = factory.host(rooms, rules, room, "Host", "", "My room");
 ```
 
-결과: 로컬 네트워크의 다른 기계가 방을 찾아 참가하고 게임을 락스텝으로 합니다. `game.poll()`은 프레임마다 네트워크를 돌리고, `lobby.isReadyToStart()`가 되면 `game.start(seed)`가 게임을 시작합니다.
+결과: 로컬 네트워크의 다른 기계가 방을 찾아 참가하고 게임을 락스텝으로 합니다. `session.poll()`은 프레임마다 네트워크를 돌리고, `session.isReadyToStart()`가 되면 `session.start(seed)`가 게임을 시작합니다.
 
 엔진 방 부품이 모드의 게임에 이 단계를 해 줍니다([2.9.4절](#294-방과-로비)): [`RoomSession`](../sc4j-engine-net/src/main/java/org/fogofwarlabs/sc4j/engine/net/room/RoomSession.java), [`GameChat`](../sc4j-engine-net/src/main/java/org/fogofwarlabs/sc4j/engine/net/room/GameChat.java), [`NetworkGameSettings`](../sc4j-engine-net/src/main/java/org/fogofwarlabs/sc4j/engine/net/room/NetworkGameSettings.java), [`ModRoomRules`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/mod/room/ModRoomRules.java), 그리고 `NetworkGameSettings.createTurnRateData`를 쓰는 [`ModGames.createRoomRules`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/mod/ModGames.java).
 
@@ -1731,15 +1753,16 @@ NetworkGame<InetSocketAddress> game = new NetworkGame<>(client.getWork(), lobby,
 
 - `sc4j-engine-net`은 락스텝 게임을 돌립니다: 모든 기계가 시뮬레이션을 돌리고 턴마다 커맨드를 주고받습니다.
 - `sc4j-net`은 시뮬레이션 없는 네트워크 계층입니다(패키지 `org.fogofwarlabs.sc4j.net`: 링크, 포트, `udp`, `reliable`, `transfer`, `discovery`).
-- `sc4j-engine-net`은 그 위의 게임 계층입니다(`engine.net.transport`, `engine.net.lobby`, `engine.net.game`).
+- `sc4j-engine-net`은 그 위의 게임 계층입니다(`engine.net.transport`, `engine.net.lobby`, `engine.net.room`, `engine.net.game`).
 - `sc4j-beaconlink-api`는 Beacon.Link와 커뮤니티 인터페이스를(`beaconlink.api`, `beaconlink.api.community`), `sc4j-beaconlink-chat`은 채널 채팅(`beaconlink.chat`)을 가집니다.
-- `sc4j-net-nat`은 Beacon.Link 클라이언트와 런처를 위해 포트를 매핑하고 방화벽을 검사합니다.
-- 모드는 `sc4j-engine`을 거쳐 이 모두를 받습니다.
+- 모드는 `sc4j-engine`을 거쳐 이들을 받습니다.
+- 그 뒤의 모듈(Beacon.Link 클라이언트, `sc4j-net-nat`의 포트 매핑과 방화벽 검사)은 모드에 닫혀 있습니다. 모드 자신의 소켓은 `NetworkAccess`가 줍니다([2.17.5절](#2175-모드-자신의-소켓)).
 
 #### 2.9.2 네트워크, 포트, 인증
 
 - `GameNetwork<A>`: 포트로 나눠 쓰는 데이터그램 링크 하나(`DatagramPorts`), 주소의 전송 형태(`AddressCodec`), 피어의 도달 가능성(`PeerReachability`).
-- `LanNetwork`는 UDP 소켓 하나(호스트는 포트 6120, `LanNetwork.DEFAULT_PORT`)이고, `LinkNetwork`는 Beacon.Link 세션입니다.
+- `LanNetwork`는 UDP 소켓 하나(호스트는 포트 6120, `LanNetwork.DEFAULT_PORT`)이고 주소는 `NetworkAddress`이며(`NetworkAddress.parse("192.168.0.7", 6120)`. IP 주소만 받고 호스트 이름은 받지 않음), `LinkNetwork`는 Beacon.Link 세션입니다.
+- `LanNetwork`의 모든 데이터그램은 엔진 로컬 네트워크의 표시로 시작하며, 표시가 없는 것은 버려집니다. 그래서 다른 프로그램과 통신하지 않고 권한도 필요 없습니다.
 - 포트: 1 로비, 2 게임, 3 전송, 4 방 찾기, 5 게임 메시지. 16부터 255까지(`GameNetwork.FIRST_MOD_PORT`)는 모드의 것입니다.
 
 로컬 네트워크의 게임 데이터그램:
@@ -1765,7 +1788,7 @@ NetworkGame<InetSocketAddress> game = new NetworkGame<>(client.getWork(), lobby,
 방 디렉터리:
 
 - `RoomDirectory<A>`(패키지 `discovery`): `publish(RoomDescription, password)`는 `PublishedRoom`을, `search()`는 `RoomSearch<A>`(`getRooms()`는 같은 정체성, `getOtherRooms()`는 `FoundRoom.getJoinRefusal()`을 가진 다른 버전, `isComplete()`)를, `join(room, password)`는 `RoomJoin<A>`를 돌려줍니다. 소유자가 `poll()`을 부릅니다.
-- `LanRoomDirectory(network, clock, identity)`는 루프백과 모든 브로드캐스트 주소의 포트 6120에 직접 묻습니다(또는 주어진 대상에). `LinkRoomDirectory(linkNetwork)`는 Beacon.Link에서 같은 일을 합니다.
+- `LanRoomDirectory(network, clock, identity)`는 루프백과 모든 브로드캐스트 주소의 포트 6120에 직접 묻습니다(또는 주어진 대상에). `LinkRoomDirectory(linkNetwork)`는 Beacon.Link에서 같은 일을 합니다. `RoomNetwork`는 자기 방을 위해 이 둘을 엽니다.
   - 물러난 LAN 방은 지난 1.5초(`LanRoomDirectory.SEARCH_MILLIS`) 동안 검색한 주소들에 작별 인사를 보내고, 그 주소들의 진행 중인 검색은 방을 바로 뺍니다(`RoomSearch.isWithdrawn(room)`, 기본값 `false`).
 - `RoomJoin.direct(address, password)`는 입력한 주소로 참가합니다.
 - `PublishedRoom.isCheckingPassword()`(기본값 `false`)는 네트워크가 참가자의 비밀번호를 스스로 검사한다는 뜻이므로 호스트의 로비는 다시 검사하지 않습니다: Beacon.Link `HostedRoom`이 그렇고, 그 `LinkRoomJoin`은 비밀번호 없이 인사합니다.
@@ -1801,12 +1824,16 @@ NetworkGame<InetSocketAddress> game = new NetworkGame<>(client.getWork(), lobby,
 
 방 세션(패키지 `engine.net.room`):
 
-- `RoomSessionFactory`는 아무 `GameNetwork` 위에서 방을 열거나(`host`: `LobbyHost`, 방 디렉터리가 주어지면 거기에 게시) 방에 참가하고(`join`: `LobbyGuest`) `RoomSession`을 줍니다.
+- `RoomNetwork<A>`(패키지 `net.discovery`)는 방을 찾고, 열고, 참가합니다. 로컬 네트워크(`LanRoomNetwork`)와 Beacon.Link(`LinkRoomNetwork`)에서 쓰는 법이 같습니다.
+  - 프레임마다 `update()`가 검색을 돌리고, 검색이 끝나면 `true`를 돌려줍니다. `getRooms()`는 마지막 검색의 방을 주고, `refresh()`는 바로 다시 검색하며, `isSearchFailed()`는 물을 곳이 없었는지 알려 줍니다.
+  - `getState()`는 `RoomNetworkState`(`CONNECTING`, `READY`, `FAILED`, `CLOSED`)이고, `describeFailure(locale)`는 아무에게도 닿지 않는 이유를 말합니다.
+  - 열린 방은 방 네트워크가 닫힌 뒤에도 자기 연결을 유지하며, Beacon.Link에서는 세션도 유지합니다.
+- `RoomSessionFactory`는 방을 열거나(`host(rooms, rules, room, hostName, password, roomName)`: 방 목록에 게시된 `LobbyHost`) 방에 참가하고(목록에서는 `join(rooms, found, password, name)`, 입력한 주소로는 `join(rooms, RoomJoin.direct(address, password), name)`: `LobbyGuest`) `RoomSession`을 줍니다. 둘 다 모드 자신의 `GameNetwork`도 받습니다.
 - `RoomSession`은 로비 위의 `NetworkGame`이며 부품은 `NetworkGameFactory`, 기본은 `StandardNetworkGameFactory`에서 옵니다: 링크, 타임아웃, 스냅샷 간격은 `NetworkGameSettings`를 따르고, 시작된 게임을 `RoomSessionFactory`에 준 리플레이 형식으로 기록하거나 기록하지 않습니다(`getRecording()`; `StandardClient.createRoomSessionFactory`는 실행의 첫 리플레이 형식을 줍니다).
   - `RoomGames.createNetworkGameFactory(settings, clock, format)`가 방마다 팩토리를 줍니다. 모드는 예를 들어 `StandardNetworkGameFactory`의 하위 클래스로 이를 재정의합니다.
   - `reportReady()`는 시작 장벽의 준비 단계를 보고합니다: 첫 틱은 모든 기계를 기다리고, 설정의 준비 탈락 시간(`NetworkGameSettings.getReadyDropMillis()`, 기본은 연결이 끊긴 참가자의 전송 탈락 시간. `withReadyDropMillis`) 안에 보고하지 않은 기계는 빠집니다.
   - `runDueTicks(elapsedMilliseconds)`는 때가 된 틱을 돌리고, `isDecided()`는 결과가 확정됐는지 알리며, `close()`는 로비와 네트워크를 닫습니다.
-- `GameChat`(`RoomSession.createChat()`)은 다른 모든 기계(`send`)나 이름으로 고른 구성원(`sendTo`)에게 최대 120 코드 포인트의 줄을 보냅니다.
+- `GameChat`(`RoomSession.createChat()`)은 다른 모든 기계(`send`)나 이름으로 고른 구성원(`sendTo`)에게 최대 120 코드 포인트의 줄을 보냅니다. `send`와 `sendTo`는 다른 이들이 읽는 모습의 줄을 돌려주고, `receive()`는 도착한 다음 줄이나 `null`을 돌려줍니다. `RoomChatLine`은 쓴 구성원, 이름, 글을 가집니다.
 - `NetworkGameSettings(tickRate)`는 턴 속도(`getTurnRates()`, `getDefaultTurnRate()`), 턴 기반 규칙(`createTurnBasedRules(turnRate)`), 링크 조건, 타임아웃, 스냅샷 간격을 줍니다. `createTurnRateData()`는 턴 속도를 방 모드 데이터 1바이트로 게시하고, `readTurnRate(description)`는 그것을 읽습니다.
 - `ModRoomRules`(패키지 `engine.mod.room`)는 모드 게임의 방 규칙입니다: `ModGames.createSetup`의 플레이 슬롯에서 온 방 슬롯, 구성원의 진영, 맵의 중립 플레이어, `RoomModData` 훅(`setModData`)에서 온 모드 데이터.
 - `ModGames.createRoomRules(settings)`는 기본 클라이언트와 `network-game` 태스크가 쓰는 모드 방의 규칙을 줍니다: 기본은 `settings.createTurnRateData()`를 가진 `ModRoomRules`. 모드는 자기 한도를 가진 하위 클래스처럼 자기 규칙을 위해 이를 재정의합니다.
@@ -1822,7 +1849,7 @@ NetworkGame<InetSocketAddress> game = new NetworkGame<>(client.getWork(), lobby,
   - 크기나 다이제스트가 맞지 않는 내용, 받을 수 있는 것보다 큰 맵, 실패한 쓰기처럼 바이트가 나쁜 것을 알면 로비가 먼저 `truncate()`로 비웁니다;
   - `getMaximumLength()`는 받는 가장 큰 맵입니다(더 큰 것은 바이트를 쓰기 전에 실패, `TransferFailure.TOO_LARGE`);
   - `keep()`은 크기와 다이제스트를 검사한 완성된 맵을 보관합니다.
-- `FileMapReceiver.open(file, maximumLength, keeper)`는 어떤 크기의 맵이든 파일에, `MemoryMapReceiver(maximumLength, keeper)`는 메모리에 둡니다.
+- `FileMapReceiver.open(file, maximumLength, keeper)`는 어떤 크기의 맵이든 `LocalFile`에, `MemoryMapReceiver(maximumLength, keeper)`는 메모리에 둡니다.
 - `context.createMapFolders()` 위의 기본 `FolderLobbyMaps`는:
   - 크기와 다이제스트로 `maps/`에서 맵을 찾고(`findFile(map)`. 크기가 다른 파일은 읽지 않으며, 파일의 다이제스트는 크기와 수정 시각이 그대로인 동안 유지);
   - 파일에서 맵을 보내고;
@@ -1845,6 +1872,7 @@ NetworkGame<InetSocketAddress> game = new NetworkGame<>(client.getWork(), lobby,
 - `addDesyncListener(listener)`와 `addDepartureListener(listener)`(그리고 `remove` 메서드)는 세션이 찾은 디싱크와 받은 이탈을 리스너를 더한 순서로 듣습니다. 팩토리의 `createSession`은 이들을 부르는 두 수신자를 받습니다.
 - 떠날 때나 그 뒤에 실패하는 네트워크(닫힌 네트워크 등)는 이탈을 바로 끝냅니다(`leave`와 `poll()`은 던지지 않고, `isFinished()`는 `true`).
 - `GameSource`는 `createGame(setup)`과 `getCommands()`를 줍니다.
+- `close()`는 네트워크, 공급원, 세션, 게임을 닫습니다.
 - 팩토리는 선택적으로 게임을 만드는 시각, 게임과 메시지 링크, 시간 제한, 세션의 확장 지점, 기록기, 그리고 자기 전송, 시뮬레이션, 입력 래퍼, 세션, 대기 정책을 줍니다.
 - 시작 뒤에는 `getMessages()`와 `getStartBarrier()`가 게임의 `PeerMessages`와 `StartBarrier`를 줍니다.
   - 세션이 탈락시킨 참가자는 메시지에서 빠지고, 떠난 참가자는 마지막 메시지 뒤에 자기 떠남으로 메시지에서 떠나며(또는 세션이 이탈을 받은 2초 뒤에 빠짐), `leave()`도 메시지를 떠납니다.
@@ -1875,7 +1903,7 @@ NetworkGame<InetSocketAddress> game = new NetworkGame<>(client.getWork(), lobby,
 - 엔진 기본 지연 정책(`AdaptiveDelayPolicy`, `NetworkGameFactory.createDelayPolicy()`에서, 세션마다 인스턴스 하나)은:
   - 최대 롤백 목표만큼 예측하고 그 너머의 단방향 틱은 지연으로 바꿉니다(`setRollbackTarget`, 기본값은 규칙의 롤백 깊이);
   - 게임 초반에는 더 예측할 수 있습니다(`setOpening(openingTarget, openingMillis)`, 기본값 없음);
-  - 틱당 롤백 작업(틱 몫의 담기, 복원, 다시 시뮬레이션)이 한 번이라도 예산(틱 시간의 몫, `setBudgetPercent`, `DEFAULT_BUDGET_PERCENT`)을 넘은 게임은 남은 게임 동안 지연 방식으로 돌립니다(`isOverBudget()`, INFO로 기록).
+  - 틱당 롤백 작업이 예산(`setBudgetPercent`, 틱 시간의 50 %)을 넘거나 롤백이 있는 프레임이 프레임 한도(`RollbackCostModel.setFramePercent`)를 넘는 평가가 연속 3번(`setDelayEvaluations`)이면 지연 방식으로 바꾸고, 회복 몫(`setRecoveryPercent`, 30 %) 이하이면서 프레임 한도 안인 평가가 연속 3번(`setRecoveryEvaluations`)이면 되돌립니다. 담기 32번과 96틱의 준비(`setWarmUp`) 뒤에만 비교합니다. 두 전환 모두 INFO로 기록하며, `isOverBudget()`이 방식을 알려 줍니다.
 - 세션의 `TimelineCosts`(`RollbackSession.findTimelineCosts()`)는 잰 시간과, 공유 상태의 부분마다 바이트, 담기 시간, 쓰이거나 복사된 횟수를 가집니다(`getPartCosts()`, `SnapshotPartCost`).
 - 세션 전체의 보고서(`SESSION PROFILE`, `TimelineProfileSource`)는 담기가 가장 오래 걸린 부분 8개를 적습니다.
 - 세션의 타임라인은 규칙의 롤백 깊이 더하기 예비 하나의 스냅샷만큼만 스냅샷 버퍼를 가지며(`Timeline.setRewindDepth`, `Timeline.SPARE_BUFFERS`), 풀린 스냅샷의 버퍼에 담습니다.
@@ -1939,7 +1967,7 @@ NetworkGame<InetSocketAddress> game = new NetworkGame<>(client.getWork(), lobby,
 - `offer(key, source)`, 또는 크기와 다이제스트를 알 때 공급원을 미리 읽지 않는 `offer(key, payload, source)`.
 - `request(peer, key, sink)`.
 - 싱크의 `getMaximumLength()`보다 큰 페이로드는 바이트를 쓰기 전에 실패합니다(`TransferFailure.TOO_LARGE`).
-- `FileTransferSink`는 닫힐 때까지 다른 싱크로부터 파일을 잠급니다.
+- `FileTransferSource.open(file)`과 `FileTransferSink.open(file, maximumLength)`는 `LocalFile`을 받습니다. 싱크는 닫힐 때까지 다른 싱크로부터 파일을 잠급니다.
 
 #### 2.9.10 Beacon.Link 방
 
@@ -1952,9 +1980,9 @@ NetworkGame<InetSocketAddress> game = new NetworkGame<>(client.getWork(), lobby,
 - `--account <dir>`는 계정을 정하며, 없으면 실행은 손님 `Guest`(`BeaconLink.GUEST_NAME`)입니다. 런처는 이 모두를 넘깁니다.
 - `BeaconLink.open()`은 계정의 연결 하나인 `BeaconLinkSession`을 돌려줍니다(`getParticipant()`: 플레이어와 연결 번호를 가진 `LinkParticipant`).
 - 호출은 일을 시작만 합니다. 세션의 스레드가 루프에서 `poll()`을, 끝에 `close()`를 부릅니다.
+- `isRegistered()`는 노드가 등록된 동안, 곧 방을 나열하고 열고 참가할 수 있는 동안 `true`입니다.
 - `getFailure()`(`LinkFailure`)는 닿는 노드가 없는 이유를, `getNodes()`는 노드마다 상태를 줍니다.
 - `getConnectivity()`(`LinkConnectivity`)는 다른 플레이어와의 직접 연결이 될 것 같은지 알려 줍니다: 노드들이 세션을 서로 다른 포트로 관찰했으면 `RESTRICTED`입니다([프로토콜](beaconlink/protocol.ko.md#등록과-관찰된-주소)).
-- `getFirewallState()`(`sc4j-net-nat`의 `FirewallState`)는 다른 기기가 이 프로세스로 시작하는 연결을 방화벽이 어떻게 하는지 알려 줍니다: `NO_RULE`과 `BLOCKED`는 직접 연결을 막습니다. `addListener(LinkSessionListener)`는 그 변화를 `poll()` 안에서 듣습니다(`onFirewallStateChanged`). 안내는 mod가 보여 줍니다.
 
 방:
 
@@ -2024,7 +2052,7 @@ community.joinChannel("my-mod").say("Hello");
 - `BeaconLinkSession.signOutOtherDevices()`는 계정의 다른 연결을 끝냅니다.
 - `ChannelChat`(`beaconlink.chat`, `sc4j-beaconlink-chat`)이 채널 채팅을 돌립니다. 로그는 채널의 첫 내용을 참가 알림 없이 받고 그 줄들을 지난 줄(`ChatEntry.isBacklog()`)로 표시하며, 세션 자신의 플레이어는 알리지 않습니다.
 - `CommunityText`는 커뮤니티 텍스트를 텍스트 키(`community.*`, `getTranslationKey()`)로 정하고 자기 카탈로그(`community.properties`, `_ko`, `_zh`. 다른 언어는 영어)에서 읽습니다.
-- 커뮤니티 화면은 방 필터 `RoomFilter`(`engine.app.lobby`, `sc4j-engine`), 위젯 `ChatLogBox`와 `TableBox`(`engine.client.ui`, `sc4j-engine-client`), 연 맵 목록 `RecentMaps`(`engine.map.storage`, `sc4j-engine-sim`)를 씁니다.
+- 커뮤니티 화면은 방 필터 `RoomFilter`(`engine.app.lobby`, `sc4j-engine`), 위젯 `ChatLogBox`와 `TableBox`(`engine.client.ui`, `sc4j-engine-client`), 최근 항목 목록 `RecentItems`(`base.file`, `sc4j-base`: `RecentItems.read(file)`, 새 것부터, 기본 10개. 예를 들어 플레이어가 연 맵)를 씁니다.
 - 전송 형식: [프로토콜 참조](beaconlink/protocol.ko.md). 노드 실행: [운영자 가이드](beaconlink/operator.ko.md).
 
 ### 2.11 설정 노출
@@ -2042,13 +2070,13 @@ community.joinChannel("my-mod").say("Hello");
 ```
 
 ```java
-Path dataFolder = context.getSettings().get(SettingKey.of("dataFolder", Path.class));
+LocalFolder    dataFolder  = context.getFiles().getFolder(context.getSettings().get(SettingKey.of("dataFolder", String.class)));
 IntegerSetting cameraShake = new IntegerSetting("cameraShake", LocalizedText.of(Map.of("en", "Camera shake (%)")), null, false, 100, null, 0, 100);
 
 registration.registerOptions(SettingsSchema.of(List.of(cameraShake)));
 ```
 
-결과: 런처는 데이터 폴더용 폴더 선택기를 보여 주고, 정할 때까지 모드를 `WARNING`으로 둡니다. 실행은 폴더를 읽고, 화면 흔들림은 저장 폴더의 `options.json`에 보관됩니다(`ModRun.getOptions()`).
+결과: 런처는 데이터 폴더용 폴더 선택기를 보여 주고, 정할 때까지 모드를 `WARNING`으로 둡니다. 실행은 모드가 폴더를 읽어도 되는지 사용자에게 한 번 물은 뒤 읽고, 화면 흔들림은 저장 폴더의 `options.json`에 보관됩니다(`ModRun.getOptions()`).
 
 예제: 예제의 [`sc4j-mod.json`](../mods/example/src/main/resources/sc4j-mod.json)은 자기 설정을 선언하지 않고 `engineSettings`에 엔진 설정 여덟을 나열합니다. 런처와 기본 클라이언트의 [`StandardOptionsPopup`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/app/scene/StandardOptionsPopup.java)은 이를 `SettingsForm`으로 보여 줍니다.
 
@@ -2061,7 +2089,7 @@ registration.registerOptions(SettingsSchema.of(List.of(cameraShake)));
 - 런처는 모드의 설정을 보여 주고 검증하며, 기본값과 같은 값을 빼고 `userdata/mods/<id>/settings.json`에 저장합니다.
   - 공유 설정은 자기 값을 유지하고, 폼이 보여 주지 않는 설정은 저장된 값을 유지합니다(`SettingValueStore.write(schema, values)`).
   - 그래서 설정은 기본값을 따르며, 모드의 `engineDefaults`도 따릅니다.
-- 실행은 타입이 있는 키로 읽습니다: `ModContext.getSettings().get(SettingKey.of("dataDirectory", Path.class))`.
+- 실행은 타입이 있는 키로 읽습니다: `ModContext.getSettings().get(SettingKey.of("scoreLimit", Integer.class))`. `directory`와 `file` 설정의 값은 글로 된 경로입니다(`String.class`).
 - `"localeDefault": true`인 `choice`는 옵션에 로캘을 쓰고(`enUS`, `ko-KR`) 사용자의 로캘에 맞는 옵션(한국의 한국어는 `koKR`), 없으면 `default`를 기본값으로 씁니다.
   - 모드 호스트는 실행의 설정, 게임 내 옵션, 실행 옵션을 실행의 로캘(`ModContext.getLocale()`)로, 런처는 폼과 모드 목록의 설정 검사를 표시 언어로 정합니다(`SettingsSchema.withLocale(locale)`).
   - 그 기본값과 같은 값은 저장하지 않으므로, 사용자가 다른 옵션을 고르기 전까지 설정은 사용자의 로캘을 따르며, 모드는 이를 위해 따로 옵션을 선언하지 않습니다.
@@ -2074,12 +2102,13 @@ registration.registerOptions(SettingsSchema.of(List.of(cameraShake)));
 - `check.contains`: 폴더가 모두 가져야 하는 상대 경로. `check.containsAny`: 하나 이상 가져야 하는 상대 경로(예를 들어 플랫폼마다의 빌드 프로그램). 아니면 `message`를 보여 줍니다.
 - `detect`: 제거 항목 이름(`uninstallEntries`)과 프로그램 폴더 아래의 폴더 이름(`programFolders`).
   - 설정이 비어 있는 동안 런처와 런타임은 거기를 읽기만 하고, `check`를 통과한 첫 폴더를 저장합니다.
+  - 폴더가 있는지는 런처가 검사합니다. 다른 컴퓨터의 폴더(`\\server\share`)는 보기만 해도 그 컴퓨터에 연결되므로 보지 않습니다. 실행은 글만 검사합니다.
   - 프로그램 폴더는 Windows의 것이며, macOS에서는 `/Applications`와 `~/Applications`입니다.
   - Linux와 macOS에서는 기본 위치의 Wine 접두사(`WINEPREFIX`, `~/.wine`, Steam Proton `steamapps/compatdata/<app>/pfx`, Lutris `~/Games/<game>`, Bottles, CrossOver)의 `drive_c/Program Files (x86)`와 `drive_c/Program Files`도 봅니다.
   - 제거 항목은 Windows에서만 읽습니다.
 - `shared`: 여러 모드가 값 하나를 함께 쓰는 이름. `userdata/shared-settings.json`에 저장됩니다.
 
-모드는 `ModContext.getSettings().get(SettingKey.of(key, Path.class))`로 읽습니다.
+모드는 `ModContext.getSettings().get(SettingKey.of(key, String.class))`로 경로를 읽고 `ModContext.getFiles().getFolder(path)`로 폴더를 엽니다. 설정은 권한이 아닙니다. 모드가 폴더를 처음 쓸 때 사용자에게 묻습니다([2.17.4절](#2174-권한)).
 
 #### 2.11.3 게임 내 옵션
 
@@ -2110,24 +2139,56 @@ registration.registerOptions(SettingsSchema.of(List.of(cameraShake)));
 - 그러면 클라이언트 실행은 `--` 뒤의 모드 인자를 그 옵션으로 읽습니다: `--<key> <value>`, `boolean` 옵션은 플래그, 목록 옵션은 원소마다 한 번, `PairSetting`과 `DecimalPairSetting`은 `--window 640x480` 같은 텍스트(`SettingArgumentsUtils.parse`, `toArguments`). 위치 인자는 없습니다.
 - `registerLaunchOptions(schema, aliases)`는 `-`로 시작해 옵션을 대신하는 짧은 이름이나 다른 이름인 별칭을 더합니다(`Map.of("-h", "help")`. `SettingArgumentsUtils.checkAliases`로 검사).
 - 런타임은 `ModHost.readLaunchOptions`로 인자를 검사하고(모르는 옵션이나 잘못된 값이면 종료 코드 2로 끝남), 실행 요청이 값을 가집니다(`LaunchRequest.getOptions()`).
-- 실행 옵션이 없는 모드는 `ModContext.getArguments()`를 직접 읽습니다.
+- 실행 옵션이 없는 모드는 `ModContext.getArguments()`를 직접 읽습니다. `ProgramArguments`입니다([2.14절](#214-헤드리스-태스크와-모드-도구)).
 
 ### 2.12 번역
 
 목표: 사용자에게 보여 주는 텍스트를 사용자의 언어로, 다른 플레이어가 쓴 텍스트를 이 사용자를 위해 번역해서 보여 줍니다.
 
-1. 모드 자신의 텍스트는 언어마다 텍스트 카탈로그에 두고 실행의 현재 로캘로 읽습니다.
+1. 모드 자신의 텍스트는 언어마다 텍스트 카탈로그에 두고 `TextTable`로 실행의 현재 로캘에 맞춰 읽습니다.
 2. 채팅 줄처럼 플레이어가 쓴 텍스트는 실행의 번역기에 보냅니다.
 3. 실행 중에 언어를 바꾸려면 `ModContext.setLocale(locale)`을 부릅니다. `addLocaleListener`로 더한 리스너가 옛 텍스트를 보여 주는 것을 다시 만듭니다.
 
 ```java
-TranslationContext chat = new TranslationContext.Builder().setTextKind("chat line").build();
+TranslationContext chat    = new TranslationContext.Builder().setTextKind("chat line").build();
 TranslationRequest request = new TranslationRequest.Builder(text, context.getLocale()).setContext(chat).build();
 
-context.getTranslator().translate(request).thenAccept(translation -> show(translation.getTranslatedText()));
+context.getTranslator().translate(request).thenAcceptAsync(translation -> this.show(translation.getTranslatedText()), client.getFrameLane());
 ```
 
-결과: 런처에 번역 모델이 설치되어 있으면 줄이 번역되어 오고, 없으면 요청이 `UNAVAILABLE`로 답하고 줄은 그대로 남습니다.
+결과: 런처에 번역 모델이 설치되어 있으면 줄이 번역되어 프레임 스레드로 오고, 없으면 요청이 `UNAVAILABLE`로 답하고 줄은 그대로 남습니다.
+
+- 퓨처는 작업 스레드에서 완료되므로, 클라이언트를 바꾸는 일은 `SceneClient.getFrameLane()`을 거칩니다(`thenAcceptAsync(..., lane)`, [2.5.1절](#251-클라이언트-셸과-씬)).
+
+텍스트 표:
+
+```java
+enum MenuText implements TranslatedText {
+    START_GAME("menu.start"), QUIT("menu.quit");
+
+    private final String translationKey;
+
+    MenuText(String translationKey) {
+        this.translationKey = translationKey;
+    }
+
+    @Override
+    public String getTranslationKey() {
+        return this.translationKey;
+    }
+}
+
+TextCatalog         catalog = new TextCatalog("mymod.texts.menu", MyMod.class.getClassLoader());
+TextTable<MenuText> texts   = new TextTable<>(catalog, MenuText.class, context::getLocale);
+
+String label = texts.get(MenuText.START_GAME);
+```
+
+- 카탈로그 `mymod.texts.menu`는 영어 리소스 `mymod/texts/menu.properties`와 다른 언어마다의 파일(`menu_ko.properties`)입니다. UTF-8이며 값 자리는 `{0}`, `{1}`입니다(`texts.format(text, values)`).
+- 표는 만들어질 때 카탈로그에 열거형의 모든 텍스트가 있는지 검사합니다. 로캘이 바뀌면 텍스트를 다시 읽고, 그 밖의 읽기는 아무것도 할당하지 않습니다.
+- `TextCatalog.find(key, locale)`는 카탈로그에 없는 키에 `null`을 돌려줍니다. 일부 키에만 있는 텍스트에 씁니다.
+
+엔진의 텍스트와 모델:
 
 - 엔진 HUD 텍스트는 텍스트 키이며(`HudText`, 카탈로그 `hud.properties`와 `hud_ko.properties`), 로캘마다 한 번 `TextCatalog`(`base.text`)로 `HudTexts`에 읽힙니다. `GameScreen`이 빌더가 받은 로캘로 이를 만들어 위젯에 넘깁니다.
 - 로캘 바뀜은 엔진 부품에 닿습니다:
@@ -2162,6 +2223,9 @@ ModHost host = TestModHost.open(TestModHost.readManifest(MyMod.class), new MyMod
 
 결과: 모드가 엔진의 `ModHost`로 떠오르며(jar 없음, 가짜 없음) 설치본은 임시 폴더에 있습니다. `host.launch(...)`, `host.runTool(...)`, 오프스크린 클라이언트가 그 위에서 돕니다.
 
+- 테스트 코드와 테스트가 띄운 모드 인스턴스는 검사하지 않습니다([2.17.1절](#2171-모드가-쓸-수-있는-것)). jar는 `checkMod`가 검사합니다.
+- 저장 폴더는 실행에서와 같이 동작합니다. 테스트에서는 물을 사람이 없으므로 그 밖의 곳은 거부됩니다. 다만 `open`의 모드 인자에 있는 경로는 사용자가 입력한 것으로 봅니다. 옵션의 `setPermissions(store)`는 테스트가 직접 허용한 `PermissionStore`를 실행에 줍니다.
+
 예제: [`ExampleModTest`](../mods/example/src/test/java/org/fogofwarlabs/sc4j/example/ExampleModTest.java), [`ExampleClientScenario`](../mods/example-client/src/test/java/org/fogofwarlabs/sc4j/exampleclient/client/ExampleClientScenario.java)(오프스크린 클라이언트).
 
 테스트 프로세스 안에서:
@@ -2169,7 +2233,7 @@ ModHost host = TestModHost.open(TestModHost.readManifest(MyMod.class), new MyMod
 - `TestModHost.open(manifest, mod, folder, arguments...)`는 모드 인스턴스를 띄웁니다.
 - `ModHost.open(JarModSource.read(jar), TestModHost.createOptions(folder).build())`는 빌드한 jar를 런타임처럼 자체 클래스 로더에서 띄웁니다.
 - 오프스크린 테스트: `host.getRun()`에서 소리 없는 오디오 장치를 가진 `ImageCanvas` 위의 `SceneClient`를 만들고(헤드리스 플랫폼), `host.findClient()`로 시작하고, `client.handleInput`으로 입력을 보내고, `client.runFrame`을 돌립니다.
-- `ImageIO.write(canvas.getImage(), "png", file)`은 그림을 저장합니다.
+- `ImageIO.write(canvas.getImage(), "png", file)`은 테스트에서 그림을 저장합니다.
 
 입력 스크립트:
 
@@ -2204,11 +2268,15 @@ registration.registerHeadlessTask(new HeadlessTask() {
 
     @Override
     public void run(ModRun run, LaunchRequest request) throws ModException {
-        run.getContext().getLogger().info("MAPS: {0}", run.findGames().getMaps().size());
+        run.getContext().getLogger().info("MAPS: {0}", run.requireGames().getMaps().size());
     }
 });
 registration.registerTool("maps", (run, arguments) -> {
-    System.out.println(run.findGames().getMaps().size());
+    if (!arguments.isEmpty()) {
+        throw ModException.create("Tool maps takes no arguments: {0}", arguments);
+    }
+
+    System.out.println(run.requireGames().getMaps().size());
 
     return 0;
 });
@@ -2221,7 +2289,7 @@ registration.registerTool("maps", (run, arguments) -> {
 태스크:
 
 - 런타임의 `--task <name>`은 `HeadlessTask`를 돌립니다(창, 오디오, 입력 없음): `getName()`, `run(ModRun, LaunchRequest)`.
-- 태스크의 인자는 `--` 뒤의 모드 인자입니다(`TaskArguments`가 읽고 모르는 인자는 거부).
+- 태스크의 인자는 `--` 뒤의 모드 인자이며, `run.getContext().getArguments().parseOptions(name, valueOptions, flags)`로 읽습니다. 모르는 인자는 거부합니다.
 - `registerGames`는 모든 모드에 엔진 기본 태스크를 줍니다([4.3절](#43-기본-헤드리스-태스크)).
   - 게임을 등록한 모드(`registerGames(definition -> new MyGames(...))`, `ModGames`: 맵, 컴퓨터 플레이어 게임의 설정, 설정의 게임, 게임의 끝과 결과, 설정 코덱, 커맨드, 로비 맵)는 엔진 기본 태스크(`engine.mod.task`)를 가지며, 같은 이름의 자체 태스크가 기본 태스크를 대신합니다.
   - 맵, 로비, 네트워크 게임이 자기 것인 모드는 재생에 필요한 것만 등록하고(`registerPlaybackGames(definition -> setup -> ...)`, `ModPlaybackGames`: 설정의 게임) `play-replay`만 가집니다.
@@ -2229,9 +2297,50 @@ registration.registerTool("maps", (run, arguments) -> {
 모드 도구:
 
 - `SC4J.bat tool <mod id> <tool id> [arguments]`(Linux와 macOS는 `SC4J`, Windows 콘솔은 `SC4J-cli.exe`)는 호출자의 현재 폴더에서 `--tool <tool id> -- <arguments>`로 런타임을 시작합니다.
-- 런타임은 게임처럼 모드를 읽고, 클라이언트 대신 모드가 등록한 `ModTool`(`int run(ModRun, List<String>)`)을 돌립니다.
+- 런타임은 게임처럼 모드를 읽고, 클라이언트 대신 모드가 등록한 `ModTool`(`int run(ModRun, ProgramArguments)`)을 돌립니다.
 - 도구의 인자는 모드의 인자가 아니며(`ModContext.getArguments()`는 비어 있음), 반환값이 종료 상태입니다.
+- 도구는 런처의 창 없이 돕니다. 인자 밖의 권한은 `tool` 바로 뒤의 `--allow`가 줍니다(`SC4J.bat tool --allow network my-mod upload`, [2.17.7절](#2177-런처-없이-실행)).
 - `tool`은 설치된 모드의 도구를 설명과 함께 나열하고, `tool <mod id>`는 한 모드의 도구를 나열합니다.
+
+인자:
+
+```java
+registration.registerTool("pack", (run, arguments) -> {
+    ProgramOptions options = arguments.parseOptions("pack", Set.of("--source", "--output", "--level"), Set.of("--quiet"));
+    LocalFolder    source  = options.findFolder("--source");
+    LocalFile      output  = options.findSaveFile("--output");
+
+    if (source == null || output == null) {
+        throw ModException.create("Tool pack needs --source <folder> and --output <file>");
+    }
+
+    int level = options.readInt("--level", 6, 0, 9);
+
+    try {
+        new MyPacker(level, options.has("--quiet")).pack(source, output);
+    } catch (IOException exception) {
+        throw ModException.create(exception, "Cannot write {0}", output);
+    }
+
+    return 0;
+});
+```
+
+- `ProgramArguments`는 실행의 인자(`ModContext.getArguments()`)나 도구의 인자를 가집니다. `getTexts()`로 그대로 읽거나, `parseOptions(name, valueOptions, flags)`로 순서와 상관없이 `--option value`와 플래그로 읽습니다. 모르거나 반복되거나 값이 빠진 옵션은 `ModException`입니다.
+- 사용자가 입력한 경로는 그 실행 동안의 권한입니다. 읽기는 `getFile`, `getFolder`, `findFile`, `findFolder`, 쓰기는 `getSaveFile`, `getSaveFolder`, `findSaveFile`, `findSaveFolder`입니다. 상대 경로는 프로그램을 시작한 폴더에서 시작합니다.
+- `getFile(text)` 같은 메서드는 인자 하나나 `--key=value` 인자의 값만 받습니다. 다른 글은 `IllegalArgumentException`입니다. 다른 경로는 `ModContext.getFiles()`를 씁니다.
+
+모드를 실행하는 도구:
+
+```java
+StartedRuntime game = run.getContext().getRuntimeStarter().start(List.of("--map", "maps/built.json"));
+
+return game.waitFor();
+```
+
+- `RuntimeStarter.start(modArguments)`는 `--` 뒤에 둘 인자와 함께 모드를 따로 된 프로세스에서 다시 시작합니다. 예를 들어 도구가 만든 맵을 보여 줍니다. `StartedRuntime`으로 끝나기를 기다리거나(`waitFor()`, `waitFor(duration)`) 멈춥니다(`stop()`).
+- 새 실행은 도구 실행의 저장 폴더, 콘솔, 권한을 가집니다. 거기서 인자의 경로는 글일 뿐이므로, 저장 폴더의 파일이나 도구가 이미 쓸 수 있는 곳을 넘깁니다.
+- 도구의 실행만 다른 실행을 시작할 수 있습니다. 다른 곳에서 `start`는 `UnsupportedOperationException`을 던집니다.
 
 ### 2.15 이 저장소 안의 모드
 
@@ -2243,7 +2352,7 @@ registration.registerTool("maps", (run, arguments) -> {
 결과: 엔진 의존성은 엔진 프로젝트이고, 설치본은 `build/dev-install/`입니다.
 
 - 예제 모드는 자기 저장소의 모드와 같은 플러그인을 씁니다.
-- 검사: `mods/` 아래 모든 모드의 `checkOtherGameNames`(다른 게임의 이름을 쓰지 않음)와 예제에 대한 루트 `determinismCheck`([`tools/determinism-check`](../tools/determinism-check/): 따로 된 JVM의 로컬, 네트워크, Beacon.Link, 롤백, 리플레이 실행이 같은 틱 해시를 줌, [3.1절](#31-결정성-공유-상태와-로컬-상태)).
+- 검사: `mods/` 아래 모든 모드의 `checkOtherGameNames`(다른 게임의 이름을 쓰지 않음)와 예제에 대한 루트 `determinismCheck`([`tools/determinism-check`](../tools/determinism-check/): 따로 된 JVM의 로컬, 네트워크, Beacon.Link, 롤백, 리플레이 실행이 같은 틱 해시를 줌, [3.1절](#31-결정성-공유-상태와-로컬-상태)). `checkMod`는 자기 저장소의 모드에서처럼 모드 jar를 검사합니다([2.17.1절](#2171-모드가-쓸-수-있는-것)).
 - 테스트는 `TestModHost`로 jar를 돌리고(`ExampleModTest`) 자체 클라이언트를 오프스크린으로 돌립니다(`ExampleClientScenario`).
 - `checkSimulationDeterminism`은 엔진의 시뮬레이션 패키지를 [3.1.1절](#311-시뮬레이션-코드의-규칙)의 규칙으로 검사합니다.
 
@@ -2251,7 +2360,7 @@ registration.registerTool("maps", (run, arguments) -> {
 
 목표: 플레이어가 런처에서 모드를 설치합니다.
 
-1. 모드 저장소의 GitHub 릴리즈를 jar와 그 체크섬과 함께 냅니다.
+1. 모드 저장소의 GitHub 릴리즈를 jar와 그 체크섬과 함께 냅니다. jar는 `checkMod`를 통과해야 합니다([2.17.1절](#2171-모드가-쓸-수-있는-것)). 통과하지 못한 jar는 런처가 거부합니다.
 2. 카탈로그 [`fogofwarlabs/sc4j-mods`](https://github.com/fogofwarlabs/sc4j-mods)에 모드를 더합니다.
 
 | 릴리즈 에셋 | 내용 |
@@ -2273,10 +2382,204 @@ registration.registerTool("maps", (run, arguments) -> {
 
 결과: 런처가 사용자의 언어로 모드를 나열하고 최신 릴리즈를 설치합니다.
 
-카탈로그 읽기 모듈 `sc4j-catalog`는 공개된 것을 읽습니다.
+모드는 더 새 SC4J 릴리즈를 `ModServices.findReleaseStatus()`로 묻습니다([3.2절](#32-모드-생명주기)). 카탈로그 읽기 모듈 자체는 모드에 닫혀 있습니다.
 
-- SC4J 릴리즈(`ReleaseCheck`, `catalog.github`, 태그는 `sc4j-base`의 `SemanticVersion`으로 읽음)와 모드 카탈로그(`catalog.mods`).
-- `ReleaseCheck.read(new ReleaseClient(ReleaseClient.GITHUB_API, executor), ReleaseCheck.DEFAULT_REPOSITORY, Sc4jVersion.CURRENT)`는 네트워크로 최신 SC4J 릴리즈를 읽습니다. 프레임 스레드 밖에서 부릅니다.
+### 2.17 파일, 네트워크, 권한
+
+목표: 모드에서 파일을 읽고 쓰고, 소켓과 웹사이트를 엽니다.
+
+1. 모드 자신의 파일은 `context.getFiles()`로 저장 폴더에 둡니다. 아무에게도 묻지 않습니다.
+2. 다른 곳은 사용자가 파일 창에서 고르게 하거나 경로로 가리킵니다. 사용자에게 한 번 묻습니다.
+3. 거부는 없는 파일처럼 다룹니다. `PermissionDeniedException`은 `IOException`입니다.
+4. `.\gradlew.bat checkMod`를 돌립니다. 모드가 쓸 수 없는 것을 찾아 줍니다.
+
+```java
+LocalFile notes = context.getFiles().getStorageFolder().getFile("notes/latest.txt");
+
+notes.writeText("Second mission done");
+
+String text = notes.exists() ? notes.readText() : "";
+```
+
+결과: 파일 `userdata/mods/<id>/notes/latest.txt`가 묻지 않고 쓰입니다.
+
+모드는 엔진을 통해서만 파일, 폴더, 네트워크를 씁니다. 모드가 자기 폴더 밖의 무엇을 얻기 전에 엔진이 런처의 창으로 사용자에게 묻습니다.
+
+#### 2.17.1 모드가 쓸 수 있는 것
+
+모드 검사는 모드 jar와 그 모드가 요구하는 모드의 클래스 파일을 읽고, 모드에 열려 있지 않은 클래스, 메서드, 필드를 모두 거부합니다. 빌드할 때 `checkMod`에서, 런처에서, 그리고 런타임이 모드의 클래스를 읽기 전에 돕니다. 끄는 설정은 없습니다.
+
+- 열림: 엔진 모듈 `sc4j-base`, `sc4j-mod-manifest`, `sc4j-engine-core`, `sc4j-engine-asset`, `sc4j-engine-sim`, `sc4j-engine-net`, `sc4j-engine-client`, `sc4j-engine-script`, `sc4j-engine`, `sc4j-net`, `sc4j-beaconlink-api`, `sc4j-beaconlink-chat`, `sc4j-translate`. 패키지 `engine.mod.host`와 `engine.script.wasmtime`은 빠집니다.
+- JDK에서 열림: `java.lang`, `java.math`, `java.text`, `java.time`, 동시성, 스트림, 정규식, zip 스트림을 포함한 `java.util`, 스트림과 버퍼(`java.io`, `java.nio`), `java.lang.foreign`의 `Arena` 메모리, 다이제스트, 서명, 암호, `java.awt`로 `BufferedImage`에 그리기, 스트림 위의 `javax.imageio`.
+- 닫힘: SC4J의 다른 모듈과 런타임의 라이브러리(LWJGL, FFmpeg 등).
+- 열린 클래스의 멤버 하나만 닫혀 있을 수도 있습니다. 예를 들어 `java.nio.file.Path`를 받는 멤버입니다. 그런 멤버는 엔진, 도구, 테스트의 것입니다.
+- 모드 jar에 든 라이브러리는 모드 자신의 클래스처럼 검사합니다.
+
+| 거부 | 대신 쓸 것 |
+|---|---|
+| `java.nio.file`, `java.io.File`, `FileInputStream`, `FileOutputStream`, `FileReader`, `FileWriter`, `RandomAccessFile`, 파일 채널 | `LocalFile`과 `LocalFolder`([2.17.2절](#2172-파일)) |
+| 파일 이름을 받는 `PrintStream`, `PrintWriter`, `Formatter` | `LocalFile.openOutput()` 위의 같은 클래스 |
+| `ZipFile`, `JarFile` | `LocalFile.openInput()` 위의 `ZipInputStream`, `JarInputStream` |
+| `java.net`의 소켓과 연결, `InetAddress`, `java.net.http`, 네트워크 채널 | 방([2.9절](#29-네트워크-게임과-beaconlink-방)), `NetworkAccess`([2.17.5절](#2175-모드-자신의-소켓)) |
+| `ProcessBuilder`, `Process`, `ProcessHandle`, `Runtime.exec` | 도구에서 `RuntimeStarter`([2.14절](#214-헤드리스-태스크와-모드-도구)) |
+| `System.load`, `System.loadLibrary`, `Linker`, `SymbolLookup`, `MemorySegment.reinterpret` | 없음: 모드는 네이티브 코드를 쓰지 않습니다 |
+| `Class.forName`, `java.lang.reflect`, 이름으로 찾는 메서드 핸들, 모드 자신의 클래스 로더 | 인터페이스, 생성자 참조, `ServiceLoader` |
+| `System.getenv`, `System.getProperties`, `System.setProperty` | 설정과 실행 옵션([2.11절](#211-설정-노출)), `System.getProperty` |
+| `ObjectInputStream`, `Properties.loadFromXML` | `DataInputStream`, `Properties.load` |
+| `java.util.logging`의 파일 핸들러와 소켓 핸들러 | `ModContext.getLogger()` |
+| `java.awt`의 창, 클립보드, `Desktop`, `Robot` | 클라이언트 플랫폼([2.5.12절](#2512-플랫폼과-그리기)), `ModContext.openWebsite` |
+
+`checkMod`는 거부한 이름마다 그것을 쓰는 클래스와 대신 쓸 것을 알려 줍니다:
+
+```text
+code.refused (java.nio.file.Files): Use LocalFile and LocalFolder. In: com.example.mymod.SaveFile
+```
+
+- 전체 목록은 `build/reports/sc4j/mod-check.txt`에 쓰입니다. `check`, `run`, `installMod`는 이 검사를 먼저 돌립니다.
+- `code.missing`은 그 엔진 버전에 없는 것, `code.unreadable`은 검사가 읽지 못하는 클래스 파일, `archive.entry`는 받지 않는 jar 항목입니다.
+- 런처에서 그런 모드는 상태가 `ERROR`이고 "모드에 허용되지 않은 코드가 있습니다."나 "이 엔진 버전에 맞지 않는 모드입니다."라고 표시됩니다.
+
+#### 2.17.2 파일
+
+`ModContext.getFiles()`(`ModFiles`)가 모드의 파일을 줍니다:
+
+- `getStorageFolder()`는 모드 자신의 폴더 `userdata/mods/<id>/`이고, `getMapsFolder()`, `getReplaysFolder()`, `getSavesFolder()`, `getCacheFolder()`는 그 안의 폴더입니다. 권한이 필요 없습니다.
+- `getFile(path)`와 `getFolder(path)`는 저장 폴더 기준의 상대 경로나 아무 곳의 절대 경로를 받습니다. 상대 경로는 저장 폴더를 벗어나지 못하고, 절대 경로는 쓸 때 권한이 필요합니다.
+
+`LocalFile`과 `LocalFolder`(패키지 `base.file`):
+
+- 장소의 이름입니다. 만들 때는 디스크를 건드리지 않고 아무것도 묻지 않습니다.
+- `LocalFile`은 읽고(`readAllBytes`, `readText`, `openInput`, `openChannel`) 씁니다(`write`, `writeText`, `writeNew`, `openOutput`, `openAppend`). `write`와 `writeText`는 파일을 통째로 바꾸거나 그대로 두며, 없는 폴더를 만듭니다. `writeNew`는 아직 없는 파일만 쓰고 썼는지를 돌려줍니다.
+- `copyTo`, `moveTo`, `delete`에는 스트림이 필요 없습니다. `getLocation()`은 절대 경로 글이며, 저장할 설정이나 메시지에 씁니다.
+- `LocalFolder`는 안에 있는 것을 줍니다: `getFile(path)`, `getFolder(path)`, `getFiles()`, `getFolders()`, 하위 폴더까지 담는 `getAllFiles()`, 이미 있는 이름에 `-2`, `-3`을 차례로 붙이는 `getFreeFile(name)`.
+- 폴더의 `getFile(path)`는 폴더 밖으로 나가는 글에 `IllegalArgumentException`을 던집니다. 저장 파일, 네트워크 메시지, 사용자에게서 온 글에는 `findFile(path)`와 `findFolder(path)`를 씁니다. 밖으로 나가거나 아무것도 없으면 `null`을 돌려줍니다.
+- 읽을 권한이 없는 파일의 `exists()`는 `false`입니다.
+- 폴더에서 얻은 파일은 그 폴더의 권한을 쓰므로, 대답 하나가 그 안의 모든 파일에 통합니다.
+
+큰 파일은 프레임 스레드가 아니라 `ModContext.getWork().getBlocking()`에서 읽고 씁니다.
+
+#### 2.17.3 파일 창
+
+런처의 파일 창에서 사용자가 장소를 고릅니다. 고른 것이 실행 동안의 권한이며, 따로 묻지 않습니다.
+
+```java
+FileChoice choice = new FileChoice.Builder().addExtension("json").setFileName("my-map.json").build();
+
+context.getFiles().chooseSaveFile(choice).thenAcceptAsync(file -> {
+    if (file == null) {
+        return;
+    }
+
+    try {
+        file.write(contents);
+    } catch (IOException exception) {
+        context.getLogger().exception(LogLevel.WARNING, exception, "The map was not written to {0}", file);
+    }
+}, context.getWork().getBlocking());
+```
+
+- `chooseFile(choice)`, `chooseFiles(choice)`, `chooseFolder(choice)`는 읽을 파일이나 폴더를, `chooseSaveFile(choice)`는 쓸 파일을 고릅니다.
+- 사용자가 취소했거나 실행에 창이 없으면 퓨처는 `null`(`chooseFiles`는 빈 목록)을 줍니다. 작업 스레드에서 완료되므로, 화면에 보이는 일은 `SceneClient.getFrameLane()`과 함께 `thenAcceptAsync`로 합니다.
+- `FileChoice.Builder`는 점 없는 확장자(없으면 모든 파일), 창이 열릴 폴더(`setStartFolder`), 저장할 파일의 이름(`setFileName`, 최대 120자)을 정합니다. 창의 제목과 파일 종류의 이름은 런처가 씁니다.
+- `chooseSaveFile`에는 확장자가 적어도 하나 필요합니다. 창은 확장자가 없는 이름에 첫 확장자를 붙이고, 있는 파일을 바꾸기 전에 묻습니다.
+- 사용자가 창에 끌어다 놓은 파일과 폴더도 같은 방식으로 읽을 수 있습니다([2.5.5절](#255-텍스트-입력과-파일-놓기)).
+
+#### 2.17.4 권한
+
+`Permission`(패키지 `base.permission`)은 사용자가 허용할 수 있는 것을 가리킵니다:
+
+| 권한 | 허용하는 것 |
+|---|---|
+| `Permission.ofReadFolder(path)` | 폴더와 그 안의 모든 것 읽기 |
+| `Permission.ofWriteFolder(path)` | 폴더와 그 안의 모든 것 읽기, 쓰기, 지우기 |
+| `Permission.ofReadFile(path)` | 파일 하나 읽기 |
+| `Permission.ofWriteFile(path)` | 파일 하나 읽기, 쓰기, 지우기 |
+| `Permission.ofNetwork()` | 모드 자신의 소켓([2.17.5절](#2175-모드-자신의-소켓)) |
+
+모드가 따로 부를 것은 없습니다. 파일, 폴더, 소켓은 처음 쓰일 때 스스로 묻고, 부른 스레드는 대답을 기다립니다. 메뉴에서처럼 플레이어에게 더 알맞은 때가 있으면 미리 묻습니다:
+
+```java
+LocalFolder folder     = context.getFiles().getFolder(path);
+Permission  permission = Permission.ofReadFolder(folder.getLocation());
+
+context.getPermissions().request(permission).thenAcceptAsync(status -> {
+    if (status == PermissionStatus.GRANTED) {
+        this.openImport(folder);
+    } else {
+        this.showImportRefused();
+    }
+}, client.getFrameLane());
+```
+
+- `request(permissions...)`는 정해지지 않은 것을 모두 창 하나에서 묻고, 기다리지 않습니다. 모두 허용되면 `GRANTED`, 아니면 `DENIED`입니다. `getStatus(permission)`은 묻지 않고 하나씩 알려 줍니다(`GRANTED`, `DENIED`, `UNDECIDED`).
+- 프레임 스레드와 틱은 대답을 기다리지 않습니다. 거기서 정해지지 않은 장소를 쓰면 바로 `PermissionDeniedException`이 나므로, 미리 묻거나 작업 스레드에서 파일을 씁니다.
+
+권한 창:
+
+- 창은 모드가 아니라 런처의 것입니다. 제목은 모드의 이름이고 id와 저장소가 함께 보이며, 장소마다 또는 네트워크를 적습니다. 모드는 창에 글을 넣을 수 없습니다.
+- "항상 허용"은 대답을 모드의 다음 실행에도 남깁니다. 런처의 모드 페이지가 그런 권한을 나열하고 제거합니다. 체크하지 않으면 대답은 실행이 끝날 때까지입니다.
+- 기본 단추는 "거부"이고, 거부는 실행이 끝날 때까지입니다. 모드는 다시 물을 수 없습니다. 사용자가 그 뒤에 파일 창에서 고른 장소는 허용됩니다.
+- 모드를 업데이트해도 권한은 남습니다. 모드를 제거하거나 다른 저장소의 것으로 설치하면 없어집니다.
+- SC4J 자신의 파일(프로그램, 모드 jar, 계정, 다른 모드의 저장 폴더)은 언제나 거부됩니다.
+- 다른 모드가 `requires`로 읽은 모드는 실행 중인 모드의 권한을 씁니다.
+
+거부 다루기:
+
+- `PermissionDeniedException`은 `IOException`이므로, 없는 파일을 다루는 코드가 거부도 다룹니다. `getPermission()`이 없는 권한을 알려 줍니다.
+- 파일이나 네트워크 없이도 되는 만큼 기능을 제공하고, 되지 않는 것은 모드의 화면에서 알립니다.
+- 정해지지 않은 것을 모두 거부하는 `.\gradlew.bat run '-Psc4j.allowAll=false'`로 시험합니다([2.17.7절](#2177-런처-없이-실행)).
+
+#### 2.17.5 모드 자신의 소켓
+
+로컬 네트워크와 Beacon.Link의 방, 그 채팅, `PeerMessages`에는 권한이 필요 없습니다([2.9절](#29-네트워크-게임과-beaconlink-방)). 엔진이 모르는 프로토콜에는 `ModContext.getNetwork()`(`NetworkAccess`, 패키지 `net.access`)가 `Permission.ofNetwork()`로 UDP 소켓을 엽니다:
+
+```java
+NetworkAccess    network  = context.getNetwork();
+EndpointSettings settings = new EndpointSettings.Builder(NetworkAddress.ofEveryInterface(NetworkAddress.ANY_PORT)).build();
+
+try (UdpDatagramEndpoint endpoint = network.openEndpoint(settings)) {
+    NetworkAddress server = network.findAddresses("example.org", 7000).getFirst();
+    ByteBuffer     answer = ByteBuffer.allocate(settings.getMaximumDatagramLength());
+
+    endpoint.send(ByteBuffer.wrap(request), server);
+
+    if (endpoint.waitForDatagram(Duration.ofSeconds(2)) && server.equals(endpoint.receive(answer))) {
+        this.readAnswer(answer.flip());
+    }
+}
+```
+
+- `findAddresses(host, port)`는 이름을 찾고 `waitForDatagram(timeout)`은 기다리므로, `ModContext.getWork().getBlocking()`에서 돌립니다. `receive(buffer)`는 기다리지 않으며, 도착한 것이 없으면 `null`을 돌려줍니다.
+- `EndpointSettings.Builder`는 로컬 주소, 가장 긴 데이터그램(`setMaximumDatagramLength`, 기본 1200, 최대 65507), 다른 프로그램과 함께 쓰는 포트(`setPortShared`), 멀티캐스트가 닿는 범위(`setMulticastHops`, `setMulticastLoopback`)를 정합니다.
+- `join(group, interface)`와 `leave(group, interface)`는 `getInterfaces()` 중 하나에서 멀티캐스트 그룹을 받습니다. `getComputerName()`은 네트워크에서 이 기계의 이름입니다.
+- `NetworkAddress`는 포트가 있는 IP 주소입니다: `parse(ip, port)`, `ofLoopback(port)`, `ofEveryInterface(port)`. 이름을 찾지 않습니다.
+- 엔드포인트는 모드가 닫습니다. 늦어도 `Mod.close()`에서 닫습니다.
+- TCP 연결과 HTTP는 모드에 열려 있지 않습니다.
+
+#### 2.17.6 웹사이트
+
+`ModContext.openWebsite(address)`는 `http`나 `https` 주소를 사용자의 브라우저에서 엽니다. 런처가 주소 전체를 보여 주고 매번 묻습니다. 퓨처는 열었는지를 알려 주며, 창 없는 실행에서는 `false`입니다. 모드는 웹사이트에서 아무것도 돌려받지 않습니다.
+
+#### 2.17.7 런처 없이 실행
+
+창은 런처의 것입니다. 런처 없는 실행에서도 사용자가 항상 허용한 것은 그대로 통하고, 정해지지 않은 것은 모두 거부되어 로그에 남습니다. `--` 앞의 `--allow`가 권한마다 한 번씩 더 허용합니다:
+
+```powershell
+sc4j-runtime --mod my-mod.jar --allow network --allow read-folder=C:\Data
+SC4J.bat tool --allow write-folder=C:\Export my-mod export
+```
+
+| 옵션 | 허용하는 것 |
+|---|---|
+| `--allow network` | 모드 자신의 소켓 |
+| `--allow read-file=<file>`, `--allow write-file=<file>` | 파일 하나 |
+| `--allow read-folder=<folder>`, `--allow write-folder=<folder>` | 폴더와 그 안의 모든 것 |
+| `--allow all` | 모드가 묻는 모든 것. 로그에 하나씩 적힙니다(`ALLOWED without asking: ...`) |
+
+- `--allow all`도 SC4J 자신의 파일은 거부하며, 모드 검사도 그대로 돕니다. 파일 창과 웹사이트는 취소로 칩니다.
+- Gradle 태스크 `run`은 `--allow all`을 넘기므로, 모드를 개발하는 동안에는 거부되는 것이 없습니다. 플레이어에게 무엇을 물을지는 로그에서 봅니다.
+- `.\gradlew.bat run '-Psc4j.allowAll=false'`나 `build.gradle`의 `sc4jMod { allowAll = false }`는 이것 없이 모드를 돌려 거부를 시험합니다. `--args='--allow read-folder=C:\Data'`는 적은 것만 허용합니다.
+- 모드나 도구의 인자에 있는 경로는 그 자체로 권한입니다([2.14절](#214-헤드리스-태스크와-모드-도구)).
 
 ## 3. 개념
 
@@ -2410,6 +2713,7 @@ registration.registerTool("maps", (run, arguments) -> {
 
 - 모드는 다른 모드 위에 만들 수 있습니다: 매니페스트의 `requires`에 적고([4.1절](#41-매니페스트-필드)) 그 jar를 묶지 않고 그것에 대해 컴파일합니다.
 - 런타임이 모드를 위해 필요한 jar를 각각 읽습니다. jar는 따로 있고 모드는 그 클래스를 씁니다.
+- 필요한 모드는 모드의 실행을 함께 씁니다: 저장 폴더와 권한이 같습니다([2.17.4절](#2174-권한)). 모드 검사는 그 jar도 봅니다.
 
 모드 호스트:
 
@@ -2421,9 +2725,10 @@ registration.registerTool("maps", (run, arguments) -> {
 - `load(ModContext, ModRegistration)`: 모드에 필요한 것을 열고 검사한 뒤 등록합니다. `ModException`은 실행을 거부합니다. 던지기 전에 연 것을 풉니다.
 - `ModContext`가 주는 것:
   - 매니페스트(`getManifest()`)와 설정(`getSettings()`, `SettingValues`);
-  - 모드의 파일(`getFiles()`, `ModFiles`: 저장 폴더, 옵션 파일, 맵, 리플레이, 저장 게임, 캐시)과 맵 폴더(`createMapFolders()`);
+  - 모드의 파일(`getFiles()`, `ModFiles`: 저장 폴더, 맵, 리플레이, 저장 게임, 캐시와 다른 모든 곳, [2.17.2절](#2172-파일))과 맵 폴더(`createMapFolders()`);
+  - 모드 자신의 소켓(`getNetwork()`), 권한(`getPermissions()`), 웹사이트(`openWebsite(address)`), 모두 [2.17절](#217-파일-네트워크-권한);
   - 현재 로캘(`getLocale()`: 런처의 언어, 없으면 시스템의 것이며, 모드가 `setLocale`로 바꿀 때까지; `addLocaleListener`가 바뀜을 듣습니다);
-  - 모드 인자(`getArguments()`), 로거(`getLogger()`), 번역기(`getTranslator()`, [2.12절](#212-번역));
+  - 모드 인자(`getArguments()`, `ProgramArguments`), 로거(`getLogger()`), 번역기(`getTranslator()`, [2.12절](#212-번역)), 도구가 쓰는 새 실행의 시작기(`getRuntimeStarter()`, [2.14절](#214-헤드리스-태스크와-모드-도구));
   - 실행의 작업 범위(`getWork()`): 실행의 스레드, 실행기, 루프. `Mod.close()` 뒤에 닫히며, 클라이언트와 게임 세션마다의 범위가 그 자식입니다.
 - 리소스는 모드의 클래스 로더로 읽습니다.
 - 등록은 `load`가 돌아오면 닫힙니다. 실행에 필요한 것은 등록하는 객체에 두며, 실행은 `ModRun.getContext()`로 컨텍스트에 닿습니다.
@@ -2446,14 +2751,14 @@ registration.registerTool("maps", (run, arguments) -> {
 
 실행이 주는 것:
 
-- `ModRun`은 실행이 받는 것입니다: 컨텍스트, 정체성, 게임 정의, 게임(`findGames()`, `findPlaybackGames()`), 리소스 제공자, 형식, 옵션, 서비스(`getServices().findBeaconLink()`).
+- `ModRun`은 실행이 받는 것입니다: 컨텍스트, 정체성, 게임 정의, 게임(`findGames()`, `requireGames()`, `findPlaybackGames()`, `requirePlaybackGames()`), 리소스 제공자, 리플레이와 저장 게임(`getReplays()`, `getSaves()`, [2.8절](#28-리플레이와-저장-게임)), 옵션, 로컬 네트워크 방(`createLanRooms()`), 서비스(`getServices()`: `findBeaconLink()`, `findReleaseStatus()`, `findScriptInspector()`).
 - `LaunchRequest`는 시작할 것입니다: 태스크(`getTask()`), 요청된 리플레이(`getReplay()`, 파일과 그 파일의 모드 형식을 가진 `ReplayRequest`)나 참가할 게임(`getJoin()`, 주소 `host:port`나 Beacon.Link 방 `beaconlink:<room id>`인 `JoinTarget`), 클라이언트 실행 옵션의 값(`getOptions()`).
 
 릴리즈 상태:
 
-- 런타임은 더 새 SC4J 릴리즈에 대한 엔진 검사의 상태를 모드에 줍니다(`ModRun.getServices().findReleaseStatus()`, `sc4j-catalog`의 `ReleaseStatus`. 테스트와 도구에서는 `null`).
+- 런타임은 더 새 SC4J 릴리즈에 대한 엔진 검사의 상태를 모드에 줍니다(`ModRun.getServices().findReleaseStatus()`, `manifest.version`의 `ReleaseStatus`. 테스트와 도구에서는 `null`).
 - 모드가 처음 물을 때 자기 스레드에서 최신 릴리즈를 한 번 읽으므로(`getState()`: `CHECKING`, `UP_TO_DATE`, `UPDATE_AVAILABLE`, 읽기에 실패하면 `UNKNOWN`. `getLatestVersion()`, `getRunningVersion()`), 메뉴는 프레임마다 묻고 자기 검사를 돌리지 않습니다.
-- 런처가 시작한 실행은 런처 링크로 런처 자신의 확인 결과를 받으며(`ReleaseStatus.ofReader`의 `ReleaseReader`, 릴리즈 서비스 `ReleaseCodecUtils.SERVICE_NAME`), 런처가 확인하지 않았을 때만 직접 읽습니다.
+- 런처가 시작한 실행은 런처 링크로 런처 자신의 확인 결과를 받으며, 런처가 확인하지 않았을 때만 직접 읽습니다.
 - 테스트는 `ModHostOptions.builder(install).setReleaseStatus(ReleaseStatus.of(running, state, latest))`로 고정된 상태를 줍니다.
 
 네이티브 라이브러리:
@@ -2461,7 +2766,7 @@ registration.registerTool("maps", (run, arguments) -> {
 - 네이티브 백엔드가 읽히기 전에 런타임은 그 라이브러리를 읽을 곳을 정합니다(LWJGL, FFmpeg과 CTranslate2용 JavaCPP, llama.cpp, 스크립트용 wasmtime): 런타임 폴더의 `lib/natives`, 캐시는 그 `.cache`.
 - 모드 플러그인은 `run`과 모드의 테스트를 위해 스크립트 호스트의 네이티브를 준비합니다([2.7.1절](#271-런타임과-머신)).
 - 이미 정해진 속성(시작 스크립트, Gradle 태스크, 명령줄이 정한 것)은 그 값을 유지합니다.
-- 모드는 네이티브 라이브러리 속성을 정하지 않습니다.
+- 모드는 네이티브 라이브러리 속성을 정하지 않고 네이티브 라이브러리를 읽지 않습니다([2.17.1절](#2171-모드가-쓸-수-있는-것)).
 
 ### 3.3 콘텐츠 팩
 
@@ -2470,8 +2775,8 @@ registration.registerTool("maps", (run, arguments) -> {
 #### 3.3.1 팩의 부분과 리소스
 
 - 팩은 네 부분을 가집니다:
-  - `PackSource`는 파일을 읽습니다(폴더, zip 압축 파일, 클래스 로더 리소스);
-  - `PackAssets`는 그 위의 리소스 제공자입니다(`PackAssets.openResources(loader, root)`);
+  - `PackSource`는 파일을 읽습니다(`LocalFolder`, `LocalFile`인 zip 압축 파일, 클래스 로더 리소스);
+  - `PackAssets`는 그 위의 리소스 제공자입니다(`PackAssets.openResources(loader, root)`, `PackAssets.open(folder)`, `PackAssets.open(zipFile)`);
   - `PackContentReader`는 콘텐츠 스키마로 콘텐츠 파일을 읽습니다;
   - `PackAnimationReader`(콘텐츠 읽기 안)는 애니메이션을 읽습니다.
 - 리소스 형식(`pack.json`, 스프라이트 시트, 타일셋, 글꼴, 그림, 파일)은 패키지 `org.fogofwarlabs.sc4j.engine.resource.pack`의 Javadoc입니다([package-info](../sc4j-engine-asset/src/main/java/org/fogofwarlabs/sc4j/engine/resource/pack/package-info.java)).
@@ -2479,7 +2784,7 @@ registration.registerTool("maps", (run, arguments) -> {
 - 클라이언트는 모든 그림, 소리, 글꼴, 파일을 등록된 `ResourceProvider`로 읽습니다: `provider.load(ResourceTypes.SPRITE_SHEET, ResourceKey.of("soldier"))`.
 - `ResourceType<T>`는 리소스의 모델 클래스를 가진 열린 키이며, 엔진 타입(`ResourceTypes`: 스프라이트 시트, 팔레트, 타일 그래픽, 타일셋 범례, 그림, 소리, 문자열 표, 글꼴, 원본 파일)은 `sc4j-engine-asset`의 모델을 읽습니다.
 - `pack.json`에서 타입마다 리소스 id에서 팩 경로로의 절 하나(`spriteSheets`, `tilesets`, `pictures`, `sounds`, `fonts`, `files`, ...)를 읽습니다.
-- 스프라이트 시트, 타일셋, 글꼴, 그림의 모든 그림은 PNG 파일이며, 다른 형식은 거절합니다.
+- 스프라이트 시트, 타일셋, 글꼴, 그림의 모든 그림은 PNG나 JPEG 파일이며(`PictureCodecs.STANDARD`), 다른 형식은 거절합니다. JPEG 그림에는 투명도가 없습니다.
 - 스프라이트 시트 정의는 레이어를 역할로 나열합니다(`"layers": [{"role": "color", "image": "soldier.png"}, {"role": "team_mask", "image": "soldier_team.png"}]`). 스칼라 역할은 채널 하나를 읽고(`"channel"`: `red`, `green`, `blue`, `alpha`. 팔레트 PNG는 팔레트 색과 투명도로 읽습니다), `"trimmed": true`는 모든 프레임을 보이는 픽셀로 자릅니다.
   - `VisualSprites`의 기본값 `TextureSampling.LINEAR`는 셀 가장자리 픽셀을 이웃 셀과 섞습니다. 셀 가장자리에 투명 픽셀 하나를 비우거나, `"trimmed": true`를 쓰거나(이때 모든 프레임은 가장자리 색의 투명 테두리를 가집니다), `TextureSampling.PICTURE`로 그립니다.
   - `"channel"`이 없으면 `shadow`와 mod가 더한 역할을 포함해 모든 스칼라 역할이 빨강을 읽습니다. 검은색과 투명도로 그린 그림자 그림은 `"channel": "alpha"`를 적습니다.
@@ -2604,7 +2909,7 @@ registration.registerTool("maps", (run, arguments) -> {
 
 ### 3.5 하나의 애플리케이션 모델
 
-엔진이 프로세스를 소유합니다: 모드는 부분을 등록하며, 루프나 `main`을 두지 않습니다.
+엔진이 프로세스를 소유합니다: 모드는 부분을 등록하며, 루프나 `main`을 두지 않습니다. 파일, 네트워크, 다른 프로그램은 엔진을 통해서만 씁니다([2.17절](#217-파일-네트워크-권한)).
 
 | 실행 | 도는 것 |
 |---|---|
@@ -2651,13 +2956,14 @@ registration.registerTool("maps", (run, arguments) -> {
 | 컴파일 | 빌드의 어느 프로젝트가 가지든 모드의 모든 소스 세트를 플러그인 버전의 SC4J 모드 API(런타임이 제공하는 엔진 모듈)에 대해 컴파일합니다. 묶지 않습니다 |
 | `processResources` | `sc4j-mod.json`에 `version`과 `engine`을 씁니다 |
 | `jar` | `build/libs/<id>.jar`. 재현 가능(타임스탬프 없음, 고정 순서, 중복은 실패), `META-INF/`에 `LICENSE`와 `NOTICE`. `sc4j-mod.json`이 다른 id, 다른 버전, 없는 진입 클래스를 가리키거나 라이선스 파일이 없으면 실패합니다 |
-| `run` | 설치본의 사용자 데이터(또는 `build/sc4j-run`)로 플러그인의 엔진 런타임에서 jar를 돌립니다. `--args='--task simulate'`는 런타임 옵션을 넘기고, `--debug-jvm`은 디버거를 기다립니다 |
+| `checkMod` | jar와 그것이 요구하는 모드가 모드에 열린 것만 쓰는지 검사하고, 보고서 `build/reports/sc4j/mod-check.txt`를 씁니다([2.17.1절](#2171-모드가-쓸-수-있는-것)). `check`, `run`, `installMod`가 여기에 기댑니다 |
+| `run` | 설치본의 사용자 데이터(또는 `build/sc4j-run`)와 `--allow all`로 플러그인의 엔진 런타임에서 jar를 돌립니다. `sc4jMod.allowAll`이 `false`이거나 `--args`에 `--allow`가 있으면 `--allow all`은 빠집니다([2.17.7절](#2177-런처-없이-실행)). `--args='--task simulate'`는 런타임 옵션을 넘기고, `--debug-jvm`은 디버거를 기다립니다 |
 | `installMod` | jar를 `<install>/mods/`에 복사합니다(Gradle 속성 `sc4j.install`, 또는 `sc4jMod.install`) |
 | `prepareRun` | `run`용 엔진 런타임의 네이티브 라이브러리를 `build/sc4j-run/natives`에 준비합니다 |
 | `prepareScriptNatives` | `run`과 모드의 테스트용 스크립트 호스트 네이티브를 `build/sc4j-run/script-natives`에 준비합니다 |
 | `runBeaconLinkNode` | Beacon.Link 방 테스트용으로 플러그인 엔진의 Beacon.Link 노드를 `127.0.0.1:7455`에서 돌리고, 상태는 `build/sc4j-run/beaconlink-node`에 둡니다([2.9.11절](#2911-네트워크-코드-테스트)). `--args`는 노드 옵션을 넘기고, 거기의 `--state`나 `--bind`가 기본값을 대신합니다 |
 | `<소스 세트>Javadoc` | `sc4jMod.sourceSets` 중 `main`이 아닌 소스 세트마다의 Javadoc(`mod`는 `modJavadoc`). 그 프로젝트에 같은 태스크가 있으면 만들지 않습니다. `check`가 돌립니다 |
-| `sc4jMod` | `id`(선택, 매니페스트의 `id`와 같아야 함. 빌드 태스크가 매니페스트를 쓸 때 필요), `sourceSets`(jar에 넣을 다른 소스 세트), `install`, `licenses`(`META-INF/`의 파일, 기본값은 루트 프로젝트의 `LICENSE`와 `NOTICE`) |
+| `sc4jMod` | `id`(선택, 매니페스트의 `id`와 같아야 함. 빌드 태스크가 매니페스트를 쓸 때 필요), `sourceSets`(jar에 넣을 다른 소스 세트), `install`, `allowAll`(`run`에 `--allow all`, 기본값 `true`. Gradle 속성 `sc4j.allowAll`), `licenses`(`META-INF/`의 파일, 기본값은 루트 프로젝트의 `LICENSE`와 `NOTICE`) |
 
 - `jar`, `run`, `runBeaconLinkNode`, `installMod`가 그룹 `sc4j`를 이룹니다.
 - `run`과 런타임의 JVM은 LWJGL이 `sun.misc.Unsafe`를 부른다는 경고를 출력합니다. 실행을 멈추지 않습니다.
@@ -2695,15 +3001,17 @@ registration.registerTool("maps", (run, arguments) -> {
 | `--translation-preset <id>` | 런처 없이 쓰는 설치된 번역 프리셋 |
 | `--translation-device automatic\|cpu` | 그 프리셋 모델의 장치(기본값: `automatic`) |
 | `--language <tag>` | 사용자의 언어, 예를 들어 `en`이나 `ko`(기본값: 시스템의 것) |
+| `--allow <permission>` | 이 실행에서 모드에 허용(반복 가능): `network`, `read-file=<file>`, `write-file=<file>`, `read-folder=<dir>`, `write-folder=<dir>`, `all`([2.17.7절](#2177-런처-없이-실행)) |
+| `--script-inspector <port>` | 이 컴퓨터의 이 포트에 모드 스크립트의 디버거를 엶([2.7.5절](#275-디버깅과-devtools)) |
 | `--task <name>` | 모드의 헤드리스 태스크를 돌림([4.3절](#43-기본-헤드리스-태스크)) |
 | `--replay <file>` | 리플레이를 재생(클라이언트나 태스크에 넘김) |
 | `--join <host:port>\|beaconlink:<room id>` | 게임에 참가(클라이언트나 태스크에 넘김) |
 | `--input-script <file>` | 입력 스크립트에서 클라이언트의 입력을 줌([2.13절](#213-테스트-작성)) |
 | `--tool <id>` | 게임 대신 `--` 뒤의 인자로 모드의 도구를 돌림 |
-| `-- <arguments>` | 모드 인자(`ModContext.getArguments()`), 또는 도구의 인자 |
+| `-- <arguments>` | 모드 인자(`ModContext.getArguments()`), 또는 도구의 인자. 거기 있는 경로는 권한입니다 |
 
 - Beacon.Link는 `--seeds`, `--seed`, `--peers`가 있을 때만 제공됩니다.
-- 런처는 모드의 설정, 저장, 로그 폴더와 자기 표시 언어(`--language`)로 런타임을 시작합니다.
+- 런처는 모드의 설정, 저장, 로그 폴더와 자기 표시 언어(`--language`)로 런타임을 시작하고, 실행의 권한 창, 파일 창, 웹사이트 창을 런처 링크로 보여 줍니다.
 - 명령줄과 종료 코드는 모듈 `sc4j-runtime-link`의 계약 하나이며(`RuntimeArguments`, `RuntimeExitCode`), 런처가 쓰고 런타임이 읽습니다.
 
 | 종료 코드 | 뜻 |
@@ -2723,7 +3031,7 @@ registration.registerTool("maps", (run, arguments) -> {
 |---|---|
 | `READY` | 없음: 모드를 시작할 수 있습니다 |
 | `WARNING` | 저장된 실행 전 설정을 고쳐야 합니다: 필수 값이 없거나, 값이 검사를 통과하지 못하거나, 설정 파일을 읽을 수 없습니다 |
-| `ERROR` | 깨진 jar나 매니페스트, 지원하지 않는 엔진 버전, 없는 그림, 설치된 다른 모드가 가진 id, 또는 `requires` 모드가 없거나, 두 번 이상 설치되었거나, 요구를 만족하지 않는 버전으로 설치되었습니다 |
+| `ERROR` | 깨진 jar나 매니페스트, 모드에 열려 있지 않은 코드([2.17.1절](#2171-모드가-쓸-수-있는-것)), 지원하지 않는 엔진 버전, 없는 그림, 설치된 다른 모드가 가진 id, 또는 `requires` 모드가 없거나, 두 번 이상 설치되었거나, 요구를 만족하지 않는 버전으로 설치되었습니다 |
 
 ### 4.6 모드 저장 폴더
 
@@ -2741,11 +3049,13 @@ registration.registerTool("maps", (run, arguments) -> {
 | `userdata/mods/<id>/cache/` | 모드의 캐시 |
 | `userdata/logs/<id>/` | 로그 폴더, `sc4j.log` 포함 |
 | `userdata/shared-settings.json` | `shared` 설정의 값 |
+| `userdata/permissions.json` | 사용자가 모드에 항상 허용한 권한 |
 
 ### 4.7 API와 버전
 
 - API는 [API 정책](api-policy.ko.md#1-api란)에 나열된 엔진 모듈의 public, protected 클래스와 멤버이며, `api/*.api`에 기록됩니다. 각 클래스의 Javadoc이 그 계약입니다.
-- `engine.client.lwjgl` 아래 패키지처럼 `@ApiStatus.Internal`로 표시된 요소는 API가 아닙니다([API 정책 2](api-policy.ko.md#2-내부-요소)). 대신 쓸 플랫폼 패키지는 [2.5.12절](#2512-플랫폼과-그리기)에 있습니다.
+- 모드는 그중 모드에 열린 부분을 씁니다. 나머지는 모드 검사가 거부합니다([2.17.1절](#2171-모드가-쓸-수-있는-것), [API 정책 2.2](api-policy.ko.md#22-모드에-닫힌-요소)).
+- `engine.client.lwjgl` 아래 패키지처럼 `@ApiStatus.Internal`로 표시된 요소는 API가 아닙니다([API 정책 2.1](api-policy.ko.md#21-내부-요소)). 대신 쓸 플랫폼 패키지는 [2.5.12절](#2512-플랫폼과-그리기)에 있습니다.
 - SC4J 버전은 시맨틱 버전이며, 그 `MAJOR.MINOR`가 엔진 API 버전입니다(`EngineVersion.CURRENT`). 모드 플러그인이 이를 매니페스트의 `engine` 필드에 씁니다.
 - 메이저는 모드를 깨뜨릴 수 있고, 마이너는 더하기만 합니다. 0.x에서는 무엇이든 바뀔 수 있으며, `.api` 차이로 보입니다.
 - 시뮬레이션 결과가 바뀌면 최소 마이너 버전을 올립니다. 리플레이와 저장 게임은 엔진 버전을 넘지 않습니다([API 정책 4](api-policy.ko.md#4-결정성-리플레이-저장-게임)).
@@ -2756,3 +3066,63 @@ registration.registerTool("maps", (run, arguments) -> {
 - 라이선스 파일과 고지를 jar에 넣고, 요구되는 표기를 매니페스트의 `license`와 `description`에 넣습니다.
 - 예제: 예제 모드는 제3자 파일을 담지 않습니다. 아이콘과 배너는 [`docs/branding/example-mod/`](branding/example-mod/)와 [`docs/branding/example-client-mod/`](branding/example-client-mod/)에서 그립니다.
 - 다른 게임 설치본의 파일을 jar나 저장소에 넣지 않습니다. 실행 시점에 디렉터리 설정으로 읽습니다([2.11.2절](#2112-디렉터리-설정)).
+
+### 4.9 0.4.0에서 0.5.0으로 옮기기
+
+0.4.0용으로 만든 모드는 0.5.0으로 다시 빌드합니다: `sc4jVersion`을 정하고, 컴파일러와 `checkMod`가 알려 주는 것을 고칩니다. 그 모드가 요구하는 모드를 먼저 다시 빌드합니다.
+
+파일, 네트워크, 실행:
+
+| 0.4.0 | 0.5.0 |
+|---|---|
+| 모드 코드와 엔진 호출의 `java.nio.file.Path`, `Files` | `LocalFile`, `LocalFolder` (`base.file`) |
+| `Path`를 쓰는 `install.ModFiles` | `LocalFile`과 `LocalFolder`를 쓰는 `engine.mod.ModFiles` |
+| `directory`나 `file` 설정의 `SettingKey.of(key, Path.class)` | `SettingKey.of(key, String.class)`와 `ModFiles.getFolder(path)`나 `getFile(path)` |
+| `List<String>`인 `ModContext.getArguments()` | `ProgramArguments` (`getTexts()`) |
+| `ModTool.run(ModRun, List<String>)` | `ModTool.run(ModRun, ProgramArguments)` |
+| `TaskArguments` | `ProgramArguments.parseOptions`, `ProgramOptions` |
+| `RuntimeStarter.createCommand(arguments)` | `RuntimeStarter.start(arguments)`, `StartedRuntime` |
+| `Path`를 주는 `InputEvent.getFiles()`, `Widget.handleFilesDropped(files)` | `getFiles()`와 `getFolders()`, `handleFilesDropped(files, folders)` |
+| `InetSocketAddress` | `NetworkAddress` (`net`) |
+| `UdpDatagramEndpoint.open(address)` | `ModContext.getNetwork().openEndpoint(settings)` |
+| `SocketAddressCodec` | `NetworkAddressCodec` |
+| 모드가 방을 위해 직접 연 `LanNetwork`와 `LanRoomDirectory` | `ModRun.createLanRooms()` (`LanRoomNetwork`) |
+| `LanRoomDirectory.findBroadcastTargets(port)`, `getQueryTargets()` | `NetworkAccess.getInterfaces()`, `LocalInterface.getBroadcastAddresses()` |
+| `catalog.ReleaseStatus`, `ReleaseState` | `manifest.version.ReleaseStatus`, `ReleaseState` |
+| `new ScriptInspector(...).start()` | `--script-inspector <port>`와 `ModServices.findScriptInspector()` |
+| `Path`를 주는 `PlatformFonts.findFont(names)`, `getFolders()` | 글꼴의 내용을 주는 `findFont(names)`, `hasFont(names)` |
+| `engine.map.storage.RecentMaps` | `base.file.RecentItems` |
+
+게임, 리플레이, 저장 게임:
+
+| 0.4.0 | 0.5.0 |
+|---|---|
+| `RecordingStart` | `GameFileStart` |
+| `NetworkGameStart.createRecordingStart(game)` | `createFileStart(game)` |
+| `GameFileFormat.writeSave(game)`, `EngineSaveFormat.createSave(game)` | `GameFileStart`를 받는 같은 메서드 |
+| `ModRun.getReplayFormats()`, `writeReplay(...)`, `findRecordingFormat()` | `ModRun.getReplays()` (`GameFileLibrary`): `getFormats()`, `store(contents, name)`, `findWritingFormat()` |
+| `ModRun.getSaveFormats()`, `writeSave(...)`, `readSave(file)` | `ModRun.getSaves()` (`GameFileLibrary`) |
+| `engine.app.ReplayLibrary`, `GameFileListUtils` | `engine.file.GameFileLibrary`, `AutomaticReplay` |
+| `StandardClient.getReplays()`, `storeReplay(recording)` | `ModRun.getReplays()`, `AutomaticReplay` |
+| `engine.app.GameFileEntry` | `engine.file.GameFileEntry` |
+| `StartDataKey`, `MapDataKey` | `engine.content.type.DataKey` |
+| 모드가 만들고 그냥 버린 게임 | 다 쓴 뒤 `Game.close()` |
+| `SystemRegistry.useDefault(key, factory)` | `SystemKey.of(name, type, factory)` |
+| `StandardOrders.getMove()`와 다른 게터 | `getType(StandardOrder.MOVE)`, `findType(order)` |
+| `StandardCommands.FIRST_MOD_ID` 9 | 32. 모드의 커맨드 id는 여기서 시작합니다 |
+| `DeclarativeRequirementSystem` | `StandardRequirementSystem` |
+| 모드 자신의 `VisibilitySystem` | `isCloaked(unit)`도 구현 |
+
+네트워크 게임과 클라이언트:
+
+| 0.4.0 | 0.5.0 |
+|---|---|
+| `LobbyChatLine` | `RoomChatLine` |
+| `GameChat.createLocalLine(text)`, `String`을 주는 `receive()`, `boolean`을 주는 `sendTo` | `send`, `sendTo`, `receive`가 돌려주는 `RoomChatLine` |
+| `getRoundTripMillis(peer)`, `UNKNOWN_ROUND_TRIP`, `ParticipantChannel.getDelayMillis()`, `UNKNOWN_DELAY` | `getLatencyEstimate(peer)`, `getLatencyEstimate()` |
+| `HostWindow.getDisplayMode()`, `getPointerClip()`, `getClipboardText()` | `findDisplayMode()`, `findPointerClip()`, `findClipboardText()` |
+| `StandardCommandCardSource.getCancelAction()` | `findCancelAction()` |
+| 취소 커맨드를 받는 `StandardCommandCardSource.Builder` | `setCancellation(command)` |
+| `GameFileListScene.getSelectedEntry()`, `getBackdrop()` | `findSelectedEntry()`, `findBackdrop()` |
+| `MapFolders.getSaveFolder()` | `findSaveFolder()` |
+| `LinkScene.getNetwork()` | `findRoomNetwork()` |

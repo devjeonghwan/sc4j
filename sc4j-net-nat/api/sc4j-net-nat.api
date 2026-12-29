@@ -1,17 +1,6 @@
-public final class org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState extends java.lang.Enum<org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState> {
-  public static final org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState ALLOWED;
-  public static final org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState BLOCKED;
-  public static final org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState CHECKING;
-  public static final org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState NOT_NEEDED;
-  public static final org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState NO_RULE;
-  public static final org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState UNKNOWN;
-  public static org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState[] values();
-}
-
 public interface org.fogofwarlabs.sc4j.net.nat.firewall.InboundFirewall {
   public abstract boolean requestAllow(java.util.List<java.nio.file.Path>);
-  public abstract org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState check(java.nio.file.Path);
+  public abstract org.fogofwarlabs.sc4j.net.FirewallState check(java.nio.file.Path);
   public static java.nio.file.Path findCurrentProgram();
   public static org.fogofwarlabs.sc4j.net.nat.firewall.InboundFirewall createDefault(org.fogofwarlabs.sc4j.base.work.WorkLane);
 }

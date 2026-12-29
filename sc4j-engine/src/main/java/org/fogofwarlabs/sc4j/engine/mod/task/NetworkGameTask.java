@@ -373,7 +373,7 @@ public final class NetworkGameTask implements HeadlessTask {
      */
     private @NotNull RoomSession<NetworkAddress> joinLan(@NotNull RoomSessionFactory factory, @NotNull JoinTarget join) throws ModException,
                                                                                                                                IOException {
-        NetworkAddress address = join.lookUp().findAddress();
+        NetworkAddress address = join.findAddress();
 
         if (address == null) {
             throw ModException.create("The task {0} joins a network game at an address, not {1}.", NAME, join);

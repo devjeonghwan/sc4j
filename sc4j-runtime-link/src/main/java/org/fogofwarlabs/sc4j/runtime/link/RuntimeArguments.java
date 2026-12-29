@@ -588,6 +588,18 @@ public final class RuntimeArguments {
         }
     }
 
+    /**
+     * Describes a permission as the option {@value #ALLOW_OPTION} takes it, such as {@code read-folder=C:\Data}.
+     *
+     * @param permission the permission
+     * @return the value of the option
+     */
+    public static @NotNull String describePermission(@NotNull Permission permission) {
+        String name = getOptionName(permission.getKind());
+
+        return permission.findLocation() == null ? name : name + PERMISSION_SEPARATOR + permission.findLocation();
+    }
+
     private static @NotNull Locale parseLanguage(@NotNull String value) {
         Locale locale = Locale.forLanguageTag(value);
 
@@ -642,12 +654,6 @@ public final class RuntimeArguments {
         } catch (InvalidPathException exception) {
             throw Exceptions.newIllegalArgumentException(exception, "The option {0} has an invalid path: {1}", option, value);
         }
-    }
-
-    private static @NotNull String writePermission(@NotNull Permission permission) {
-        String name = getOptionName(permission.getKind());
-
-        return permission.findLocation() == null ? name : name + PERMISSION_SEPARATOR + permission.findLocation();
     }
 
     private static @NotNull String getOptionName(@NotNull PermissionKind kind) {
@@ -955,7 +961,7 @@ public final class RuntimeArguments {
         addOption(arguments, TRANSLATION_DEVICE_OPTION, this.translationDevice);
 
         for (Permission permission : this.allowed) {
-            addOption(arguments, ALLOW_OPTION, writePermission(permission));
+            addOption(arguments, ALLOW_OPTION, describePermission(permission));
         }
 
         if (this.everythingAllowed) {

@@ -38,7 +38,7 @@ import org.fogofwarlabs.sc4j.launcher.ui.session.Conversations;
 import org.fogofwarlabs.sc4j.launcher.ui.session.RecordingLauncherSession;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
-import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
+import org.fogofwarlabs.sc4j.net.FirewallState;
 import org.fogofwarlabs.sc4j.translate.service.TranslationPresetUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

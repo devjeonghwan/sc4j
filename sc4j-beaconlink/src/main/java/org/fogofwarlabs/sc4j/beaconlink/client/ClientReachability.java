@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkConnectivity;
 import org.fogofwarlabs.sc4j.beaconlink.channel.ChannelSignal;
-import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
+import org.fogofwarlabs.sc4j.net.FirewallState;
 import org.fogofwarlabs.sc4j.net.nat.firewall.InboundFirewall;
 import org.fogofwarlabs.sc4j.net.nat.mapping.PortMapper;
 import org.fogofwarlabs.sc4j.net.nat.mapping.PortMapping;

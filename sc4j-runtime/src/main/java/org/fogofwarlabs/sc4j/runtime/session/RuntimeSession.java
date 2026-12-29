@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.log.Logging;
 import org.fogofwarlabs.sc4j.base.log.RollingLogFile;
 import org.fogofwarlabs.sc4j.base.permission.Permission;
+import org.fogofwarlabs.sc4j.base.permission.PermissionDeniedException;
 import org.fogofwarlabs.sc4j.base.permission.PermissionStore;
 import org.fogofwarlabs.sc4j.base.prompt.UserPrompt;
 import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
@@ -304,6 +305,8 @@ public final class RuntimeSession {
                 LOGGER.error("RUNTIME FAILURE: {0}", failure.getMessage());
             }
 
+            this.logMissingPermission(failure);
+
             exitCode = failure.getExitCode();
         } catch (RuntimeException | Error throwable) {
             LOGGER.exception(LogLevel.ERROR, throwable, "RUNTIME FAILURE: unexpected error");
@@ -561,6 +564,26 @@ public final class RuntimeSession {
 
         this.shutdownSteps.push(client::close);
         LOGGER.info("LAUNCHER LINK: {0}", socket);
+    }
+
+    /**
+     * Logs the command line option that allows what a run without the launcher was refused.
+     *
+     * @param failure the failure that ended the run
+     */
+    private void logMissingPermission(@NotNull Throwable failure) {
+        if (this.launcherLink != null) {
+            return;
+        }
+
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof PermissionDeniedException denied) {
+                LOGGER.error("RUNTIME FAILURE: a run without the launcher asks nobody, allow it with {0} \"{1}\"",
+                             RuntimeArguments.ALLOW_OPTION, RuntimeArguments.describePermission(denied.getPermission()));
+
+                return;
+            }
+        }
     }
 
     /**

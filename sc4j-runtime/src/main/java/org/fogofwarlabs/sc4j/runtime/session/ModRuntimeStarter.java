@@ -35,7 +35,7 @@ final class ModRuntimeStarter implements RuntimeStarter {
 
     /**
      * Finds the program that starts the runtime the way the running one was started: the install's program when the running runtime's classes
-     * are in the install's runtime folder, else the class path of the running JVM with the JVM options of a run from the sources.
+     * are in the install's runtime folder, else the class path and the native libraries of the running JVM.
      *
      * @param install the install
      * @return the program
@@ -55,6 +55,8 @@ final class ModRuntimeStarter implements RuntimeStarter {
         if (OperatingSystemUtils.isCurrentSystemMac()) {
             jvmOptions.addAll(MAC_JVM_OPTIONS);
         }
+
+        jvmOptions.addAll(NativeLibraryUtils.createOptions(System.getProperties()));
 
         for (String entry : System.getProperty(CLASS_PATH_PROPERTY, "").split(File.pathSeparator)) {
             if (!entry.isEmpty()) {

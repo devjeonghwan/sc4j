@@ -106,6 +106,23 @@ final class AutomaticReplayTest {
     }
 
     @Test
+    void the_stored_replay_should_be_copied_under_a_chosen_name(@TempDir @NotNull Path folder) throws IOException {
+        LocalFile named = LocalFile.of(folder.resolve("named").resolve(FILE_NAME));
+        AutomaticReplay replay = new AutomaticReplay(LocalFile.of(folder.resolve(FILE_NAME)), createCountingContents());
+
+        replay.storeAtEnd();
+
+        LocalFile stored = replay.findStored();
+
+        Assertions.assertNotNull(stored);
+
+        stored.copyTo(named);
+
+        Assertions.assertEquals("1", named.readText());
+        Assertions.assertTrue(stored.exists());
+    }
+
+    @Test
     void a_failed_write_should_leave_no_stored_replay(@TempDir @NotNull Path folder) {
         AutomaticReplay replay = new AutomaticReplay(LocalFile.of(folder.resolve(FILE_NAME)), () -> {
             throw new IOException("The replay cannot be written.");

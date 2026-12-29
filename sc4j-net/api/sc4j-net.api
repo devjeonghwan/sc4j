@@ -43,6 +43,17 @@ public final class org.fogofwarlabs.sc4j.net.DelayedDatagramLink<A> implements o
   public void send(java.nio.ByteBuffer, A) throws java.io.IOException;
 }
 
+public final class org.fogofwarlabs.sc4j.net.FirewallState extends java.lang.Enum<org.fogofwarlabs.sc4j.net.FirewallState> {
+  public static final org.fogofwarlabs.sc4j.net.FirewallState ALLOWED;
+  public static final org.fogofwarlabs.sc4j.net.FirewallState BLOCKED;
+  public static final org.fogofwarlabs.sc4j.net.FirewallState CHECKING;
+  public static final org.fogofwarlabs.sc4j.net.FirewallState NOT_NEEDED;
+  public static final org.fogofwarlabs.sc4j.net.FirewallState NO_RULE;
+  public static final org.fogofwarlabs.sc4j.net.FirewallState UNKNOWN;
+  public static org.fogofwarlabs.sc4j.net.FirewallState valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.net.FirewallState[] values();
+}
+
 public interface org.fogofwarlabs.sc4j.net.GameNetwork<A> extends java.io.Closeable {
   public abstract A getLocalAddress();
   public abstract boolean isAuthenticated();

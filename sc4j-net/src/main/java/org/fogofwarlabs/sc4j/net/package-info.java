@@ -7,7 +7,8 @@
  * its peers ({@link org.fogofwarlabs.sc4j.net.PeerReachability}) and whether it authenticates its datagrams itself.
  * {@link org.fogofwarlabs.sc4j.net.AuthenticatedDatagramLink} tags the datagrams of a network that does not with the room key.
  * {@link org.fogofwarlabs.sc4j.net.NetworkAddress} is an IP address with a port and {@link org.fogofwarlabs.sc4j.net.LocalInterface} a
- * network interface of this machine. {@link org.fogofwarlabs.sc4j.net.NetworkClock} times the timeouts and resends, and
+ * network interface of this machine. {@link org.fogofwarlabs.sc4j.net.FirewallState} is what its firewall does with connections other
+ * computers start. {@link org.fogofwarlabs.sc4j.net.NetworkClock} times the timeouts and resends, and
  * {@link org.fogofwarlabs.sc4j.net.LatencyEstimate} holds the measured or estimated round trip time to a peer.
  * {@link org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork} and {@link org.fogofwarlabs.sc4j.net.DelayedDatagramLink} are the links of tests,
  * with the latency, jitter and loss of {@link org.fogofwarlabs.sc4j.net.LinkConditions}.

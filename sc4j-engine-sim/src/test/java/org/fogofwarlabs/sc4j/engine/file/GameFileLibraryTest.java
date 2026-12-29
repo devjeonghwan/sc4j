@@ -21,7 +21,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -81,6 +83,20 @@ final class GameFileLibraryTest {
     }
 
     @Test
+    void store_should_name_a_game_without_a_readable_header_by_the_current_time() throws IOException {
+        byte[] contents = Arrays.copyOf(this.recordGame(RECORDING_MILLIS), BROKEN_LENGTH);
+        String before = GameFileLibrary.createName(Instant.now());
+
+        LocalFile file = this.library.store(contents);
+
+        String after = GameFileLibrary.createName(Instant.now());
+
+        Assertions.assertArrayEquals(contents, file.readAllBytes());
+        Assertions.assertTrue(file.getName().compareTo(before + REPLAY_ENDING) >= 0, file.getName());
+        Assertions.assertTrue(file.getName().compareTo(after + REPLAY_ENDING) <= 0, file.getName());
+    }
+
+    @Test
     void store_should_replace_the_file_of_a_chosen_name() throws IOException {
         this.library.store(this.recordGame(RECORDING_MILLIS), "best");
 
@@ -126,6 +142,16 @@ final class GameFileLibraryTest {
         Files.write(this.folder.resolve("broken" + REPLAY_ENDING), Arrays.copyOf(contents, BROKEN_LENGTH));
 
         Assertions.assertEquals(List.of("later" + REPLAY_ENDING, "a" + REPLAY_ENDING, "b" + REPLAY_ENDING), listNames(this.library));
+    }
+
+    @Test
+    void list_should_leave_out_a_file_that_is_removed_meanwhile() throws IOException {
+        byte[] contents = this.recordGame(RECORDING_MILLIS);
+        LocalFile first = this.library.store(contents, "first");
+        LocalFile second = this.library.store(contents, "second");
+        GameFileLibrary removing = new GameFileLibrary(LocalFolder.of(this.folder), List.of(new RemovingFormat(this.replayFormat, first, second)));
+
+        Assertions.assertEquals(1, removing.list().size());
     }
 
     @Test
@@ -222,5 +248,43 @@ final class GameFileLibraryTest {
         }
 
         return recording.write();
+    }
+
+
+    /**
+     * Removes the second file while the first one is read.
+     */
+    private static final class RemovingFormat implements GameFileFormat<GameFileSummary> {
+        private final @NotNull EngineReplayFormat format;
+        private final @NotNull Deque<@NotNull LocalFile> files;
+
+        private RemovingFormat(@NotNull EngineReplayFormat format, @NotNull LocalFile first, @NotNull LocalFile second) {
+            this.format = format;
+            this.files  = new ArrayDeque<>(List.of(first, second));
+        }
+
+        @Override
+        public @NotNull String getName() {
+            return this.format.getName();
+        }
+
+        @Override
+        public @NotNull String getFileExtension() {
+            return this.format.getFileExtension();
+        }
+
+        @Override
+        public boolean matches(byte @NotNull [] contents) {
+            return this.format.matches(contents);
+        }
+
+        @Override
+        public @NotNull GameFileSummary readSummary(byte @NotNull [] contents) throws IOException {
+            GameFileSummary summary = this.format.readSummary(contents);
+
+            this.files.removeLast().delete();
+
+            return summary;
+        }
     }
 }

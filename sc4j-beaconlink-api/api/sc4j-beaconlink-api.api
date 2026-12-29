@@ -18,7 +18,7 @@ public interface org.fogofwarlabs.sc4j.beaconlink.api.BeaconLinkSession extends 
   public abstract org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel joinRoom(org.fogofwarlabs.sc4j.net.discovery.FoundRoom<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant>, java.lang.String);
   public abstract org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel openChannel(org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant);
   public abstract org.fogofwarlabs.sc4j.beaconlink.api.community.CommunitySession getCommunity();
-  public abstract org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState getFirewallState();
+  public abstract org.fogofwarlabs.sc4j.net.FirewallState getFirewallState();
   public abstract void addListener(org.fogofwarlabs.sc4j.beaconlink.api.LinkSessionListener);
   public abstract void close();
   public abstract void poll() throws java.io.IOException;
@@ -223,7 +223,7 @@ public interface org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomSearch extends org
 }
 
 public interface org.fogofwarlabs.sc4j.beaconlink.api.LinkSessionListener {
-  public default void onFirewallStateChanged(org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState, org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState);
+  public default void onFirewallStateChanged(org.fogofwarlabs.sc4j.net.FirewallState, org.fogofwarlabs.sc4j.net.FirewallState);
 }
 
 public interface org.fogofwarlabs.sc4j.beaconlink.api.ParticipantChannel extends java.io.Closeable {

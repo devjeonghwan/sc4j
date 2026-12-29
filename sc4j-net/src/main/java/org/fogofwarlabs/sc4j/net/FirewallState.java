@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.net.nat.firewall;
+package org.fogofwarlabs.sc4j.net;
 
 /**
  * Lists what the computer's firewall does with connections that other computers start to a program.

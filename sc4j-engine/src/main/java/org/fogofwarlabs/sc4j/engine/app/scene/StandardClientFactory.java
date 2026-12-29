@@ -36,11 +36,11 @@ public class StandardClientFactory implements ClientFactory {
     }
 
     /**
-     * Joins the room at the address of a launch, whose host name is looked up first.
+     * Joins the room at the address of a launch.
      */
     private static @NotNull RoomScene joinAddress(@NotNull StandardClient standard, @NotNull JoinTarget join) throws ModException {
         try {
-            NetworkAddress address = join.lookUp().findAddress();
+            NetworkAddress address = join.findAddress();
 
             if (address == null) {
                 throw ModException.create("The engine default client cannot join {0}: it has no address.", join);

@@ -1,12 +1,12 @@
 package org.fogofwarlabs.sc4j.base.prompt;
 
-import java.util.List;
-import java.util.concurrent.CompletableFuture;
-
 import org.fogofwarlabs.sc4j.base.permission.ClosedToMods;
 import org.fogofwarlabs.sc4j.base.permission.Permission;
 import org.fogofwarlabs.sc4j.base.permission.PermissionPrompt;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Asks the user in a window that is not the game's: the launcher's window in a run it started. A mod cannot draw, answer or name it.

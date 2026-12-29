@@ -24,9 +24,12 @@ public final class LocalPathUtils {
      * The Windows names that do not name the file they are written as: devices, streams and names that end in a dot or a space.
      */
     private static final @NotNull Pattern ALIAS_NAME = Pattern.compile(
-            "(?i)(con|prn|aux|nul|com[0-9\u00b9\u00b2\u00b3]|lpt[0-9\u00b9\u00b2\u00b3]|conin\\$|conout\\$)( *[.:].*)?|.*[. ]"
+            "(?is)(con|prn|aux|nul|com[0-9\u00b9\u00b2\u00b3]|lpt[0-9\u00b9\u00b2\u00b3]|conin\\$|conout\\$)( *[.:].*)?|.*[. ]"
     );
-    private static final @NotNull Pattern DEVICE_ROOT = Pattern.compile("[\\\\/]{2}[.?][\\\\/].*");
+    /**
+     * The Windows roots that hold no files: the device root, and the pipes and mail slots of a computer.
+     */
+    private static final @NotNull Pattern DEVICE_ROOT = Pattern.compile("(?i)\\\\\\\\(\\.\\\\.*|[^\\\\]*\\\\(pipe|mailslot)\\\\)");
 
     private static final int MAXIMUM_LINK_STEPS = 40;
 
@@ -38,6 +41,17 @@ public final class LocalPathUtils {
      */
     public static boolean isNetworkShare(@NotNull Path path) {
         return WINDOWS && path.getRoot() != null && path.getRoot().toString().startsWith("\\\\");
+    }
+
+    /**
+     * Checks whether a name names the file it is written as. On Windows a device such as {@code nul.txt}, a stream and a name that ends in a dot or a
+     * space do not.
+     *
+     * @param name the name of a file or folder, without its path
+     * @return {@code true} if it does, {@code false} otherwise
+     */
+    public static boolean isFileName(@NotNull String name) {
+        return !WINDOWS || !ALIAS_NAME.matcher(name).matches();
     }
 
     /**
@@ -67,7 +81,7 @@ public final class LocalPathUtils {
 
         Path normalized = path.normalize();
 
-        checkNames(normalized, text);
+        requireFileNames(normalized, text);
 
         return normalized;
     }
@@ -93,7 +107,7 @@ public final class LocalPathUtils {
             throw Exceptions.newIllegalArgumentException("The path does not lie inside {0}: {1}", folder, text);
         }
 
-        checkNames(folder.relativize(resolved), text);
+        requireFileNames(folder.relativize(resolved), text);
 
         return resolved;
     }
@@ -102,8 +116,8 @@ public final class LocalPathUtils {
      * Follows every link of a path. The part that does not exist yet stays as written.
      *
      * @param path the absolute, normalized path
-     * @return the place on the disk that a use of the path reaches
-     * @throws IOException if a link leads nowhere or the disk cannot be read
+     * @return the place on the disk that a use of the path reaches, which {@link #parse} accepts
+     * @throws IOException if a link leads nowhere, the place has a name that no path text can hold or the disk cannot be read
      */
     public static @NotNull Path resolveRealPath(@NotNull Path path) throws IOException {
         Path existing = path;
@@ -118,7 +132,7 @@ public final class LocalPathUtils {
             existing = parent;
         }
 
-        Path real = existing.toRealPath();
+        Path real = readRealPath(existing);
 
         return existing.equals(path) ? real : real.resolve(existing.relativize(path));
     }
@@ -145,7 +159,7 @@ public final class LocalPathUtils {
     }
 
     /**
-     * Finds the place that a link leads to without contacting another computer.
+     * Finds the place that a link leads to without contacting another computer than the one that holds the link.
      *
      * @param link the link
      * @return the place without links, a share as the link names it, or {@code null} if the link leads nowhere
@@ -154,18 +168,54 @@ public final class LocalPathUtils {
         Path current = link;
 
         try {
-            for (int steps = 0; steps < MAXIMUM_LINK_STEPS && Files.isSymbolicLink(current); steps++) {
-                current = current.resolveSibling(Files.readSymbolicLink(current)).normalize();
+            for (int step = 0; step < MAXIMUM_LINK_STEPS; step++) {
+                Path symbolicLink = findSymbolicLink(current);
 
-                if (isNetworkShare(current)) {
+                if (symbolicLink == null) {
+                    return readRealPath(current);
+                }
+
+                Path target = symbolicLink.resolveSibling(Files.readSymbolicLink(symbolicLink));
+
+                current = target.resolve(symbolicLink.relativize(current)).normalize();
+
+                if (isNetworkShare(current) && !current.getRoot().equals(link.getRoot())) {
                     return current;
                 }
             }
-
-            return current.toRealPath();
         } catch (IOException exception) {
-            return null;
+            // The link leads nowhere.
         }
+
+        return null;
+    }
+
+    /**
+     * Finds the symbolic link that a use of a path follows first.
+     */
+    private static @Nullable Path findSymbolicLink(@NotNull Path path) {
+        Path current = path.getRoot();
+
+        for (Path name : path) {
+            current = current.resolve(name);
+
+            if (Files.isSymbolicLink(current)) {
+                return current;
+            }
+        }
+
+        return null;
+    }
+
+    private static @NotNull Path readRealPath(@NotNull Path existing) throws IOException {
+        Path real = existing.toRealPath();
+        String alias = findAliasName(real);
+
+        if (alias != null) {
+            throw Exceptions.newIOException("The name {0} does not name a file: {1}", alias, real);
+        }
+
+        return real;
     }
 
     private static boolean isMissing(@NotNull Path path) throws IOException {
@@ -179,27 +229,38 @@ public final class LocalPathUtils {
     }
 
     private static @NotNull Path parseText(@NotNull String text) {
-        if (WINDOWS && DEVICE_ROOT.matcher(text).matches() && !text.startsWith("\\\\?\\")) {
-            throw Exceptions.newIllegalArgumentException("The path names a device: {0}", text);
-        }
+        Path path;
 
         try {
-            return Path.of(text);
+            path = Path.of(text);
         } catch (InvalidPathException exception) {
             throw Exceptions.newIllegalArgumentException(exception, "Invalid path: {0}", text);
         }
+
+        // The root is checked as it was read, since several texts give the same one.
+        if (isNetworkShare(path) && DEVICE_ROOT.matcher(path.getRoot().toString()).matches()) {
+            throw Exceptions.newIllegalArgumentException("The path names a device: {0}", text);
+        }
+
+        return path;
     }
 
-    private static void checkNames(@NotNull Path path, @NotNull String text) {
-        if (!WINDOWS) {
-            return;
-        }
+    private static void requireFileNames(@NotNull Path path, @NotNull String text) {
+        String alias = findAliasName(path);
 
+        if (alias != null) {
+            throw Exceptions.newIllegalArgumentException("The name {0} does not name a file: {1}", alias, text);
+        }
+    }
+
+    private static @Nullable String findAliasName(@NotNull Path path) {
         for (Path name : path) {
-            if (ALIAS_NAME.matcher(name.toString()).matches()) {
-                throw Exceptions.newIllegalArgumentException("The name {0} does not name a file: {1}", name, text);
+            if (!isFileName(name.toString())) {
+                return name.toString();
             }
         }
+
+        return null;
     }
 
 

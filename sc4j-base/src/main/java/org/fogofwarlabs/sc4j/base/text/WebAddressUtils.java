@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.base.text;
 
-import java.net.URI;
-import java.net.URISyntaxException;
-
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
+
+import java.net.URI;
+import java.net.URISyntaxException;
 
 /**
  * Checks the web addresses that a mod wants to open.

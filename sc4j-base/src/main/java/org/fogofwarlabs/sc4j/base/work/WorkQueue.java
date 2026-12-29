@@ -35,11 +35,6 @@ public final class WorkQueue {
     }
 
 
-    void add(@NotNull Runnable task) {
-        this.size.incrementAndGet();
-        this.tasks.add(task);
-    }
-
     /**
      * Runs queued tasks on the calling thread, at least one if there is any, until the budget is spent. A task queued while this runs waits for
      * the next call.
@@ -67,5 +62,15 @@ public final class WorkQueue {
         }
 
         return this.size.get() > 0;
+    }
+
+    /**
+     * Adds a task behind the others. Any thread may call it.
+     *
+     * @param task the task, which handles its own failures
+     */
+    void add(@NotNull Runnable task) {
+        this.size.incrementAndGet();
+        this.tasks.add(task);
     }
 }

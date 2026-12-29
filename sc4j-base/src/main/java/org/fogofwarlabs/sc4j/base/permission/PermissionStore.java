@@ -20,9 +20,9 @@ import java.util.concurrent.Executor;
  * Keeps what the user decided in one run and asks about the rest. The engine creates it, checks with it before it opens a file or a socket
  * ({@link #check}) and adds what the user chose himself ({@link #grant}); the mod gets only {@link #getPermissions()}. It writes no file.
  * <p>
- * The mod's own folder is granted from the start. A grant wins over a refusal, so a folder the user refused and then picks in a file window is allowed.
- * Questions for the same or a narrower permission share one window. SC4J's own files ({@link ProtectedPlaces}) are never granted, whoever names them:
- * this class is the only one that decides it.
+ * The mod's own folder is granted from the start. A grant wins over a refusal, so a folder the user refused and then picks in a file window is
+ * allowed. Questions for the same or a narrower permission share one window. SC4J's own files ({@link ProtectedPlaces}) are never granted, whoever
+ * names them: this class is the only one that decides it.
  */
 @ClosedToMods("Ask with ModContext.getPermissions().")
 public final class PermissionStore {
@@ -153,16 +153,17 @@ public final class PermissionStore {
     }
 
     /**
-     * Checks whether a grant covers the permission of a real place, one without links. The place of each grant is followed too.
+     * Checks whether a grant covers the permission of a real place, one without links. The place of each grant is followed too. A place without a
+     * grant is not looked at.
      *
      * @param permission the permission of the real place
      * @return {@code true} if it is granted, {@code false} otherwise, also for SC4J's own files
      */
     public boolean isRealGranted(@NotNull Permission permission) {
-        if (this.isRealProtected(permission)) {
-            return false;
-        }
+        return this.isRealCovered(permission) && !this.isRealProtected(permission);
+    }
 
+    private boolean isRealCovered(@NotNull Permission permission) {
         if (this.getStatus(permission) == PermissionStatus.GRANTED) {
             return true;
         }
@@ -210,8 +211,8 @@ public final class PermissionStore {
     }
 
     /**
-     * Makes sure that permissions are granted before the engine uses what they name. Undecided ones are asked for in one window, and the thread waits for
-     * the answer.
+     * Makes sure that permissions are granted before the engine uses what they name. Undecided ones are asked for in one window, and the thread waits
+     * for the answer.
      *
      * @param permissions the permissions
      * @throws PermissionDeniedException if one is refused, or is undecided and the thread must not wait ({@link NoWaitSection}) or is interrupted
@@ -265,8 +266,8 @@ public final class PermissionStore {
     }
 
     /**
-     * Makes sure that a real place, one without links, that is not granted ({@link #isRealGranted}) may be used: refuses SC4J's own files, to which a link
-     * or a share leads, and asks for any other place.
+     * Makes sure that a real place, one without links, that is not granted ({@link #isRealGranted}) may be used: refuses SC4J's own files, to which a
+     * link or a share leads, and asks for any other place.
      *
      * @param permission the permission of the real place
      * @param question   the permission to ask for, the same or a wider one
@@ -308,7 +309,8 @@ public final class PermissionStore {
     }
 
     /**
-     * Asks until each permission is granted or refused: opens one window for those nobody asked for yet and joins the open windows that decide the others.
+     * Asks until each permission is granted or refused: opens one window for those nobody asked for yet and joins the open windows that decide the
+     * others.
      *
      * @param permissions the permissions
      * @return the future of the end, or {@code null} if all are decided now
@@ -373,7 +375,7 @@ public final class PermissionStore {
         CompletableFuture<List<Permission>> answer;
 
         try {
-            answer = this.prompt.ask(question.permissions);
+            answer = this.prompt.ask(question.permissions).thenApply(List::copyOf);
         } catch (RuntimeException exception) {
             answer = CompletableFuture.failedFuture(exception);
         }

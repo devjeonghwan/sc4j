@@ -11,11 +11,10 @@ import org.jetbrains.annotations.Nullable;
  *     runFrames();
  * }
  *}
- * A thread keeps its sections, one for each depth, and enters them again, so entering allocates only the first time.
  */
 public final class NoWaitSection implements AutoCloseable {
     /**
-     * The innermost section of each thread, or the thread's outermost instance, which is no section, outside of all.
+     * The innermost section of each thread.
      */
     private static final @NotNull ThreadLocal<@Nullable NoWaitSection> CURRENT = new ThreadLocal<>();
 
@@ -23,22 +22,16 @@ public final class NoWaitSection implements AutoCloseable {
      * @return {@code true} if the calling thread is inside a section, {@code false} otherwise
      */
     public static boolean isActive() {
-        NoWaitSection current = CURRENT.get();
-
-        return current != null && current.outer != null;
+        return CURRENT.get() != null;
     }
 
     /**
      * Enters a section on the calling thread.
      *
-     * @return the section, which the caller closes once
+     * @return the section, which the caller closes
      */
     public static @NotNull NoWaitSection enter() {
-        NoWaitSection current = CURRENT.get();
-        NoWaitSection outer = current != null ? current : new NoWaitSection(null);
-        NoWaitSection section = outer.inner != null ? outer.inner : new NoWaitSection(outer);
-
-        outer.inner = section;
+        NoWaitSection section = new NoWaitSection(CURRENT.get());
 
         CURRENT.set(section);
 
@@ -47,11 +40,9 @@ public final class NoWaitSection implements AutoCloseable {
 
 
     private final @Nullable NoWaitSection outer;
-    private @Nullable NoWaitSection inner;
 
     private NoWaitSection(@Nullable NoWaitSection outer) {
         this.outer = outer;
-        this.inner = null;
     }
 
     /**

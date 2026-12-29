@@ -32,12 +32,12 @@ final class RunPermissions implements Permissions {
     }
 
     /**
-     * Asks the user for the permissions that are still undecided, all in one window, each to allow or refuse. Without an undecided one no window opens.
-     * The call never waits, so any thread may make it.
+     * Asks the user for the permissions that are still undecided, all in one window, each to allow or refuse. Without an undecided one no window
+     * opens. The call never waits, so any thread may make it.
      *
      * @param permissions the permissions
-     * @return the future of {@link PermissionStatus#GRANTED} if every permission is granted, otherwise of {@link PermissionStatus#DENIED}, completed on a
-     *         worker thread or at once; {@link #getStatus} then tells each one
+     * @return the future of {@link PermissionStatus#GRANTED} if every permission is granted, otherwise of {@link PermissionStatus#DENIED}, completed
+     *         on a worker thread or at once; {@link #getStatus} then tells each one
      */
     @Override
     public @NotNull CompletableFuture<@NotNull PermissionStatus> request(@NotNull Permission @NotNull ... permissions) {

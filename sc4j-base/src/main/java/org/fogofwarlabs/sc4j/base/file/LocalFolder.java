@@ -3,18 +3,19 @@ package org.fogofwarlabs.sc4j.base.file;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.LocalPathUtils;
 import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
-import org.fogofwarlabs.sc4j.base.permission.PermissionDeniedException;
 import org.fogofwarlabs.sc4j.base.permission.PermissionStore;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 /**
  * Names a folder on this computer, which need not exist, and gives the files and folders in it. Creating the object touches no disk and asks nothing.
@@ -46,6 +47,20 @@ public final class LocalFolder {
         Path folder = path.toAbsolutePath().normalize();
 
         return new LocalFolder(new LocalPlace(folder, folder, true, store));
+    }
+
+    private static void deleteTree(@NotNull Path path) throws IOException {
+        if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS) && !LocalPathUtils.isLink(path)) {
+            try (DirectoryStream<Path> entries = Files.newDirectoryStream(path)) {
+                for (Path entry : entries) {
+                    deleteTree(entry);
+                }
+            } catch (DirectoryIteratorException exception) {
+                throw exception.getCause();
+            }
+        }
+
+        Files.delete(path);
     }
 
 
@@ -203,19 +218,7 @@ public final class LocalFolder {
      */
     @OpenToMods("Checks the permission of the run.")
     public @NotNull List<@NotNull LocalFile> getFiles() throws IOException {
-        List<LocalFile> files = new ArrayList<>();
-
-        try (DirectoryStream<Path> entries = Files.newDirectoryStream(this.place.resolve(false))) {
-            for (Path entry : entries) {
-                LocalPlace place = this.createEntry(entry, false);
-
-                if (place.isListed(entry)) {
-                    files.add(new LocalFile(place));
-                }
-            }
-        }
-
-        return files;
+        return this.readEntries(false, LocalFile::new);
     }
 
     /**
@@ -226,19 +229,26 @@ public final class LocalFolder {
      */
     @OpenToMods("Checks the permission of the run.")
     public @NotNull List<@NotNull LocalFolder> getFolders() throws IOException {
-        List<LocalFolder> folders = new ArrayList<>();
+        return this.readEntries(true, LocalFolder::new);
+    }
+
+    private <T> @NotNull List<@NotNull T> readEntries(boolean folder, @NotNull Function<@NotNull LocalPlace, @NotNull T> factory) throws IOException {
+        List<T> listed = new ArrayList<>();
 
         try (DirectoryStream<Path> entries = Files.newDirectoryStream(this.place.resolve(false))) {
             for (Path entry : entries) {
-                LocalPlace place = this.createEntry(entry, true);
+                // The entry keeps the location the folder was named with, not the real one.
+                LocalPlace entryPlace = this.place.createEntry(this.place.getPath().resolve(entry.getFileName()), folder);
 
-                if (place.isListed(entry)) {
-                    folders.add(new LocalFolder(place));
+                if (entryPlace.isListed(entry)) {
+                    listed.add(factory.apply(entryPlace));
                 }
             }
+        } catch (DirectoryIteratorException exception) {
+            throw exception.getCause();
         }
 
-        return folders;
+        return listed;
     }
 
     /**
@@ -338,23 +348,6 @@ public final class LocalFolder {
      */
     public @NotNull Path resolvePath(boolean writing) throws IOException {
         return this.place.resolve(writing);
-    }
-
-    private @NotNull LocalPlace createEntry(@NotNull Path entry, boolean folder) {
-        // The entry keeps the location the folder was named with, not the real one.
-        return this.place.createEntry(this.place.getPath().resolve(entry.getFileName()), folder);
-    }
-
-    private static void deleteTree(@NotNull Path path) throws IOException {
-        if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS) && !LocalPathUtils.isLink(path)) {
-            try (DirectoryStream<Path> entries = Files.newDirectoryStream(path)) {
-                for (Path entry : entries) {
-                    deleteTree(entry);
-                }
-            }
-        }
-
-        Files.delete(path);
     }
 
 

@@ -1,14 +1,14 @@
 package org.fogofwarlabs.sc4j.base.prompt;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.regex.Pattern;
-
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.LocalPathUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * Says what a file window offers: the file extensions, the folder it opens in and, for a file to save, its name. The title and the names of the file
@@ -21,12 +21,23 @@ public final class FileChoice {
     public static final int MAXIMUM_FILE_NAME_LENGTH = 120;
 
     private static final @NotNull Pattern EXTENSION = Pattern.compile("[a-z0-9_-]{1,16}");
-    private static final @NotNull Pattern FORBIDDEN_IN_NAME = Pattern.compile("[\\p{Cntrl}\\p{Cf}<>:\"/\\\\|?*]|[. ]$");
+    /**
+     * Path characters, characters that show nothing except the plain space, and a dot or space at the end.
+     */
+    private static final @NotNull Pattern FORBIDDEN_IN_NAME = Pattern.compile(
+            "[<>:\"/\\\\|?*\\p{C}\\p{Z}\\x{034F}\\x{115F}\\x{1160}\\x{17B4}\\x{17B5}\\x{2800}\\x{3164}\\x{FFA0}&&[^ ]]|[. ]\\z"
+    );
 
     /**
      * Builds {@link FileChoice} instances.
      */
     public static final class Builder {
+        private static boolean isPlainName(@NotNull String name) {
+            return !name.isBlank() && name.length() <= MAXIMUM_FILE_NAME_LENGTH &&
+                   !FORBIDDEN_IN_NAME.matcher(name).find() && LocalPathUtils.isFileName(name);
+        }
+
+
         private final @NotNull List<@NotNull String> extensions;
         private @Nullable String startFolder;
         private @Nullable String fileName;
@@ -54,7 +65,9 @@ public final class FileChoice {
                 throw Exceptions.newIllegalArgumentException("Not a file extension: {0}", extension);
             }
 
-            this.extensions.add(lowerCase);
+            if (!this.extensions.contains(lowerCase)) {
+                this.extensions.add(lowerCase);
+            }
 
             return this;
         }
@@ -80,7 +93,7 @@ public final class FileChoice {
          * @throws IllegalArgumentException if the text is not one plain file name of at most {@value #MAXIMUM_FILE_NAME_LENGTH} characters
          */
         public @NotNull Builder setFileName(@Nullable String fileName) {
-            if (fileName != null && (fileName.isEmpty() || fileName.length() > MAXIMUM_FILE_NAME_LENGTH || FORBIDDEN_IN_NAME.matcher(fileName).find())) {
+            if (fileName != null && !isPlainName(fileName)) {
                 throw Exceptions.newIllegalArgumentException("Not a file name: {0}", fileName);
             }
 

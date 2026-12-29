@@ -12,7 +12,7 @@ import java.util.List;
  * Keeps what was used last, newest first, as one line of text an item in a text file: a map name, a name in a folder
  * ({@link LocalFolder#findRelativePath}) or the location of a file ({@link LocalFile#getLocation}). An item gives no right to the file it names.
  * <p>
- * The file is written on every change. A file that cannot be read gives an empty list and a failed write is logged.
+ * The file is written on every change. A file that cannot be read gives an empty list and a failed write is logged. Used by one thread.
  */
 public final class RecentItems {
     /**

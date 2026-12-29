@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.base.io;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.EOFException;
@@ -12,8 +13,8 @@ import java.nio.channels.SeekableByteChannel;
  */
 public final class ChannelUtils {
     /**
-     * Fills a buffer from a position of a channel. Threads that read one channel only through this method do not disturb each other; the channel's own
-     * position is moved.
+     * Fills a buffer from a position of a channel. Threads that read one channel only through this method do not disturb each other; the channel's
+     * own position is moved.
      *
      * @param channel  the channel
      * @param position the position of the first byte
@@ -28,7 +29,7 @@ public final class ChannelUtils {
 
             while (target.hasRemaining()) {
                 if (channel.read(target) < 0) {
-                    throw new EOFException("The channel ends " + target.remaining() + " bytes too early.");
+                    throw new EOFException(Exceptions.format("The channel ends {0} bytes too early.", target.remaining()));
                 }
             }
         }

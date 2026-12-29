@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.base.file;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
+import org.fogofwarlabs.sc4j.base.io.LocalPathUtils;
 import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.base.permission.PermissionDeniedException;
 import org.fogofwarlabs.sc4j.base.permission.PermissionStore;
@@ -15,6 +16,7 @@ import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
@@ -23,9 +25,9 @@ import java.time.Instant;
 /**
  * Names a file on this computer, which need not exist. Creating the object touches no disk and asks nothing.
  * <p>
- * Every use of the disk checks the permission: a file in the mod's own folder needs none, one outside is asked for when it is undecided, and the call waits
- * for the answer. A file that came from a {@link LocalFolder} asks for that folder, not for itself. Every method that throws {@link IOException} throws
- * {@link PermissionDeniedException} for a missing permission. Any thread may use it.
+ * Every use of the disk checks the permission: a file in the mod's own folder needs none, one outside is asked for when it is undecided, and the call
+ * waits for the answer. A file that came from a {@link LocalFolder} asks for that folder, not for itself. Every method that throws
+ * {@link IOException} throws {@link PermissionDeniedException} for a missing permission. Any thread may use it.
  */
 public final class LocalFile {
     /**
@@ -47,6 +49,15 @@ public final class LocalFile {
      */
     public static @NotNull LocalFile of(@NotNull Path path, @NotNull PermissionStore store) {
         return new LocalFile(new LocalPlace(path.toAbsolutePath().normalize(), null, false, store));
+    }
+
+    /**
+     * Refuses a folder, without following the path if it is a link.
+     */
+    private static void requireNoFolder(@NotNull Path path) throws IOException {
+        if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
+            throw Exceptions.newIOException("The path is a folder: {0}", path);
+        }
     }
 
 
@@ -199,6 +210,8 @@ public final class LocalFile {
         try {
             output = Files.newOutputStream(path, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
         } catch (FileAlreadyExistsException exception) {
+            requireNoFolder(path);
+
             return false;
         }
 
@@ -239,19 +252,25 @@ public final class LocalFile {
      * Copies the file over another one, whole or not at all. Reading this file and writing the target are asked for in one window.
      *
      * @param target the file to replace
-     * @throws IOException if this file cannot or may not be read, or the target cannot or may not be written
+     * @throws IOException if one of the two is a folder, this file cannot or may not be read, or the target cannot or may not be written
      */
     @OpenToMods("Checks the permission of the run.")
     public void copyTo(@NotNull LocalFile target) throws IOException {
         this.place.checkTransfer(target.place, false);
-        AtomicFileUtils.copy(this.place.resolve(false), target.place.resolve(true));
+
+        Path source = this.place.resolve(false);
+
+        requireNoFolder(source);
+
+        AtomicFileUtils.copy(source, target.place.resolve(true));
     }
 
     /**
-     * Moves the file over another one. Writing both is asked for in one window.
+     * Moves the file over another one. Writing both is asked for in one window. A link is not moved, since it could lead elsewhere from its new
+     * place.
      *
      * @param target the file to replace
-     * @throws IOException if this file is a folder, or this file or the target cannot or may not be written
+     * @throws IOException if one of the two is a folder, this file is a link, or this file or the target cannot or may not be written
      */
     @OpenToMods("Checks the permission of the run.")
     public void moveTo(@NotNull LocalFile target) throws IOException {
@@ -259,11 +278,17 @@ public final class LocalFile {
 
         Path source = this.place.resolveEntry();
 
-        if (Files.isDirectory(source)) {
-            throw Exceptions.newIOException("The path is a folder: {0}", source);
+        requireNoFolder(source);
+
+        if (LocalPathUtils.isLink(source)) {
+            throw Exceptions.newIOException("The path is a link: {0}", source);
         }
 
-        Files.move(source, target.createParent(), StandardCopyOption.REPLACE_EXISTING);
+        Path replaced = target.createParent();
+
+        requireNoFolder(replaced);
+
+        Files.move(source, replaced, StandardCopyOption.REPLACE_EXISTING);
     }
 
     /**
@@ -276,9 +301,7 @@ public final class LocalFile {
     public boolean delete() throws IOException {
         Path path = this.place.resolveEntry();
 
-        if (Files.isDirectory(path)) {
-            throw Exceptions.newIOException("The path is a folder: {0}", path);
-        }
+        requireNoFolder(path);
 
         return Files.deleteIfExists(path);
     }

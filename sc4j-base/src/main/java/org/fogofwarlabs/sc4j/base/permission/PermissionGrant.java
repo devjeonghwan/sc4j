@@ -51,10 +51,11 @@ final class PermissionGrant {
 
                 real = Permission.of(this.permission.getKind(), realPath.toString());
 
+                // The place of a folder that does not exist yet can still change.
                 if (Files.exists(realPath)) {
                     this.realPermission = real;
                 }
-            } catch (IOException | IllegalArgumentException exception) {
+            } catch (IOException exception) {
                 return false;
             }
         }

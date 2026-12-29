@@ -423,6 +423,8 @@ def devInstall = tasks.register('devInstall', Sync) {
     description = 'Assembles the development install build/dev-install with the launcher, the runtime, mods/example.jar and ' +
                   'mods/example-client.jar.'
     group = 'distribution'
+    // userdata/run may hold the socket file of a launcher, which Gradle cannot read as a file.
+    doNotTrackState('The install holds the files of its launcher and mods.')
     into developmentInstall
     preserve {
         include 'userdata/**'

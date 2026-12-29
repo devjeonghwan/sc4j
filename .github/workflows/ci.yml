@@ -20,7 +20,8 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    # GitHub has too few macOS machines: a repeated macOS job runs on the machine of the project (rerun-macos.yml).
+    runs-on: ${{ matrix.os == 'macos-latest' && github.run_attempt > 1 && github.repository_owner == 'fogofwarlabs' && 'sc4j-mac' || matrix.os }}
     timeout-minutes: 120
     defaults:
       run:

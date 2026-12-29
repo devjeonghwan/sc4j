@@ -189,6 +189,14 @@ final class GameFileLibraryTest {
     }
 
     @Test
+    void rename_should_change_the_case_of_a_name() throws IOException {
+        this.library.store(this.recordGame(RECORDING_MILLIS), "game");
+        this.library.rename(this.library.list().getFirst(), "Game");
+
+        Assertions.assertEquals(List.of("Game" + REPLAY_ENDING), listNames(this.library));
+    }
+
+    @Test
     void a_stored_replay_and_a_stored_save_should_be_read_by_their_formats() throws IOException {
         Game game = this.scenario.createGame(this.scenario.createSetup(ReplayGameScenario.SEED));
         GameFileLibrary saves = new GameFileLibrary(LocalFolder.of(this.folder), List.of(this.saveFormat, this.replayFormat));

@@ -84,9 +84,9 @@ public final class NetworkAccess {
      *
      * @param host the host name or the text of an IP address
      * @param port the port of the returned addresses
-     * @return the addresses of the host at the port, at least one
+     * @return the IPv4 addresses of the host at the port, at least one
      * @throws PermissionDeniedException if the mod may not use the network
-     * @throws IOException               if the host is unknown
+     * @throws IOException               if the host is unknown or has no IPv4 address
      * @throws IllegalArgumentException  if the port is out of range
      */
     @OpenToMods("Checks Permission.ofNetwork().")

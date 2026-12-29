@@ -18,7 +18,6 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -294,7 +293,7 @@ public final class MapFolders {
             return 0;
         }
 
-        Instant staleTime = Instant.ofEpochMilli(nowMillis - STALE_PARTIAL_FILE_MILLIS);
+        long staleMillis = nowMillis - STALE_PARTIAL_FILE_MILLIS;
         int deleted = 0;
 
         try {
@@ -304,7 +303,7 @@ public final class MapFolders {
                 }
 
                 try {
-                    if (file.getModifiedTime().isBefore(staleTime) && deleteUnheldFile(file)) {
+                    if (file.getModifiedTime().toEpochMilli() < staleMillis && deleteUnheldFile(file)) {
                         deleted++;
                         LOGGER.debug("MAP FOLDERS: the stale partial file {0} is deleted.", file);
                     }

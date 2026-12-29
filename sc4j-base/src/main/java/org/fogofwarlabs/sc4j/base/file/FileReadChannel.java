@@ -15,9 +15,10 @@ import java.nio.file.Path;
  * Reads a file at any position. An interrupt of a reading thread does not close it.
  */
 final class FileReadChannel implements SeekableByteChannel {
-    private static final int BLOCK_SIZE = 0x2000;
+    private static final int BLOCK_SIZE = 0x40000;
 
     private final @NotNull RandomAccessFile file;
+    private byte @NotNull [] block;
 
     private volatile boolean open;
 
@@ -29,6 +30,7 @@ final class FileReadChannel implements SeekableByteChannel {
      */
     FileReadChannel(@NotNull Path path) throws IOException {
         this.file = new RandomAccessFile(path.toFile(), "r");
+        this.block = new byte[0];
 
         this.open = true;
     }
@@ -58,11 +60,16 @@ final class FileReadChannel implements SeekableByteChannel {
             return count;
         }
 
-        byte[] block = new byte[Math.min(target.remaining(), BLOCK_SIZE)];
-        int count = this.file.read(block);
+        int length = Math.min(target.remaining(), BLOCK_SIZE);
+
+        if (this.block.length < length) {
+            this.block = new byte[length];
+        }
+
+        int count = this.file.read(this.block, 0, length);
 
         if (count > 0) {
-            target.put(block, 0, count);
+            target.put(this.block, 0, count);
         }
 
         return count;

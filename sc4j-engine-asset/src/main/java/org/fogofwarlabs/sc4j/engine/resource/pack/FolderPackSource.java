@@ -9,6 +9,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 import java.nio.channels.ReadableByteChannel;
 import java.nio.channels.SeekableByteChannel;
+import java.nio.file.NoSuchFileException;
 
 /**
  * Reads the files of an engine standard data pack from a folder.
@@ -105,11 +106,17 @@ final class FolderPackSource implements PackSource {
     public @NotNull ResourceInput open(@NotNull String path) throws IOException {
         LocalFile file = this.root.getFile(PackSource.checkPath(path));
 
-        if (!file.exists()) {
-            throw Exceptions.newIOException("The pack {0} has no file {1}.", this.getLocation(), path);
+        try {
+            long size = file.getSize();
+
+            if (file.exists()) {
+                return new FileInput(file, size);
+            }
+        } catch (NoSuchFileException exception) {
+            throw Exceptions.newIOException(exception, "The pack {0} has no file {1}.", this.getLocation(), path);
         }
 
-        return new FileInput(file, file.getSize());
+        throw Exceptions.newIOException("The pack {0} has no file {1}.", this.getLocation(), path);
     }
 
 

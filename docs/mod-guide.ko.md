@@ -3071,6 +3071,8 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 
 0.4.0용으로 만든 모드는 0.5.0으로 다시 빌드합니다: `sc4jVersion`을 정하고, 컴파일러와 `checkMod`가 알려 주는 것을 고칩니다. 그 모드가 요구하는 모드를 먼저 다시 빌드합니다.
 
+`null`을 돌려줄 수 있는 메서드의 이름은 이제 `find…`이고, 그렇지 않은 메서드는 `get…`입니다. 컴파일러가 찾지 못하는 `get…`이 아래 표에 없으면, 같은 메서드가 `find…`라는 이름으로 있습니다.
+
 파일, 네트워크, 실행:
 
 | 0.4.0 | 0.5.0 |
@@ -3121,8 +3123,8 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | `GameChat.createLocalLine(text)`, `String`을 주는 `receive()`, `boolean`을 주는 `sendTo` | `send`, `sendTo`, `receive`가 돌려주는 `RoomChatLine` |
 | `getRoundTripMillis(peer)`, `UNKNOWN_ROUND_TRIP`, `ParticipantChannel.getDelayMillis()`, `UNKNOWN_DELAY` | `getLatencyEstimate(peer)`, `getLatencyEstimate()` |
 | `HostWindow.getDisplayMode()`, `getPointerClip()`, `getClipboardText()` | `findDisplayMode()`, `findPointerClip()`, `findClipboardText()` |
-| `StandardCommandCardSource.findCancelAction()` | `findCancelAction()` |
+| `StandardCommandCardSource.getCancelAction()` | `findCancelAction()` |
 | 취소 커맨드를 받는 `StandardCommandCardSource.Builder` | `setCancellation(command)` |
-| `GameFileListScene.getSelectedEntry()`, `findBackdrop()` | `findSelectedEntry()`, `findBackdrop()` |
+| `GameFileListScene.getSelectedEntry()`, `getBackdrop()` | `findSelectedEntry()`, `findBackdrop()` |
 | `MapFolders.getSaveFolder()` | `findSaveFolder()` |
 | `LinkScene.getNetwork()` | `findRoomNetwork()` |

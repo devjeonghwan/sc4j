@@ -172,7 +172,10 @@ final class ModClassLoaderTest {
             ModClassLoader loader = createLoader("example", jar);
 
             for (String name : names) {
-                Assertions.assertEquals(name, readText(loader.getResource(name)));
+                URL resource = loader.getResource(name);
+
+                Assertions.assertEquals(name, readText(resource));
+                Assertions.assertEquals(toBytes(name).length, resource.openConnection().getContentLengthLong());
             }
 
             Assertions.assertNull(loader.getResource("A.txt"));

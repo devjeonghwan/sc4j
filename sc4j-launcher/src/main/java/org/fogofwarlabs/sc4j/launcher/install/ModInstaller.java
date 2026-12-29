@@ -87,17 +87,22 @@ public final class ModInstaller {
     }
 
     /**
-     * Downloads the jar of a mod release into the update folder, kept only if its checksum matches.
+     * Downloads the jar of a mod release into the update folder, kept only if its checksum matches, and checks its code, so that
+     * {@link #install} has the result.
      *
      * @param release  the mod release
+     * @param catalog  the mods of the install, for the id check and the mods it requires
+     * @param replaced the installed mod the jar is to replace, or {@code null} for the installed jar of the same id, if there is one
      * @param progress receives the share downloaded, from {@code 0} to {@code 1}, on the downloading thread
      * @return the downloaded jar, still outside {@code mods/}
      * @throws IOException if the jar cannot be downloaded, does not match its checksum or cannot be written
      */
-    public @NotNull Path download(@NotNull ModRelease release, @NotNull DoubleConsumer progress) throws IOException {
+    public @NotNull Path download(@NotNull ModRelease release, @NotNull ModCatalog catalog, @Nullable ModEntry replaced,
+                                  @NotNull DoubleConsumer progress) throws IOException {
         Path target = this.downloadDirectory.resolve(release.getJarFile().getName());
 
         this.client.download(release.getJarFile(), release.getChecksumFile(), target, MAXIMUM_JAR_SIZE, progress);
+        this.check(target, catalog, replaced);
 
         return target;
     }
@@ -116,17 +121,9 @@ public final class ModInstaller {
      */
     public @NotNull ModInstallResult install(@NotNull ModRelease release, @NotNull Path downloaded, @NotNull ModCatalog catalog,
                                              @Nullable ModEntry replaced) throws IOException {
-        ModEntry checked = catalog.checkNewJar(downloaded, replaced == null ? null : replaced.getJarName(), this.codeChecker);
+        ModEntry checked = this.check(downloaded, catalog, replaced);
         ModManifest manifest = checked.findManifest();
-        ModEntry target = replaced;
-
-        if (target == null && manifest != null) {
-            target = findInstalled(catalog, manifest.getId());
-
-            if (target != null) {
-                checked = catalog.checkNewJar(downloaded, target.getJarName(), this.codeChecker);
-            }
-        }
+        ModEntry target = replaced == null && manifest != null ? findInstalled(catalog, manifest.getId()) : replaced;
 
         if (checked.getStatus() == ModStatus.ERROR || manifest == null) {
             Files.deleteIfExists(downloaded);
@@ -159,6 +156,17 @@ public final class ModInstaller {
         this.record(jarName, new ModSource(jarName, release.getRepository(), release.getTag()));
 
         return new ModInstallResult(jarName, List.of());
+    }
+
+    /**
+     * Checks a downloaded jar against the installed ones. The result of the code check is kept until the jar changes.
+     */
+    private @NotNull ModEntry check(@NotNull Path downloaded, @NotNull ModCatalog catalog, @Nullable ModEntry replaced) {
+        ModEntry checked = catalog.checkNewJar(downloaded, replaced == null ? null : replaced.getJarName(), this.codeChecker);
+        ModManifest manifest = checked.findManifest();
+        ModEntry installed = replaced == null && manifest != null ? findInstalled(catalog, manifest.getId()) : null;
+
+        return installed == null ? checked : catalog.checkNewJar(downloaded, installed.getJarName(), this.codeChecker);
     }
 
     /**
@@ -228,7 +236,7 @@ public final class ModInstaller {
     }
 
     /**
-     * Removes a mod: deletes what it is allowed for always, its jar and its record. Its settings, storage and logs in {@code userdata/} stay.
+     * Removes a mod: deletes its jar, what it is allowed for always and its record. Its settings, storage and logs in {@code userdata/} stay.
      *
      * @param entry the mod
      * @throws IOException if the jar cannot be deleted, such as while the mod runs, or if a record cannot be written
@@ -236,11 +244,12 @@ public final class ModInstaller {
     public void remove(@NotNull ModEntry entry) throws IOException {
         ModManifest manifest = entry.findManifest();
 
+        Files.deleteIfExists(entry.getJar());
+
         if (manifest != null) {
             this.permissionsFile.removeMod(manifest.getId());
         }
 
-        Files.deleteIfExists(entry.getJar());
         this.record(entry.getJarName(), null);
     }
 

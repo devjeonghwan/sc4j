@@ -106,6 +106,29 @@ public final class ModJar implements AutoCloseable {
         return isClassFile(entryName) ? new ByteArrayInputStream(this.getClassFiles().get(getClassName(entryName))) : this.openFile(entryName);
     }
 
+    /**
+     * Reads the size of a file of the jar.
+     *
+     * @param entryName the entry name, such as {@code meta/icon.png}
+     * @return the uncompressed size in bytes, or {@code -1} if it is unknown
+     * @throws IOException if the jar has no such file, it cannot be read or this jar is closed
+     */
+    public long readEntrySize(@NotNull String entryName) throws IOException {
+        if (!this.entryNames.contains(entryName)) {
+            throw new NoSuchFileException(this.path.toString(), entryName, "The jar has no such file.");
+        }
+
+        if (isClassFile(entryName)) {
+            return this.getClassFiles().get(getClassName(entryName)).length;
+        }
+
+        try {
+            return this.zip.getEntry(entryName).getSize();
+        } catch (IllegalStateException exception) {
+            throw Exceptions.newIOException(exception, "The mod jar {0} is closed.", this.path);
+        }
+    }
+
     private @NotNull InputStream openFile(@NotNull String entryName) throws IOException {
         try {
             return this.zip.getInputStream(this.zip.getEntry(entryName));

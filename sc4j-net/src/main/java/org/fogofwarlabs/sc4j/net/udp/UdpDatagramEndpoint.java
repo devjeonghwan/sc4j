@@ -162,8 +162,8 @@ public final class UdpDatagramEndpoint implements DatagramEndpoint {
      * Sends one datagram: the remaining bytes of the buffer.
      *
      * @param datagram the datagram, read from its position to its limit, at most {@link #getMaximumDatagramLength()} bytes
-     * @param target   the receiver's address
-     * @throws IOException if the endpoint is closed, the datagram is longer than the maximum or cannot be sent
+     * @param target   the receiver's IPv4 address
+     * @throws IOException if the endpoint is closed, the datagram is longer than the maximum or cannot be sent, or the target is an IPv6 address
      */
     @OpenToMods("Only NetworkAccess.openEndpoint gives a mod an endpoint.")
     @Override
@@ -173,7 +173,13 @@ public final class UdpDatagramEndpoint implements DatagramEndpoint {
                                             this.maximumDatagramLength, datagram.remaining());
         }
 
-        this.channel.send(datagram, target.toSocketAddress());
+        InetSocketAddress address = target.toSocketAddress();
+
+        if (!(address.getAddress() instanceof Inet4Address)) {
+            throw Exceptions.newIOException("The endpoint sends to IPv4 addresses only, not to {0}.", target);
+        }
+
+        this.channel.send(datagram, address);
     }
 
     /**

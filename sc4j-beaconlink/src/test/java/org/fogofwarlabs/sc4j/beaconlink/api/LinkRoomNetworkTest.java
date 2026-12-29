@@ -183,6 +183,27 @@ final class LinkRoomNetworkTest {
     }
 
     @Test
+    void a_session_whose_account_signed_out_fails_the_network_until_a_refresh() {
+        RecordingBeaconLink recorded = createRecorded(List.of());
+        TestBeaconLink beaconLink = new TestBeaconLink(recorded);
+
+        try (LinkRoomNetwork network = new LinkRoomNetwork(beaconLink)) {
+            recorded.setFailure(LinkFailure.TOO_MANY_CONNECTIONS);
+            Assertions.assertEquals(RoomNetworkState.CONNECTING, network.getState(), "the nodes are tried again");
+
+            recorded.setFailure(LinkFailure.SIGNED_OUT);
+            Assertions.assertEquals(RoomNetworkState.FAILED, network.getState());
+
+            network.refresh();
+            recorded.setFailure(null);
+
+            Assertions.assertEquals(2, beaconLink.sessions.size());
+            Assertions.assertTrue(beaconLink.sessions.getFirst().isClosed());
+            Assertions.assertEquals(RoomNetworkState.CONNECTING, network.getState());
+        }
+    }
+
+    @Test
     void a_session_whose_socket_fails_is_closed_and_a_refresh_opens_another() {
         RecordingBeaconLink recorded = createRecorded(List.of());
         TestBeaconLink beaconLink = new TestBeaconLink(recorded);

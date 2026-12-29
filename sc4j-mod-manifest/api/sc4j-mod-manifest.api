@@ -29,6 +29,7 @@ public final class org.fogofwarlabs.sc4j.manifest.ModJar implements java.lang.Au
   public java.io.InputStream openEntry(java.lang.String) throws java.io.IOException;
   public java.nio.file.Path getPath();
   public java.util.SortedSet<java.lang.String> getEntryNames();
+  public long readEntrySize(java.lang.String) throws java.io.IOException;
   public static org.fogofwarlabs.sc4j.manifest.ModJar open(java.nio.file.Path) throws java.io.IOException;
   public synchronized java.util.SortedMap<java.lang.String, byte[]> getClassFiles() throws java.io.IOException;
   public void close() throws java.io.IOException;

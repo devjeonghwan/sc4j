@@ -77,7 +77,7 @@ public final class LinkRoomNetwork implements RoomNetwork<LinkParticipant> {
 
     /**
      * @return {@link RoomNetworkState#READY} while a node is registered, {@link RoomNetworkState#CONNECTING} while none is,
-     *         {@link RoomNetworkState#FAILED} after the session failed, {@link RoomNetworkState#CLOSED} once closed
+     *         {@link RoomNetworkState#FAILED} after the session failed or the account signed out, {@link RoomNetworkState#CLOSED} once closed
      */
     @Override
     public @NotNull RoomNetworkState getState() {
@@ -87,7 +87,7 @@ public final class LinkRoomNetwork implements RoomNetwork<LinkParticipant> {
             return RoomNetworkState.CLOSED;
         }
 
-        if (current == null) {
+        if (current == null || current.findFailure() == LinkFailure.SIGNED_OUT) {
             return RoomNetworkState.FAILED;
         }
 
@@ -145,12 +145,8 @@ public final class LinkRoomNetwork implements RoomNetwork<LinkParticipant> {
         try {
             current.poll();
         } catch (IOException exception) {
-            this.session   = null;
-            this.list      = null;
-            this.openRooms = 0;
-
             this.fail(exception);
-            current.close();
+            this.discard(current);
 
             return false;
         }
@@ -172,10 +168,16 @@ public final class LinkRoomNetwork implements RoomNetwork<LinkParticipant> {
     }
 
     /**
-     * Searches again at once, or opens a new session if the last one failed. Does nothing while no node is registered or once closed.
+     * Searches again at once, or opens a new session if the last one failed or its account signed out. Does nothing while no node is registered or once closed.
      */
     @Override
     public void refresh() {
+        BeaconLinkSession used = this.session;
+
+        if (used != null && !this.closed && used.findFailure() == LinkFailure.SIGNED_OUT) {
+            this.discard(used);
+        }
+
         RoomList<LinkParticipant> current = this.list;
 
         if (current != null) {
@@ -220,6 +222,17 @@ public final class LinkRoomNetwork implements RoomNetwork<LinkParticipant> {
         this.openRooms++;
 
         return new RoomConnection<>(network, new LinkRoomDirectory(network, this.admission));
+    }
+
+    /**
+     * Closes a session that reaches nobody any more, with the rooms open over it.
+     */
+    private void discard(@NotNull BeaconLinkSession used) {
+        this.session   = null;
+        this.list      = null;
+        this.openRooms = 0;
+
+        used.close();
     }
 
     private void onRoomClosed(@NotNull BeaconLinkSession used) {

@@ -609,7 +609,7 @@ Visual state:
   - Projectiles show the `visual` of their motion profile.
   - A binding that keeps values of its own declares their columns (`VisualBinding.declareColumns(registrar)`).
 - A binding chooses per kind whether the visual columns reset when a slot is allocated or keep their values until the game initializes the slot (`VisualBinding.getColumnReset()`), and whether a visual type change keeps the animation (`isAnimationKeptOnVisualChange()`).
-- The client draws each entity from `UnitView.findVisualType()`/findAnimationKind()`/`getVisualFrame()` (`UnitSpriteLayer` over `VisualSprites.open(resources, definition, pool, MaterialSelector.STANDARD)`); it picks only the facing row.
+- The client draws each entity from `UnitView.findVisualType()`/`findAnimationKind()`/`getVisualFrame()` (`UnitSpriteLayer` over `VisualSprites.open(resources, definition, pool, MaterialSelector.STANDARD)`); it picks only the facing row.
   - An animation of a set can have its own sprite sheet and facing rows (`AnimationSet.Builder.setAnimation(kind, program, start, sheet, facings)`, an `AnimationClip`); `VisualSprites.findSprite(visual, kind)` gives the sprite of that sheet, or the visual's sprite.
   - A game picks the shown frame itself by overriding `UnitSpriteLayer.selectFrame(unitView, sprite, projection)`, such as by progress over the frames and start ticks of one pass of an animation (`AnimationClip.findTimeline()`, a `ClipTimeline`), and the frame of a remembered unit by overriding `selectSightingFrame(sighting, sprite, projection)`.
 - A sprite's anchor goes on the projected world position of its entity; the anchor and the frame offsets are pixels of the picture.

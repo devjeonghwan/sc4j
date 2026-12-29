@@ -609,7 +609,7 @@ registration.getGameDefinition()
   - 투사체는 이동 프로필의 `visual`을 보입니다.
   - 자기 값을 두는 바인딩은 그 열을 선언합니다(`VisualBinding.declareColumns(registrar)`).
 - 바인딩은 종류마다 슬롯을 할당할 때 시각 열을 초기화할지, 게임이 슬롯을 초기화할 때까지 값을 둘지 정하고(`VisualBinding.getColumnReset()`), 시각 타입이 바뀔 때 애니메이션을 유지할지 정합니다(`isAnimationKeptOnVisualChange()`).
-- 클라이언트는 개체마다 `UnitView.findVisualType()`/findAnimationKind()`/`getVisualFrame()`에서 그립니다(`VisualSprites.open(resources, definition, pool, MaterialSelector.STANDARD)` 위의 `UnitSpriteLayer`). 클라이언트가 고르는 것은 방향 행뿐입니다.
+- 클라이언트는 개체마다 `UnitView.findVisualType()`/`findAnimationKind()`/`getVisualFrame()`에서 그립니다(`VisualSprites.open(resources, definition, pool, MaterialSelector.STANDARD)` 위의 `UnitSpriteLayer`). 클라이언트가 고르는 것은 방향 행뿐입니다.
   - 세트의 애니메이션은 자기 스프라이트 시트와 방향 행을 가질 수 있습니다(`AnimationSet.Builder.setAnimation(kind, program, start, sheet, facings)`, `AnimationClip`). `VisualSprites.findSprite(visual, kind)`는 그 시트의 스프라이트를, 없으면 시각의 스프라이트를 줍니다.
   - 게임은 `UnitSpriteLayer.selectFrame(unitView, sprite, projection)`을 재정의해 보이는 프레임을 직접 고릅니다. 예: 애니메이션 한 번 흐름의 프레임과 시작 틱(`AnimationClip.findTimeline()`, `ClipTimeline`)에서 진행도로 고르기. 기억된 유닛의 프레임은 `selectSightingFrame(sighting, sprite, projection)`을 재정의해 고릅니다.
 - 스프라이트의 기준점은 개체의 투영된 월드 위치에 놓입니다. 기준점과 프레임 오프셋은 그림의 픽셀입니다.

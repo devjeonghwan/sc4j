@@ -609,7 +609,7 @@ registration.getGameDefinition()
   - 투사체는 이동 프로필의 `visual`을 보입니다.
   - 자기 값을 두는 바인딩은 그 열을 선언합니다(`VisualBinding.declareColumns(registrar)`).
 - 바인딩은 종류마다 슬롯을 할당할 때 시각 열을 초기화할지, 게임이 슬롯을 초기화할 때까지 값을 둘지 정하고(`VisualBinding.getColumnReset()`), 시각 타입이 바뀔 때 애니메이션을 유지할지 정합니다(`isAnimationKeptOnVisualChange()`).
-- 클라이언트는 개체마다 `UnitView.getVisualType()`/`getAnimationKind()`/`getVisualFrame()`에서 그립니다(`VisualSprites.open(resources, definition, pool, MaterialSelector.STANDARD)` 위의 `UnitSpriteLayer`). 클라이언트가 고르는 것은 방향 행뿐입니다.
+- 클라이언트는 개체마다 `UnitView.findVisualType()`/findAnimationKind()`/`getVisualFrame()`에서 그립니다(`VisualSprites.open(resources, definition, pool, MaterialSelector.STANDARD)` 위의 `UnitSpriteLayer`). 클라이언트가 고르는 것은 방향 행뿐입니다.
   - 세트의 애니메이션은 자기 스프라이트 시트와 방향 행을 가질 수 있습니다(`AnimationSet.Builder.setAnimation(kind, program, start, sheet, facings)`, `AnimationClip`). `VisualSprites.findSprite(visual, kind)`는 그 시트의 스프라이트를, 없으면 시각의 스프라이트를 줍니다.
   - 게임은 `UnitSpriteLayer.selectFrame(unitView, sprite, projection)`을 재정의해 보이는 프레임을 직접 고릅니다. 예: 애니메이션 한 번 흐름의 프레임과 시작 틱(`AnimationClip.findTimeline()`, `ClipTimeline`)에서 진행도로 고르기. 기억된 유닛의 프레임은 `selectSightingFrame(sighting, sprite, projection)`을 재정의해 고릅니다.
 - 스프라이트의 기준점은 개체의 투영된 월드 위치에 놓입니다. 기준점과 프레임 오프셋은 그림의 픽셀입니다.
@@ -1118,7 +1118,7 @@ client.captureFrame(screenshots.getFreeFile("screenshot.png")).whenCompleteAsync
 - 텍스트 입력, 놓은 파일, 놓은 폴더는 `SceneClient`를 거쳐 씬에 닿으므로 게임은 호스트 창을 건드리지 않습니다.
 - 클라이언트는 창의 입력기(IME) 조합을 받아 키처럼 보냅니다: 텍스트를 받는 맨 위 레이어(`UiLayer.isTakingText()`: 포커스된 위젯이 텍스트 입력, `Widget.isTextInput()`)로, 없으면 텍스트를 받는 씬(`ClientScene.isTakingText()`)으로.
 - 입력기는 그중 하나가 텍스트를 받는 동안만 켜고, 아무도 보여 주지 않는 조합은 취소합니다.
-- 이벤트는 `COMPOSITION_CHANGED`(`getComposition()`: 조합 중인 텍스트와 커서), `COMPOSITION_COMMITTED`(`getText()`), `COMPOSITION_CANCELED`이며, 위젯은 `handleCompositionChanged`, `handleCompositionCommitted`, `handleCompositionCanceled`에서 받습니다.
+- 이벤트는 `COMPOSITION_CHANGED`(`findComposition()`: 조합 중인 텍스트와 커서), `COMPOSITION_COMMITTED`(`getText()`), `COMPOSITION_CANCELED`이며, 위젯은 `handleCompositionChanged`, `handleCompositionCommitted`, `handleCompositionCanceled`에서 받습니다.
 - `TextInput`과 `Console`은 조합을 커서 자리에 보여 주고 확정된 텍스트를 넣습니다.
 - 놓기(포인터 위치의 `FILES_DROPPED`: `LocalFile`의 `getFiles()`, `LocalFolder`의 `getFolders()`)는 누름이 갈 곳으로 갑니다: 포인터 아래의 위젯(`handleFilesDropped(files, folders)`), 없으면 씬. 사용자가 놓은 것은 실행이 끝날 때까지 모드가 읽을 수 있습니다.
 - 키 이벤트는 플레이어의 자판 배열에서 그 키가 입력하는 문자를 가집니다(`getKeyCharacter()`).
@@ -1874,7 +1874,7 @@ RoomSession<NetworkAddress> session = factory.host(rooms, rules, room, "Host", "
 - `GameSource`는 `createGame(setup)`과 `getCommands()`를 줍니다.
 - `close()`는 네트워크, 공급원, 세션, 게임을 닫습니다.
 - 팩토리는 선택적으로 게임을 만드는 시각, 게임과 메시지 링크, 시간 제한, 세션의 확장 지점, 기록기, 그리고 자기 전송, 시뮬레이션, 입력 래퍼, 세션, 대기 정책을 줍니다.
-- 시작 뒤에는 `getMessages()`와 `findStartBarrier()`가 게임의 `PeerMessages`와 `StartBarrier`를 줍니다.
+- 시작 뒤에는 `findMessages()`와 `findStartBarrier()`가 게임의 `PeerMessages`와 `StartBarrier`를 줍니다.
   - 세션이 탈락시킨 참가자는 메시지에서 빠지고, 떠난 참가자는 마지막 메시지 뒤에 자기 떠남으로 메시지에서 떠나며(또는 세션이 이탈을 받은 2초 뒤에 빠짐), `leave()`도 메시지를 떠납니다.
 - 클라이언트의 프레임 프로파일이나 `SessionProfile`을 거친 헤드리스 루프는 `SessionProfileSource`(패키지 `profile`)로 세션의 통계(`NetworkSession.getStatistics()`)를 보고합니다: 틱, 확정 틱, 입력 방식과 지연, 롤백, 다시 시뮬레이션한 틱, 예측 실패, 멈춘 틱.
 
@@ -1912,7 +1912,7 @@ RoomSession<NetworkAddress> session = factory.host(rooms, rules, room, "Host", "
 대기와 탈락:
 
 - 이탈, 대기, 탈락은 락스텝 핵심부의 `TurnBarrier`에서 오며, `InMemoryLockstepNetwork`에서도 같습니다.
-- 전송의 대기 상태(`LockstepTransport.getWaitingState()`, `WaitingState`. 엔진 기본값 `WaitingPeers`)는 다음을 줍니다:
+- 전송의 대기 상태(`LockstepTransport.findWaitingState()`, `WaitingState`. 엔진 기본값 `WaitingPeers`)는 다음을 줍니다:
   - 기다리는 참가자와 늦은 참가자, 카운트다운;
   - 참가자마다의 `ConnectionState`(네트워크의 도달 가능성에서);
   - 늦은 참가자마다 사람이 탈락시킬 수 있을 때까지와 스스로 탈락할 때까지의 시간(`getDropRequestCountdownMillis`, `getDropCountdownMillis`, 없으면 `WaitingState.NO_COUNTDOWN`. `canRequestDrop`);
@@ -1996,7 +1996,7 @@ RoomSession<NetworkAddress> session = factory.host(rooms, rules, room, "Host", "
 
 - `new LinkNetwork(session)`은 세션의 `GameNetwork`이며(`LinkOverlay` 위의 참가자별 데이터그램, 포트당 최대 1023바이트, 신뢰하지 않음), 포트는 로컬 네트워크와 같습니다.
 - `LinkRoomDirectory`는 검사를 통과한 참가자를 자기 `LinkAdmission`에 넘깁니다(`new LinkRoomDirectory(network, admission)`: 구성원 상한, 게임이 구성원마다 정하는 데이터).
-  - `findRefusal(room, channel)`이 `null`을 돌려주면 참가자를 받아들여 오버레이에 넣고, `ROOM_FULL` 같은 `JoinRefusal`을 돌려주면 채널을 그 이유와 함께 닫습니다(`ParticipantChannel.refuse`). 그 참가는 `JOIN_REFUSED`와 그 이유로 끝납니다(`LinkRoomJoin.getRefusal()`, `LobbyGuest.getRefusal()`).
+  - `findRefusal(room, channel)`이 `null`을 돌려주면 참가자를 받아들여 오버레이에 넣고, `ROOM_FULL` 같은 `JoinRefusal`을 돌려주면 채널을 그 이유와 함께 닫습니다(`ParticipantChannel.refuse`). 그 참가는 `JOIN_REFUSED`와 그 이유로 끝납니다(`LinkRoomJoin.findRefusal()`, `LobbyGuest.findRefusal()`).
   - 받아들였지만 오버레이가 받을 수 없는 참가자의 채널도 닫히며, 폴링이 이를 던지지 않고 기록해 `LinkAdmission.onAdmissionFailed`에 알립니다.
 - 채널의 거부를 참가의 거부로 바꾸며, 그 참가는 채널의 상태와 실패(`getState()`, `findFailure()`)를 가진 `LinkRoomJoin`입니다.
 - `LinkNetwork`는 포트를 열거나 피어에 닿을 때만 세션의 오버레이를 읽습니다.
@@ -2757,7 +2757,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 릴리즈 상태:
 
 - 런타임은 더 새 SC4J 릴리즈에 대한 엔진 검사의 상태를 모드에 줍니다(`ModRun.getServices().findReleaseStatus()`, `manifest.version`의 `ReleaseStatus`. 테스트와 도구에서는 `null`).
-- 모드가 처음 물을 때 자기 스레드에서 최신 릴리즈를 한 번 읽으므로(`getState()`: `CHECKING`, `UP_TO_DATE`, `UPDATE_AVAILABLE`, 읽기에 실패하면 `UNKNOWN`. `getLatestVersion()`, `getRunningVersion()`), 메뉴는 프레임마다 묻고 자기 검사를 돌리지 않습니다.
+- 모드가 처음 물을 때 자기 스레드에서 최신 릴리즈를 한 번 읽으므로(`getState()`: `CHECKING`, `UP_TO_DATE`, `UPDATE_AVAILABLE`, 읽기에 실패하면 `UNKNOWN`. `findLatestVersion()`, `getRunningVersion()`), 메뉴는 프레임마다 묻고 자기 검사를 돌리지 않습니다.
 - 런처가 시작한 실행은 런처 링크로 런처 자신의 확인 결과를 받으며, 런처가 확인하지 않았을 때만 직접 읽습니다.
 - 테스트는 `ModHostOptions.builder(install).setReleaseStatus(ReleaseStatus.of(running, state, latest))`로 고정된 상태를 줍니다.
 
@@ -2860,7 +2860,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 
 #### 3.4.2 열과 참조
 
-- 시스템이 개체마다 가지는 것은 모두 그 시스템이 선언한 열입니다(`GameSystem.declareColumns(ColumnRegistrar)`): 이동 시스템의 이동 상태(속도, `Direction`인 방향, `MovementFlags`, 목적지. 엔진 내부), 명령 시스템의 명령(`OrderSystem.getOrderType(unit)`, `findOrderTargetUnit(unit)`), 전투 시스템의 체력(`CombatSystem.getHitPoints(unit)`), 경로, 공간 색인 노드, 생산, 채집.
+- 시스템이 개체마다 가지는 것은 모두 그 시스템이 선언한 열입니다(`GameSystem.declareColumns(ColumnRegistrar)`): 이동 시스템의 이동 상태(속도, `Direction`인 방향, `MovementFlags`, 목적지. 엔진 내부), 명령 시스템의 명령(`OrderSystem.findOrderType(unit)`, `findOrderTargetUnit(unit)`), 전투 시스템의 체력(`CombatSystem.getHitPoints(unit)`), 경로, 공간 색인 노드, 생산, 채집.
 - 다른 개체에 대한 참조는 `EntityRefColumn`(`EntityRefColumn.key(name, Unit.KIND, reset)`)입니다: 64비트 값 하나로 저장되고(슬롯 인덱스와 세대 각 32비트, `EntityRef.encode`), 풀과 함께 해시와 스냅샷에 들어가며, 개체가 풀리면 `null`로 읽힙니다.
 - 모드 자신의 개체별 상태는 자기 시스템에서 같은 방법으로 선언한 열이거나, `GameDefinition.Builder.addColumn(kind, key)`로 더한 열입니다.
 

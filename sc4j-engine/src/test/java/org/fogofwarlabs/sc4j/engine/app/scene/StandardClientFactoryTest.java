@@ -155,7 +155,8 @@ final class StandardClientFactoryTest {
 
             RoomScene hostRoom = host.requireScene(RoomScene.class);
             NetworkAddress address = Assertions.assertInstanceOf(NetworkAddress.class, hostRoom.getSession().getNetwork().getLocalAddress());
-            LaunchRequest request = new LaunchRequest.Builder().setJoin(JoinTarget.parse(hostName + ":" + address.getPort())).build();
+            JoinTarget join = JoinTarget.parse(hostName + ":" + address.getPort()).lookUp();
+            LaunchRequest request = new LaunchRequest.Builder().setJoin(join).build();
 
             try (LanClientScenario joiner = new LanClientScenario(storage.resolve("joiner"), false, request)) {
                 joiner.startDefaultClient();

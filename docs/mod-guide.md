@@ -609,7 +609,7 @@ Visual state:
   - Projectiles show the `visual` of their motion profile.
   - A binding that keeps values of its own declares their columns (`VisualBinding.declareColumns(registrar)`).
 - A binding chooses per kind whether the visual columns reset when a slot is allocated or keep their values until the game initializes the slot (`VisualBinding.getColumnReset()`), and whether a visual type change keeps the animation (`isAnimationKeptOnVisualChange()`).
-- The client draws each entity from `UnitView.getVisualType()`/`getAnimationKind()`/`getVisualFrame()` (`UnitSpriteLayer` over `VisualSprites.open(resources, definition, pool, MaterialSelector.STANDARD)`); it picks only the facing row.
+- The client draws each entity from `UnitView.findVisualType()`/findAnimationKind()`/`getVisualFrame()` (`UnitSpriteLayer` over `VisualSprites.open(resources, definition, pool, MaterialSelector.STANDARD)`); it picks only the facing row.
   - An animation of a set can have its own sprite sheet and facing rows (`AnimationSet.Builder.setAnimation(kind, program, start, sheet, facings)`, an `AnimationClip`); `VisualSprites.findSprite(visual, kind)` gives the sprite of that sheet, or the visual's sprite.
   - A game picks the shown frame itself by overriding `UnitSpriteLayer.selectFrame(unitView, sprite, projection)`, such as by progress over the frames and start ticks of one pass of an animation (`AnimationClip.findTimeline()`, a `ClipTimeline`), and the frame of a remembered unit by overriding `selectSightingFrame(sighting, sprite, projection)`.
 - A sprite's anchor goes on the projected world position of its entity; the anchor and the frame offsets are pixels of the picture.
@@ -1118,7 +1118,7 @@ Presses and hover:
 - Text input, dropped files and dropped folders reach the scene through the `SceneClient`, so a game hooks no host window.
 - The client takes the window's input method (IME) compositions and routes them like keys: to the top layer that takes text (`UiLayer.isTakingText()`: its focused widget is a text input, `Widget.isTextInput()`), else to a scene that takes text (`ClientScene.isTakingText()`).
 - It turns the input method on only while one of them takes text and cancels a composition that nothing shows.
-- The events are `COMPOSITION_CHANGED` (`getComposition()`: the text being composed and its cursor), `COMPOSITION_COMMITTED` (`getText()`) and `COMPOSITION_CANCELED`; a widget takes them in `handleCompositionChanged`, `handleCompositionCommitted` and `handleCompositionCanceled`.
+- The events are `COMPOSITION_CHANGED` (`findComposition()`: the text being composed and its cursor), `COMPOSITION_COMMITTED` (`getText()`) and `COMPOSITION_CANCELED`; a widget takes them in `handleCompositionChanged`, `handleCompositionCommitted` and `handleCompositionCanceled`.
 - `TextInput` and the `Console` show the composition at the cursor and insert the committed text.
 - A drop (`FILES_DROPPED` at the pointer: `getFiles()` as `LocalFile`s, `getFolders()` as `LocalFolder`s) goes where a press would go: the widget under the pointer (`handleFilesDropped(files, folders)`), else the scene. The mod may read what the user dropped for the rest of the run.
 - Key events carry the character their key types on the player's keyboard layout (`getKeyCharacter()`).
@@ -1874,7 +1874,7 @@ Maps in the lobby:
 - `close()` closes the network, the source, the session and the game.
 - The factory optionally gives the time the game is created, the game and message links, the timeouts, the session's extension points, the recorder and its own transport, simulation, inputs wrapper, session and wait policy.
 - `addDesyncListener(listener)` and `addDepartureListener(listener)` (with their `remove` methods) hear the desyncs the session detects and the departures it takes, in the order the listeners were added; the factory's `createSession` gets the two receivers that call them.
-- After the start `getMessages()` and `findStartBarrier()` give the game's `PeerMessages` and `StartBarrier`.
+- After the start `findMessages()` and `findStartBarrier()` give the game's `PeerMessages` and `StartBarrier`.
   - A participant the session dropped is removed from the messages; one that left departs from them by its own leave after its last messages (or is removed 2 s after the session took its departure); `leave()` leaves them too.
 - The frame profile of a client, or of a headless loop through a `SessionProfile`, reports the session's statistics (`NetworkSession.getStatistics()`) through a `SessionProfileSource` (package `profile`): tick, confirmed tick, input mode and delay, rollbacks, resimulated ticks, mispredictions and held ticks.
 
@@ -1912,7 +1912,7 @@ Snapshots and rollback:
 Waiting and drops:
 
 - Departures, waiting and drops come from the lockstep core's `TurnBarrier`, the same in `InMemoryLockstepNetwork`.
-- A transport's waiting state (`LockstepTransport.getWaitingState()`, a `WaitingState`; the engine default `WaitingPeers`) gives:
+- A transport's waiting state (`LockstepTransport.findWaitingState()`, a `WaitingState`; the engine default `WaitingPeers`) gives:
   - the awaited and overdue participants and the countdown;
   - each participant's `ConnectionState` (from the network's reachability);
   - per overdue participant the time until a person may drop it and until it is dropped by itself (`getDropRequestCountdownMillis`, `getDropCountdownMillis`, `WaitingState.NO_COUNTDOWN` for none; `canRequestDrop`);
@@ -1996,7 +1996,7 @@ Play:
 
 - `new LinkNetwork(session)` is the session's `GameNetwork` (datagrams by participant over the `LinkOverlay`, at most 1023 bytes per port, unreliable), with the same ports as on the local network.
 - `LinkRoomDirectory` hands the checked joiners to its `LinkAdmission` (`new LinkRoomDirectory(network, admission)`: a member cap, data the game assigns each member).
-  - `findRefusal(room, channel)` returns `null` to admit the joiner, which joins the overlay, or a `JoinRefusal` such as `ROOM_FULL`: the channel is closed with it (`ParticipantChannel.refuse`), and the join ends with `JOIN_REFUSED` and the refusal (`LinkRoomJoin.getRefusal()`, `LobbyGuest.getRefusal()`).
+  - `findRefusal(room, channel)` returns `null` to admit the joiner, which joins the overlay, or a `JoinRefusal` such as `ROOM_FULL`: the channel is closed with it (`ParticipantChannel.refuse`), and the join ends with `JOIN_REFUSED` and the refusal (`LinkRoomJoin.findRefusal()`, `LobbyGuest.findRefusal()`).
   - So is the channel of an admitted joiner the overlay cannot take, which the poll logs and reports to `LinkAdmission.onAdmissionFailed` instead of throwing.
 - It turns a channel's refusal into the join's; its join is a `LinkRoomJoin` with the channel's state and failure (`getState()`, `findFailure()`).
 - A `LinkNetwork` reads its session's overlay only when it opens a port or reaches a peer.
@@ -2757,7 +2757,7 @@ What the run gives:
 Release status:
 
 - The runtime offers the mod the status of the engine's check for a newer SC4J release (`ModRun.getServices().findReleaseStatus()`, a `ReleaseStatus` of `manifest.version`; `null` in tests and tools).
-- It reads the latest release once, on its own thread, when the mod first asks for it (`getState()`: `CHECKING`, `UP_TO_DATE`, `UPDATE_AVAILABLE`, or `UNKNOWN` when the read failed; `getLatestVersion()`, `getRunningVersion()`), so a menu asks it on every frame and runs no check of its own.
+- It reads the latest release once, on its own thread, when the mod first asks for it (`getState()`: `CHECKING`, `UP_TO_DATE`, `UPDATE_AVAILABLE`, or `UNKNOWN` when the read failed; `findLatestVersion()`, `getRunningVersion()`), so a menu asks it on every frame and runs no check of its own.
 - A run that a launcher started takes the launcher's own look over the launcher link and reads the release itself only when the launcher has not looked.
 - A test gives a fixed status with `ModHostOptions.builder(install).setReleaseStatus(ReleaseStatus.of(running, state, latest))`.
 
@@ -2860,7 +2860,7 @@ Indices:
 
 #### 3.4.2 Columns and references
 
-- Everything a system keeps per entity is a column the system declares (`GameSystem.declareColumns(ColumnRegistrar)`): the motion state of the movement system (speeds, headings as `Direction`s, `MovementFlags`, destination; internal to the engine), the orders of the order system (`OrderSystem.getOrderType(unit)`, `findOrderTargetUnit(unit)`), the hit points of the combat system (`CombatSystem.getHitPoints(unit)`), the paths, the spatial index nodes, production and harvest.
+- Everything a system keeps per entity is a column the system declares (`GameSystem.declareColumns(ColumnRegistrar)`): the motion state of the movement system (speeds, headings as `Direction`s, `MovementFlags`, destination; internal to the engine), the orders of the order system (`OrderSystem.findOrderType(unit)`, `findOrderTargetUnit(unit)`), the hit points of the combat system (`CombatSystem.getHitPoints(unit)`), the paths, the spatial index nodes, production and harvest.
 - A reference to another entity is an `EntityRefColumn` (`EntityRefColumn.key(name, Unit.KIND, reset)`): stored as one 64-bit value (slot index and generation, 32 bits each, `EntityRef.encode`), hashed and snapshotted with the pool, read as `null` once the entity is freed.
 - A mod's own per-entity state is a column it declares the same way in its own system, or one it adds with `GameDefinition.Builder.addColumn(kind, key)`.
 

@@ -13,11 +13,11 @@ import java.util.Locale;
 import java.util.Objects;
 
 /**
- * Finds, hosts and joins rooms on Beacon.Link: one session of the run's {@link BeaconLink} that the room list and the rooms share. The room list starts once
- * a node registered the session and searches every {@value #SEARCH_INTERVAL_MILLIS} ms.
+ * Finds, hosts and joins rooms on Beacon.Link: one session of the run's {@link BeaconLink} that the room list and the rooms share. The room list
+ * starts once a node registered the session and searches every {@value #SEARCH_INTERVAL_MILLIS} ms.
  * <p>
- * An open room keeps the session after the room network closed; the session closes with the last of them. While the room network stays open, its
- * session, with the friends and chat of its community, goes on during a room and after it.
+ * The session, with the friends and chat of its community, goes on during a room and after it. An open room keeps the session after the room network
+ * closed; the last of them closes it.
  */
 public final class LinkRoomNetwork implements RoomNetwork<LinkParticipant> {
     /**
@@ -67,7 +67,9 @@ public final class LinkRoomNetwork implements RoomNetwork<LinkParticipant> {
     }
 
     /**
-     * @return the session, for its nodes and its community, or {@code null} while none is open
+     * Finds the session the network opened, for its nodes and its community; the network polls and closes it.
+     *
+     * @return the session, or {@code null} while none is open
      */
     public @Nullable BeaconLinkSession findSession() {
         return this.session;
@@ -160,14 +162,17 @@ public final class LinkRoomNetwork implements RoomNetwork<LinkParticipant> {
         }
 
         if (current.isRegistered()) {
-            this.list = new RoomList<>(new LinkRoomDirectory(new LinkNetwork(current, () -> {})), NetworkClock.SYSTEM, SEARCH_INTERVAL_MILLIS);
+            LinkNetwork network = new LinkNetwork(current, () -> {
+            });
+
+            this.list = new RoomList<>(new LinkRoomDirectory(network), NetworkClock.SYSTEM, SEARCH_INTERVAL_MILLIS);
         }
 
         return false;
     }
 
     /**
-     * Searches again at once, or opens a new session if the last one failed.
+     * Searches again at once, or opens a new session if the last one failed. Does nothing while no node is registered or once closed.
      */
     @Override
     public void refresh() {
@@ -224,9 +229,19 @@ public final class LinkRoomNetwork implements RoomNetwork<LinkParticipant> {
 
         this.openRooms--;
 
-        if (this.closed && this.openRooms == 0) {
-            used.close();
+        this.closeUnusedSession();
+    }
+
+    private void closeUnusedSession() {
+        BeaconLinkSession current = this.session;
+
+        if (current == null || !this.closed || this.openRooms > 0) {
+            return;
         }
+
+        this.session = null;
+
+        current.close();
     }
 
     private void open() {
@@ -239,7 +254,7 @@ public final class LinkRoomNetwork implements RoomNetwork<LinkParticipant> {
     }
 
     private void fail(@NotNull Exception exception) {
-        LOGGER.warning("BEACON.LINK: {0}", exception.getMessage());
+        LOGGER.warning("BEACON.LINK: the session of the rooms failed: {0}", exception.getMessage());
 
         this.failure = Objects.requireNonNullElse(exception.getMessage(), exception.toString());
     }
@@ -250,13 +265,9 @@ public final class LinkRoomNetwork implements RoomNetwork<LinkParticipant> {
      */
     @Override
     public void close() {
-        BeaconLinkSession current = this.session;
-
         this.closed = true;
         this.list   = null;
 
-        if (current != null && this.openRooms == 0) {
-            current.close();
-        }
+        this.closeUnusedSession();
     }
 }

@@ -9,11 +9,7 @@ import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
-import org.fogofwarlabs.sc4j.net.GameNetwork;
-import org.fogofwarlabs.sc4j.net.LatencyEstimate;
-import org.fogofwarlabs.sc4j.net.NetworkClock;
-import org.fogofwarlabs.sc4j.net.PeerReachability;
-import org.fogofwarlabs.sc4j.net.Reachability;
+import org.fogofwarlabs.sc4j.net.*;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
 import org.fogofwarlabs.sc4j.net.reliable.ReliablePort;
@@ -233,7 +229,8 @@ public final class LobbyGuest<A> implements GameLobby<A> {
      * Returns the round trip time to the host at the address of the lobby connection, and to another guest at the address the host named.
      *
      * @param peer the member's participant
-     * @return the round trip time, or {@link LatencyEstimate#UNKNOWN} for this guest's member, a member the host did not name and before a measurement
+     * @return the round trip time, or {@link LatencyEstimate#UNKNOWN} for this guest's member, a member the host did not name and before a
+     *         measurement
      */
     @Override
     public @NotNull LatencyEstimate getLatencyEstimate(@NotNull LockstepPeer peer) {

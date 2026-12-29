@@ -16,7 +16,6 @@ import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.LoopbackNat;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatEndpoint;
 import org.fogofwarlabs.sc4j.beaconlink.test.nat.NatType;
-import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.fogofwarlabs.sc4j.net.nat.firewall.FirewallState;
@@ -24,7 +23,6 @@ import org.fogofwarlabs.sc4j.net.nat.firewall.InboundFirewall;
 import org.fogofwarlabs.sc4j.net.nat.mapping.MappingProtocol;
 import org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
-import org.fogofwarlabs.sc4j.net.udp.EndpointSettings;
 import org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
@@ -200,7 +198,7 @@ final class BeaconLinkClientTest {
 
         try (GatewayScenario gateway = GatewayScenario.open(MAPPED_ADDRESS);
              ObservingNodeScenario node = new ObservingNodeScenario(this.scenario, observed)) {
-            UdpDatagramEndpoint endpoint = UdpDatagramEndpoint.open(new EndpointSettings.Builder(NetworkAddress.of(new InetSocketAddress(ClientScenario.LOOPBACK, 0))).build());
+            UdpDatagramEndpoint endpoint = ClientScenario.openEndpoint();
             BeaconLinkClient client = this.openConfiguredClient(createMappedConfiguration(gateway), List.of(node.getListed()), endpoint);
             int port = endpoint.getLocalAddress().getPort();
 
@@ -223,7 +221,7 @@ final class BeaconLinkClientTest {
         PeerSocket node = this.scenario.openNode(ClientScenario.createNodeConfiguration());
 
         try (GatewayScenario gateway = GatewayScenario.open(MAPPED_ADDRESS)) {
-            UdpDatagramEndpoint endpoint = UdpDatagramEndpoint.open(new EndpointSettings.Builder(NetworkAddress.of(new InetSocketAddress(ClientScenario.LOOPBACK, 0))).build());
+            UdpDatagramEndpoint endpoint = ClientScenario.openEndpoint();
             BeaconLinkClient client = this.openConfiguredClient(createMappedConfiguration(gateway), List.of(ClientScenario.listed(node)), endpoint);
 
             this.scenario.await(() -> isRegistered(client) && !gateway.getRequestedLifetimes(MappingProtocol.PCP).isEmpty(),
@@ -274,7 +272,7 @@ final class BeaconLinkClientTest {
     void session_checks_the_firewall_for_its_executable_requests_the_allow_and_tells_the_listeners() throws IOException {
         Path program = InboundFirewall.findCurrentProgram();
         RecordingFirewall firewall = new RecordingFirewall(FirewallState.BLOCKED, FirewallState.ALLOWED);
-        UdpDatagramEndpoint endpoint = UdpDatagramEndpoint.open(new EndpointSettings.Builder(NetworkAddress.of(new InetSocketAddress(ClientScenario.LOOPBACK, 0))).build());
+        UdpDatagramEndpoint endpoint = ClientScenario.openEndpoint();
         BeaconLinkClient client = this.openConfiguredClient(new ClientConfiguration.Builder().setFirewall(firewall), List.of(), endpoint);
         List<FirewallState> heard = new ArrayList<>();
 
@@ -304,7 +302,7 @@ final class BeaconLinkClientTest {
     @Test
     void session_registers_and_learns_the_observed_address() throws IOException {
         PeerSocket node = this.scenario.openNode(ClientScenario.createNodeConfiguration());
-        UdpDatagramEndpoint endpoint = UdpDatagramEndpoint.open(new EndpointSettings.Builder(NetworkAddress.of(new InetSocketAddress(ClientScenario.LOOPBACK, 0))).build());
+        UdpDatagramEndpoint endpoint = ClientScenario.openEndpoint();
         BeaconLinkClient client = this.scenario.openClient(IDENTITY, List.of(ClientScenario.listed(node)), endpoint);
 
         this.scenario.await(() -> isRegistered(client), "the client registers");

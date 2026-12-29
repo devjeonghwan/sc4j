@@ -135,6 +135,16 @@ public final class ClientScenario implements AutoCloseable {
     }
 
     /**
+     * Opens an endpoint on 127.0.0.1 at any free port.
+     *
+     * @return the endpoint, which the caller closes
+     * @throws IOException if the socket cannot be bound
+     */
+    public static @NotNull UdpDatagramEndpoint openEndpoint() throws IOException {
+        return UdpDatagramEndpoint.open(new EndpointSettings.Builder(NetworkAddress.ofLoopback(NetworkAddress.ANY_PORT)).build());
+    }
+
+    /**
      * Creates a {@link ParticipantIdentity} instance of a run of a test mod version on the scenario's engine API version {@value #ENGINE_VERSION}.
      *
      * @param version the mod version, such as {@code 1.0.0}
@@ -269,7 +279,7 @@ public final class ClientScenario implements AutoCloseable {
      * @throws IOException if the socket cannot be bound
      */
     public @NotNull BeaconLinkClient openClient(@NotNull ParticipantIdentity identity, @NotNull List<@NotNull ConfiguredNode> listed) throws IOException {
-        return this.openClient(identity, listed, UdpDatagramEndpoint.open(new EndpointSettings.Builder(NetworkAddress.of(new InetSocketAddress(LOOPBACK, 0))).build()));
+        return this.openClient(identity, listed, openEndpoint());
     }
 
     /**
@@ -339,7 +349,7 @@ public final class ClientScenario implements AutoCloseable {
             throw Exceptions.newIllegalArgumentException("The client {0} is not of this scenario.", account.getParticipant());
         }
 
-        return this.openClient(keyPair, stamp, identity, listed, UdpDatagramEndpoint.open(new EndpointSettings.Builder(NetworkAddress.of(new InetSocketAddress(LOOPBACK, 0))).build()), clock);
+        return this.openClient(keyPair, stamp, identity, listed, openEndpoint(), clock);
     }
 
     /**

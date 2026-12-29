@@ -1,8 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.net.transport;
 
-import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.PeerReachability;
 import org.fogofwarlabs.sc4j.net.test.LossyDatagramEndpoint;
 import org.fogofwarlabs.sc4j.net.test.ManualNetworkClock;
@@ -479,7 +479,7 @@ final class DatagramLockstepTransportTest {
     }
 
     private @NotNull List<@NotNull DatagramLockstepTransport<NetworkAddress>> createTransports(int peerCount, boolean lossy,
-                                                                                                  int dropPercent, int duplicatePercent, int holdPercent) throws IOException {
+                                                                                               int dropPercent, int duplicatePercent, int holdPercent) throws IOException {
         List<PeerRoute<NetworkAddress>> addresses = new ArrayList<>();
         List<DatagramEndpoint> opened = new ArrayList<>();
 

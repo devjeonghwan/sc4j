@@ -15,11 +15,12 @@ import java.net.InetAddress;
 import java.util.List;
 
 /**
- * Gives a mod sockets of its own and what it needs to use them, for a protocol the engine does not speak. Rooms on the local network and on Beacon.Link need
- * none of it.
+ * Gives a mod sockets of its own, the network interfaces and the host name lookup, for a protocol the engine does not speak. Rooms on the
+ * local network and on Beacon.Link do not need it.
  * <p>
- * Every method checks the network permission of the run ({@link Permission#ofNetwork()}) first: it asks the user while it is undecided and throws
- * {@link PermissionDeniedException} if it is refused, or undecided on a thread that must not wait. What was opened stays open whatever is decided later.
+ * Every method checks the network permission of the run ({@link Permission#ofNetwork()}) first: it asks the user while it is undecided and
+ * throws {@link PermissionDeniedException} if it is refused, or undecided on a thread that must not wait. What was opened stays open whatever
+ * is decided later.
  */
 public final class NetworkAccess {
     private final @NotNull PermissionStore permissions;
@@ -38,7 +39,7 @@ public final class NetworkAccess {
      *
      * @return the interfaces in the order of the system
      * @throws PermissionDeniedException if the mod may not use the network
-     * @throws IOException               if the system does not list them
+     * @throws IOException               if the system cannot list them
      */
     @OpenToMods("Checks Permission.ofNetwork().")
     public @NotNull List<@NotNull LocalInterface> getInterfaces() throws IOException {
@@ -48,11 +49,11 @@ public final class NetworkAccess {
     }
 
     /**
-     * Returns the name of this machine on its network. The system may look it up, which takes a moment.
+     * Returns the name of this machine on its network and waits for the system to look it up.
      *
      * @return the name of this machine
      * @throws PermissionDeniedException if the mod may not use the network
-     * @throws IOException               if the machine has no name
+     * @throws IOException               if the system cannot resolve the name
      */
     @OpenToMods("Checks Permission.ofNetwork().")
     public @NotNull String getComputerName() throws IOException {
@@ -65,10 +66,11 @@ public final class NetworkAccess {
     /**
      * Opens a UDP socket.
      *
-     * @param settings the local address and the limits of the socket
+     * @param settings the local address and the options of the socket
      * @return the endpoint, which the caller closes
      * @throws PermissionDeniedException if the mod may not use the network
      * @throws IOException               if the address cannot be bound
+     * @throws IllegalArgumentException  if the address is no IPv4 address
      */
     @OpenToMods("Checks Permission.ofNetwork().")
     public @NotNull UdpDatagramEndpoint openEndpoint(@NotNull EndpointSettings settings) throws IOException {
@@ -78,7 +80,7 @@ public final class NetworkAccess {
     }
 
     /**
-     * Looks up a host name and waits for the answer, so call it on a worker thread.
+     * Looks up a host name and waits for the answer. The text of an IP address needs no lookup.
      *
      * @param host the host name or the text of an IP address
      * @param port the port of the returned addresses

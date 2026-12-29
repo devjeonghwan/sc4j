@@ -79,14 +79,13 @@ public final class PeerNetworkScenario implements AutoCloseable {
             for (int count = 0; count < DATAGRAMS_PER_POLL; count++) {
                 this.buffer.clear();
 
-                NetworkAddress sender = this.endpoint.receive(this.buffer);
-                InetSocketAddress source = sender == null ? null : sender.toSocketAddress();
+                NetworkAddress source = this.endpoint.receive(this.buffer);
 
                 if (source == null) {
                     break;
                 }
 
-                this.peer.receive(this.buffer.array(), this.buffer.position(), source);
+                this.peer.receive(this.buffer.array(), this.buffer.position(), source.toSocketAddress());
             }
 
             this.peer.maintain();

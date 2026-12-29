@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.beaconlink.overlay;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.client.BeaconLinkClient;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
@@ -152,8 +153,8 @@ final class OverlayTransferTest {
 
         try (TransferService<LinkParticipant> holderService = TransferService.open(new LinkNetwork(holder), clock);
              TransferService<LinkParticipant> requesterService = TransferService.open(new LinkNetwork(requester), clock);
-             FileTransferSource input = FileTransferSource.open(source);
-             FileTransferSink output = FileTransferSink.open(target)) {
+             FileTransferSource input = FileTransferSource.open(LocalFile.of(source));
+             FileTransferSink output = FileTransferSink.open(LocalFile.of(target))) {
             TransferOffer offer = holderService.offer(KEY, input);
             TransferDownload<LinkParticipant> download = requesterService.request(holder.getParticipant(), KEY, output);
             long elapsed = this.runUntilDone(download, List.of(holderService, requesterService), () -> {
@@ -218,8 +219,8 @@ final class OverlayTransferTest {
 
         try (TransferService<LinkParticipant> holderService = TransferService.open(new LinkNetwork(holder), clock);
              TransferService<LinkParticipant> requesterService = TransferService.open(new LinkNetwork(requester), clock);
-             FileTransferSource input = FileTransferSource.open(source);
-             FileTransferSink output = FileTransferSink.open(target)) {
+             FileTransferSource input = FileTransferSource.open(LocalFile.of(source));
+             FileTransferSink output = FileTransferSink.open(LocalFile.of(target))) {
             holderService.offer(KEY, input);
 
             TransferDownload<LinkParticipant> download = requesterService.request(holder.getParticipant(), KEY, output);

@@ -11,6 +11,7 @@ import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
+import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 
 /**
@@ -39,8 +40,8 @@ public final class FileTransferSink implements TransferSink {
      */
     @OpenToMods("Uses LocalFile of the run.")
     public static @NotNull FileTransferSink open(@NotNull LocalFile file, long maximumLength) throws IOException {
-        FileChannel channel = FileChannel.open(file.resolvePath(true), StandardOpenOption.CREATE, StandardOpenOption.READ,
-                                               StandardOpenOption.WRITE);
+        Path path = file.resolvePath(true);
+        FileChannel channel = FileChannel.open(path, StandardOpenOption.CREATE, StandardOpenOption.READ, StandardOpenOption.WRITE);
         FileLock lock;
 
         try {

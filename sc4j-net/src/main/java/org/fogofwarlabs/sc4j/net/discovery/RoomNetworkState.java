@@ -13,7 +13,7 @@ public enum RoomNetworkState {
      */
     READY,
     /**
-     * The network failed or could not be opened; {@link RoomNetwork#refresh()} tries again.
+     * The network failed or could not be opened; {@link RoomNetwork#refresh()} opens it again.
      */
     FAILED,
     /**

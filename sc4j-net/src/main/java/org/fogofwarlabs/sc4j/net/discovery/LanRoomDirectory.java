@@ -6,12 +6,7 @@ import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentityMismatch;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
-import org.fogofwarlabs.sc4j.net.DatagramLink;
-import org.fogofwarlabs.sc4j.net.GameNetwork;
-import org.fogofwarlabs.sc4j.net.LatencyEstimate;
-import org.fogofwarlabs.sc4j.net.LocalInterface;
-import org.fogofwarlabs.sc4j.net.NetworkAddress;
-import org.fogofwarlabs.sc4j.net.NetworkClock;
+import org.fogofwarlabs.sc4j.net.*;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -26,17 +21,18 @@ import java.util.*;
  * {@link RoomDirectory} of a {@link LanNetwork}. A search sends a query to the directory's query targets (by default the loopback address and
  * the broadcast address of every IPv4 interface, at the default port {@value LanNetwork#DEFAULT_PORT}, {@link #findBroadcastTargets}) every
  * {@value #QUERY_INTERVAL_MILLIS} ms and is complete {@value #SEARCH_MILLIS} ms after it started; every host there answers with its published
- * room. A found room's host is the answer's sender, where the room's lobby is reached; a room that answers from several addresses of its machine
- * has the same number in each answer and is found once, at the address that answered first. The directory publishes one room at a time; a
- * join is the host's address, since a local network checks no join itself.
+ * room. A found room's host is the answer's sender, where the room's lobby is reached. A room gets a random number when it is published; a room
+ * that answers from several addresses of its machine is found once by it, at the address that answered first. The directory publishes one room
+ * at a time; a join is the host's address, since a local network checks no join itself.
  * <p>
  * A host that withdraws its room sends a farewell to every address that queried it in the last {@value #SEARCH_MILLIS} ms; a running search
- * that receives it drops the host's room at once ({@link RoomSearch#isWithdrawn}).
+ * that receives it drops the room at once ({@link RoomSearch#isWithdrawn}) and does not find it again.
  * <p>
  * Wire format, big-endian, inside the port's datagrams: {@link #MAGIC} (two bytes), {@link #PROTOCOL_VERSION} (one byte) and the message type
- * (one byte); a query (type 1) has no body; a room (type 2) has the room's number (eight bytes), its {@link SessionIdentity} in its wire form, the room name, the host's
- * name and the map name (modified UTF-8), the member count and the capacity (one byte each), the flags (one byte: bit 0 started, bit 1
- * private) and the mod data (a one-byte length and the bytes); a farewell (type 3) has the room's number. Other datagrams are ignored.
+ * (one byte); a query (type 1) has no body; a room (type 2) has the room's number (eight bytes), its {@link SessionIdentity} in its wire
+ * form, the room name, the host's name and the map name (modified UTF-8), the member count and the capacity (one byte each), the flags (one
+ * byte: bit 0 started, bit 1 private) and the mod data (a one-byte length and the bytes); a farewell (type 3) has the room's number (eight
+ * bytes). Other datagrams are ignored.
  * <p>
  * The directory is not thread-safe and never blocks; its owner polls it ({@link #poll()}).
  */
@@ -57,8 +53,9 @@ public final class LanRoomDirectory implements RoomDirectory<NetworkAddress> {
      * The time after which a search is complete.
      */
     public static final long SEARCH_MILLIS = 1500L;
+
     private static final @NotNull Logger LOGGER = Logger.of(LanRoomDirectory.class);
-    private static final @NotNull SecureRandom NUMBERS = new SecureRandom();
+    private static final @NotNull SecureRandom RANDOM = new SecureRandom();
 
     private static final int HEADER_LENGTH = 4;
     private static final int QUERY_TYPE = 1;
@@ -86,7 +83,7 @@ public final class LanRoomDirectory implements RoomDirectory<NetworkAddress> {
          * @throws IllegalArgumentException if the description does not fit one discovery datagram
          */
         private LanPublishedRoom(@NotNull RoomDescription description) {
-            this.number = NUMBERS.nextLong();
+            this.number = RANDOM.nextLong();
 
             this.description = description;
             this.answer      = LanRoomDirectory.this.encodeRoom(this.number, description);
@@ -218,21 +215,27 @@ public final class LanRoomDirectory implements RoomDirectory<NetworkAddress> {
 
 
         private void add(@NotNull FoundRoom<NetworkAddress> found) {
-            List<FoundRoom<NetworkAddress>> list = found.getJoinRefusal() == null ? this.rooms : this.otherRooms;
+            List<FoundRoom<NetworkAddress>> answered = found.getJoinRefusal() == null ? this.rooms : this.otherRooms;
 
-            for (int index = 0; index < list.size(); index++) {
-                FoundRoom<NetworkAddress> listed = list.get(index);
-
-                if (listed.getNumber() == found.getNumber()) {
-                    if (listed.getHost().equals(found.getHost())) {
-                        list.set(index, found);
-                    }
-
-                    return;
-                }
+            if (this.isWithdrawn(found)) {
+                return;
             }
 
-            list.add(found);
+            for (int index = 0; index < answered.size(); index++) {
+                FoundRoom<NetworkAddress> known = answered.get(index);
+
+                if (known.getNumber() != found.getNumber()) {
+                    continue;
+                }
+
+                if (known.getHost().equals(found.getHost())) {
+                    answered.set(index, found);
+                }
+
+                return;
+            }
+
+            answered.add(found);
         }
 
         private void withdraw(long number) {
@@ -255,10 +258,12 @@ public final class LanRoomDirectory implements RoomDirectory<NetworkAddress> {
 
         try {
             for (LocalInterface localInterface : LocalInterface.findAll()) {
+                if (localInterface.isLoopback()) {
+                    continue;
+                }
+
                 for (NetworkAddress broadcast : localInterface.getBroadcastAddresses()) {
-                    if (!localInterface.isLoopback()) {
-                        targets.add(broadcast.withPort(port));
-                    }
+                    targets.add(broadcast.withPort(port));
                 }
             }
         } catch (IOException exception) {
@@ -453,6 +458,8 @@ public final class LanRoomDirectory implements RoomDirectory<NetworkAddress> {
     /**
      * Sends a farewell to every address that queried the published room in the last {@value #SEARCH_MILLIS} ms and forgets them; an address
      * the system refuses is logged and skipped.
+     *
+     * @param number the number of the withdrawn room
      */
     private void sendFarewells(long number) {
         ByteBuffer farewell = ByteBuffer.allocate(HEADER_LENGTH + Long.BYTES);

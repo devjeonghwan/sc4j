@@ -670,8 +670,7 @@ public final class NetworkGame<A> implements Closeable {
      * Closes the game: the messages (the other machines are told), the source (a guest leaves the room before the start), the other
      * participants of a started game, which the network disconnects ({@link PeerReachability#disconnect}), the network with its ports, the
      * game's session ({@link GameSession#close()}) and the game ({@link Game#close()}). A part that cannot be closed or disconnected is logged
-     * and ignored; calling it again does
-     * nothing.
+     * and ignored; calling it again does nothing.
      */
     @Override
     public void close() {

@@ -10,10 +10,8 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.message.NodeEndpoint;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
-import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
-import org.fogofwarlabs.sc4j.net.udp.EndpointSettings;
 import org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
@@ -78,14 +76,15 @@ final class EmbeddedPeerTest {
     @Test
     void embedded_peer_federates_at_the_address_of_its_client() throws IOException {
         PeerSocket node = this.scenario.openNode(this.configuration);
-        UdpDatagramEndpoint endpoint = UdpDatagramEndpoint.open(new EndpointSettings.Builder(NetworkAddress.of(new InetSocketAddress(ClientScenario.LOOPBACK, 0))).build());
+        UdpDatagramEndpoint endpoint = ClientScenario.openEndpoint();
+        InetSocketAddress address = endpoint.getLocalAddress().toSocketAddress();
         BeaconLinkClient host = this.openHost(node, endpoint);
         MeshPeer peer = host.getPeer();
 
         Assertions.assertNotNull(peer);
         Assertions.assertNotEquals(host.getKey(), peer.getKey());
-        Assertions.assertEquals(endpoint.getLocalAddress().toSocketAddress(), host.getObservedAddress());
-        Assertions.assertEquals(List.of(new NodeEndpoint(peer.getKey(), endpoint.getLocalAddress().toSocketAddress())), node.getPeer().getLivePeers());
+        Assertions.assertEquals(address, host.getObservedAddress());
+        Assertions.assertEquals(List.of(new NodeEndpoint(peer.getKey(), address)), node.getPeer().getLivePeers());
         Assertions.assertEquals(0, host.getDroppedCount());
         Assertions.assertEquals(0L, peer.getStatistics().getDroppedCount(DropReason.UNEXPECTED_REPLY));
     }
@@ -93,7 +92,7 @@ final class EmbeddedPeerTest {
     @Test
     void clients_meet_through_the_embedded_peer_of_another_client() throws IOException {
         PeerSocket node = this.scenario.openNode(this.configuration);
-        UdpDatagramEndpoint endpoint = UdpDatagramEndpoint.open(new EndpointSettings.Builder(NetworkAddress.of(new InetSocketAddress(ClientScenario.LOOPBACK, 0))).build());
+        UdpDatagramEndpoint endpoint = ClientScenario.openEndpoint();
         BeaconLinkClient host = this.openHost(node, endpoint);
         List<ConfiguredNode> atPeer = List.of(listedAt(endpoint.getLocalAddress().toSocketAddress()));
         BeaconLinkClient first = this.scenario.openClient(IDENTITY, atPeer);
@@ -113,7 +112,7 @@ final class EmbeddedPeerTest {
     @Test
     void room_hosted_at_an_embedded_peer_reaches_the_clients_of_the_federated_node() throws IOException {
         PeerSocket node = this.scenario.openNode(this.configuration);
-        UdpDatagramEndpoint endpoint = UdpDatagramEndpoint.open(new EndpointSettings.Builder(NetworkAddress.of(new InetSocketAddress(ClientScenario.LOOPBACK, 0))).build());
+        UdpDatagramEndpoint endpoint = ClientScenario.openEndpoint();
         BeaconLinkClient host = this.openHost(node, endpoint);
         BeaconLinkClient player = this.scenario.openClient(IDENTITY, List.of(listedAt(endpoint.getLocalAddress().toSocketAddress())));
         BeaconLinkClient searcher = this.scenario.openClient(IDENTITY, List.of(ClientScenario.listed(node)));

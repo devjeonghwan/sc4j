@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
  * Tells whether the peers of a {@link GameNetwork} can be reached and holds the connections to them. On a network of plain sockets every
  * peer is reachable at once and the connection calls do nothing ({@link #direct()}); a network over connections (Beacon.Link channels) opens
  * a connection to a peer it connects ({@link #connect}), opens it again while the peer is kept ({@link #keep}), and closes it when the peer is
- * disconnected. A network that measures its connections tells the round trip time to a peer ({@link #getRoundTripMillis}).
+ * disconnected. A network that measures its connections tells the round trip time to a peer ({@link #getLatencyEstimate}).
  *
  * @param <A> the type of the network's addresses
  */

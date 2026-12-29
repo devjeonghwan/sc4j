@@ -10,14 +10,14 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Describes a network interface of this machine as it was when it was listed: its name, its IPv4 addresses and what it carries.
+ * Describes a network interface of this machine at the time it was listed: its name, its IPv4 addresses and what it carries.
  */
 public final class LocalInterface {
     /**
      * Lists the interfaces that are up and have an IPv4 address.
      *
      * @return the interfaces in the order of the system
-     * @throws IOException if the system does not list them
+     * @throws IOException if the system cannot list them
      */
     @ClosedToMods("Use NetworkAccess.getInterfaces.")
     public static @NotNull List<@NotNull LocalInterface> findAll() throws IOException {
@@ -96,7 +96,7 @@ public final class LocalInterface {
     }
 
     /**
-     * @return the IPv4 addresses that reach every machine of the interface's network, each at the port {@value NetworkAddress#ANY_PORT}; empty without one
+     * @return the IPv4 broadcast addresses of the interface's networks, each at the port {@value NetworkAddress#ANY_PORT}; empty if it has none
      */
     public @NotNull List<@NotNull NetworkAddress> getBroadcastAddresses() {
         return this.broadcastAddresses;

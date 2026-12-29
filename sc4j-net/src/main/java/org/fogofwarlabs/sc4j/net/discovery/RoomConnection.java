@@ -7,8 +7,8 @@ import org.jetbrains.annotations.NotNull;
 import java.io.Closeable;
 
 /**
- * Holds the connection of one room, hosted or joined ({@link RoomNetwork#openHost()}, {@link RoomNetwork#openGuest}): the network the room plays on and the
- * directory that publishes or joins it. The room owns it from then on, also after the {@link RoomNetwork} closed.
+ * Holds the connection of one room, hosted or joined ({@link RoomNetwork#openHost()}, {@link RoomNetwork#openGuest}): the network the room
+ * plays on and the directory that publishes or joins it. Its owner is the room, which may go on after the {@link RoomNetwork} closed.
  *
  * @param <A> the type of the network's addresses
  */
@@ -43,7 +43,7 @@ public final class RoomConnection<A> implements Closeable {
 
 
     /**
-     * Closes the directory and the network. Calling it again does nothing.
+     * Closes the directory, then the network. Calling it again does nothing.
      */
     @Override
     public void close() {

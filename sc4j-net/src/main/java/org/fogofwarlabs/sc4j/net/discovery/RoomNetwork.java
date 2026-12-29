@@ -9,9 +9,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Finds the rooms of one kind of network and opens the connections of the rooms this machine hosts or joins, for a room screen or a task: the local network
- * ({@link LanRoomNetwork}), Beacon.Link ({@code LinkRoomNetwork}) or a network of a mod. The owner updates it ({@link #update()}) each frame and closes it;
- * a room it opened goes on without it.
+ * Finds the rooms of one kind of network and opens the connections of the rooms this machine hosts or joins, for a room screen or a task: the
+ * local network ({@link LanRoomNetwork}), Beacon.Link ({@code LinkRoomNetwork}) or a network of a mod. The owner updates it each frame
+ * ({@link #update()}) and closes it; a room it opened goes on without it.
  * <p>
  * No method waits for the network. The room network is used by one thread.
  *
@@ -27,8 +27,8 @@ public interface RoomNetwork<A> extends Closeable {
      * Describes why the network does not reach anybody.
      *
      * @param locale the language of the text
-     * @return the reason to show, or {@code null} if nothing failed; set while the state is {@link RoomNetworkState#FAILED}, and while it is
-     *         {@link RoomNetworkState#CONNECTING} once a first try failed
+     * @return the reason to show while the state is {@link RoomNetworkState#FAILED}, or {@link RoomNetworkState#CONNECTING} after a failed
+     *         try, otherwise {@code null}
      */
     @Nullable String describeFailure(@NotNull Locale locale);
 
@@ -51,7 +51,7 @@ public interface RoomNetwork<A> extends Closeable {
     boolean update();
 
     /**
-     * Searches again at once, or opens the network again if it failed.
+     * Searches again at once, or opens the network again if it failed. Does nothing while the network connects or once it is closed.
      */
     void refresh();
 
@@ -59,7 +59,7 @@ public interface RoomNetwork<A> extends Closeable {
      * Opens the connection of a room this machine hosts.
      *
      * @return the connection, which the caller closes
-     * @throws IOException           if the network cannot be opened, such as when another program uses its port
+     * @throws IOException           if the network cannot be opened, for example because another program uses its port
      * @throws IllegalStateException if the network is not ready
      */
     @NotNull RoomConnection<A> openHost() throws IOException;

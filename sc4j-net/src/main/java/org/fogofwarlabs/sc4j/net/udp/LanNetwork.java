@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.net.udp;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.net.*;
-import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -14,8 +13,8 @@ import java.io.IOException;
  * the address of its socket. A host binds the network's well-known port {@value #DEFAULT_PORT}, so that the guests' room queries find it; a
  * guest binds any free port. Every peer is reachable directly ({@link PeerReachability#direct()}).
  * <p>
- * Every datagram starts with the engine's mark, a datagram without it is dropped, so the network talks only with other networks of the engine and
- * needs no permission of the user.
+ * Every datagram starts with the engine's mark, and a received datagram without it is dropped: the network talks only with local networks of the
+ * engine, so a mod needs no permission for it.
  * <p>
  * The network is not thread-safe and owns its socket.
  */
@@ -25,10 +24,13 @@ public final class LanNetwork implements GameNetwork<NetworkAddress> {
      */
     public static final int DEFAULT_PORT = 6120;
 
-    private static final int MAXIMUM_DATAGRAM_LENGTH = UdpDatagramEndpoint.DEFAULT_MAXIMUM_DATAGRAM_LENGTH + MarkedDatagramLink.LENGTH;
+    /**
+     * The longest datagram of a socket the network opens: the usual length and the mark.
+     */
+    private static final int MAXIMUM_DATAGRAM_LENGTH = UdpDatagramEndpoint.DEFAULT_MAXIMUM_DATAGRAM_LENGTH + MarkedDatagramLink.MARK_LENGTH;
 
     /**
-     * Creates a {@link LanNetwork} instance on a new UDP socket, whose datagrams are longer by the mark, so that a port carries as much as without it.
+     * Creates a {@link LanNetwork} instance on a new UDP socket.
      *
      * @param address the local address of the socket, for example {@code 127.0.0.1} with port {@code 0} for any free port
      * @return the created {@link LanNetwork} instance

@@ -9,11 +9,7 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.RoomRules;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
-import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
-import org.fogofwarlabs.sc4j.net.discovery.RoomConnection;
-import org.fogofwarlabs.sc4j.net.discovery.RoomDirectory;
-import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
-import org.fogofwarlabs.sc4j.net.discovery.RoomNetwork;
+import org.fogofwarlabs.sc4j.net.discovery.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -117,14 +113,22 @@ public final class RoomSessionFactory {
      *
      * @param <A>   the type of the network's addresses
      * @param rooms the room network, which stays open
-     * @param join  the join of the room, {@link RoomJoin#direct} at a typed address
+     * @param join  the join of the room, for example {@link RoomJoin#direct} at a typed address
      * @param name  this member's name
      * @return the created {@link RoomSession} instance, which owns the connection
      * @throws IOException           if the connection cannot be opened
      * @throws IllegalStateException if the room network is not ready or cannot reach the host
      */
     public <A> @NotNull RoomSession<A> join(@NotNull RoomNetwork<A> rooms, @NotNull RoomJoin<A> join, @NotNull String name) throws IOException {
-        return this.join(rooms.openGuest(join.getHost()).getNetwork(), join, name);
+        RoomConnection<A> connection = rooms.openGuest(join.getHost());
+
+        try {
+            return this.join(connection.getNetwork(), join, name);
+        } catch (RuntimeException exception) {
+            connection.close();
+
+            throw exception;
+        }
     }
 
     /**

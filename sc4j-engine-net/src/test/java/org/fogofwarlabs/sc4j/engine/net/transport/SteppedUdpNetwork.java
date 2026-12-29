@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.net.transport;
 
-import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
 import org.fogofwarlabs.sc4j.net.udp.EndpointSettings;
 import org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint;
@@ -50,7 +50,8 @@ public final class SteppedUdpNetwork {
         private final @NotNull Deque<@NotNull Arrival> arrivals;
         private int accountedCount;
 
-        private SteppedEndpoint(@NotNull DatagramEndpoint endpoint, @NotNull Map<@NotNull NetworkAddress, @NotNull Integer> sentCounts) throws IOException {
+        private SteppedEndpoint(@NotNull DatagramEndpoint endpoint,
+                                @NotNull Map<@NotNull NetworkAddress, @NotNull Integer> sentCounts) throws IOException {
             this.endpoint     = endpoint;
             this.localAddress = endpoint.getLocalAddress();
             this.sentCounts   = sentCounts;

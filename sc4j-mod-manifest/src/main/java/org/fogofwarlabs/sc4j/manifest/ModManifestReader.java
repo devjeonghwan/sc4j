@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.manifest;
 
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
+import org.fogofwarlabs.sc4j.base.text.WebAddressUtils;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
@@ -31,6 +32,7 @@ import java.util.zip.ZipFile;
  * <li>no object of the manifest has a field this reader does not know;</li>
  * <li>the required fields {@code format}, {@code id}, {@code name}, {@code version}, {@code engine} and {@code entry}, their syntax, and the
  * types of the optional fields;</li>
+ * <li>{@code website}: an {@code http} or {@code https} address ({@link WebAddressUtils#parse});</li>
  * <li>{@code requires}: each entry has an id of the mod id's syntax, unique within the list and not the mod's own, and a version;</li>
  * <li>{@code settings}: the pre-run settings schema ({@link SettingsSchema#read});</li>
  * <li>{@code engineDefaults}: engine setting keys with values that pass the settings' checks;</li>
@@ -198,7 +200,7 @@ public final class ModManifestReader {
         List<String> authors = root.readOptionalStringList(AUTHORS_FIELD);
         String license = root.readOptionalString(LICENSE_FIELD);
         List<LocalizedText> notices = root.readOptionalLocalizedTextList(NOTICES_FIELD);
-        String website = root.readOptionalString(WEBSITE_FIELD);
+        String website = parseWebsite(root.readOptionalString(WEBSITE_FIELD), problems);
         ModImages images = readImages(root.readOptionalObject(IMAGES_FIELD));
 
         SettingsSchema settings = SettingsSchema.read(root.readOptionalList(SETTINGS_FIELD), SETTINGS_FIELD, problems);
@@ -469,6 +471,22 @@ public final class ModManifestReader {
             return EngineVersion.parse(text);
         } catch (IllegalArgumentException exception) {
             problems.add(ProblemCode.ENGINE_SYNTAX, ENGINE_FIELD, "Invalid engine version {0}: expected major.minor such as 1.0.", text);
+
+            return null;
+        }
+    }
+
+    private static @Nullable String parseWebsite(@Nullable String text, @NotNull ValidationResult.Builder problems) {
+        if (text == null) {
+            return null;
+        }
+
+        try {
+            WebAddressUtils.parse(text);
+
+            return text;
+        } catch (IllegalArgumentException exception) {
+            problems.add(ProblemCode.FIELD_VALUE, WEBSITE_FIELD, "Invalid website {0}: expected an http or https address.", text);
 
             return null;
         }

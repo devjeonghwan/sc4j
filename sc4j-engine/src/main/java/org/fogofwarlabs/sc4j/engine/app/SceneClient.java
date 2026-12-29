@@ -1111,23 +1111,30 @@ public final class SceneClient implements AutoCloseable {
      * whose update skipped it ({@link #skipFrame}) draws nothing; a drawn frame is saved to the file of a pending {@code shot} step of the input
      * script. At the end of each frame the run's settings and options that changed are saved ({@link ModRun#saveChangedSettings}); a failure is
      * logged. The uploads due are committed after the steps of the input script ({@link UploadService#commitOnRenderThread}).
+     * <p>
+     * A frame without a framebuffer, such as one of a minimized window, runs no step of the input script and draws nothing; the scenes keep the
+     * surface of the last framebuffer, before the first one that of the window's settings.
      *
      * @param time              the client time in milliseconds
-     * @param framebufferWidth  the framebuffer width in pixels
-     * @param framebufferHeight the framebuffer height in pixels
-     * @return {@link FrameResult#LAST} once a scene asked the client to end, {@link FrameResult#SKIPPED} if the update skipped the frame, {@link FrameResult#PRESENTED} otherwise
+     * @param framebufferWidth  the framebuffer width in pixels, {@code 0} without a framebuffer
+     * @param framebufferHeight the framebuffer height in pixels, {@code 0} without a framebuffer
+     * @return {@link FrameResult#LAST} once a scene asked the client to end, {@link FrameResult#SKIPPED} if the update skipped the frame or there is no framebuffer, {@link FrameResult#PRESENTED} otherwise
      * @throws IOException if a scene cannot read a resource it draws or the frame of a {@code shot} step cannot be saved
      */
     public @NotNull FrameResult runFrame(long time, int framebufferWidth, int framebufferHeight) throws IOException {
         this.time         = time;
         this.frameSkipped = false;
 
+        boolean hidden = framebufferWidth <= 0 || framebufferHeight <= 0;
         UiSurface current;
 
         this.updateSection.begin();
 
         try {
-            this.advanceInputScript(framebufferWidth, framebufferHeight);
+            if (!hidden) {
+                this.advanceInputScript(framebufferWidth, framebufferHeight);
+            }
+
             this.uploads.commitOnRenderThread(this.uploads.getSettings().getFrameCommitBudget().toNanos());
 
             this.cursor.setScale(this.displayScale.getWholeScale());
@@ -1153,10 +1160,10 @@ public final class SceneClient implements AutoCloseable {
             this.updateSection.end();
         }
 
-        if (this.frameSkipped && !this.quitRequested) {
+        if (hidden || this.frameSkipped && !this.quitRequested) {
             this.saveChangedSettings();
 
-            return FrameResult.SKIPPED;
+            return this.quitRequested ? FrameResult.LAST : FrameResult.SKIPPED;
         }
 
         this.drawFrame(current);
@@ -1292,9 +1299,23 @@ public final class SceneClient implements AutoCloseable {
         this.handleInput(InputEvent.createFilesDropped(files, x, y));
     }
 
+    /**
+     * Places the surface of the frame on a framebuffer. Without one it takes the size of the last framebuffer, before the first one the size of
+     * the window's settings.
+     */
     private @NotNull UiSurface placeSurface(int framebufferWidth, int framebufferHeight) {
-        UiSurface current = UiSurface.of(framebufferWidth, framebufferHeight, this.displayScale)
-                                     .fitTo(this.findMinimumWidth(), this.findMinimumHeight());
+        int width = framebufferWidth;
+        int height = framebufferHeight;
+
+        if (framebufferWidth <= 0 || framebufferHeight <= 0) {
+            UiSurface last = this.surface;
+            WindowSettings settings = this.display.getWindow().getSettings();
+
+            width  = last != null ? last.getFramebufferWidth() : settings.getWidth();
+            height = last != null ? last.getFramebufferHeight() : settings.getHeight();
+        }
+
+        UiSurface current = UiSurface.of(width, height, this.displayScale).fitTo(this.findMinimumWidth(), this.findMinimumHeight());
 
         this.surface = current;
         this.width   = current.getWidth();

@@ -577,6 +577,8 @@ public interface org.fogofwarlabs.sc4j.engine.resource.text.OutlineFont extends 
   public abstract org.fogofwarlabs.sc4j.engine.resource.text.GlyphImage renderDistanceField(int, float, int, int, float);
   public abstract org.fogofwarlabs.sc4j.engine.resource.text.OutlineMetrics getMetrics();
   public abstract void close();
+  public static final int MAXIMUM_IMAGE_EXTENT = 4096;
+  public static void checkImageSize(double, double);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.resource.text.OutlineFontReader {

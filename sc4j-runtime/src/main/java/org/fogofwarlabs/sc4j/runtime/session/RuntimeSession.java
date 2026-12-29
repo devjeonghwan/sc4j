@@ -354,7 +354,7 @@ public final class RuntimeSession {
                                                                      ? null
                                                                      : identity -> this.createBeaconLink(beaconLinkSetup, identity, work))
                                                .setReleaseStatus(toolId == null ? this.createReleaseStatus(work) : null)
-                                               .setClientPlatform(new LwjglPlatform(new FfmpegVideoDecoder()))
+                                               .setClientPlatform(new LwjglPlatform(new FfmpegVideoDecoder(), work))
                                                .build();
         ModHost host = openHost(source, options);
 
@@ -443,13 +443,14 @@ public final class RuntimeSession {
 
     /**
      * Creates the work service of the process once the log files are open; a shutdown step closes it after everything opened later and before
-     * the log files.
+     * the log files. A JVM that shuts down before the run ends, such as on Ctrl+C, closes it too and so waits for the durable tasks.
      *
      * @return the root scope of the process's work service
      */
     private @NotNull WorkScope openWork() {
         WorkService service = WorkService.create(WorkSettings.createDefault());
 
+        service.closeOnShutdown();
         this.shutdownSteps.push(service::close);
 
         return service.getRoot();

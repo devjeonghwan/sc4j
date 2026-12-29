@@ -14,6 +14,8 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -222,6 +224,15 @@ final class ModManifestReaderTest {
         Assertions.assertTrue(parseInvalid(VALID_MANIFEST.replace("\"format\": 1", "\"format\": 2")).hasProblem(ProblemCode.FORMAT_UNSUPPORTED));
         Assertions.assertTrue(parseInvalid(VALID_MANIFEST.replace("\"meta/icon.png\"", "\"../icon.png\"")).hasProblem(ProblemCode.FIELD_VALUE));
         Assertions.assertTrue(parseInvalid(VALID_MANIFEST.replace("\"ko\": \"예제\"", "\"Korean\": \"예제\"")).hasProblem(ProblemCode.FIELD_VALUE));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"file:///C:/Windows/System32/calc.exe", "ms-settings:", "C:/a.exe", "example.org", "https://example.com@other.net"})
+    void parse_should_reject_a_website_that_is_no_web_address(@NotNull String website) {
+        ValidationResult result = parseInvalid(VALID_MANIFEST.replace("https://example.org", website));
+
+        Assertions.assertEquals(List.of("website"), result.getProblems().stream().map(ValidationProblem::getSubject).toList());
+        Assertions.assertTrue(result.hasProblem(ProblemCode.FIELD_VALUE), result.describe());
     }
 
     @Test

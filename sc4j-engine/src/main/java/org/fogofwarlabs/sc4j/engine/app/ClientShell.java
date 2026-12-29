@@ -43,7 +43,7 @@ import java.util.concurrent.TimeUnit;
  * <p>
  * The host measures each pass in the client's profile ({@link SceneClient#getProfile()}); the shell times the present in its
  * {@value #PRESENT_SECTION} section and sets the profile's budget to the frame time of the frame limit in effect, none without a limit. A pass
- * that only waited for window events (minimized) is not counted.
+ * without a framebuffer (minimized) is not counted.
  */
 public final class ClientShell implements HostApplication {
     /**
@@ -55,9 +55,9 @@ public final class ClientShell implements HostApplication {
 
     private static final double MILLISECONDS_PER_SECOND = 1000.0;
     /**
-     * The longest wait for a window event in seconds while the window has no framebuffer (minimized).
+     * The longest wait for a window event in seconds between two frames while the window has no framebuffer (minimized).
      */
-    private static final double MINIMIZED_WAIT_SECONDS = 0.1;
+    private static final double MINIMIZED_WAIT_SECONDS = 0.01;
 
     /**
      * Runs the client until the window is closed or a scene asks it to end.
@@ -160,8 +160,8 @@ public final class ClientShell implements HostApplication {
      * Runs one frame: input, simulation, drawing and presenting.
      * <p>
      * The window events were polled before; the client runs its frame on the framebuffer, which the window presents unless the scene skipped
-     * the frame ({@link SceneClient#skipFrame}). While the window has no framebuffer (minimized) the frame waits for window events and draws
-     * nothing.
+     * the frame ({@link SceneClient#skipFrame}). While the window has no framebuffer (minimized) the client runs its frame without drawing, then
+     * the frame waits shortly for window events.
      *
      * @return what the frame did
      * @throws IOException if the frame cannot read or write a file it needs
@@ -173,10 +173,12 @@ public final class ClientShell implements HostApplication {
         int height = window.getFramebufferHeight();
 
         if (width <= 0 || height <= 0) {
+            FrameResult result = this.client.runFrame(this.readTime(), width, height);
+
             this.host.waitEvents(MINIMIZED_WAIT_SECONDS);
             this.client.getProfile().cancelFrame();
 
-            return this.client.isQuitRequested() ? FrameResult.LAST : FrameResult.SKIPPED;
+            return result;
         }
 
         int limit = this.display.getAppliedFrameLimit();
@@ -186,7 +188,7 @@ public final class ClientShell implements HostApplication {
         this.input.refreshSurfaceSize();
         this.updateDisplayScale();
 
-        FrameResult result = this.client.runFrame(Math.round(this.host.getTime() * MILLISECONDS_PER_SECOND), width, height);
+        FrameResult result = this.client.runFrame(this.readTime(), width, height);
 
         if (result.isPresented()) {
             this.presentSection.begin();
@@ -203,6 +205,10 @@ public final class ClientShell implements HostApplication {
         }
 
         return result;
+    }
+
+    private long readTime() {
+        return Math.round(this.host.getTime() * MILLISECONDS_PER_SECOND);
     }
 
     private void updateDisplayScale() {

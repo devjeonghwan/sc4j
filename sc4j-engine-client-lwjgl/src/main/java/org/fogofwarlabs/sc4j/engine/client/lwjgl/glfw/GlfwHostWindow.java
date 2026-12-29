@@ -118,6 +118,10 @@ public final class GlfwHostWindow implements HostWindow {
      */
     private boolean cursorClipPending;
 
+    /**
+     * The focus the window last reported to the host.
+     */
+    private boolean focused;
     private boolean closed;
 
     /**
@@ -166,7 +170,10 @@ public final class GlfwHostWindow implements HostWindow {
         this.cursorClipApplied = false;
         this.cursorClipPending = false;
 
-        this.closed = false;
+        this.focused = false;
+        this.closed  = false;
+
+        GLFW.glfwSetWindowFocusCallback(handle, (targetWindow, focused) -> this.onFocusChanged(focused));
     }
 
     /**
@@ -566,13 +573,29 @@ public final class GlfwHostWindow implements HostWindow {
         if (clip != null && !this.cursorClipBound) {
             this.cursorClip      = WindowsCursorClip.create();
             this.cursorClipBound = true;
-
-            if (this.cursorClip != null) {
-                GLFW.glfwSetWindowFocusCallback(this.handle, (targetWindow, focused) -> this.onFocusChanged(focused));
-            }
         }
 
         this.applyPointerClip();
+    }
+
+    /**
+     * Reports a change of the window's focus to the host, applies or restores the gamma ramp and applies or releases the system cursor clip.
+     *
+     * @param focused whether the window has the input focus
+     */
+    private void onFocusChanged(boolean focused) {
+        GlfwGammaControl control = this.gammaControl;
+
+        this.focused = focused;
+        this.host.onFocusChanged(focused);
+
+        if (control != null) {
+            control.applyRequested(focused);
+        }
+
+        if (this.cursorClip != null) {
+            this.updateCursorClip(focused);
+        }
     }
 
     /**
@@ -582,7 +605,7 @@ public final class GlfwHostWindow implements HostWindow {
      *
      * @param focused whether the window has the input focus
      */
-    private void onFocusChanged(boolean focused) {
+    private void updateCursorClip(boolean focused) {
         if (!focused || this.isPointerInside()) {
             this.applyPointerClip(focused);
 
@@ -595,7 +618,7 @@ public final class GlfwHostWindow implements HostWindow {
 
     /**
      * Keeps a reported pointer position inside the applied clip: the first position after the window gains the focus applies a waiting
-     * system clip ({@link #onFocusChanged}), and a position outside applies the clip again and moves the pointer to the nearest point inside.
+     * system clip ({@link #updateCursorClip}), and a position outside applies the clip again and moves the pointer to the nearest point inside.
      *
      * @param x the reported column in window coordinates
      * @param y the reported row in window coordinates
@@ -930,6 +953,12 @@ public final class GlfwHostWindow implements HostWindow {
         }
 
         this.closed = true;
+
+        // Closing the window removes its callbacks before it loses the focus.
+        if (this.focused) {
+            this.focused = false;
+            this.host.onFocusChanged(false);
+        }
 
         WindowsCursorClip system = this.cursorClip;
 

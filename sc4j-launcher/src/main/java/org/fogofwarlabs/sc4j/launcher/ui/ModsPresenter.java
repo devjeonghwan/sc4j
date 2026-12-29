@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.ui;
 
 import javafx.scene.control.Button;
+import org.fogofwarlabs.sc4j.base.text.WebAddressUtils;
 import org.fogofwarlabs.sc4j.catalog.mods.ModRelease;
 import org.fogofwarlabs.sc4j.launcher.app.InstalledMods;
 import org.fogofwarlabs.sc4j.launcher.app.LauncherController;
@@ -186,7 +187,7 @@ final class ModsPresenter {
              */
             @Override
             public void onOpenWebsite(@NotNull String address) {
-                ModsPresenter.this.services.getShowDocument().accept(address);
+                ModsPresenter.this.services.getShowDocument().accept(WebAddressUtils.parse(address).toASCIIString());
             }
 
             /**

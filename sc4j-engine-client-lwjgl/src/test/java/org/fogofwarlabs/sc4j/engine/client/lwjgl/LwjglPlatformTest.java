@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.lwjgl;
 import org.fogofwarlabs.sc4j.base.system.OperatingSystemUtils;
 import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.host.SystemPointerSpeed;
+import org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw.GlfwPointerSpeed;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.windows.WindowsHostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.junit.jupiter.api.Assertions;
@@ -29,7 +30,7 @@ final class LwjglPlatformTest {
     void pointer_speed_extra_reads_the_platform_speed_in_range() {
         SystemPointerSpeed speed = new LwjglPlatform(VideoDecoder.NONE).getExtras().findPointerSpeed();
 
-        Assertions.assertEquals(isWindows(), speed != null);
+        Assertions.assertEquals(isWindows(), speed instanceof GlfwPointerSpeed);
 
         if (speed != null) {
             int current = speed.readSpeed();

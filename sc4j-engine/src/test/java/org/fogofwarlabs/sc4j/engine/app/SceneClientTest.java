@@ -49,8 +49,8 @@ import java.util.Map;
 
 /**
  * Tests the scene flow of an engine-only client without a window: scene switches and the last frame, pointer input at a display scale,
- * scene render passes, frame limits and display overrides, skipped frames, saved settings, text composition and dropped files, client-wide
- * input handlers, bus volumes, the input script of the launch request and the pointer clip of a running drag.
+ * scene render passes, frame limits and display overrides, skipped frames and frames without a framebuffer, saved settings, text composition and
+ * dropped files, client-wide input handlers, bus volumes, the input script of the launch request and the pointer clip of a running drag.
  */
 final class SceneClientTest {
     private static final int RED = 0xFF0000FF;
@@ -879,6 +879,32 @@ final class SceneClientTest {
         }
 
         Assertions.assertEquals(List.of("update 16", "draw", "update 32", "update 48", "draw", "update 64", "draw"), events);
+    }
+
+    @Test
+    void a_frame_without_a_framebuffer_updates_the_scene_and_draws_nothing(@TempDir @NotNull Path storage) throws ModException, IOException {
+        List<String> events = new ArrayList<>();
+        ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            client.start(started -> new ThrottledScene(events));
+            client.runInputScript(InputScript.parse(List.of("wait 1", "exit")));
+
+            Assertions.assertEquals(FrameResult.SKIPPED, client.runFrame(FRAME_TIME, 0, 0), "a client may start minimized");
+            Assertions.assertEquals(FrameResult.SKIPPED, client.runFrame(FRAME_TIME * 2, 0, 0));
+            Assertions.assertEquals(FrameResult.PRESENTED, client.runFrame(FRAME_TIME * 3, LOGICAL_WIDTH, LOGICAL_HEIGHT));
+            Assertions.assertEquals(FrameResult.SKIPPED, client.runFrame(FRAME_TIME * 4, 0, 0));
+            Assertions.assertEquals(FrameResult.SKIPPED, client.runFrame(FRAME_TIME * 5, 0, 0), "the input script waits");
+            Assertions.assertEquals(LOGICAL_WIDTH, client.getWidth());
+            Assertions.assertEquals(LOGICAL_HEIGHT, client.getHeight());
+
+            client.requestQuit();
+
+            Assertions.assertEquals(FrameResult.LAST, client.runFrame(FRAME_TIME * 6, 0, 0));
+        }
+
+        Assertions.assertEquals(List.of("update 16", "update 32", "update 48", "draw", "update 64", "update 80", "update 96"), events);
     }
 
     @Test

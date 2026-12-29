@@ -278,6 +278,10 @@ public interface org.fogofwarlabs.sc4j.base.text.TranslatedText {
   public abstract java.lang.String getTranslationKey();
 }
 
+public final class org.fogofwarlabs.sc4j.base.text.WebAddressUtils {
+  public static java.net.URI parse(java.lang.String);
+}
+
 public final class org.fogofwarlabs.sc4j.base.version.Sc4jVersion {
   public static final org.fogofwarlabs.sc4j.base.version.SemanticVersion CURRENT;
 }

@@ -46,7 +46,8 @@ import java.util.function.BooleanSupplier;
 /**
  * Tests the runtime sequence against test mod jars: a normal run with its reverse shutdown, the exit code of each kind of failure, a run
  * without a launcher link that can be connected, and the Beacon.Link of a run: offered only with a seed source, reaching a node on 127.0.0.1
- * with an account and keeping it in the peers file, and two games of one account at once while the account cannot be deleted.
+ * with an account and keeping it in the peers file, two games of one account at once while the account cannot be deleted, and a durable task of a
+ * run whose JVM shuts down.
  */
 final class RuntimeSessionTest {
     private static final @NotNull String MOD_ID = "recording";
@@ -74,6 +75,11 @@ final class RuntimeSessionTest {
     private static final @NotNull String BEACON_MOD_ID = "beacon-test";
     private static final @NotNull String BEACON_MANIFEST = """
                                                            {"format": 1, "id": "beacon-test", "name": {"en": "Beacon test"}, "version": "1.0.0", "engine": "%s", "entry": "%s"}
+                                                           """;
+    private static final @NotNull String SAVING_MOD_ID = "saving";
+    private static final @NotNull String SAVING_MANIFEST = """
+                                                           {"format": 1, "id": "saving", "name": {"en": "Saving"}, "version": "1.0.0", "engine": "%s", "entry": "%s",
+                                                            "tools": [{"id": "save"}]}
                                                            """;
     private static final @NotNull InetAddress LOOPBACK = InetAddress.ofLiteral("127.0.0.1");
     private static final int STAMP_DIFFICULTY = 16;
@@ -392,6 +398,27 @@ final class RuntimeSessionTest {
     }
 
     @Test
+    void a_shutdown_of_the_jvm_waits_for_the_durable_tasks_of_the_run(@TempDir @NotNull Path directory) throws IOException, InterruptedException {
+        InstallLayout install = InstallLayout.of(directory.resolve("install"));
+        Path folder = directory.resolve("run");
+
+        Files.createDirectories(install.getModsDirectory());
+        TestJarUtils.write(install.getModsDirectory().resolve(SAVING_MOD_ID + ".jar"),
+                           TestJarUtils.createEntries(SAVING_MANIFEST.formatted(EngineVersion.CURRENT, SavingMod.class.getName()), SavingMod.class));
+
+        Process process = startRuntime(install, SAVING_MOD_ID, folder, "--tool", SavingMod.SAVE_TOOL);
+
+        try {
+            Assertions.assertTrue(process.waitFor(RUN_SECONDS, TimeUnit.SECONDS), "the run ends");
+        } finally {
+            stop(process);
+        }
+
+        Assertions.assertEquals(RuntimeExitCode.SUCCESS.getStatus(), process.exitValue(), readOutput(folder));
+        Assertions.assertTrue(Files.exists(folder.resolve(SavingMod.SAVED_FILE)), readOutput(folder));
+    }
+
+    @Test
     void run_should_end_with_configuration_error_for_an_invalid_command_line(@TempDir @NotNull Path directory) {
         Assertions.assertEquals(RuntimeExitCode.CONFIGURATION_ERROR, RuntimeSession.run(new String[]{"--task", TestTask.NAME}));
         Assertions.assertEquals(RuntimeExitCode.CONFIGURATION_ERROR, RuntimeSession.run(new String[]{"--mod", "a.jar", "--fullscreen"}));
@@ -459,17 +486,27 @@ final class RuntimeSessionTest {
     }
 
     /**
-     * Starts the runtime in a process of its own, as a person starts a game without the launcher: the test mod headless, its storage and log
-     * in the given folder, and only the given options for Beacon.Link.
+     * Starts the test mod of the Beacon.Link headless as a person starts a game without the launcher, with only the given options for Beacon.Link.
      */
     private static @NotNull Process startGame(@NotNull InstallLayout install, @NotNull Path folder, @NotNull String @NotNull ... options) throws IOException {
+        List<String> arguments = new ArrayList<>(List.of("--task", TestTask.NAME));
+
+        arguments.addAll(List.of(options));
+
+        return startRuntime(install, BEACON_MOD_ID, folder, arguments.toArray(String[]::new));
+    }
+
+    /**
+     * Starts the runtime with a mod in a process of its own, with the mod's storage and log in the given folder.
+     */
+    private static @NotNull Process startRuntime(@NotNull InstallLayout install, @NotNull String modId, @NotNull Path folder,
+                                                 @NotNull String @NotNull ... options) throws IOException {
         String java = ProcessHandle.current().info().command().orElseThrow();
         List<String> command = new ArrayList<>(List.of(java, "-XX:-UsePerfData", "-cp", System.getProperty("java.class.path"),
                                                        RuntimeMain.class.getName(),
                                                        "--install", install.getRoot().toString(),
-                                                       "--mod", install.getModsDirectory().resolve(BEACON_MOD_ID + ".jar").toString(),
-                                                       "--storage", folder.toString(), "--log", folder.resolve("logs").toString(),
-                                                       "--task", TestTask.NAME));
+                                                       "--mod", install.getModsDirectory().resolve(modId + ".jar").toString(),
+                                                       "--storage", folder.toString(), "--log", folder.resolve("logs").toString()));
 
         Files.createDirectories(folder);
         command.addAll(List.of(options));

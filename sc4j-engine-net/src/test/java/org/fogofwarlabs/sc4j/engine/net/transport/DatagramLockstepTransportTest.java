@@ -65,7 +65,7 @@ final class DatagramLockstepTransportTest {
 
     private static void assertLocalDeparture(@NotNull DatagramLockstepTransport<NetworkAddress> transport,
                                              @NotNull DepartureKind kind, @NotNull DepartureReason reason) {
-        PeerDeparture departure = transport.getLocalDeparture();
+        PeerDeparture departure = transport.findLocalDeparture();
 
         Assertions.assertNotNull(departure, "the local participant's departure");
         Assertions.assertSame(transport.getLocalPeer(), departure.getPeer());
@@ -148,7 +148,7 @@ final class DatagramLockstepTransportTest {
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(2).getDepartures());
         Assertions.assertTrue(transports.get(1).isDepartureComplete());
         assertLocalDeparture(transports.get(1), DepartureKind.LEFT, LEAVE_REASON);
-        Assertions.assertNull(transports.get(0).getLocalDeparture(), "a remaining peer takes part");
+        Assertions.assertNull(transports.get(0).findLocalDeparture(), "a remaining peer takes part");
     }
 
     @Test
@@ -164,7 +164,7 @@ final class DatagramLockstepTransportTest {
         LockstepGameScenario.run(machines.subList(0, 2), FRAME_COUNT, () -> {
             this.advance(transports.subList(0, 2));
 
-            WaitingPeers waiting = transports.get(0).getWaitingState();
+            WaitingPeers waiting = transports.get(0).findWaitingState();
 
             if (waiting.getOverduePeers().equals(List.of(silent))) {
                 countdowns[0] = countdowns[0] < 0L ? waiting.getCountdownMillis() : countdowns[0];
@@ -178,7 +178,7 @@ final class DatagramLockstepTransportTest {
         Assertions.assertEquals(1, machines.get(0).getDepartures().size());
         Assertions.assertTrue(machines.get(0).getDepartures().getFirst().endsWith(" Peer 2 DROPPED (0)"));
         Assertions.assertEquals(machines.get(0).getDepartures(), machines.get(1).getDepartures());
-        Assertions.assertFalse(transports.get(0).getWaitingState().isWaiting());
+        Assertions.assertFalse(transports.get(0).findWaitingState().isWaiting());
         Assertions.assertEquals(0, machines.get(1).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
     }
 
@@ -196,7 +196,7 @@ final class DatagramLockstepTransportTest {
         LockstepGameScenario.run(machines, FRAME_COUNT, () -> {
             this.advance(transports);
 
-            WaitingPeers waiting = transports.get(1).getWaitingState();
+            WaitingPeers waiting = transports.get(1).findWaitingState();
 
             if (waiting.getOverduePeers().contains(cutOff)) {
                 waiting.requestDrop(cutOff);
@@ -206,7 +206,7 @@ final class DatagramLockstepTransportTest {
         Assertions.assertTrue(machines.get(2).isDropped());
         Assertions.assertTrue(transports.get(2).isLocalDropped());
         assertLocalDeparture(transports.get(2), DepartureKind.DROPPED, DepartureReason.NONE);
-        Assertions.assertNull(transports.get(1).getLocalDeparture(), "a remaining peer takes part");
+        Assertions.assertNull(transports.get(1).findLocalDeparture(), "a remaining peer takes part");
         Assertions.assertTrue(machines.get(2).getDepartures().getFirst().endsWith(" Peer 2 DROPPED (0)"));
         Assertions.assertEquals(FRAME_COUNT, machines.get(1).getTickHashes().size());
         Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(1).getTickHashes());
@@ -277,7 +277,7 @@ final class DatagramLockstepTransportTest {
             this.exchangeTurns(transports.subList(0, 2), records.subList(0, 2));
             transports.get(2).poll();
 
-            WaitingPeers waiting = transports.get(1).getWaitingState();
+            WaitingPeers waiting = transports.get(1).findWaitingState();
 
             if (waiting.getOverduePeers().contains(leaver)) {
                 waiting.requestDrop(leaver);

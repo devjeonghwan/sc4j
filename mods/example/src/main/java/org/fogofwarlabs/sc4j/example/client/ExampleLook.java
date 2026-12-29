@@ -116,6 +116,6 @@ public final class ExampleLook extends StandardLook {
             return withPause;
         };
 
-        return new CommandCardSetup(source, card.getDefaultAction(), card.getCancelAction(), card.getOrderTexts());
+        return new CommandCardSetup(source, card.findDefaultAction(), card.findCancelAction(), card.findOrderTexts());
     }
 }

@@ -234,7 +234,7 @@ final class SceneClientTest {
         public boolean handleInput(@NotNull InputEvent event) {
             switch (event.getType()) {
                 case COMPOSITION_CHANGED -> {
-                    TextComposition composition = event.getComposition();
+                    TextComposition composition = event.findComposition();
 
                     this.events.add("changed " + (composition != null ? composition.getText() : ""));
 
@@ -505,11 +505,11 @@ final class SceneClientTest {
 
             client.getScenes().replace(game);
 
-            Assertions.assertSame(menu, client.getScenes().getScene(), "a requested scene waits for the next frame");
+            Assertions.assertSame(menu, client.getScenes().findScene(), "a requested scene waits for the next frame");
 
             client.runFrame(FRAME_TIME * 2, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
 
-            Assertions.assertSame(game, client.getScenes().getScene());
+            Assertions.assertSame(game, client.getScenes().findScene());
             Assertions.assertEquals(FRAME_TIME * 2, client.getTime());
 
             client.requestQuit();
@@ -579,7 +579,7 @@ final class SceneClientTest {
             client.start(started -> scene);
             client.runFrame(FRAME_TIME, framebufferWidth, framebufferHeight);
 
-            UiSurface surface = client.getSurface();
+            UiSurface surface = client.findSurface();
 
             Assertions.assertNotNull(surface);
             Assertions.assertTrue(client.getWidth() >= neededWidth && client.getHeight() >= neededHeight,
@@ -608,7 +608,7 @@ final class SceneClientTest {
             HeadlessHostWindow window = (HeadlessHostWindow) display.getWindow();
 
             Assertions.assertEquals(1, client.getDisplayScale().getUserScale(), TOLERANCE);
-            Assertions.assertEquals(VsyncMode.OFF, window.getVsync());
+            Assertions.assertEquals(VsyncMode.OFF, window.findVsync());
 
             settings.set(EngineSettings.UI_SCALE, 150);
             settings.set(EngineSettings.DOUBLE_PRESS_INTERVAL, DOUBLE_PRESS_INTERVAL);
@@ -619,7 +619,7 @@ final class SceneClientTest {
 
             Assertions.assertEquals(1.5f, client.getDisplayScale().getUserScale(), TOLERANCE);
             Assertions.assertEquals(DOUBLE_PRESS_INTERVAL, client.getDoublePresses().getTimeLimit());
-            Assertions.assertEquals(VsyncMode.ON, window.getVsync());
+            Assertions.assertEquals(VsyncMode.ON, window.findVsync());
             Assertions.assertEquals(DisplayMode.BORDERLESS, window.findDisplayMode());
             Assertions.assertEquals(1600, window.getWindowedWidth());
             Assertions.assertEquals(900, window.getWindowedHeight());
@@ -866,7 +866,7 @@ final class SceneClientTest {
             display.setFrameLimitOverride(0);
             display.setVsync(VsyncMode.ADAPTIVE);
 
-            Assertions.assertEquals(VsyncMode.OFF, window.getVsync(), "the override stays over a changed setting");
+            Assertions.assertEquals(VsyncMode.OFF, window.findVsync(), "the override stays over a changed setting");
             Assertions.assertEquals(VsyncMode.OFF, display.getAppliedVsync());
             Assertions.assertEquals(0, display.getAppliedFrameLimit());
             Assertions.assertEquals(VsyncMode.ADAPTIVE, settings.get(EngineSettings.VSYNC));
@@ -876,7 +876,7 @@ final class SceneClientTest {
             display.setVsyncOverride(null);
             display.setFrameLimitOverride(null);
 
-            Assertions.assertEquals(VsyncMode.ADAPTIVE, window.getVsync());
+            Assertions.assertEquals(VsyncMode.ADAPTIVE, window.findVsync());
             Assertions.assertEquals(GAME_FRAME_LIMIT, display.getAppliedFrameLimit());
         }
     }

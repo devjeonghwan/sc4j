@@ -111,7 +111,7 @@ public final class Picture {
     /**
      * @return the team colour mask, or {@code null} if the picture has none
      */
-    public @Nullable PixelStorage getTeamMask() {
+    public @Nullable PixelStorage findTeamMask() {
         return this.teamMask;
     }
 

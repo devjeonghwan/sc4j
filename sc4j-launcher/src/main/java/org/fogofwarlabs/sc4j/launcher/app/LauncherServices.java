@@ -215,10 +215,10 @@ public final class LauncherServices implements Closeable {
     /**
      * @return the address of the launcher's link that the started runtimes connect to, or {@code null} if the launcher has none
      */
-    public @Nullable LauncherLinkAddress getLauncherLinkAddress() {
+    public @Nullable LauncherLinkAddress findLauncherLinkAddress() {
         LauncherLinkHost link = this.launcherLink;
 
-        return link == null ? null : link.getAddress();
+        return link == null ? null : link.findAddress();
     }
 
     /**

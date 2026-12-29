@@ -95,7 +95,7 @@ final class SettingsSchemaTest {
                                         SettingType.STRING),
                                 schema.getDefinitions().stream().map(SettingDefinition::getType).toList());
         Assertions.assertEquals(List.of("sc4r"), ((FileSetting) schema.getDefinitions().get(1)).getExtensions());
-        Assertions.assertEquals(4, schema.getDefinitions().get(4).getDefaultValue());
+        Assertions.assertEquals(4, schema.getDefinitions().get(4).findDefaultValue());
         Assertions.assertNull(schema.findDefinition("missing"));
     }
 
@@ -215,7 +215,7 @@ final class SettingsSchemaTest {
         Assertions.assertEquals(1, result.getProblems().size());
         Assertions.assertEquals(ProblemCode.VALUE_REQUIRED, result.getProblems().getFirst().getCode());
         Assertions.assertEquals("folder", result.getProblems().getFirst().getSubject());
-        Assertions.assertNull(result.getProblems().getFirst().getMessage());
+        Assertions.assertNull(result.getProblems().getFirst().findMessage());
     }
 
     @Test

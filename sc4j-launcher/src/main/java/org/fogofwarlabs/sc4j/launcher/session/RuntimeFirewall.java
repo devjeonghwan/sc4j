@@ -139,7 +139,7 @@ public final class RuntimeFirewall {
     /**
      * @return the Java program that is checked, or {@code null} for {@link #UNCHECKED}
      */
-    public @Nullable Path getProgram() {
+    public @Nullable Path findProgram() {
         Target checked = this.target;
 
         return checked == null ? null : checked.getProgram();

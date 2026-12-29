@@ -79,11 +79,11 @@ final class EmbeddedPeerTest {
         UdpDatagramEndpoint endpoint = ClientScenario.openEndpoint();
         InetSocketAddress address = endpoint.getLocalAddress().toSocketAddress();
         BeaconLinkClient host = this.openHost(node, endpoint);
-        MeshPeer peer = host.getPeer();
+        MeshPeer peer = host.findPeer();
 
         Assertions.assertNotNull(peer);
         Assertions.assertNotEquals(host.getKey(), peer.getKey());
-        Assertions.assertEquals(address, host.getObservedAddress());
+        Assertions.assertEquals(address, host.findObservedAddress());
         Assertions.assertEquals(List.of(new NodeEndpoint(peer.getKey(), address)), node.getPeer().getLivePeers());
         Assertions.assertEquals(0, host.getDroppedCount());
         Assertions.assertEquals(0L, peer.getStatistics().getDroppedCount(DropReason.UNEXPECTED_REPLY));

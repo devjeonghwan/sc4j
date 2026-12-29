@@ -145,8 +145,8 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
      * @return the run's account, whose name the mod shows as the player's name and the sessions show, or {@code null} for a run without an account
      */
     @Override
-    public @Nullable LinkAccount getAccount() {
-        Account account = this.setup.getAccount();
+    public @Nullable LinkAccount findAccount() {
+        Account account = this.setup.findAccount();
 
         return account == null ? null : new LinkAccount(account.getId(), account.getName(), LinkPlayer.of(account.getKey().getBytes()));
     }
@@ -191,7 +191,7 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
 
         PeerConfiguration peer = this.peerConfiguration;
 
-        if (peer != null && this.sessions.stream().allMatch(open -> open.getPeer() == null)) {
+        if (peer != null && this.sessions.stream().allMatch(open -> open.findPeer() == null)) {
             IdentityKeyPair peerKey = this.peerKeyPair;
 
             if (peerKey == null) {

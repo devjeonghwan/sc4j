@@ -98,7 +98,7 @@ final class PackAnimationReaderTest {
             content = PackContentReader.read(pack, registry);
         }
 
-        AnimationLibrary library = content.getAnimations();
+        AnimationLibrary library = content.findAnimations();
 
         Assertions.assertNotNull(library);
 
@@ -106,14 +106,14 @@ final class PackAnimationReaderTest {
         AnimationSet smoke = library.getSets().get(ContentId.of("test", "smoke"));
         AnimationKind idle = AnimationKind.IDLE;
         AnimationKind collapse = library.getKinds().find(ContentId.of("test", "collapse"));
-        AnimationProgram program = knight.getProgram(idle);
+        AnimationProgram program = knight.findProgram(idle);
         VisualType smokeVisual = content.require(VisualType.KIND, ContentId.of("test", "smoke"));
 
         Assertions.assertNotNull(collapse);
         Assertions.assertNotNull(program);
         Assertions.assertEquals(List.of(knight, smoke), library.getSets().getTypes());
         Assertions.assertSame(program, library.getPrograms().get(ContentId.of("test", "knight")));
-        Assertions.assertNull(smoke.getProgram(idle));
+        Assertions.assertNull(smoke.findProgram(idle));
         Assertions.assertEquals(0, knight.getStartPosition(idle));
         Assertions.assertEquals(6, knight.getStartPosition(collapse));
         Assertions.assertEquals(0, ((Jump) program.get(5)).getTargetPosition());
@@ -145,7 +145,7 @@ final class PackAnimationReaderTest {
             content = PackContentReader.read(pack, new ContentRegistry());
         }
 
-        AnimationLibrary library = content.getAnimations();
+        AnimationLibrary library = content.findAnimations();
 
         Assertions.assertNotNull(library);
 
@@ -171,7 +171,7 @@ final class PackAnimationReaderTest {
             content = PackContentReader.read(pack, new ContentRegistry());
         }
 
-        AnimationLibrary library = content.getAnimations();
+        AnimationLibrary library = content.findAnimations();
 
         Assertions.assertNotNull(library);
         Assertions.assertEquals(ContentId.of("test", "guard"), library.getSets().get(0).getId());
@@ -190,7 +190,7 @@ final class PackAnimationReaderTest {
             content = PackContentReader.read(pack, new ContentRegistry());
         }
 
-        AnimationLibrary library = content.getAnimations();
+        AnimationLibrary library = content.findAnimations();
 
         Assertions.assertNotNull(library);
 
@@ -200,10 +200,10 @@ final class PackAnimationReaderTest {
 
         Assertions.assertNotNull(idle);
         Assertions.assertNotNull(collapse);
-        Assertions.assertEquals(ResourceKey.of("knight"), idle.getSheet());
+        Assertions.assertEquals(ResourceKey.of("knight"), idle.findSheet());
         Assertions.assertEquals(1, idle.getFacings());
         Assertions.assertEquals(ContentId.of("test", "guard/0"), idle.getProgram().getId());
-        Assertions.assertEquals(ResourceKey.of("smoke"), collapse.getSheet());
+        Assertions.assertEquals(ResourceKey.of("smoke"), collapse.findSheet());
         Assertions.assertEquals(SMOKE_CLIP_ROWS, collapse.getFacings());
         Assertions.assertEquals(ContentId.of("test", "guard/1"), collapse.getProgram().getId());
     }
@@ -243,7 +243,7 @@ final class PackAnimationReaderTest {
         writePack(folder, CONTENT, "\"idle\": [{\"frame\": 0}, {\"vanish\": true}]");
 
         try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
-            AnimationLibrary library = PackContentReader.read(pack, new ContentRegistry(), List.of(new VanishType("vanish"))).getAnimations();
+            AnimationLibrary library = PackContentReader.read(pack, new ContentRegistry(), List.of(new VanishType("vanish"))).findAnimations();
 
             Assertions.assertNotNull(library);
             Assertions.assertInstanceOf(Vanish.class, library.getPrograms().get(0).get(1));

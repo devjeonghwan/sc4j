@@ -72,7 +72,7 @@ final class EngineReplayFormatTest {
         Assertions.assertEquals(recorded.getSetup().getMap().getName(), setup.getMap().getName());
         Assertions.assertArrayEquals(recorded.getSetup().getMap().getDigest(), setup.getMap().getDigest());
         Assertions.assertEquals(0, read.getStartTick());
-        Assertions.assertNull(read.getStartSnapshot(), "a game recorded from its first tick has no start snapshot");
+        Assertions.assertNull(read.findStartSnapshot(), "a game recorded from its first tick has no start snapshot");
         Assertions.assertEquals(TICK_COUNT, read.getEndTick());
         Assertions.assertEquals(ReplayGameScenario.ORDER_TICKS.length, read.getCommandCount());
         Assertions.assertEquals((TICK_COUNT - 1) / ReplayGameScenario.CHECKPOINT_INTERVAL, read.getCheckpointCount());

@@ -219,9 +219,9 @@ public final class JsonTriggerFieldWriter {
      */
     public void setUnitFilter(@NotNull TriggerUnitFilter units) throws IOException {
         this.setPlayer("player", units.getPlayer());
-        this.setType("unitType", units.getUnitType());
-        this.setType("unitTag", units.getUnitTag());
-        this.setRegion("location", units.getRegion());
+        this.setType("unitType", units.findUnitType());
+        this.setType("unitTag", units.findUnitTag());
+        this.setRegion("location", units.findRegion());
     }
 
     /**

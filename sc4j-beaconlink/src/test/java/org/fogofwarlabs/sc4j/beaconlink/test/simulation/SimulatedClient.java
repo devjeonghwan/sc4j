@@ -101,7 +101,7 @@ public final class SimulatedClient implements SimulatedNetwork.Endpoint, Datagra
     /**
      * @return the NAT in front of the client, or {@code null} for a public host
      */
-    public @Nullable NatType getNat() {
+    public @Nullable NatType findNat() {
         return this.nat;
     }
 

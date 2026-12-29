@@ -460,7 +460,7 @@ Roles:
 - Units in the game off the map (`Unit.isInWorld()` false) neither attack, launch nor are targets.
 - A player sees a unit when any part of its ground is in sight: the map cell of its position or any map cell its bounds overlap (`isUnitVisible`).
 - Economy holds each player's amounts (`setAmount`, `spend`, `refund`) and capacities; `setCapacityLimit(player, kind, faction, limit)` caps a capacity, and the provided capacity counts up to it (`getCapacityProvided`, `hasCapacityFor`). Every change of an amount publishes `ResourceAmountChangedEvent` (player, kind, previous and new amount); `spend` and `refund` change every amount of the cost before the first event.
-- Harvest holds what containers hold and workers carry: resource kinds and amounts, `findResourceContainer(kind, x, y, range, filter)` with a `UnitFilter`, `findDropOff`, `isInReach`, `getGatherTarget`; each implementation names the order its searches visit units in, and units off the map take no part.
+- Harvest holds what containers hold and workers carry: resource kinds and amounts, `findResourceContainer(kind, x, y, range, filter)` with a `UnitFilter`, `findDropOff`, `isInReach`, `findGatherTarget`; each implementation names the order its searches visit units in, and units off the map take no part.
   - Its changes are the map fill `setResources` and the trip steps of the worker behaviors: `setCarried`, `setGatherTarget`, `gather`, `deliver(worker, dropOff)`; `gather` and `deliver` publish `ResourcesGatheredEvent` and `ResourcesDeliveredEvent`.
   - A game whose workers gather by orders of its own throws `UnsupportedOperationException` from the trip steps and registers its own gather and return behaviors after the standard ruleset's.
   - `StandardHarvestSystem` listens to `UnitBlockingEvent` itself and lets two harvesting workers pass each other.
@@ -525,13 +525,13 @@ Phases:
 - Setup ticks (`Simulation.setupTick()`, before the first tick) run the phases whose schedule names them, such as `PhaseSchedule.RUNNING_AND_SETUP`.
   - The simulation's tick listeners hear each one (`TickListener.onSetupTick(game)`, a default that does nothing).
   - A listener added before the setup ticks submits the effects a setup tick raised with the tick `TickEffects.SETUP_TICK`, which the journal never keeps for a rollback and plays at its next play step like any tick's effects (`SoundEffectListener` does so).
-- The motion state of a movement system (`MotionState`, `MovementSystem.getMotionState()`) is internal to the engine; a game changes motion with the `MovementSystem` change methods.
+- The motion state of a movement system (`MotionState`, `MovementSystem.findMotionState()`) is internal to the engine; a game changes motion with the `MovementSystem` change methods.
 - `MovementSystem` changes motion at once with `translate(unit, dx, dy)` (position, destination and waypoint together), `place(unit, x, y)` (position only), `setHeading(unit, direction)` and `setSpeed(unit, speed)`; a system that cannot throws `UnsupportedOperationException`.
 - `place` keeps the destination, the speed and the heading, so a unit that heads somewhere goes on from the new position; `stop(unit)` afterwards keeps it there.
 - `MovementSystem.setImmovable(unit, true)` stops a unit where it is and makes it hold its position (`isImmovable`): the standard collision does not push it and the standard placement counts it as a blocker; a destination or `setImmovable(unit, false)` ends it.
 - `PathfindingSystem.hasRoom(unit, x, y)` and `isClear(unit, fromX, fromY, toX, toY)` answer for the unit's size and movement layer; `StraightLinePathfinding` answers `true`.
 - A unit in the game off the map (`Unit.isInWorld()` is `false`) runs no order behavior and is no path obstacle.
-- The motion state of the projectiles (`ProjectileSystem.getMotionState()`) is internal to the engine the same way, `null` by default: a projectile system with its own motion model gives none, and so does `InstantHitProjectiles`, which flies none.
+- The motion state of the projectiles (`ProjectileSystem.findMotionState()`) is internal to the engine the same way, `null` by default: a projectile system with its own motion model gives none, and so does `InstantHitProjectiles`, which flies none.
   - The projectile visual binding then gives its projectiles no visual, `StandardMovementEffects` moves none of them and `StandardGameView` shows none, so the game draws and moves them itself.
   - `StandardProjectileSystem` also runs beside a movement system without motion state: a projectile that starts on its target from such a source faces up, the heading a new motion state starts with.
 
@@ -708,7 +708,7 @@ Variables:
 Context and timers:
 
 - A condition reads a `TriggerContext`: game and current player, plus the optional services `findTimers` (`TriggerTimers`), `findMessages` (`TriggerMessages`) and `findRegions` (`TriggerRegions`), which return `null` by default.
-- A game's own trigger system implements only `getGame` and `getCurrentPlayer`; the engine timer and message conditions and actions (`requireTimers`, `requireMessages`) fail on a context without them.
+- A game's own trigger system implements only `getGame` and `findCurrentPlayer`; the engine timer and message conditions and actions (`requireTimers`, `requireMessages`) fail on a context without them.
 - The standard trigger system has `setTimerCount` standard timers (`StandardTriggerTimers`, in ticks) or the game's own `TriggerTimers` (`setTimers`, for example timers in the game's own memory, hashed and snapshotted with it), and `setInterval`.
 - Timers count in their own time unit, such as game seconds: they convert the ticks of `countDown(ticks)` and give the elapsed time in that unit (`getElapsedTime(game)`, game ticks by default), which `ElapsedTimeCondition` compares; `TimerCondition` and `SetTimerAction` use the same unit.
 - A paused timer (`setPaused`, `PauseTimerAction`) keeps its time until it is resumed; setting it does not resume it.
@@ -754,7 +754,7 @@ Regions:
   - `DeclarativeRequirements.Builder.require(action, type, Requirement.allOf(...))`.
 - Per-type and per-player values: a `TypeProperty` added to a kind (`ContentRegistry.addProperty`, `addPlayerProperty`), or a whole kind of the mod's own (`addKind`).
 - Per-unit values: a column the mod's system declares for `Unit.KIND` (package `engine.column`, references in `EntityRefColumn`s), or a field of an own `Unit` subclass set with `setEntityFactory`.
-- A whole entity kind of the mod's own (`addEntityKind`) with its columns and systems; systems read the used slots in allocation order with `EntityPool.getFirstUsed`/`getNextUsed`.
+- A whole entity kind of the mod's own (`addEntityKind`) with its columns and systems; systems read the used slots in allocation order with `EntityPool.findFirstUsed`/`findNextUsed`.
 - Damage layers before hit points (shields, armour plates): a `DamageLayer` added per unit type with `ContentRegistry.addDamageLayer`, shared by every game and given the game at each call. The standard combat system asks layers in chain order, and the HUD shows a bar per layer.
 - Terrain kinds: a `MovementLayer` of the mod's own (`content.register(naval)`, `MovementLayerProperties.PATHING`, `COLLISION`) whose units pass the walk cells the map names in its legend (`"passable": ["my-mod:naval"]`). The path finding keeps one clearance per layer with pathing, so a naval unit paths over water only.
 - Movement: a subclass of `StandardMovementSystem` (its motion step over `MotionModel` and `MotionStep`), a `UnitSteppingEvent` listener that moves or cancels the prospective step, or an own movement system.
@@ -809,7 +809,7 @@ Example: [`ExampleOrders`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/e
 - An `OrderType` is content with `interruptible`, `queueable` (both default `true`) and a `targetKind` (`OrderTargetKind`: `NONE`, `POINT`, `UNIT`, `POINT_OR_UNIT`, the default), and as an ability `energyCost`, `cooldown`, `castRange` and `targets` ([section 2.2.12](#2212-abilities-and-energy)).
 - Its `OrderBehavior` (`MoveBehavior`, `AttackBehavior`, `GatherBehavior`, `BuildBehavior`, ...) is registered per game, by the ruleset or with `new StandardOrderSystem((game, behaviors) -> behaviors.register(move, new MoveBehavior(16)))` (arrival distance 16 world units).
 - An order is aimed at an `OrderTarget`: `NONE`, `ofPoint`, `ofUnit`, `of(x, y, unit)`; a `MutableOrderTarget` is kept for hot paths, and `OrderContext.getScratchTarget()` in behaviors.
-- A target may carry a content operand, such as the building type of a build order (`of(x, y, unit, operand)`, `ofOperand`, `MutableOrderTarget.setOperand`, read with `getOperand()` or `findOperand(UnitType.KIND)`; `IssueOrderCommandType` carries it).
+- A target may carry a content operand, such as the building type of a build order (`of(x, y, unit, operand)`, `ofOperand`, `MutableOrderTarget.setOperand`, read with `findOperand()` or `findOperand(UnitType.KIND)`; `IssueOrderCommandType` carries it).
   - The standard order system keeps the operand with the current and each queued order.
   - A behavior reads it with `OrderSystem.findOrderOperand(unit)` (`null` from a system that keeps none).
 - `OrderSystem.issue(request, unit, type, target, queued)` runs the system's `OrderValidator` (default `StandardOrderValidator`: target kind, queueable, interruptible, the `ISSUE_ORDER` requirement) and returns the `ActionVerdict`: `QUEUE_FULL` for a queued order, a preview too, when no queued order is left.
@@ -1030,9 +1030,9 @@ Example: an own client in the [example client package](../mods/example-client/sr
 - Switch with `client.getScenes().replace(...)` (the `SceneSwitcher`), put popups, dialogs and overlays on `client.getLayers()` (the `UiLayerStack`), end with `client.requestQuit()`, which never asks.
 - A scene covers the current scene for a while, for example a loading screen, with `client.getScenes().cover(scene)` and takes it off with `uncover()`.
   - The covering scene is current: it is updated, drawn, handed the input and asked for the frame context, the renderer and text input.
-  - The covered scene stays open with the running pointer drag (`getCoveredScene()`).
+  - The covered scene stays open with the running pointer drag (`findCoveredScene()`).
   - The switches made meanwhile (`switchTo`, `replace`, `clearPendingScene`) change the covered scene, which is current again after `uncover()`.
-  - A covering scene that passes input on hands the event to `getCoveredScene().handleInput(event)`.
+  - A covering scene that passes input on hands the event to `findCoveredScene().handleInput(event)`.
 - When the user closes the window, the client asks the scene (`handleCloseRequest()`). The default lets the client end; a scene that returns `true` keeps it open, asks the player itself and then calls `client.requestQuit()`. Every further close request comes to the scene again.
 - A scene that renders with its own render passes returns a `FrameRenderer` from `findFrameRenderer()`: it renders into the window's target (`client.getGraphicsDevice()`) before the canvas drawing, and the client draws no background under it.
 - A scene that loads for longer than a frame calls `client.presentFrame()` between its steps to show its progress; streamed sounds such as the music keep playing.
@@ -1085,7 +1085,7 @@ Widgets:
 - The toolkit is built in code first. One widget base: `Widget` (id, name, bounds, shown, enabled, hover, press, focus, text, alignment, hotkey, default and cancel flags) and `Container` with a `Layout` (`GridLayout`, `LinearLayout`, or own bounds).
 - Controls: `Panel`, `Label`, `Button` (press-activated, selected, latched, unavailable, icon), `CheckBox`, `ListBox`, `TableBox`, `ComboBox`, `TextInput`, `ScrollBar`, `Slider`, `TabBar`, `TabPane`, `ScrollPane`, `KeyCaptureField`, over the models of `ui.model`.
 - `ListBox` (texts) and `TableBox` (columns, optional header) are `ListWidget`s and share one contract: `onChanged` when a press or a key changes the selected row, `onActivated` when a double press hits the row that is already selected. Empty space and the header do neither, and Enter stays with the default widget. A widget reads `UiLayer.isDoublePress()` beside `getModifiers()` while it handles input.
-- `Slider` holds a whole number between a minimum and a maximum in steps (`setRange`, `setStep`). `TabBar` selects one of its tabs, and `TabPane` shows the page of the selected tab under its bar (`addTab`). `ScrollPane` scrolls its content (`getContent`, `setContentHeight`, `setStep`), keeps the clips its children set within its bounds, and scrolls a focused widget of its content into view. `KeyCaptureField` waits after a press or Enter and takes the next key press with its modifiers as its key (`getCapturedKey`); Escape stops the wait, Backspace clears the key.
+- `Slider` holds a whole number between a minimum and a maximum in steps (`setRange`, `setStep`). `TabBar` selects one of its tabs, and `TabPane` shows the page of the selected tab under its bar (`addTab`). `ScrollPane` scrolls its content (`getContent`, `setContentHeight`, `setStep`), keeps the clips its children set within its bounds, and scrolls a focused widget of its content into view. `KeyCaptureField` waits after a press or Enter and takes the next key press with its modifiers as its key (`findCapturedKey`); Escape stops the wait, Backspace clears the key.
 - Their looks are style keys like those of the other controls: `Slider.SKIN`, `Slider.THUMB_WIDTH`, `Slider.TRACK_HEIGHT`, `TabBar.SKIN`, `TabBar.STYLE`, `TabPane.BAR_HEIGHT`, `ScrollPane.BAR_WIDTH`, `KeyCaptureField.SKIN`, `KeyCaptureField.TEXT_INSET`.
 - Widgets have only this code API; they know no dialog file.
 - Building in code: `UiLayer layer = new UiLayer("menu", theme, false)`, add widgets with `setBounds`, `setId`/`setName`, `setText`, `setDefault`/`setCancel`/`setHotkey`, then bind their handlers (engine: `GameFileListScene`, `WaitingDialog`, and the default scenes through `MenuLayerBuilder`).
@@ -1289,7 +1289,7 @@ World view:
 Game view:
 
 - `GameView` reads the game through its system interfaces and spatial index (`StandardGameView.Builder(game)`: local player, resource kinds, team colours, facets).
-- The local player (`getLocalPlayer()`) is the player who commands, fixed for the session. The viewed player (`findViewedPlayer()`) is whose sight the view shows: the fog, the minimap, the unit layers, the selectable units, the resource bar and the sighting memory follow it. It starts as the local player; `setViewedPlayer(player)` changes it, and `null` shows every unit without fog. A `GameView` of a game's own shows its local player only unless it implements both methods.
+- The local player (`findLocalPlayer()`) is the player who commands, fixed for the session. The viewed player (`findViewedPlayer()`) is whose sight the view shows: the fog, the minimap, the unit layers, the selectable units, the resource bar and the sighting memory follow it. It starts as the local player; `setViewedPlayer(player)` changes it, and `null` shows every unit without fog. A `GameView` of a game's own shows its local player only unless it implements both methods.
 - `getPlayerView(player)` gives faction, team, colour and controller; `getRelations()` gives allies and enemies; `findPlacementRules()` gives the construction rules, or `null`.
 - Placement rules and facets are optional: a game whose construction and unit state are its own implements `GameView` and `UnitView` itself, with its own `PlacementRules` or none and its own facets or none (`UnitView.find` gives none by default). Without rules the client shows no footprint and the build command takes the picked target.
 - A `UnitView` has the core of every unit (type, owner, position, bounds, order, heading as the simulation's `Direction`, motion, visual) and facets found with `find(UnitFacets.COMBAT)`, `PRODUCTION`, `RESEARCH`, `CONSTRUCTION`, `RALLY_POINT`, `RESOURCES`, `CARGO` while the unit has them.
@@ -1517,7 +1517,7 @@ Result: the script runs on the machine's own thread and calls the host function;
 Calls:
 
 - `evaluate(fileName, source)` runs global code and returns its completion value; `run(fileName, source)` runs it and drops the value (a script file that ends with a function); `call(name, arguments...)` runs a global function.
-- `defineFunction(name, argumentCount, call -> ...)` gives scripts a host function, which reads its arguments from the `ScriptCall` (`getInt`, `getDouble`, `getBoolean`, `getString`, `getPlainValue`, `getObject`).
+- `defineFunction(name, argumentCount, call -> ...)` gives scripts a host function, which reads its arguments from the `ScriptCall` (`getInt`, `getDouble`, `getBoolean`, `getString`, `findPlainValue`, `getObject`).
 - Every call runs on the machine's own thread and the caller waits; a host function may call the machine again, and nothing else calls it while a call runs.
 - An error of a script is a `ScriptException` with its error name, error message and script stack.
 - `checkSyntax(fileName, source)` compiles code without running it and returns its `ScriptSyntaxProblem` (file name, error name, message, line, column), `null` if it compiles.
@@ -1564,7 +1564,7 @@ Budgets:
 - `machine.findDebugger()` gives its `ScriptDebugger`: breakpoints, stepping, pauses with frames, scopes and values (`ScriptDebugValue`); their Javadoc describes them.
 - The DevTools inspector (`org.fogofwarlabs.sc4j.engine.script.inspector`): `ScriptInspector` gives Chrome and Edge DevTools a console and a debugger on a debuggable machine (`ScriptMachineSettings.Builder.setDebuggable(true)`) through the `Runtime` and `Debugger` domains of the Chrome DevTools Protocol.
 - A run started with `--script-inspector <port>` has one: `run.getServices().findScriptInspector()` starts it at the first call and gives it, `null` without the option or if the port cannot be used. The user of the run decides so, since whoever reaches the port runs code in the game.
-- It listens on `127.0.0.1` only until the run ends (port `0` picks a free one; the log and `getFrontendUrl()` give the `devtools://` address) and accepts only loopback hosts and no origin, `devtools://` or `http://127.0.0.1`/`http://localhost` with a valid port.
+- It listens on `127.0.0.1` only until the run ends (port `0` picks a free one; the log and `findFrontendUrl()` give the `devtools://` address) and accepts only loopback hosts and no origin, `devtools://` or `http://127.0.0.1`/`http://localhost` with a valid port.
 - The mod attaches one target at a time (`attach(ScriptInspectorTarget)`, `detach(target)`):
   - its name and its debugger;
   - the sources of its script files (DevTools lists them and sets breakpoints in them);
@@ -1787,7 +1787,7 @@ Game datagrams on the local network:
 
 Room directories:
 
-- `RoomDirectory<A>` (package `discovery`): `publish(RoomDescription, password)` returns a `PublishedRoom`, `search()` a `RoomSearch<A>` (`getRooms()` own identity, `getOtherRooms()` other versions with `FoundRoom.getJoinRefusal()`, `isComplete()`), `join(room, password)` a `RoomJoin<A>`; the owner calls `poll()`.
+- `RoomDirectory<A>` (package `discovery`): `publish(RoomDescription, password)` returns a `PublishedRoom`, `search()` a `RoomSearch<A>` (`getRooms()` own identity, `getOtherRooms()` other versions with `FoundRoom.findJoinRefusal()`, `isComplete()`), `join(room, password)` a `RoomJoin<A>`; the owner calls `poll()`.
 - `LanRoomDirectory(network, clock, identity)` queries the loopback and every broadcast address at port 6120 itself (or the targets given); `LinkRoomDirectory(linkNetwork)` is the same over Beacon.Link. A `RoomNetwork` opens both for its rooms.
   - A withdrawn LAN room sends a farewell to the addresses that searched in the last 1.5 s (`LanRoomDirectory.SEARCH_MILLIS`); their running searches drop it at once (`RoomSearch.isWithdrawn(room)`, `false` by default).
 - `RoomJoin.direct(address, password)` joins a typed address.
@@ -1817,7 +1817,7 @@ Lobbies:
 - `addListener(LobbyListener)`, `removeListener`: a listener hears the announced rooms (`onRoomChanged(previous, current)`), the members that join and leave, a member's map state and progress, the chat lines, the lobby's state and the start, inside the lobby's own calls, in the order the listeners were added.
 - `NetworkGameStart.withRoom(room)` gives the start with another room, for example the room a game's own rules seat at the start; the session id, room key, setup and routes stay.
 - `JoinCheck` refuses another protocol, identity, a started or full room and a wrong password (`JoinRefusal`).
-- `getFailure()` (`LobbyFailure`: `REFUSED`, `HOST_UNREACHABLE`, `MEMBER_UNREACHABLE`, `CONNECTION_LOST`, `KICKED`) says why a join ended.
+- `findFailure()` (`LobbyFailure`: `REFUSED`, `HOST_UNREACHABLE`, `MEMBER_UNREACHABLE`, `CONNECTION_LOST`, `KICKED`) says why a join ended.
 - A guest connects unreachable members again at most once per `LobbyGuest.MEMBER_RETRY_MILLIS` and leaves with `MEMBER_UNREACHABLE` only when an earlier member stays unreachable for `LobbyGuest.MEMBER_TIMEOUT_MILLIS`.
 - A room the host announces without the guest ends its lobby with `CONNECTION_LOST`.
 - The host disconnects the address of a departed guest only when the guest did not close its connection itself and no other open guest connection comes from that address.
@@ -1829,7 +1829,7 @@ Room sessions (package `engine.net.room`):
   - `getState()` is a `RoomNetworkState` (`CONNECTING`, `READY`, `FAILED`, `CLOSED`), and `describeFailure(locale)` says why it reaches nobody.
   - An open room keeps its connection after the room network closed, and on Beacon.Link the session, too.
 - `RoomSessionFactory` hosts a room (`host(rooms, rules, room, hostName, password, roomName)`: a `LobbyHost` that is published in the room list) or joins one (`join(rooms, found, password, name)` from the list, `join(rooms, RoomJoin.direct(address, password), name)` at a typed address: a `LobbyGuest`) and gives a `RoomSession`. Both also take a `GameNetwork` of the mod's own.
-- A `RoomSession` is the `NetworkGame` over the lobby with the parts of its `NetworkGameFactory`, by default a `StandardNetworkGameFactory`: the links, timeouts and snapshot interval of the `NetworkGameSettings` and the recording of the started game in the replay format given to its `RoomSessionFactory`, or none (`getRecording()`; `StandardClient.createRoomSessionFactory` passes the run's first replay format).
+- A `RoomSession` is the `NetworkGame` over the lobby with the parts of its `NetworkGameFactory`, by default a `StandardNetworkGameFactory`: the links, timeouts and snapshot interval of the `NetworkGameSettings` and the recording of the started game in the replay format given to its `RoomSessionFactory`, or none (`findRecording()`; `StandardClient.createRoomSessionFactory` passes the run's first replay format).
   - `RoomGames.createNetworkGameFactory(settings, clock, format)` gives each room's factory; a mod overrides it, for example with a subclass of `StandardNetworkGameFactory`.
   - `reportReady()` reports the ready stage of the start barrier: the first tick waits for every machine, and a machine that does not report within the settings' ready drop time (`NetworkGameSettings.getReadyDropMillis()`, by default the transport's drop time of a disconnected participant; `withReadyDropMillis`) is removed.
   - `runDueTicks(elapsedMilliseconds)` runs the due ticks, `isDecided()` tells a final outcome, `close()` closes the lobby and the network.
@@ -1874,7 +1874,7 @@ Maps in the lobby:
 - `close()` closes the network, the source, the session and the game.
 - The factory optionally gives the time the game is created, the game and message links, the timeouts, the session's extension points, the recorder and its own transport, simulation, inputs wrapper, session and wait policy.
 - `addDesyncListener(listener)` and `addDepartureListener(listener)` (with their `remove` methods) hear the desyncs the session detects and the departures it takes, in the order the listeners were added; the factory's `createSession` gets the two receivers that call them.
-- After the start `getMessages()` and `getStartBarrier()` give the game's `PeerMessages` and `StartBarrier`.
+- After the start `getMessages()` and `findStartBarrier()` give the game's `PeerMessages` and `StartBarrier`.
   - A participant the session dropped is removed from the messages; one that left departs from them by its own leave after its last messages (or is removed 2 s after the session took its departure); `leave()` leaves them too.
 - The frame profile of a client, or of a headless loop through a `SessionProfile`, reports the session's statistics (`NetworkSession.getStatistics()`) through a `SessionProfileSource` (package `profile`): tick, confirmed tick, input mode and delay, rollbacks, resimulated ticks, mispredictions and held ticks.
 
@@ -1981,14 +1981,14 @@ Session:
 - `BeaconLink.open()` returns a `BeaconLinkSession`, one connection of the account (`getParticipant()`: `LinkParticipant`, player and connection number).
 - Calls only start work; the session's thread calls `poll()` in its loop and `close()` at the end.
 - `isRegistered()` is `true` while a node is registered, so rooms are listed, hosted and joined.
-- `getFailure()` (`LinkFailure`) says why no node is reachable; `getNodes()` gives each node's state.
+- `findFailure()` (`LinkFailure`) says why no node is reachable; `getNodes()` gives each node's state.
 - `getConnectivity()` (`LinkConnectivity`) says whether direct connections to other players are likely to work: `RESTRICTED` when the nodes observed the session at different ports ([protocol](beaconlink/protocol.md#registration-and-observed-address)).
 
 Rooms:
 
 - Host: `publishRoom(description, password)` (empty password: public) returns a `HostedRoom` (a `PublishedRoom`): `getState()` (`PUBLISHING`, `PUBLISHED`, `WITHDRAWN`, `FAILED`), `update(description)`, `acceptChannel()` per checked joiner, `withdraw()`.
   - Room, host and map name at most 48 UTF-8 bytes each; a search's `RoomDescription.getHostName()` is the host's name.
-- Search: `searchRooms()` returns a `LinkRoomSearch` (a `RoomSearch<LinkParticipant>` with `getFailure()`).
+- Search: `searchRooms()` returns a `LinkRoomSearch` (a `RoomSearch<LinkParticipant>` with `findFailure()`).
   - A `FoundRoom` gives host, description, `isJoinable()`, `isPrivate()`, `getIdentity()` (mod id and version), `getLatencyEstimate()` (`LatencyEstimate.getLatencyClass()`: `GOOD` up to 100 ms, `FAIR` up to 200 ms, `POOR`, `UNKNOWN`).
 - Join: `joinRoom(room, password)` opens a `ParticipantChannel`: `CONNECTING`, then `OPEN`, or `CLOSED` with a `ChannelFailure`; `JOIN_REFUSED` carries the `JoinRefusal`.
 
@@ -1998,7 +1998,7 @@ Play:
 - `LinkRoomDirectory` hands the checked joiners to its `LinkAdmission` (`new LinkRoomDirectory(network, admission)`: a member cap, data the game assigns each member).
   - `findRefusal(room, channel)` returns `null` to admit the joiner, which joins the overlay, or a `JoinRefusal` such as `ROOM_FULL`: the channel is closed with it (`ParticipantChannel.refuse`), and the join ends with `JOIN_REFUSED` and the refusal (`LinkRoomJoin.getRefusal()`, `LobbyGuest.getRefusal()`).
   - So is the channel of an admitted joiner the overlay cannot take, which the poll logs and reports to `LinkAdmission.onAdmissionFailed` instead of throwing.
-- It turns a channel's refusal into the join's; its join is a `LinkRoomJoin` with the channel's state and failure (`getState()`, `getFailure()`).
+- It turns a channel's refusal into the join's; its join is a `LinkRoomJoin` with the channel's state and failure (`getState()`, `findFailure()`).
 - A `LinkNetwork` reads its session's overlay only when it opens a port or reaches a peer.
 - A peer the game keeps is `CONNECTING` while its channel reopens and `DISCONNECTED` while it is lost (`LinkOverlay.isLost`: a channel to it closed before it opened, for example after its program ended) until a channel to it opens.
 - `LobbyHost`, `LobbyGuest` and `NetworkGame` run as on the local network.
@@ -2039,7 +2039,7 @@ The default client leaves community channels, whispers and friends to the launch
 `BeaconLinkSession.getCommunity()` returns the `CommunitySession`:
 
 - Presence: `getSelf()`, `setStatus(PlayerStatus)` (`AVAILABLE`, `AWAY`, `IN_ROOM`, `IN_GAME`), `setAwayText` (at most 32 UTF-8 bytes), `setAppearOffline`.
-  - `getPresence(player)` gives a `PlayerPresence` merged over the player's connections: name and tag, status, mod id and version, `canPlayTogether()`, channels (`getChannels()`, empty for none), away text, latency estimate, device count.
+  - `findPresence(player)` gives a `PlayerPresence` merged over the player's connections: name and tag, status, mod id and version, `canPlayTogether()`, channels (`getChannels()`, empty for none), away text, latency estimate, device count.
 - Chat: `joinChannel(name)` (at most 4 at once, shared by all mods) returns a `ChatChannel`: `say`, `emote` (at most 255 UTF-8 bytes; one line per second after a burst of five), `getLines()`, `getMembers()`, `leave()`; `listChannels()`.
   - A joined channel starts without content; `isLoaded()` turns `true` once a home node answered with the members and recent lines it held. What comes in before belongs to that first content, what comes in later is new.
 - Whispers: `whisper(player, text)`; the outcome (`DELIVERED`, `NOT_ONLINE`) goes to the listeners.
@@ -2752,7 +2752,7 @@ The mod host:
 What the run gives:
 
 - `ModRun` is what the run is given: the context, identity, game definition, games (`findGames()`, `requireGames()`, `findPlaybackGames()`, `requirePlaybackGames()`), resource provider, replays and saved games (`getReplays()`, `getSaves()`, [section 2.8](#28-replays-and-saved-games)), options, local network rooms (`createLanRooms()`) and services (`getServices()`: `findBeaconLink()`, `findReleaseStatus()`, `findScriptInspector()`).
-- `LaunchRequest` is what to start: the task (`getTask()`), the requested replay (`getReplay()`, a `ReplayRequest` with the file and the mod's format it is in) or game to join (`getJoin()`, a `JoinTarget`: an address `host:port` or a Beacon.Link room `beaconlink:<room id>`), and the values of the client's launch options (`getOptions()`).
+- `LaunchRequest` is what to start: the task (`findTask()`), the requested replay (`findReplay()`, a `ReplayRequest` with the file and the mod's format it is in) or game to join (`findJoin()`, a `JoinTarget`: an address `host:port` or a Beacon.Link room `beaconlink:<room id>`), and the values of the client's launch options (`getOptions()`).
 
 Release status:
 
@@ -2860,7 +2860,7 @@ Indices:
 
 #### 3.4.2 Columns and references
 
-- Everything a system keeps per entity is a column the system declares (`GameSystem.declareColumns(ColumnRegistrar)`): the motion state of the movement system (speeds, headings as `Direction`s, `MovementFlags`, destination; internal to the engine), the orders of the order system (`OrderSystem.getOrderType(unit)`, `getOrderTargetUnit(unit)`), the hit points of the combat system (`CombatSystem.getHitPoints(unit)`), the paths, the spatial index nodes, production and harvest.
+- Everything a system keeps per entity is a column the system declares (`GameSystem.declareColumns(ColumnRegistrar)`): the motion state of the movement system (speeds, headings as `Direction`s, `MovementFlags`, destination; internal to the engine), the orders of the order system (`OrderSystem.getOrderType(unit)`, `findOrderTargetUnit(unit)`), the hit points of the combat system (`CombatSystem.getHitPoints(unit)`), the paths, the spatial index nodes, production and harvest.
 - A reference to another entity is an `EntityRefColumn` (`EntityRefColumn.key(name, Unit.KIND, reset)`): stored as one 64-bit value (slot index and generation, 32 bits each, `EntityRef.encode`), hashed and snapshotted with the pool, read as `null` once the entity is freed.
 - A mod's own per-entity state is a column it declares the same way in its own system, or one it adds with `GameDefinition.Builder.addColumn(kind, key)`.
 
@@ -2889,7 +2889,7 @@ Links and free lists:
   - The per-game policy keeps them from `SlotPolicy.onColumnsCreated(columns)` and reads and writes them in its calls, and the pool hashes, snapshots and grows them.
   - A pool outside a game (a system's private pool, a test) declares such columns with the column keys of its `EntityAllocator`.
 - The free list and its links belong to the policy (link contract on `SlotPolicy`).
-  - Of the free list the pool reads only the first index and the next index of a free slot a caller names (`getFirstFree`, `getNextFree`), and writes it only through the policy's calls, `EntityAllocator.clear()` and `restoreFree`.
+  - Of the free list the pool reads only the first index and the next index of a free slot a caller names (`findFirstFree`, `findNextFree`), and writes it only through the policy's calls, `EntityAllocator.clear()` and `restoreFree`.
   - Commit, free, retire and release leave the free-list links of their slot to the policy, so a policy may keep another list of its own (an active list) in the links of the allocated slots, and the hash and snapshot take every link as it is.
 - An allocated slot that the game's memory writes link into the free list is refused when it becomes the first free slot (`AllocatedSlotRule.REFUSE`, the default).
 - A policy that returns `REUSE` from `SlotPolicy.getAllocatedSlotRule()` lets the allocation hand it out again in its place among the used slots, with an advanced generation and reset `ON_ALLOCATE` columns.
@@ -3121,8 +3121,8 @@ Network games and the client:
 | `GameChat.createLocalLine(text)`, `receive()` as `String`, `sendTo` as `boolean` | the `RoomChatLine` that `send`, `sendTo` and `receive` return |
 | `getRoundTripMillis(peer)`, `UNKNOWN_ROUND_TRIP`, `ParticipantChannel.getDelayMillis()`, `UNKNOWN_DELAY` | `getLatencyEstimate(peer)`, `getLatencyEstimate()` |
 | `HostWindow.getDisplayMode()`, `getPointerClip()`, `getClipboardText()` | `findDisplayMode()`, `findPointerClip()`, `findClipboardText()` |
-| `StandardCommandCardSource.getCancelAction()` | `findCancelAction()` |
+| `StandardCommandCardSource.findCancelAction()` | `findCancelAction()` |
 | `StandardCommandCardSource.Builder` with a cancel command | `setCancellation(command)` |
-| `GameFileListScene.getSelectedEntry()`, `getBackdrop()` | `findSelectedEntry()`, `findBackdrop()` |
+| `GameFileListScene.getSelectedEntry()`, `findBackdrop()` | `findSelectedEntry()`, `findBackdrop()` |
 | `MapFolders.getSaveFolder()` | `findSaveFolder()` |
 | `LinkScene.getNetwork()` | `findRoomNetwork()` |

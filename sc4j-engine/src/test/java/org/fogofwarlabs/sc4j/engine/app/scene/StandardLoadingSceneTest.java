@@ -132,18 +132,18 @@ final class StandardLoadingSceneTest {
 
             scenario.runFrame(GameSceneScenario.TICK_MILLISECONDS);
 
-            Assertions.assertEquals(standard.getTexts().get(AppText.LOADING_GAME), service.getTitle(), "the prepared scene queued its game");
+            Assertions.assertEquals(standard.getTexts().get(AppText.LOADING_GAME), service.findTitle(), "the prepared scene queued its game");
             Assertions.assertEquals(0, service.getQueueProgress());
 
             scenario.runFrame(2 * GameSceneScenario.TICK_MILLISECONDS);
 
             Assertions.assertFalse(service.isLoading(), "the game is created while the loading scene shows");
-            Assertions.assertSame(game, scenario.getClient().getScenes().getPendingScene(), "the switch to the game follows");
+            Assertions.assertSame(game, scenario.getClient().getScenes().findPendingScene(), "the switch to the game follows");
 
             scenario.runFrame(3 * GameSceneScenario.TICK_MILLISECONDS);
 
             Assertions.assertSame(game, scenario.getScene(), "the loading scene hands over to the game");
-            Assertions.assertNotNull(game.getGame(), "the game scene opens with the created game");
+            Assertions.assertNotNull(game.findGame(), "the game scene opens with the created game");
         }
     }
 
@@ -168,13 +168,13 @@ final class StandardLoadingSceneTest {
 
             Assertions.assertEquals(1, first.advances, "the loading scene advances the running task once a frame");
             Assertions.assertEquals(QUARTER, service.getQueueProgress(), "half of the first of two tasks is a quarter of the queue");
-            Assertions.assertNull(scenario.getClient().getScenes().getPendingScene(), "the loading scene waits for the tasks");
+            Assertions.assertNull(scenario.getClient().getScenes().findPendingScene(), "the loading scene waits for the tasks");
 
             scenario.runFrame(3 * GameSceneScenario.TICK_MILLISECONDS);
 
             Assertions.assertTrue(second.isFinished(), "a finished task hands the rest of the frame's budget to the next one");
             Assertions.assertEquals(1, service.getQueueProgress());
-            Assertions.assertSame(next, scenario.getClient().getScenes().getPendingScene(), "the loading scene hands over once the tasks finished");
+            Assertions.assertSame(next, scenario.getClient().getScenes().findPendingScene(), "the loading scene hands over once the tasks finished");
         }
     }
 
@@ -194,7 +194,7 @@ final class StandardLoadingSceneTest {
 
             Assertions.assertTrue(task.cancelled, "the loading scene cancels the tasks of the next scene");
             Assertions.assertEquals(1, next.closeCount, "the loading scene closes the next scene once");
-            Assertions.assertNull(scenario.getClient().getScenes().getPendingScene(), "a closed loading scene hands over to nothing");
+            Assertions.assertNull(scenario.getClient().getScenes().findPendingScene(), "a closed loading scene hands over to nothing");
         }
     }
 
@@ -210,7 +210,7 @@ final class StandardLoadingSceneTest {
             scenario.runFrame(0);
             scenario.runFrame(GameSceneScenario.TICK_MILLISECONDS);
 
-            Assertions.assertSame(next, scenario.getClient().getScenes().getPendingScene(), "the switch to the next scene waits");
+            Assertions.assertSame(next, scenario.getClient().getScenes().findPendingScene(), "the switch to the next scene waits");
 
             scenario.getClient().getScenes().close();
 
@@ -276,7 +276,7 @@ final class StandardLoadingSceneTest {
             }
 
             Assertions.assertSame(menu, scenario.getScene(), "a saved game that cannot be loaded returns to the main menu");
-            Assertions.assertNull(game.getGame(), "the unreadable saved game creates no game");
+            Assertions.assertNull(game.findGame(), "the unreadable saved game creates no game");
         }
     }
 }

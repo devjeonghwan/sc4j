@@ -77,10 +77,10 @@ final class ModRoomRollbackTest {
 
         private Machine(@NotNull RoomSession<?> room) {
             NetworkGame<?> started = room.getNetworkGame();
-            Game startedGame = started.getGame();
-            GameSession startedSession = started.getSession();
-            NetworkSession startedNetwork = started.getNetworkSession();
-            GameRecording startedRecording = room.getRecording();
+            Game startedGame = started.findGame();
+            GameSession startedSession = started.findSession();
+            NetworkSession startedNetwork = started.findNetworkSession();
+            GameRecording startedRecording = room.findRecording();
 
             Assertions.assertNotNull(startedGame, "the room's game started");
             Assertions.assertNotNull(startedSession, "the room's game started");
@@ -119,8 +119,8 @@ final class ModRoomRollbackTest {
                 return;
             }
 
-            Player person = this.gameSession.getLocalPlayer();
-            CommandSink sink = this.gameSession.getCommandSink();
+            Player person = this.gameSession.findLocalPlayer();
+            CommandSink sink = this.gameSession.findCommandSink();
 
             if (!this.ordered && this.session.getSimulation().getTick() >= ORDER_TICK && person != null && sink != null) {
                 IssueOrderCommand command = scenario.createScoutOrder(this.game, person);
@@ -171,7 +171,7 @@ final class ModRoomRollbackTest {
      */
     private static void playStarted(@NotNull RoomGameScenario scenario, @NotNull ClientScenario link, @NotNull RoomSession<LinkParticipant> host,
                                     @NotNull RoomSession<LinkParticipant> joiner) throws IOException {
-        NetworkGameStart<LinkParticipant> joinerStart = joiner.getLobby().getStart();
+        NetworkGameStart<LinkParticipant> joinerStart = joiner.getLobby().findStart();
 
         Assertions.assertNotNull(joinerStart);
         Assertions.assertEquals(SessionKind.TICK_STAMPED, joinerStart.getRules().getKind(), "the joiner takes the host's tick-stamped game");
@@ -227,7 +227,7 @@ final class ModRoomRollbackTest {
 
             host.getLobby().request(RoomChange.rules(SessionRules.TICK_STAMPED_DEFAULTS));
             RoomGameScenario.waitUntil(() -> {
-                RoomMember local = joiner.getLobby().getLocalMember();
+                RoomMember local = joiner.getLobby().findLocalMember();
 
                 return local != null && local.getMapState() == LobbyMapState.PRESENT;
             }, poll);
@@ -239,7 +239,7 @@ final class ModRoomRollbackTest {
             host.start(SEED);
             RoomGameScenario.waitUntil(() -> joiner.getLobby().getLobbyState() == LobbyState.STARTED, poll);
 
-            NetworkGameStart<NetworkAddress> joinerStart = joiner.getLobby().getStart();
+            NetworkGameStart<NetworkAddress> joinerStart = joiner.getLobby().findStart();
 
             Assertions.assertNotNull(joinerStart);
             Assertions.assertEquals(SessionKind.TICK_STAMPED, joinerStart.getRules().getKind(), "the joiner takes the host's tick-stamped game");
@@ -295,7 +295,7 @@ final class ModRoomRollbackTest {
                     host.getLobby().request(RoomChange.rules(SessionRules.TICK_STAMPED_DEFAULTS));
                     link.addPollAction(pollRooms);
                     link.advanceUntil(() -> {
-                        RoomMember local = joiner.getLobby().getLocalMember();
+                        RoomMember local = joiner.getLobby().findLocalMember();
 
                         return local != null && local.getMapState() == LobbyMapState.PRESENT;
                     }, RoomGameScenario.LINK_MILLIS, RoomGameScenario.LINK_STEP_MILLIS, "the joiner has the map");

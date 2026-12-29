@@ -885,7 +885,7 @@ public final class GameDefinition {
     /**
      * @return the source of the maps the games are played on, or {@code null} if the games have no map
      */
-    public @Nullable MapSource getMaps() {
+    public @Nullable MapSource findMaps() {
         return this.maps;
     }
 

@@ -164,7 +164,7 @@ public final class MusicPlayer implements AutoCloseable {
     /**
      * @return the volume the player follows, or {@code null} while its volume is the one set with {@link #setVolume}
      */
-    public @Nullable VolumeSource getVolumeSource() {
+    public @Nullable VolumeSource findVolumeSource() {
         return this.volumeSource;
     }
 

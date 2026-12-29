@@ -134,7 +134,7 @@ final class ExampleModTest {
                                                              NetworkGameTask.TICKS_OPTION, NETWORK_TICKS);
         TaskOutput host = machines.getFirst();
         TaskOutput guest = machines.getLast();
-        byte[] replay = host.getReplay();
+        byte[] replay = host.findReplay();
         Path replayFile = directory.resolve("network-game.sc4r");
         Path replayHashes = directory.resolve("network-replay-hashes.txt");
 
@@ -142,7 +142,7 @@ final class ExampleModTest {
         Assertions.assertEquals(host.getTickHashes(), guest.getTickHashes(), "both runtimes reach the same state after every tick");
         Assertions.assertEquals(host.getOutcome(), guest.getOutcome());
         Assertions.assertNotNull(replay, "the host writes its replay");
-        Assertions.assertArrayEquals(replay, guest.getReplay(), "both runtimes write the same replay");
+        Assertions.assertArrayEquals(replay, guest.findReplay(), "both runtimes write the same replay");
 
         Files.write(replayFile, replay);
 

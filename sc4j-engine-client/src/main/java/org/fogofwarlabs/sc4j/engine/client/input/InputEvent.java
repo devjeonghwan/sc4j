@@ -55,7 +55,7 @@ public final class InputEvent {
          */
         WHEEL_SCROLLED,
         /**
-         * The input method shows another composition in place of the previous one ({@link #getComposition}); an empty text ends it.
+         * The input method shows another composition in place of the previous one ({@link #findComposition}); an empty text ends it.
          */
         COMPOSITION_CHANGED,
         /**
@@ -342,7 +342,7 @@ public final class InputEvent {
     /**
      * @return the button of a button event, otherwise {@code null}
      */
-    public @Nullable PointerButton getButton() {
+    public @Nullable PointerButton findButton() {
         return this.button;
     }
 
@@ -384,7 +384,7 @@ public final class InputEvent {
     /**
      * @return the composition of a {@link Type#COMPOSITION_CHANGED} event, otherwise {@code null}
      */
-    public @Nullable TextComposition getComposition() {
+    public @Nullable TextComposition findComposition() {
         return this.composition;
     }
 

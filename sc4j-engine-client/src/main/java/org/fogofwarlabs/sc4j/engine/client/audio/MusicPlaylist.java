@@ -119,7 +119,7 @@ public class MusicPlaylist implements AutoCloseable {
     /**
      * @return the resource key of the track that plays, or {@code null} if the music is stopped
      */
-    public @Nullable ResourceKey getTrack() {
+    public @Nullable ResourceKey findTrack() {
         return this.trackIndex >= 0 ? this.tracks.get(this.trackIndex) : null;
     }
 
@@ -133,7 +133,7 @@ public class MusicPlaylist implements AutoCloseable {
     /**
      * @return the sound of the track that plays, or {@code null} if the music is stopped
      */
-    public @Nullable StreamingSound getSound() {
+    public @Nullable StreamingSound findSound() {
         return this.sound;
     }
 

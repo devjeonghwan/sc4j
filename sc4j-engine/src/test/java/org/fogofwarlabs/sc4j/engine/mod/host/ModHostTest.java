@@ -92,7 +92,7 @@ final class ModHostTest {
 
                 @Override
                 public void run(@NotNull ModRun run, @NotNull LaunchRequest request) {
-                    RecordingMod.this.events.add("task " + run.getIdentity().getModId() + " " + request.getJoin());
+                    RecordingMod.this.events.add("task " + run.getIdentity().getModId() + " " + request.findJoin());
                 }
             });
             registration.registerTool("count", (run, arguments) -> arguments.getTexts().size());

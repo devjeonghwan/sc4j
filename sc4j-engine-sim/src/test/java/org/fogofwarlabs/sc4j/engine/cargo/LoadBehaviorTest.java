@@ -57,8 +57,8 @@ final class LoadBehaviorTest {
         runUntilLoaded(game, keeper);
 
         Assertions.assertSame(scout, keeper.findContainer());
-        Assertions.assertSame(standard.getType(StandardOrder.IDLE), orders.getOrderType(scout));
-        Assertions.assertSame(standard.getType(StandardOrder.IDLE), orders.getOrderType(keeper));
+        Assertions.assertSame(standard.getType(StandardOrder.IDLE), orders.findOrderType(scout));
+        Assertions.assertSame(standard.getType(StandardOrder.IDLE), orders.findOrderType(keeper));
     }
 
     @Test
@@ -73,8 +73,8 @@ final class LoadBehaviorTest {
         runUntilLoaded(game, keeper);
 
         Assertions.assertSame(scout, keeper.findContainer());
-        Assertions.assertSame(standard.getType(StandardOrder.IDLE), orders.getOrderType(keeper));
-        Assertions.assertSame(standard.getType(StandardOrder.IDLE), orders.getOrderType(scout));
+        Assertions.assertSame(standard.getType(StandardOrder.IDLE), orders.findOrderType(keeper));
+        Assertions.assertSame(standard.getType(StandardOrder.IDLE), orders.findOrderType(scout));
     }
 
     @Test
@@ -88,7 +88,7 @@ final class LoadBehaviorTest {
         orders.assignOrder(scout, standard.getType(StandardOrder.LOAD), OrderTarget.ofUnit(enemy));
         new Simulation(game).tick();
 
-        Assertions.assertSame(standard.getType(StandardOrder.IDLE), orders.getOrderType(scout));
+        Assertions.assertSame(standard.getType(StandardOrder.IDLE), orders.findOrderType(scout));
         Assertions.assertTrue(enemy.isInWorld());
     }
 

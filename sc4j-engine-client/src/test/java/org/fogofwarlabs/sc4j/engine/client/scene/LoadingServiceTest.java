@@ -74,7 +74,7 @@ final class LoadingServiceTest {
         LoadingService service = new LoadingService();
 
         Assertions.assertFalse(service.isLoading());
-        Assertions.assertNull(service.getTitle());
+        Assertions.assertNull(service.findTitle());
         Assertions.assertEquals(1, service.getProgress());
         Assertions.assertEquals(1, service.getQueueProgress());
     }
@@ -89,12 +89,12 @@ final class LoadingServiceTest {
         service.enqueue(second);
 
         Assertions.assertTrue(service.isLoading());
-        Assertions.assertEquals("first", service.getTitle());
+        Assertions.assertEquals("first", service.findTitle());
         Assertions.assertEquals(0, service.getProgress());
 
         service.advance(BUDGET);
 
-        Assertions.assertEquals("first", service.getTitle());
+        Assertions.assertEquals("first", service.findTitle());
         Assertions.assertEquals(HALF, service.getProgress());
 
         // The finished task hands the rest of the budget to the next one.
@@ -145,7 +145,7 @@ final class LoadingServiceTest {
 
         Assertions.assertTrue(running.isFinished());
         Assertions.assertTrue(queued.isFinished());
-        Assertions.assertEquals("replacement", service.getTitle());
+        Assertions.assertEquals("replacement", service.findTitle());
 
         service.cancel();
 

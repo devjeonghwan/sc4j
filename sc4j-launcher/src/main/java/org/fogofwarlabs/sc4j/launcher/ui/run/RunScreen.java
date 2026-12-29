@@ -159,8 +159,8 @@ public final class RunScreen {
     }
 
     private @NotNull Region createSummary(@NotNull RuntimeRun shown) {
-        RuntimeProcess process = shown.getProcess();
-        RunReport report = shown.getReport();
+        RuntimeProcess process = shown.findProcess();
+        RunReport report = shown.findReport();
         LocalTime startTime = LocalTime.ofInstant(shown.getStartTime(), ZoneId.systemDefault()).truncatedTo(ChronoUnit.SECONDS);
         String processText = process == null ? "" : this.texts.format("run.process", process.getPid());
         String duration = String.format(Locale.ROOT, DURATION_FORMAT, shown.getDuration(Instant.now()).toMillis() / MILLISECONDS_PER_SECOND);
@@ -199,8 +199,8 @@ public final class RunScreen {
     }
 
     private @NotNull List<@NotNull Region> createReport(@NotNull RuntimeRun shown) {
-        RunReport report = shown.getReport();
-        String startFailure = shown.getStartFailure();
+        RunReport report = shown.findReport();
+        String startFailure = shown.findStartFailure();
 
         if (startFailure != null) {
             HBox headline = LayoutUtils.createRow(Spacing.S, new StatusMarker(Tone.DANGER),
@@ -251,8 +251,8 @@ public final class RunScreen {
     }
 
     private @NotNull String formatReport(@NotNull RuntimeRun shown) {
-        RunReport report = shown.getReport();
-        String startFailure = shown.getStartFailure();
+        RunReport report = shown.findReport();
+        String startFailure = shown.findStartFailure();
         StringBuilder text = new StringBuilder();
 
         text.append(shown.getModName()).append(LINE_SEPARATOR).append(shown.getCommandLine().getCommand().describe()).append(LINE_SEPARATOR);

@@ -174,7 +174,7 @@ public final class ClientDisplay implements AutoCloseable {
     /**
      * @return the vertical sync a scene set in place of the saved one, or {@code null} without an override
      */
-    public @Nullable VsyncMode getVsyncOverride() {
+    public @Nullable VsyncMode findVsyncOverride() {
         return this.vsyncOverride;
     }
 
@@ -239,7 +239,7 @@ public final class ClientDisplay implements AutoCloseable {
     /**
      * @return the frame limit a scene set in place of the saved ones, or {@code null} without an override
      */
-    public @Nullable Integer getFrameLimitOverride() {
+    public @Nullable Integer findFrameLimitOverride() {
         return this.frameLimitOverride;
     }
 

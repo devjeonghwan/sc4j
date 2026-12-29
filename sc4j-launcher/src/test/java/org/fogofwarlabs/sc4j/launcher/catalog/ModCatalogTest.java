@@ -80,7 +80,7 @@ final class ModCatalogTest {
 
         Assertions.assertEquals(ModStatus.READY, entry.getStatus());
         Assertions.assertEquals(List.of(), entry.getIssues());
-        Assertions.assertNotNull(entry.getArchive());
+        Assertions.assertNotNull(entry.findArchive());
         Assertions.assertEquals("example.jar", entry.getJarName());
     }
 
@@ -145,7 +145,7 @@ final class ModCatalogTest {
 
         Assertions.assertEquals(ModStatus.ERROR, entry.getStatus());
         Assertions.assertFalse(entry.getStatus().isStartable());
-        Assertions.assertNull(entry.getArchive());
+        Assertions.assertNull(entry.findArchive());
         Assertions.assertEquals(ProblemCode.MANIFEST_SYNTAX, ((ManifestIssue) entry.getIssues().getFirst()).getProblem().getCode());
     }
 
@@ -158,7 +158,7 @@ final class ModCatalogTest {
         ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH).getEntries().getFirst();
 
         Assertions.assertEquals(ModStatus.ERROR, entry.getStatus());
-        Assertions.assertNotNull(entry.getManifest());
+        Assertions.assertNotNull(entry.findManifest());
         Assertions.assertEquals(ProblemCode.ENGINE_UNSUPPORTED, ((ManifestIssue) entry.getIssues().getFirst()).getProblem().getCode());
     }
 
@@ -227,7 +227,7 @@ final class ModCatalogTest {
         Assertions.assertEquals("requires.missing: absent 1.0.0 is not installed", missing.describeDetail());
         Assertions.assertEquals(RequirementIssue.Reason.DUPLICATE, duplicate.getReason());
         Assertions.assertEquals(RequirementIssue.Reason.VERSION, newer.getReason());
-        Assertions.assertEquals("1.2.0", String.valueOf(newer.getInstalledVersion()));
+        Assertions.assertEquals("1.2.0", String.valueOf(newer.findInstalledVersion()));
         Assertions.assertEquals("Needs mod base 2.0.0; 1.2.0 is installed.", newer.describe(LauncherTexts.of(UiLanguage.ENGLISH)));
     }
 

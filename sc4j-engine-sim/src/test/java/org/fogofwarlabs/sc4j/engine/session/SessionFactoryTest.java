@@ -84,13 +84,13 @@ final class SessionFactoryTest {
         GameSession network = SessionFactory.createNetwork(work, driver, commands, null, outgoing, null);
 
         Assertions.assertEquals(GameSession.Kind.LOCAL, localSession.getKind());
-        Assertions.assertSame(local, localSession.getCommandSink());
-        Assertions.assertSame(player, localSession.getLocalPlayer());
+        Assertions.assertSame(local, localSession.findCommandSink());
+        Assertions.assertSame(player, localSession.findLocalPlayer());
         Assertions.assertEquals(GameSession.Kind.REPLAY, replay.getKind());
-        Assertions.assertNull(replay.getCommandSink());
+        Assertions.assertNull(replay.findCommandSink());
         Assertions.assertEquals(GameSession.Kind.NETWORK, network.getKind());
-        Assertions.assertNull(network.getNetworkStatus(), "the game's own network runs without a status");
-        Assertions.assertSame(outgoing, network.getCommandSink());
+        Assertions.assertNull(network.findNetworkStatus(), "the game's own network runs without a status");
+        Assertions.assertSame(outgoing, network.findCommandSink());
         Assertions.assertSame(driver.getSimulation(), replay.getSimulation());
         Assertions.assertSame(game, network.getGame());
         Assertions.assertSame(commands, localSession.getCommands());
@@ -114,8 +114,8 @@ final class SessionFactoryTest {
         GameSession session = SessionFactory.createLocal(new DirectWorkService().getRoot(), game, commands);
 
         Assertions.assertEquals(GameSession.Kind.LOCAL, session.getKind());
-        Assertions.assertNull(session.getLocalPlayer());
-        Assertions.assertNull(session.getCommandSink());
+        Assertions.assertNull(session.findLocalPlayer());
+        Assertions.assertNull(session.findCommandSink());
         Assertions.assertTrue(session.runTick());
         Assertions.assertTrue(session.runTick());
         Assertions.assertEquals(2, game.getClock().getTick());

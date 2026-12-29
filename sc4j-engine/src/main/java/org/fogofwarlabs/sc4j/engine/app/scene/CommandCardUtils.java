@@ -190,7 +190,7 @@ public final class CommandCardUtils {
                 .build();
 
         return new CommandCardSetup(source,
-                                    new StandardSmartAction(game, orders, order, source.getRallyAction()), source.findCancelAction(),
+                                    new StandardSmartAction(game, orders, order, source.findRallyAction()), source.findCancelAction(),
                                     createOrderTexts(orders, texts));
     }
 

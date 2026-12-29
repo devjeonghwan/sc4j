@@ -72,13 +72,13 @@ final class LinkSceneTest {
     }
 
     private static int countMembers(@NotNull RoomScene scene) {
-        RoomState room = scene.getSession().getLobby().getRoom();
+        RoomState room = scene.getSession().getLobby().findRoom();
 
         return room == null ? 0 : room.getMembers().size();
     }
 
     private static boolean isPlaying(@NotNull LanClientScenario machine) {
-        return machine.getClient().getScenes().getScene() instanceof NetworkGameScene;
+        return machine.getClient().getScenes().findScene() instanceof NetworkGameScene;
     }
 
     private static @NotNull String readText(@NotNull UiLayer layer, int id) {
@@ -104,7 +104,7 @@ final class LinkSceneTest {
         host.click(list.getLayer(), LinkScene.HOST_ID);
         host.runFrame();
 
-        UiLayer popup = list.getPopup();
+        UiLayer popup = list.findPopup();
 
         Assertions.assertNotNull(popup, "Host asks for the room first");
 
@@ -124,7 +124,7 @@ final class LinkSceneTest {
             Assertions.assertTrue(passwordInput.isEnabled(), "a private room asks for its password");
 
             host.click(popup, LinkScene.CREATE_ID);
-            Assertions.assertSame(popup, list.getPopup(), "a private room needs a password");
+            Assertions.assertSame(popup, list.findPopup(), "a private room needs a password");
             Assertions.assertEquals(host.getStandard().getTexts().get(AppText.LINK_NO_PASSWORD), readText(popup, LinkScene.CREATE_STATUS_ID));
 
             passwordInput.setText(password);
@@ -132,7 +132,7 @@ final class LinkSceneTest {
 
         host.click(popup, LinkScene.CREATE_ID);
         host.runFrame();
-        Assertions.assertNull(list.getPopup());
+        Assertions.assertNull(list.findPopup());
 
         return host.requireScene(RoomScene.class);
     }
@@ -165,7 +165,7 @@ final class LinkSceneTest {
             Assertions.assertTrue(linkedMenu.getLayer().getController().get(StandardMenuScene.BEACON_LINK_ID, Widget.class).isEnabled());
 
             linked.click(linkedMenu.getLayer(), StandardMenuScene.BEACON_LINK_ID);
-            Assertions.assertInstanceOf(LinkScene.class, linked.getClient().getScenes().getPendingScene());
+            Assertions.assertInstanceOf(LinkScene.class, linked.getClient().getScenes().findPendingScene());
             Assertions.assertThrows(ModException.class, refused::startDefaultClient, "a run without Beacon.Link joins no Beacon.Link room");
         }
     }
@@ -223,7 +223,7 @@ final class LinkSceneTest {
                 LanClientScenario.runUntil("the first search reaches no node", () -> readText(joinerList.getLayer(), LinkScene.STATUS_ID)
                                                    .equals(texts.get(AppText.LAN_SEARCH_FAILED)),
                                            joiner);
-                LanClientScenario.runUntil("the launch joins the room", () -> joiner.getClient().getScenes().getScene() instanceof RoomScene,
+                LanClientScenario.runUntil("the launch joins the room", () -> joiner.getClient().getScenes().findScene() instanceof RoomScene,
                                            pollNode, host, lister, joiner);
 
                 RoomScene joinerRoom = joiner.requireScene(RoomScene.class);
@@ -240,12 +240,12 @@ final class LinkSceneTest {
                 LanClientScenario.runUntil("both machines play the game", () -> isPlaying(host) && isPlaying(joiner), pollNode, host, joiner);
 
                 RoomSession<?> joinerSession = joiner.requireScene(NetworkGameScene.class).getRoom();
-                NetworkGameStart<?> start = joinerSession.getNetworkGame().getStart();
+                NetworkGameStart<?> start = joinerSession.getNetworkGame().findStart();
 
                 Assertions.assertSame(hostRoom.getSession(), host.requireScene(NetworkGameScene.class).getRoom(), "the room is handed over");
                 Assertions.assertNotNull(start);
 
-                TurnSchedule schedule = start.getRules().getTurnSchedule();
+                TurnSchedule schedule = start.getRules().findTurnSchedule();
 
                 Assertions.assertNotNull(schedule, "the game is turn-based");
                 Assertions.assertEquals(settings.createSchedule(turnRate).getTicksPerTurn(), schedule.getTicksPerTurn(),
@@ -281,7 +281,7 @@ final class LinkSceneTest {
             search.setText("");
             joiner.runFrame();
             joiner.doublePress(joinerList.getLayer(), LinkScene.ROOMS_ID, 0);
-            Assertions.assertNotNull(joinerList.getPopup(), "a private room asks for its password");
+            Assertions.assertNotNull(joinerList.findPopup(), "a private room asks for its password");
 
             joiner.type(WRONG_PASSWORD);
             joiner.press(Key.ENTER);
@@ -293,10 +293,10 @@ final class LinkSceneTest {
                                                                               LobbyState.REFUSED, pollNode, host, joiner);
             joiner.runFrame();
 
-            LobbyFailure failure = refusedRoom.getSession().getLobby().getFailure();
+            LobbyFailure failure = refusedRoom.getSession().getLobby().findFailure();
 
             Assertions.assertNotNull(failure);
-            Assertions.assertEquals(JoinRefusal.WRONG_PASSWORD, failure.getRefusal());
+            Assertions.assertEquals(JoinRefusal.WRONG_PASSWORD, failure.findRefusal());
             Assertions.assertEquals(failure.describe(texts.getLocale()), readText(refusedRoom.getLayer(), RoomScene.STATUS_ID));
 
             joiner.click(refusedRoom.getLayer(), RoomScene.LEAVE_ID);

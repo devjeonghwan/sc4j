@@ -146,7 +146,7 @@ public final class SimulationPacer {
     /**
      * @return the clock of the game whose tick rate the pacer follows, or {@code null} if the pacer keeps the set tick rate
      */
-    public @Nullable GameClock getGameClock() {
+    public @Nullable GameClock findGameClock() {
         return this.gameClock;
     }
 
@@ -186,7 +186,7 @@ public final class SimulationPacer {
     /**
      * @return what says when the next tick takes no time, or {@code null} if every tick takes the time of the tick rate
      */
-    public @Nullable UntimedTicks getUntimedTicks() {
+    public @Nullable UntimedTicks findUntimedTicks() {
         return this.untimedTicks;
     }
 
@@ -330,7 +330,7 @@ public final class SimulationPacer {
     /**
      * @return the observer of the pacer's ticks, or {@code null} if they are not observed
      */
-    public @Nullable PacerObserver getObserver() {
+    public @Nullable PacerObserver findObserver() {
         return this.observer;
     }
 

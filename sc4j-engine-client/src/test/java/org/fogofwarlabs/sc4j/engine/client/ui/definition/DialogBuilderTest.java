@@ -97,7 +97,7 @@ final class DialogBuilderTest {
                 parts.add(builder.buildWidget(child));
             }
 
-            return new PartedWidget(Objects.requireNonNullElse(definition.getText(), ""), parts);
+            return new PartedWidget(Objects.requireNonNullElse(definition.findText(), ""), parts);
         }
 
         @Override
@@ -150,17 +150,17 @@ final class DialogBuilderTest {
         Assertions.assertEquals(320, layer.getWidth());
         Assertions.assertTrue(layer.isModal());
         Assertions.assertInstanceOf(Container.class, layer.findWidget(1));
-        Assertions.assertSame(layer.findWidget(1), start.getParent());
+        Assertions.assertSame(layer.findWidget(1), start.findParent());
         Assertions.assertEquals(2, start.getId());
         Assertions.assertEquals("Start", start.getText());
         Assertions.assertEquals(TextAlignment.RIGHT, start.getTextAlignment());
         Assertions.assertEquals(100, start.getWidth());
-        Assertions.assertEquals(Key.S, start.getHotkey());
+        Assertions.assertEquals(Key.S, start.findHotkey());
         Assertions.assertTrue(start.isDefault());
         Assertions.assertTrue(start.isCancel());
         Assertions.assertTrue(start.isSelected());
         Assertions.assertTrue(option.isOption());
-        Assertions.assertEquals("speed", option.getGroup());
+        Assertions.assertEquals("speed", option.findGroup());
         Assertions.assertFalse(option.isVisible());
         Assertions.assertEquals("ab", input.getText());
         Assertions.assertFalse(input.isEnabled());
@@ -195,7 +195,7 @@ final class DialogBuilderTest {
         AnimationWidget intro = layer.getController().get("intro", AnimationWidget.class);
 
         Assertions.assertEquals("portal", intro.sequence);
-        Assertions.assertEquals(Key.P, intro.getHotkey(), "a game's text widget takes the common properties");
+        Assertions.assertEquals(Key.P, intro.findHotkey(), "a game's text widget takes the common properties");
         Assertions.assertThrows(IllegalArgumentException.class, () -> kinds.register(ANIMATION));
         Assertions.assertThrows(IOException.class, () -> read(INTRO.replace("sequence", "selected"), kinds), "the kind declares no selected");
     }
@@ -214,11 +214,11 @@ final class DialogBuilderTest {
 
         PartedWidget built = (PartedWidget) new DialogBuilder(null, factories, null).buildWidget(definition);
 
-        Assertions.assertEquals("native", built.getName());
+        Assertions.assertEquals("native", built.findName());
         Assertions.assertEquals("Play", built.text);
-        Assertions.assertEquals(List.of("hot-box"), built.parts.stream().map(Widget::getName).toList());
+        Assertions.assertEquals(List.of("hot-box"), built.parts.stream().map(Widget::findName).toList());
         Assertions.assertEquals("box", ((Label) built.parts.getFirst()).getText());
-        Assertions.assertNull(built.parts.getFirst().getParent(), "the builder adds no child of its own");
+        Assertions.assertNull(built.parts.getFirst().findParent(), "the builder adds no child of its own");
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> new DialogBuilder(null, plainFactories, null).buildWidget(definition),
                                 "a factory that leaves the text to the builder needs a text widget");

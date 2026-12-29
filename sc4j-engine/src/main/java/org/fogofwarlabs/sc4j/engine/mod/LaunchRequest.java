@@ -138,7 +138,7 @@ public final class LaunchRequest {
     /**
      * @return the name of the headless task to run, or {@code null} to run the client
      */
-    public @Nullable String getTask() {
+    public @Nullable String findTask() {
         return this.task;
     }
 
@@ -152,14 +152,14 @@ public final class LaunchRequest {
     /**
      * @return the replay to play with its format, or {@code null} when none was requested
      */
-    public @Nullable ReplayRequest getReplay() {
+    public @Nullable ReplayRequest findReplay() {
         return this.replay;
     }
 
     /**
      * @return the game to join, or {@code null} when none was requested
      */
-    public @Nullable JoinTarget getJoin() {
+    public @Nullable JoinTarget findJoin() {
         return this.join;
     }
 
@@ -180,7 +180,7 @@ public final class LaunchRequest {
     /**
      * @return the input script file that feeds the client's input, or {@code null} when none was requested
      */
-    public @Nullable Path getInputScript() {
+    public @Nullable Path findInputScript() {
         return this.inputScript;
     }
 }

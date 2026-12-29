@@ -410,7 +410,7 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
     public boolean hasRoom(@NotNull Unit unit, int x, int y) {
         requireAttached(this.units);
 
-        WalkClearance attachedClearance = this.clearances[requireAttached(this.layerRules).getLayerIndex(unit.getType())];
+        WalkClearance attachedClearance = this.clearances[requireAttached(this.layerRules).getLayerIndex(unit.findType())];
 
         if (attachedClearance == null) {
             return true;
@@ -440,7 +440,7 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
     public boolean isClear(@NotNull Unit unit, int fromX, int fromY, int toX, int toY) {
         requireAttached(this.units);
 
-        WalkClearance attachedClearance = this.clearances[requireAttached(this.layerRules).getLayerIndex(unit.getType())];
+        WalkClearance attachedClearance = this.clearances[requireAttached(this.layerRules).getLayerIndex(unit.findType())];
 
         if (attachedClearance == null) {
             return true;
@@ -467,7 +467,7 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
     public boolean isReachable(@NotNull Unit unit, int targetX, int targetY) {
         requireAttached(this.units);
 
-        WalkClearance attachedClearance = this.clearances[requireAttached(this.layerRules).getLayerIndex(unit.getType())];
+        WalkClearance attachedClearance = this.clearances[requireAttached(this.layerRules).getLayerIndex(unit.findType())];
 
         if (attachedClearance == null) {
             return true;
@@ -568,7 +568,7 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
         requireAttached(this.units);
 
         int slot = unit.getIndex();
-        int layer = requireAttached(this.layerRules).getLayerIndex(unit.getType());
+        int layer = requireAttached(this.layerRules).getLayerIndex(unit.findType());
         WalkClearance attachedClearance = this.clearances[layer];
 
         if (attachedClearance == null) {
@@ -713,7 +713,7 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
      */
     private boolean join(@NotNull WalkClearance attachedClearance, @NotNull Unit unit, int slot, int targetX, int targetY, int flags,
                          int @NotNull [] pathX, int @NotNull [] pathY, int from, int end) {
-        GridPathSearch attachedSearch = requireAttached(this.searches[requireAttached(this.layerRules).getLayerIndex(unit.getType())]);
+        GridPathSearch attachedSearch = requireAttached(this.searches[requireAttached(this.layerRules).getLayerIndex(unit.findType())]);
         int positionX = unit.getPositionX();
         int positionY = unit.getPositionY();
         int joinX = pathX[from];
@@ -923,7 +923,7 @@ public class StandardPathfindingSystem implements PathfindingSystem, SnapshotCon
     }
 
     private boolean isStructure(@NotNull Unit unit) {
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
 
         boolean offMap = unit.isInGame() && !unit.isInWorld();
 

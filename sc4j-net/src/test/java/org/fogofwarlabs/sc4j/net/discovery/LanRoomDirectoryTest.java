@@ -132,11 +132,11 @@ final class LanRoomDirectoryTest {
 
         Assertions.assertEquals(this.networks.get(0).getLocalAddress(), found.getHost());
         Assertions.assertEquals(published.getDescription(), found.getDescription());
-        Assertions.assertEquals(identity, found.getIdentity());
+        Assertions.assertEquals(identity, found.findIdentity());
         Assertions.assertTrue(found.isJoinable());
         Assertions.assertFalse(found.isPrivate());
         Assertions.assertArrayEquals(MOD_DATA, found.getDescription().getModData());
-        Assertions.assertEquals(JoinRefusal.MOD_VERSION, other.getJoinRefusal());
+        Assertions.assertEquals(JoinRefusal.MOD_VERSION, other.findJoinRefusal());
         Assertions.assertTrue(other.isPrivate(), "a room with a password is private");
         Assertions.assertFalse(other.isJoinable());
 
@@ -144,7 +144,7 @@ final class LanRoomDirectoryTest {
 
         Assertions.assertEquals(found.getHost(), join.getHost());
         Assertions.assertEquals("", join.getPassword(), "a public room takes no password");
-        Assertions.assertNull(join.getRefusal());
+        Assertions.assertNull(join.findRefusal());
         Assertions.assertThrows(IllegalArgumentException.class, () -> host.join(found, ""), "a host does not join its own room");
 
         published.update(new RoomDescription("Duel at noon", "host", "Crossing", 2, CAPACITY, true, false, MOD_DATA));

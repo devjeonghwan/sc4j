@@ -129,7 +129,7 @@ final class StandardProductionSystemTest {
 
         Assertions.assertSame(ActionVerdict.ALLOWED, enqueue(game, producer, this.soldier));
         Assertions.assertSame(ActionVerdict.ALLOWED, enqueue(game, producer, this.soldier));
-        Assertions.assertSame(this.ore, enqueue(game, producer, this.soldier).getResourceKind());
+        Assertions.assertSame(this.ore, enqueue(game, producer, this.soldier).findResourceKind());
         Assertions.assertEquals(20, game.getSystem(EconomySystem.KEY).getAmount(player, this.ore));
         Assertions.assertEquals(2, production.getQueueLength(producer));
 
@@ -153,7 +153,7 @@ final class StandardProductionSystemTest {
 
         Unit trained = this.findUnit(game, this.soldier);
 
-        Assertions.assertSame(this.guard, orders.getOrderType(trained));
+        Assertions.assertSame(this.guard, orders.findOrderType(trained));
         Assertions.assertEquals(producer.getPositionX(), trained.getPositionX());
         Assertions.assertTrue(combat.getHitPoints(trained) > 0);
     }
@@ -212,15 +212,15 @@ final class StandardProductionSystemTest {
         Assertions.assertEquals(1, entries.get(1).getSlot());
         Assertions.assertSame(this.knight, entries.get(1).getType());
         Assertions.assertTrue(entries.get(0).getTarget().isNone());
-        Assertions.assertSame(academy, entries.get(1).getTarget().getUnit());
-        Assertions.assertSame(this.hall, entries.get(1).getTarget().getOperand());
+        Assertions.assertSame(academy, entries.get(1).getTarget().findUnit());
+        Assertions.assertSame(this.hall, entries.get(1).getTarget().findOperand());
         Assertions.assertEquals(40, entries.get(1).getTarget().getX());
         Assertions.assertTrue(entries.get(2).getTarget().hasPoint());
         Assertions.assertEquals(80, entries.get(2).getTarget().getY());
 
         Assertions.assertTrue(cancel(game, producer, 0));
 
-        Assertions.assertSame(academy, production.getQueueEntries(producer).getFirst().getTarget().getUnit(), "the payload moves with its entry");
+        Assertions.assertSame(academy, production.getQueueEntries(producer).getFirst().getTarget().findUnit(), "the payload moves with its entry");
         Assertions.assertEquals(70, production.getQueueEntries(producer).getLast().getTarget().getX());
     }
 
@@ -490,7 +490,7 @@ final class StandardProductionSystemTest {
             Assertions.assertTrue(enqueue(game, producer, this.soldier).isAllowed());
         }
 
-        Assertions.assertSame(this.supply, enqueue(game, producer, this.soldier).getCapacityKind(), "no supply left");
+        Assertions.assertSame(this.supply, enqueue(game, producer, this.soldier).findCapacityKind(), "no supply left");
         Assertions.assertFalse(production.isWaitingForCapacity(producer), "an entry that holds its supply does not wait for it");
         Assertions.assertEquals(SOLDIER_COST, game.getSystem(EconomySystem.KEY).getAmount(player, this.ore));
         Assertions.assertEquals(HALL_SUPPLY, game.getSystem(EconomySystem.KEY).getCapacityUsed(player, this.supply, this.humans));
@@ -535,7 +535,7 @@ final class StandardProductionSystemTest {
         List<CapacityKind> waitedCapacities = new ArrayList<>();
         Game game = this.createGame((context, bus) -> bus.addListener(ProductionWaitStartedEvent.TYPE, event -> {
             waitingProducers.add(event.getProducer());
-            waitedCapacities.add(event.getVerdict().getCapacityKind());
+            waitedCapacities.add(event.getVerdict().findCapacityKind());
         }));
         Player player = game.getPlayer(0);
         ProductionSystem production = game.getSystem(ProductionSystem.KEY);
@@ -547,7 +547,7 @@ final class StandardProductionSystemTest {
         game.getContent().getPlayerTable(UnitType.KIND).set(PlayerProperties.UNIT_AVAILABLE, player, this.knight, true);
 
         Assertions.assertEquals(ActionVerdict.Reason.MISSING_REQUIREMENT, enqueue(game, producer, this.knight).getReason());
-        Assertions.assertSame(this.supply, production.checkWaiting(producer, this.soldier).getCapacityKind(), "the entry would wait for supply");
+        Assertions.assertSame(this.supply, production.checkWaiting(producer, this.soldier).findCapacityKind(), "the entry would wait for supply");
         Assertions.assertSame(ActionVerdict.ALLOWED, enqueue(game, producer, this.soldier));
 
         this.runTicks(game, 1);
@@ -595,11 +595,11 @@ final class StandardProductionSystemTest {
 
         Unit trained = this.findUnit(game, this.soldier);
 
-        Assertions.assertSame(this.move, orders.getOrderType(trained));
+        Assertions.assertSame(this.move, orders.findOrderType(trained));
 
         this.runTicks(game, FRAME_LIMIT);
 
-        Assertions.assertSame(this.guard, orders.getOrderType(trained));
+        Assertions.assertSame(this.guard, orders.findOrderType(trained));
         Assertions.assertEquals(220, trained.getPositionY());
 
         rallyPoints.clearRallyPoint(producer);
@@ -635,11 +635,11 @@ final class StandardProductionSystemTest {
 
         simulation.tick();
 
-        Assertions.assertSame(this.guard, orders.getOrderType(trained));
+        Assertions.assertSame(this.guard, orders.findOrderType(trained));
     }
 
     private static @NotNull ActionVerdict enqueue(@NotNull Game game, @NotNull Unit producer, @NotNull UnitType type) {
-        Player owner = producer.getOwner();
+        Player owner = producer.findOwner();
 
         Assertions.assertNotNull(owner);
 
@@ -649,7 +649,7 @@ final class StandardProductionSystemTest {
     private static boolean cancel(@NotNull Game game, @NotNull Unit producer, int slot) {
         ProductionSystem production = game.getSystem(ProductionSystem.KEY);
         List<QueueEntry> entries = production.getQueueEntries(producer);
-        Player owner = producer.getOwner();
+        Player owner = producer.findOwner();
 
         Assertions.assertNotNull(owner);
 
@@ -670,8 +670,8 @@ final class StandardProductionSystemTest {
     private @NotNull Unit findUnit(@NotNull Game game, @NotNull UnitType type) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            if (unit.getType() == type) {
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
+            if (unit.findType() == type) {
                 return unit;
             }
         }
@@ -807,7 +807,7 @@ final class StandardProductionSystemTest {
     private static void updateOrders(@NotNull Game game) {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
             game.getSystem(OrderSystem.KEY).update(unit);
         }
     }

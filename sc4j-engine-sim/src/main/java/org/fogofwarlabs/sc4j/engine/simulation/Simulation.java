@@ -225,7 +225,7 @@ public final class Simulation {
     /**
      * @return the recorder of the ticks, or {@code null} if none is set
      */
-    public @Nullable TickRecorder getRecorder() {
+    public @Nullable TickRecorder findRecorder() {
         return this.recorder;
     }
 

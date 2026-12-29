@@ -39,7 +39,7 @@ final class StandardMaterialsTest {
 
         Assertions.assertEquals(DrawStage.SHADOW, shadowed.getPasses().getFirst().getStage());
         Assertions.assertEquals(DrawStage.BODY, shadowed.getPasses().getLast().getStage());
-        Assertions.assertSame(body, shadowed.getFallback());
+        Assertions.assertSame(body, shadowed.findFallback());
         Assertions.assertTrue(shadowed.getRoles().contains(LayerRoles.SHADOW));
         Assertions.assertEquals(StandardPass.silhouette(), silhouette.getPasses().getFirst());
         Assertions.assertFalse(silhouette.getRoles().contains(LayerRoles.SHADOW), "a silhouette needs no shadow layer");

@@ -78,9 +78,9 @@ public class StandardSmartAction implements CommandAction {
         boolean building = false;
 
         for (Unit unit : issuer.getSelection().getUnits()) {
-            UnitType type = unit.getType();
+            UnitType type = unit.findType();
 
-            if (unit.getOwner() != player || type == null) {
+            if (unit.findOwner() != player || type == null) {
                 continue;
             }
 
@@ -90,7 +90,7 @@ public class StandardSmartAction implements CommandAction {
                 continue;
             }
 
-            Unit targetUnit = target.getUnit();
+            Unit targetUnit = target.findUnit();
             OrderType order = this.chooseOrder(unit, type, targetUnit);
             Unit orderUnit = order == this.orders.getType(StandardOrder.MOVE) ? null : targetUnit;
 
@@ -105,7 +105,7 @@ public class StandardSmartAction implements CommandAction {
     }
 
     private @NotNull OrderType chooseOrder(@NotNull Unit unit, @NotNull UnitType type, @Nullable Unit targetUnit) {
-        UnitType targetType = targetUnit != null ? targetUnit.getType() : null;
+        UnitType targetType = targetUnit != null ? targetUnit.findType() : null;
 
         if (targetUnit == null || targetType == null) {
             return this.orders.getType(StandardOrder.MOVE);
@@ -121,8 +121,8 @@ public class StandardSmartAction implements CommandAction {
             return gather;
         }
 
-        Player owner = unit.getOwner();
-        Player targetOwner = targetUnit.getOwner();
+        Player owner = unit.findOwner();
+        Player targetOwner = targetUnit.findOwner();
 
         if (attack != null && combat != null && owner != null && targetOwner != null && this.game.getRelations().isEnemy(owner, targetOwner) &&
             combat.canAttack(unit, targetUnit)) {

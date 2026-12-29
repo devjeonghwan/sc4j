@@ -712,7 +712,7 @@ public final class ScriptDebugger {
     }
 
     /**
-     * Reads a value as a plain value by the value rule of {@link ScriptMachine} ({@link ScriptCall#getPlainValue}).
+     * Reads a value as a plain value by the value rule of {@link ScriptMachine} ({@link ScriptCall#findPlainValue}).
      *
      * @param value the value
      * @return the plain value, {@code null} for {@code undefined}
@@ -720,13 +720,13 @@ public final class ScriptDebugger {
      * @throws IllegalArgumentException if the value is released
      * @throws IllegalStateException    if the machine is closed
      */
-    public @Nullable Object getPlainValue(@NotNull ScriptDebugValue value) throws ScriptException {
-        if (value.getOwner() == null) {
+    public @Nullable Object findPlainValue(@NotNull ScriptDebugValue value) throws ScriptException {
+        if (value.findOwner() == null) {
             if (value.getType() == ScriptDebugValue.Type.NULL) {
                 return ScriptNull.INSTANCE;
             }
 
-            return value.getPrimitive() instanceof Double number ? ScriptPlainValueUtils.toHostNumber(number) : value.getPrimitive();
+            return value.findPrimitive() instanceof Double number ? ScriptPlainValueUtils.toHostNumber(number) : value.findPrimitive();
         }
 
         return this.run(() -> {
@@ -747,7 +747,7 @@ public final class ScriptDebugger {
      * @throws IllegalStateException if the machine is closed
      */
     public void release(@NotNull ScriptDebugValue value) {
-        if (value.getOwner() != this) {
+        if (value.findOwner() != this) {
             return;
         }
 
@@ -1423,8 +1423,8 @@ public final class ScriptDebugger {
             return this.machine.toValue(argument);
         }
 
-        if (value.getOwner() != null) {
-            if (value.getOwner() != this || value.getEpoch() != this.epoch || value.getObject() == ScriptValueUtils.UNDEFINED) {
+        if (value.findOwner() != null) {
+            if (value.findOwner() != this || value.getEpoch() != this.epoch || value.getObject() == ScriptValueUtils.UNDEFINED) {
                 throw Exceptions.newIllegalArgumentException("The value {0} is released", value.getDescription());
             }
 
@@ -1433,7 +1433,7 @@ public final class ScriptDebugger {
 
         return switch (value.getType()) {
             case NULL -> ScriptValueUtils.NULL;
-            case BOOLEAN, NUMBER, STRING -> this.machine.toValue(value.getPrimitive());
+            case BOOLEAN, NUMBER, STRING -> this.machine.toValue(value.findPrimitive());
             default -> ScriptValueUtils.UNDEFINED;
         };
     }

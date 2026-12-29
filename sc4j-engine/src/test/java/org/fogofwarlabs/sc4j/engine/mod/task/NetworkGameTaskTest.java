@@ -69,8 +69,8 @@ final class NetworkGameTaskTest {
         Assertions.assertEquals(ticks, host.getTickHashes().size(), "the host runs every tick");
         Assertions.assertEquals(host.getTickHashes(), guest.getTickHashes(), "both machines reach the same state after every tick");
         Assertions.assertEquals(host.getOutcome(), guest.getOutcome());
-        Assertions.assertNotNull(host.getReplay(), "the host writes its replay");
-        Assertions.assertArrayEquals(host.getReplay(), guest.getReplay(), "both machines write the same replay");
+        Assertions.assertNotNull(host.findReplay(), "the host writes its replay");
+        Assertions.assertArrayEquals(host.findReplay(), guest.findReplay(), "both machines write the same replay");
     }
 
 

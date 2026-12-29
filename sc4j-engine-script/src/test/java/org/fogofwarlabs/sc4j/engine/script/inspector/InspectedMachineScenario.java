@@ -187,7 +187,7 @@ final class InspectedMachineScenario implements AutoCloseable {
 
             return null;
         } catch (ScriptException exception) {
-            this.inspector.sendException(this.target, exception.getMessage(), exception.getScriptStack());
+            this.inspector.sendException(this.target, exception.getMessage(), exception.findScriptStack());
 
             return exception;
         }

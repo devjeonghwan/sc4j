@@ -41,14 +41,14 @@ final class ModRuntimeStarterTest {
         RuntimeArguments arguments = parse(command);
 
         Assertions.assertSame(program, command.getProgram());
-        Assertions.assertEquals(install.getRoot(), arguments.getInstall());
-        Assertions.assertEquals(modJar, arguments.getMod());
-        Assertions.assertEquals(modLayout.getSettingsFile(), arguments.getSettings());
-        Assertions.assertEquals(modLayout.getStorageDirectory(), arguments.getStorage());
-        Assertions.assertEquals(modLayout.getLogDirectory(), arguments.getLog());
-        Assertions.assertEquals(Locale.KOREAN, arguments.getLanguage());
+        Assertions.assertEquals(install.getRoot(), arguments.findInstall());
+        Assertions.assertEquals(modJar, arguments.findMod());
+        Assertions.assertEquals(modLayout.getSettingsFile(), arguments.findSettings());
+        Assertions.assertEquals(modLayout.getStorageDirectory(), arguments.findStorage());
+        Assertions.assertEquals(modLayout.getLogDirectory(), arguments.findLog());
+        Assertions.assertEquals(Locale.KOREAN, arguments.findLanguage());
         Assertions.assertEquals(List.of("--ums", "map.scx"), arguments.getModArguments());
-        Assertions.assertEquals(Path.of("").toAbsolutePath(), command.getWorkingDirectory(), "relative paths name the same files");
+        Assertions.assertEquals(Path.of("").toAbsolutePath(), command.findWorkingDirectory(), "relative paths name the same files");
     }
 
     @Test

@@ -392,14 +392,14 @@ public final class ModHostOptions {
     /**
      * @return the mod's files, or {@code null} for the install's files of the mod
      */
-    public @Nullable ModLayout getModLayout() {
+    public @Nullable ModLayout findModLayout() {
         return this.modLayout;
     }
 
     /**
      * @return the permissions of the run, or {@code null} for permissions that nobody can be asked for
      */
-    public @Nullable PermissionStore getPermissions() {
+    public @Nullable PermissionStore findPermissions() {
         return this.permissions;
     }
 
@@ -413,7 +413,7 @@ public final class ModHostOptions {
     /**
      * @return the mod's pre-run settings, or {@code null} for the values saved in its settings files
      */
-    public @Nullable SettingValues getSettings() {
+    public @Nullable SettingValues findSettings() {
         return this.settings;
     }
 
@@ -462,7 +462,7 @@ public final class ModHostOptions {
     /**
      * @return the work scope the run's scope opens in, or {@code null} for a work service the mod host creates and closes itself
      */
-    public @Nullable WorkScope getWork() {
+    public @Nullable WorkScope findWork() {
         return this.work;
     }
 
@@ -476,14 +476,14 @@ public final class ModHostOptions {
     /**
      * @return the factory of the run's Beacon.Link, or {@code null} for a run without Beacon.Link
      */
-    public @Nullable BeaconLinkFactory getBeaconLinkFactory() {
+    public @Nullable BeaconLinkFactory findBeaconLinkFactory() {
         return this.beaconLinkFactory;
     }
 
     /**
      * @return the run's release status, or {@code null} for a run without it
      */
-    public @Nullable ReleaseStatus getReleaseStatus() {
+    public @Nullable ReleaseStatus findReleaseStatus() {
         return this.releaseStatus;
     }
 
@@ -497,7 +497,7 @@ public final class ModHostOptions {
     /**
      * @return the client platform a windowed launch runs on, or {@code null} if the run has none
      */
-    public @Nullable ClientPlatform getClientPlatform() {
+    public @Nullable ClientPlatform findClientPlatform() {
         return this.clientPlatform;
     }
 }

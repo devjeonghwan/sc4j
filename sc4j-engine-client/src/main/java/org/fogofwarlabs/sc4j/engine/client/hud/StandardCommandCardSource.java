@@ -29,7 +29,7 @@ import java.util.*;
  *     <li>the mod's {@link OrderButton}s that a selected unit of the local player may take now or later and whose tags and filter it fits;</li>
  *     <li>for the first selected unit of the local player, in content order, every unit type it may construct ({@link ConstructAction}) or
  *     train ({@link TrainAction}), then every tech and upgrade it may research ({@link ResearchAction});</li>
- *     <li>a rally button ({@link #getRallyAction}) when the source has a rally command and that unit is a producer;</li>
+ *     <li>a rally button ({@link #findRallyAction}) when the source has a rally command and that unit is a producer;</li>
  *     <li>a cancel button ({@link #findCancelAction}) when the source has a cancel command and the player may cancel what that unit makes
  *     ({@link CancelAction#canCancel}), in the last cell of a full card; a building under construction shows only the cancel button.</li>
  * </ul>
@@ -266,7 +266,7 @@ public class StandardCommandCardSource implements CommandCardSource {
         this.techActions      = new HashMap<>();
 
         for (OrderButton button : builder.orderButtons) {
-            this.orderActions.add(new OrderAction(game, builder.orders, button.getOrderType(), button.getPointOrderType(), button.isTargeted()));
+            this.orderActions.add(new OrderAction(game, builder.orders, button.getOrderType(), button.findPointOrderType(), button.isTargeted()));
         }
     }
 
@@ -280,7 +280,7 @@ public class StandardCommandCardSource implements CommandCardSource {
     /**
      * @return the action of the rally button, or {@code null} without a rally command
      */
-    public @Nullable RallyAction getRallyAction() {
+    public @Nullable RallyAction findRallyAction() {
         return this.rallyAction;
     }
 
@@ -307,7 +307,7 @@ public class StandardCommandCardSource implements CommandCardSource {
         Unit first = null;
 
         for (Unit unit : selection) {
-            if (unit.getOwner() == player && unit.getType() != null) {
+            if (unit.findOwner() == player && unit.findType() != null) {
                 first = unit;
 
                 break;
@@ -324,7 +324,7 @@ public class StandardCommandCardSource implements CommandCardSource {
 
         if (first.getLifecycleState() == UnitLifecycleState.UNDER_CONSTRUCTION) {
             if (cancel != null) {
-                this.addButton(buttons, usedKeys, capacity, createButton(cancelLabel, this.hotkeys.getCancelHotkey(), cancel, cancelIcon));
+                this.addButton(buttons, usedKeys, capacity, createButton(cancelLabel, this.hotkeys.findCancelHotkey(), cancel, cancelIcon));
             }
 
             return buttons;
@@ -336,7 +336,7 @@ public class StandardCommandCardSource implements CommandCardSource {
             OrderType shown = button.getOrderType();
 
             if (this.isShown(button, action, player, selection)) {
-                this.addButton(buttons, usedKeys, capacity, createButton(button.getLabel(), button.getHotkey(), action,
+                this.addButton(buttons, usedKeys, capacity, createButton(button.getLabel(), button.findHotkey(), action,
                                                                          icons -> icons.find(HudIcons.ORDER, shown)));
             }
         }
@@ -347,7 +347,7 @@ public class StandardCommandCardSource implements CommandCardSource {
         RallyAction rally = this.rallyAction;
 
         if (rally != null && rally.isProducer(first)) {
-            this.addButton(buttons, usedKeys, capacity, createButton(this.texts.get(HudText.COMMAND_RALLY), this.hotkeys.getRallyHotkey(), rally,
+            this.addButton(buttons, usedKeys, capacity, createButton(this.texts.get(HudText.COMMAND_RALLY), this.hotkeys.findRallyHotkey(), rally,
                                                                      icons -> icons.find(HudIcons.COMMAND, HudIcons.RALLY_COMMAND)));
         }
 
@@ -357,7 +357,7 @@ public class StandardCommandCardSource implements CommandCardSource {
                 buttons.removeLast();
             }
 
-            this.addButton(buttons, usedKeys, capacity, createButton(cancelLabel, this.hotkeys.getCancelHotkey(), cancel, cancelIcon));
+            this.addButton(buttons, usedKeys, capacity, createButton(cancelLabel, this.hotkeys.findCancelHotkey(), cancel, cancelIcon));
         }
 
         return buttons;
@@ -375,13 +375,13 @@ public class StandardCommandCardSource implements CommandCardSource {
      */
     private boolean isShown(@NotNull OrderButton button, @NotNull OrderAction action,
                             @NotNull Player player, @NotNull List<@NotNull Unit> selection) {
-        UnitTag required = button.getRequiredTag();
-        UnitTag excluded = button.getExcludedTag();
+        UnitTag required = button.findRequiredTag();
+        UnitTag excluded = button.findExcludedTag();
 
         for (Unit unit : selection) {
-            UnitType type = unit.getType();
+            UnitType type = unit.findType();
 
-            if (unit.getOwner() != player || type == null ||
+            if (unit.findOwner() != player || type == null ||
                 required != null && !this.unitTypes.has(UnitProperties.TAGS, type, required) ||
                 excluded != null && this.unitTypes.has(UnitProperties.TAGS, type, excluded) || !button.getFilter().accepts(unit)) {
                 continue;
@@ -461,7 +461,7 @@ public class StandardCommandCardSource implements CommandCardSource {
             return;
         }
 
-        Hotkey hotkey = button.getHotkey();
+        Hotkey hotkey = button.findHotkey();
         boolean free = hotkey == null || usedKeys.add(toComparedHotkey(hotkey));
 
         buttons.add(free ? button : createButton(button.getLabel(), null, button.getAction(), button::findIcon));

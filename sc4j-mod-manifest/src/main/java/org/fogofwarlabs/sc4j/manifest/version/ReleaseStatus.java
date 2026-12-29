@@ -112,7 +112,7 @@ public final class ReleaseStatus {
      * @return the version of the latest release, such as {@code 0.1.4}, or {@code null} while it is not known
      */
     @OpenToMods("Reads only the version of the latest SC4J release.")
-    public @Nullable SemanticVersion getLatestVersion() {
+    public @Nullable SemanticVersion findLatestVersion() {
         this.startCheck();
 
         return this.latestVersion;

@@ -130,7 +130,7 @@ public final class ScriptInspector {
     /**
      * @return the address of the DevTools frontend on the server, or {@code null} if it does not run
      */
-    public @Nullable String getFrontendUrl() {
+    public @Nullable String findFrontendUrl() {
         InspectorServer current = this.server;
 
         return current == null ? null : FRONTEND_URL + HOST + ":" + current.getPort() + "/" + current.getTargetId();
@@ -215,7 +215,7 @@ public final class ScriptInspector {
 
             this.server = started;
 
-            LOGGER.info("DEVTOOLS CONSOLE: {0}", this.getFrontendUrl());
+            LOGGER.info("DEVTOOLS CONSOLE: {0}", this.findFrontendUrl());
 
             return started.getPort();
         }
@@ -279,7 +279,7 @@ public final class ScriptInspector {
                 session.onTargetAttached(attached);
             }
 
-            LOGGER.info("DEVTOOLS CONSOLE: {0}: {1}", target.getName(), this.getFrontendUrl());
+            LOGGER.info("DEVTOOLS CONSOLE: {0}: {1}", target.getName(), this.findFrontendUrl());
 
             return true;
         }

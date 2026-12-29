@@ -178,14 +178,14 @@ final class SettingsFormPanelTest {
         layer.add(panel);
         type(layer, frames, "144");
 
-        Assertions.assertEquals(144L, form.getField(SettingKey.of("frames", Integer.class)).getValue(),
+        Assertions.assertEquals(144L, form.getField(SettingKey.of("frames", Integer.class)).findValue(),
                                 "the views work again in the panel hosted again");
 
         requireWidget(panel, SettingKey.of("locale", String.class), ComboBox.class).setSelection(1);
         frames.setText("500");
         panel.readValues();
 
-        Assertions.assertEquals("ko-KR", form.getField(SettingKey.of("locale", String.class)).getValue());
+        Assertions.assertEquals("ko-KR", form.getField(SettingKey.of("locale", String.class)).findValue());
         Assertions.assertTrue(panel.getProblemText().startsWith("Frames: "), panel.getProblemText());
 
         panel.resetToDefaults();
@@ -267,11 +267,11 @@ final class SettingsFormPanelTest {
 
         type(layer, input, "5");
 
-        Assertions.assertEquals(5L, form.getFields().getFirst().getValue());
+        Assertions.assertEquals(5L, form.getFields().getFirst().findValue());
 
         type(layer, input, "None");
 
-        Assertions.assertEquals(0L, form.getFields().getFirst().getValue());
+        Assertions.assertEquals(0L, form.getFields().getFirst().findValue());
         Assertions.assertEquals("", panel.getProblemText());
 
         form.getFields().getFirst().setInput("0");

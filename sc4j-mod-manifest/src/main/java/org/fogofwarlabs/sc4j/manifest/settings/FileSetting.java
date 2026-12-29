@@ -107,7 +107,7 @@ public final class FileSetting extends SettingDefinition<String> {
      */
     @Override
     @NotNull FileSetting withDefaultValue(@Nullable String defaultValue) {
-        return new FileSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), defaultValue, this.getMessage(),
+        return new FileSetting(this.getName(), this.getLabel(), this.findDescription(), this.isRequired(), defaultValue, this.findMessage(),
                                this.extensions, this.checkingPlace);
     }
 
@@ -118,7 +118,7 @@ public final class FileSetting extends SettingDefinition<String> {
      */
     @Override
     @NotNull FileSetting withPlaceChecks() {
-        return new FileSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), this.getDefaultValue(), this.getMessage(),
+        return new FileSetting(this.getName(), this.getLabel(), this.findDescription(), this.isRequired(), this.findDefaultValue(), this.findMessage(),
                                this.extensions, true);
     }
 
@@ -160,13 +160,13 @@ public final class FileSetting extends SettingDefinition<String> {
      * Runs the type's declarative checks on a value. Place checks leave out a network share: a look at it connects to its computer.
      *
      * @param file     the value
-     * @param problems receives a problem for each failed check, with this setting's {@link #getMessage() message}
+     * @param problems receives a problem for each failed check, with this setting's {@link #findMessage() message}
      */
     @OpenToMods("Looks at the disk only with SettingsSchema.withPlaceChecks, which is closed.")
     @Override
     public void check(@NotNull String file, @NotNull ValidationResult.Builder problems) {
         if (convertPath(file) == null) {
-            problems.addCheckFailure(ProblemCode.VALUE_FILE, this.getName(), this.getMessage(), "Not a path: {0}", file);
+            problems.addCheckFailure(ProblemCode.VALUE_FILE, this.getName(), this.findMessage(), "Not a path: {0}", file);
 
             return;
         }
@@ -174,7 +174,7 @@ public final class FileSetting extends SettingDefinition<String> {
         Path place = Path.of(file);
 
         if (this.checkingPlace && !LocalPathUtils.isNetworkShare(place) && !Files.isRegularFile(place)) {
-            problems.addCheckFailure(ProblemCode.VALUE_FILE, this.getName(), this.getMessage(), "Not a file: {0}", file);
+            problems.addCheckFailure(ProblemCode.VALUE_FILE, this.getName(), this.findMessage(), "Not a file: {0}", file);
 
             return;
         }
@@ -185,7 +185,7 @@ public final class FileSetting extends SettingDefinition<String> {
         String extension = separator < 0 ? "" : name.substring(separator + 1).toLowerCase(Locale.ROOT);
 
         if (!this.extensions.isEmpty() && !this.extensions.contains(extension)) {
-            problems.addCheckFailure(ProblemCode.VALUE_EXTENSION, this.getName(), this.getMessage(),
+            problems.addCheckFailure(ProblemCode.VALUE_EXTENSION, this.getName(), this.findMessage(),
                                      "The file {0} does not have one of the extensions {1}.", file, this.extensions);
         }
     }

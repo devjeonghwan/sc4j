@@ -215,7 +215,7 @@ public final class LanRoomDirectory implements RoomDirectory<NetworkAddress> {
 
 
         private void add(@NotNull FoundRoom<NetworkAddress> found) {
-            List<FoundRoom<NetworkAddress>> answered = found.getJoinRefusal() == null ? this.rooms : this.otherRooms;
+            List<FoundRoom<NetworkAddress>> answered = found.findJoinRefusal() == null ? this.rooms : this.otherRooms;
 
             if (this.isWithdrawn(found)) {
                 return;

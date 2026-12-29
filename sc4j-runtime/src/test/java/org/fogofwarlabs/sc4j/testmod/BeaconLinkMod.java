@@ -71,7 +71,7 @@ public final class BeaconLinkMod implements Mod {
             while (!session.isRegistered()) {
                 session.poll();
 
-                LinkFailure failure = session.getFailure();
+                LinkFailure failure = session.findFailure();
 
                 if (failure != null) {
                     throw ModException.create("Beacon.Link is not available: {0} ({1})", failure, failure.getTranslationKey());

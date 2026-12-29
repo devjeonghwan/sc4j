@@ -70,7 +70,7 @@ public final class HudArea extends Widget {
     /**
      * @return the handler of the left presses on the area, or {@code null} for an area that takes no press itself
      */
-    public @Nullable HudPressHandler getPressHandler() {
+    public @Nullable HudPressHandler findPressHandler() {
         return this.pressHandler;
     }
 

@@ -109,7 +109,7 @@ public final class DirectorySetting extends SettingDefinition<String> {
      * @return the shared name, or {@code null} when the value belongs to this mod only
      */
     @Override
-    public @Nullable String getSharedName() {
+    public @Nullable String findSharedName() {
         return this.sharedName;
     }
 
@@ -182,7 +182,7 @@ public final class DirectorySetting extends SettingDefinition<String> {
      */
     @Override
     @NotNull DirectorySetting withDefaultValue(@Nullable String defaultValue) {
-        return new DirectorySetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), defaultValue, this.getMessage(),
+        return new DirectorySetting(this.getName(), this.getLabel(), this.findDescription(), this.isRequired(), defaultValue, this.findMessage(),
                                     this.containedPaths, this.anyContainedPaths, this.uninstallEntries, this.programFolders, this.sharedName,
                                     this.checkingPlace);
     }
@@ -194,7 +194,7 @@ public final class DirectorySetting extends SettingDefinition<String> {
      */
     @Override
     @NotNull DirectorySetting withPlaceChecks() {
-        return new DirectorySetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), this.getDefaultValue(), this.getMessage(),
+        return new DirectorySetting(this.getName(), this.getLabel(), this.findDescription(), this.isRequired(), this.findDefaultValue(), this.findMessage(),
                                     this.containedPaths, this.anyContainedPaths, this.uninstallEntries, this.programFolders, this.sharedName, true);
     }
 
@@ -236,13 +236,13 @@ public final class DirectorySetting extends SettingDefinition<String> {
      * Runs the type's declarative checks on a value. Place checks leave out a network share: a look at it connects to its computer.
      *
      * @param directory the value
-     * @param problems  receives a problem for each failed check, with this setting's {@link #getMessage() message}
+     * @param problems  receives a problem for each failed check, with this setting's {@link #findMessage() message}
      */
     @OpenToMods("Looks at the disk only with SettingsSchema.withPlaceChecks, which is closed.")
     @Override
     public void check(@NotNull String directory, @NotNull ValidationResult.Builder problems) {
         if (convertPath(directory) == null) {
-            problems.addCheckFailure(ProblemCode.VALUE_DIRECTORY, this.getName(), this.getMessage(), "Not a path: {0}", directory);
+            problems.addCheckFailure(ProblemCode.VALUE_DIRECTORY, this.getName(), this.findMessage(), "Not a path: {0}", directory);
 
             return;
         }
@@ -256,14 +256,14 @@ public final class DirectorySetting extends SettingDefinition<String> {
 
     private void checkPlace(@NotNull Path directory, @NotNull ValidationResult.Builder problems) {
         if (!Files.isDirectory(directory)) {
-            problems.addCheckFailure(ProblemCode.VALUE_DIRECTORY, this.getName(), this.getMessage(), "Not a directory: {0}", directory);
+            problems.addCheckFailure(ProblemCode.VALUE_DIRECTORY, this.getName(), this.findMessage(), "Not a directory: {0}", directory);
 
             return;
         }
 
         for (String containedPath : this.containedPaths) {
             if (!Files.exists(directory.resolve(containedPath))) {
-                problems.addCheckFailure(ProblemCode.VALUE_CONTAINS, this.getName(), this.getMessage(),
+                problems.addCheckFailure(ProblemCode.VALUE_CONTAINS, this.getName(), this.findMessage(),
                                          "The directory {0} does not contain {1}.", directory, containedPath);
             }
         }
@@ -278,7 +278,7 @@ public final class DirectorySetting extends SettingDefinition<String> {
             }
         }
 
-        problems.addCheckFailure(ProblemCode.VALUE_CONTAINS_ANY, this.getName(), this.getMessage(), "The directory {0} contains none of {1}.",
+        problems.addCheckFailure(ProblemCode.VALUE_CONTAINS_ANY, this.getName(), this.findMessage(), "The directory {0} contains none of {1}.",
                                  directory, String.join(PATH_LIST_SEPARATOR, this.anyContainedPaths));
     }
 }

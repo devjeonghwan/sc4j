@@ -129,7 +129,7 @@ public final class ProfileReport {
     private static int findDepth(@Nullable ProfileSection section) {
         int depth = 0;
 
-        for (ProfileSection parent = section == null ? null : section.getParent(); parent != null; parent = parent.getParent()) {
+        for (ProfileSection parent = section == null ? null : section.findParent(); parent != null; parent = parent.findParent()) {
             depth++;
         }
 
@@ -145,8 +145,8 @@ public final class ProfileReport {
     private static @Nullable ProfileSection findRoot(@Nullable ProfileSection section) {
         ProfileSection root = section;
 
-        while (root != null && root.getParent() != null) {
-            root = root.getParent();
+        while (root != null && root.findParent() != null) {
+            root = root.findParent();
         }
 
         return root;
@@ -506,7 +506,7 @@ public final class ProfileReport {
         lines.add("total " + formatTimes(this.total) + " ms");
 
         for (SectionStatistics statistics : this.sections) {
-            lines.add(INDENT.repeat(findDepth(statistics.getSection())) + statistics);
+            lines.add(INDENT.repeat(findDepth(statistics.findSection())) + statistics);
         }
 
         if (!this.counters.isEmpty()) {
@@ -596,7 +596,7 @@ public final class ProfileReport {
         List<List<TimeCell>> groups = new ArrayList<>();
 
         for (SectionStatistics statistics : this.sections) {
-            branches.computeIfAbsent(findRoot(statistics.getSection()), root -> new ArrayList<>()).add(statistics);
+            branches.computeIfAbsent(findRoot(statistics.findSection()), root -> new ArrayList<>()).add(statistics);
         }
 
         frame.add(new TimeCell(this.total));
@@ -609,7 +609,7 @@ public final class ProfileReport {
                 cells.add(new TimeCell(statistics));
             }
 
-            if (cells.size() == 1 && branch.getValue().getFirst().getSection() == branch.getKey()) {
+            if (cells.size() == 1 && branch.getValue().getFirst().findSection() == branch.getKey()) {
                 frame.add(cells.getFirst());
             } else {
                 groups.add(cells);

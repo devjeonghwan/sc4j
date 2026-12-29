@@ -312,7 +312,7 @@ final class PoolLayoutTest {
         Assertions.assertNotNull(unit);
         Assertions.assertEquals(STEERED_SLOT, unit.getIndex());
         Assertions.assertEquals(List.of(STEERED_SLOT), units.spawnedSlots);
-        Assertions.assertSame(unit, game.getPool(Unit.KIND).getFirstUsed());
+        Assertions.assertSame(unit, game.getPool(Unit.KIND).findFirstUsed());
     }
 
     @Test
@@ -325,7 +325,7 @@ final class PoolLayoutTest {
         Assertions.assertNotNull(allocator);
 
         EntityPool<Unit> pool = allocator.getPool();
-        Unit unit = pool.getFirstFree();
+        Unit unit = pool.findFirstFree();
 
         Assertions.assertNotNull(unit);
 
@@ -337,7 +337,7 @@ final class PoolLayoutTest {
         lifecycle.complete(unit);
 
         Assertions.assertTrue(unit.isComplete());
-        Assertions.assertSame(game.getPlayer(0), unit.getOwner());
+        Assertions.assertSame(game.getPlayer(0), unit.findOwner());
         Assertions.assertEquals(List.of(unit.getIndex()), units.spawnedSlots);
         Assertions.assertEquals(1, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, game.getPlayer(0), this.soldier));
         Assertions.assertThrows(IllegalStateException.class, () -> lifecycle.announceSpawn(unit, game.getPlayer(0), this.soldier));
@@ -353,7 +353,7 @@ final class PoolLayoutTest {
 
         Assertions.assertEquals(UnitLifecycleState.REMOVED, unit.getLifecycleState());
         Assertions.assertFalse(pool.isRetired(unit.getIndex()));
-        Assertions.assertSame(unit, pool.getFirstFree());
+        Assertions.assertSame(unit, pool.findFirstFree());
     }
 
     @Test
@@ -364,7 +364,7 @@ final class PoolLayoutTest {
 
         Assertions.assertNotNull(allocator);
 
-        Unit unit = allocator.getPool().getFirstFree();
+        Unit unit = allocator.getPool().findFirstFree();
 
         Assertions.assertNotNull(unit);
 
@@ -373,7 +373,7 @@ final class PoolLayoutTest {
         lifecycle.complete(unit);
 
         Assertions.assertTrue(unit.isInGame());
-        Assertions.assertNull(unit.getOwner());
+        Assertions.assertNull(unit.findOwner());
         Assertions.assertEquals(0, game.getContent().getPlayerTable(UnitType.KIND).get(PlayerProperties.UNIT_COUNT, game.getPlayer(0), this.soldier));
 
         lifecycle.transfer(unit, game.getPlayer(0));
@@ -437,7 +437,7 @@ final class PoolLayoutTest {
 
         allocator.grow(requestedCapacity);
 
-        Unit head = pool.getFirstFree();
+        Unit head = pool.findFirstFree();
 
         Assertions.assertEquals(requestedCapacity, pool.getCapacity());
         Assertions.assertNotNull(head);

@@ -158,7 +158,7 @@ public abstract class SessionScene implements ClientScene {
          */
         @Override
         public void onUnitsSelected(@NotNull List<@NotNull Unit> units) {
-            UnitType type = this.view.getUnitView(units.getFirst()).getType();
+            UnitType type = this.view.getUnitView(units.getFirst()).findType();
             boolean structure = type != null && this.unitTypes.has(UnitProperties.TAGS, type, UnitTag.STRUCTURE) &&
                                 !this.unitTypes.has(UnitProperties.TAGS, type, UnitTag.RESOURCE_CONTAINER);
 
@@ -192,8 +192,8 @@ public abstract class SessionScene implements ClientScene {
 
         for (Unit unit : view.getUnits()) {
             UnitView shown = view.getUnitView(unit);
-            UnitType type = shown.getType();
-            Player owner = shown.getOwner();
+            UnitType type = shown.findType();
+            Player owner = shown.findOwner();
 
             if (type != null && owner != null && (player == null || owner == player) &&
                 unitTypes.has(UnitProperties.TAGS, type, UnitTag.RESOURCE_DEPOT)) {
@@ -301,7 +301,7 @@ public abstract class SessionScene implements ClientScene {
      * @throws IllegalStateException if the scene is not open
      */
     public @NotNull GameSession getSession() {
-        GameSession current = this.sceneSession.getSession();
+        GameSession current = this.sceneSession.findSession();
 
         if (current == null) {
             throw Exceptions.newIllegalStateException("The session scene is not open.");
@@ -352,7 +352,7 @@ public abstract class SessionScene implements ClientScene {
         SceneClient client = services.getClient();
         ClientLook look = services.getLook();
         Game game = session.getGame();
-        GameView view = new StandardGameView.Builder(game).setLocalPlayer(session.getLocalPlayer()).setTeamColors(look.getTeamColors()).build();
+        GameView view = new StandardGameView.Builder(game).setLocalPlayer(session.findLocalPlayer()).setTeamColors(look.getTeamColors()).build();
         GameWorld shownWorld = look.createWorld(client.getCanvas(), view);
         ContinuousScrollRate scrollRate = new ContinuousScrollRate();
 
@@ -374,7 +374,7 @@ public abstract class SessionScene implements ClientScene {
         GameScreen shown = builder.build();
         ConsoleCommandRegistry bound = new ConsoleCommandRegistry(PAGE_LINES);
         TypeTable<UnitType> unitTypes = game.getContent().getTable(UnitType.KIND);
-        Player person = session.getLocalPlayer();
+        Player person = session.findLocalPlayer();
 
         StandardNotifications shownNotifications = person != null ? new StandardNotifications(services, shown, this.console, person) : null;
 
@@ -484,16 +484,16 @@ public abstract class SessionScene implements ClientScene {
         ClientLook look = this.standard.getLook();
         Locale locale = this.standard.getClient().getRun().getContext().getLocale();
         CommandCardSetup card = look.createCommandCard(this.getSession().getGame(), this.standard.getGames(), locale);
-        SelectionDisplay selected = shown.getHud().getSelectionDisplay();
+        SelectionDisplay selected = shown.getHud().findSelectionDisplay();
         ProductionQueuePanel queue = new ProductionQueuePanel(shown.getView(), shown.getSelection(), shown.getIssuer(), look.getFont(),
                                                               look.getNames(), shown.getTexts());
 
         if (card != null) {
-            shown.setCommandCardSource(card.getSource(), card.getDefaultAction());
-            queue.setCancelAction(card.getCancelAction());
+            shown.setCommandCardSource(card.getSource(), card.findDefaultAction());
+            queue.setCancelAction(card.findCancelAction());
 
-            if (card.getOrderTexts() != null && selected != null) {
-                selected.setOrderTexts(card.getOrderTexts());
+            if (card.findOrderTexts() != null && selected != null) {
+                selected.setOrderTexts(card.findOrderTexts());
             }
         }
 
@@ -598,7 +598,7 @@ public abstract class SessionScene implements ClientScene {
      * @throws IllegalStateException if the scene is not open
      */
     protected @Nullable Player findStartPlayer() {
-        return this.getScreen().getView().getLocalPlayer();
+        return this.getScreen().getView().findLocalPlayer();
     }
 
     /**
@@ -613,7 +613,7 @@ public abstract class SessionScene implements ClientScene {
         GameScreen current = this.getScreen();
         int width = surface.getWidth();
         int height = surface.getHeight();
-        MessageDisplay messages = current.getHud().getMessageDisplay();
+        MessageDisplay messages = current.getHud().findMessageDisplay();
 
         if (!this.centered) {
             this.centered = true;
@@ -687,7 +687,7 @@ public abstract class SessionScene implements ClientScene {
                                               List.of(), List.of(texts.get(AppText.GAME_MENU_RESUME), texts.get(AppText.GAME_MENU_SAVE),
                                                                  texts.get(AppText.MENU_OPTIONS), texts.get(AppText.GAME_MENU_LEAVE)));
         GameSession session = this.getSession();
-        boolean savable = session.getKind() == GameSession.Kind.LOCAL && session.getLocalPlayer() != null &&
+        boolean savable = session.getKind() == GameSession.Kind.LOCAL && session.findLocalPlayer() != null &&
                           !services.getClient().getRun().getSaves().getFormats().isEmpty();
 
         shown.getController().get(SAVE_ID, Button.class).setEnabled(savable);
@@ -710,7 +710,7 @@ public abstract class SessionScene implements ClientScene {
         AppTexts texts = this.standard.getTexts();
         GameSession session = this.getSession();
         LocalFile saved = this.standard.storeSave(new GameFileStart.Builder(session.getGame())
-                                                          .addMember(this.standard.getMemberName(), session.getLocalPlayer())
+                                                          .addMember(this.standard.getMemberName(), session.findLocalPlayer())
                                                           .setRecordingMillis(System.currentTimeMillis())
                                                           .build());
 

@@ -871,7 +871,7 @@ final class LauncherWindowTest {
             LauncherFxScenario.findButton(layRoot(stage), texts.get("close.quit")).fire();
 
             Assertions.assertTrue(session.isClosed());
-            Assertions.assertNotNull(settingsFile.read().getWindow());
+            Assertions.assertNotNull(settingsFile.read().findWindow());
 
             return null;
         });

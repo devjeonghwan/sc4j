@@ -27,8 +27,8 @@ public final class org.fogofwarlabs.sc4j.net.nat.mapping.MappingProtocol extends
 
 public final class org.fogofwarlabs.sc4j.net.nat.mapping.PortMapper implements java.io.Closeable {
   public int getInternalPort();
-  public java.lang.String getProblem();
-  public org.fogofwarlabs.sc4j.net.nat.mapping.PortMapping getMapping();
+  public java.lang.String findProblem();
+  public org.fogofwarlabs.sc4j.net.nat.mapping.PortMapping findMapping();
   public org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingState getState();
   public static boolean isPublicAddress(java.net.InetAddress);
   public static org.fogofwarlabs.sc4j.net.nat.mapping.PortMapper start(int, org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingConfiguration, org.fogofwarlabs.sc4j.base.work.WorkScope);
@@ -51,7 +51,7 @@ public final class org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingConfiguratio
   public int getLeaseSeconds();
   public java.lang.String getDescription();
   public java.net.InetSocketAddress getSearchAddress();
-  public java.util.List<java.net.InetSocketAddress> getGateways();
+  public java.util.List<java.net.InetSocketAddress> findGateways();
   public long getAnswerMillis();
   public static final int DEFAULT_GATEWAY_PORT = 5351;
   public static final java.lang.String DEFAULT_DESCRIPTION = "SC4J Beacon.Link";

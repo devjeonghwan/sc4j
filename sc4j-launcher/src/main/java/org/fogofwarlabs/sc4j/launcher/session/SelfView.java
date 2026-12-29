@@ -79,7 +79,7 @@ public final class SelfView {
     /**
      * @return why the session has no connection, or {@code null} while it is connected or connecting
      */
-    public @Nullable SessionFailure getFailure() {
+    public @Nullable SessionFailure findFailure() {
         return this.failure;
     }
 

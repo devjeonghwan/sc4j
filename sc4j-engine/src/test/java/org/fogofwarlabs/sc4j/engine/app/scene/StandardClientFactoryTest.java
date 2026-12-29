@@ -122,8 +122,8 @@ final class StandardClientFactoryTest {
             client.runFrame(4, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
             client.runFrame(5, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
 
-            StandardGameScene scene = Assertions.assertInstanceOf(StandardGameScene.class, client.getScenes().getScene());
-            Game game = scene.getGame();
+            StandardGameScene scene = Assertions.assertInstanceOf(StandardGameScene.class, client.getScenes().findScene());
+            Game game = scene.findGame();
 
             Assertions.assertNotNull(game);
 
@@ -142,7 +142,7 @@ final class StandardClientFactoryTest {
             StandardMenuScene menu = scenario.requireScene(StandardMenuScene.class);
 
             scenario.click(menu.getLayer(), StandardMenuScene.NETWORK_ID);
-            Assertions.assertInstanceOf(LanScene.class, scenario.getClient().getScenes().getPendingScene());
+            Assertions.assertInstanceOf(LanScene.class, scenario.getClient().getScenes().findPendingScene());
         }
     }
 
@@ -163,13 +163,13 @@ final class StandardClientFactoryTest {
                 RoomScene joinerRoom = joiner.requireScene(RoomScene.class);
 
                 LanClientScenario.runUntil("the launch joins the room", () -> {
-                    RoomMember local = joinerRoom.getSession().getLobby().getLocalMember();
+                    RoomMember local = joinerRoom.getSession().getLobby().findLocalMember();
 
-                    return local != null && hostRoom.getSession().getLobby().getRoom() != null;
+                    return local != null && hostRoom.getSession().getLobby().findRoom() != null;
                 }, host, joiner);
 
                 joiner.click(joinerRoom.getLayer(), RoomScene.LEAVE_ID);
-                Assertions.assertInstanceOf(LanScene.class, joiner.getClient().getScenes().getPendingScene(), "Leave asks for the room list");
+                Assertions.assertInstanceOf(LanScene.class, joiner.getClient().getScenes().findPendingScene(), "Leave asks for the room list");
             }
         }
     }

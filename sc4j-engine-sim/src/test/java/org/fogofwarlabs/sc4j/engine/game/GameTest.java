@@ -141,10 +141,10 @@ final class GameTest {
                 }
             }
 
-            Unit unit = pool.getFirstUsed();
+            Unit unit = pool.findFirstUsed();
 
             while (unit != null) {
-                Unit next = pool.getNextUsed(unit);
+                Unit next = pool.findNextUsed(unit);
                 int index = unit.getIndex();
                 int stepX = generator.nextRange(-MAXIMUM_STEP, MAXIMUM_STEP);
                 int stepY = generator.nextRange(-MAXIMUM_STEP, MAXIMUM_STEP);

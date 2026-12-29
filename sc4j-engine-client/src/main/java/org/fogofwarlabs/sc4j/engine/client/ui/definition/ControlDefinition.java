@@ -230,7 +230,7 @@ public final class ControlDefinition {
     /**
      * @return the control name, unique in its dialog, or {@code null} for a control without name
      */
-    public @Nullable String getName() {
+    public @Nullable String findName() {
         return this.name;
     }
 
@@ -265,7 +265,7 @@ public final class ControlDefinition {
     /**
      * @return the text, or {@code null} if the control has none
      */
-    public @Nullable String getText() {
+    public @Nullable String findText() {
         return this.text;
     }
 

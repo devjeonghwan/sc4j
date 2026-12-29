@@ -37,7 +37,7 @@ public final class SettingValueStore {
         boolean anyShared = false;
 
         for (SettingDefinition<?> definition : schema.getDefinitions()) {
-            anyShared |= definition.getSharedName() != null;
+            anyShared |= definition.findSharedName() != null;
         }
 
         this.schema = schema;
@@ -97,7 +97,7 @@ public final class SettingValueStore {
         boolean sharedDetected = false;
 
         for (SettingDefinition<?> definition : this.schema.getDefinitions()) {
-            String sharedName = definition.getSharedName();
+            String sharedName = definition.findSharedName();
             Map<String, Object> source = sharedName == null ? modValues : sharedValues;
             String name = sharedName == null ? definition.getName() : sharedName;
             Object value = source.get(name);
@@ -156,7 +156,7 @@ public final class SettingValueStore {
         Map<String, Object> sharedValues = this.shared ? new LinkedHashMap<>(this.sharedFile.read()) : new LinkedHashMap<>();
 
         for (SettingDefinition<?> definition : this.schema.getDefinitions()) {
-            String sharedName = definition.getSharedName();
+            String sharedName = definition.findSharedName();
             boolean saved = written.findDefinition(definition.getName()) != null;
             Object value = saved ? savedValues.get(definition.getName()) : keptValues.get(definition.getName());
 
@@ -187,7 +187,7 @@ public final class SettingValueStore {
         boolean keeping = false;
 
         for (SettingDefinition<?> definition : this.schema.getDefinitions()) {
-            keeping |= definition.getSharedName() == null && written.findDefinition(definition.getName()) == null;
+            keeping |= definition.findSharedName() == null && written.findDefinition(definition.getName()) == null;
         }
 
         if (!keeping) {

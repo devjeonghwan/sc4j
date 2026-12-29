@@ -180,15 +180,15 @@ public final class org.fogofwarlabs.sc4j.net.discovery.FoundRoom<A> {
   public A getHost();
   public boolean isJoinable();
   public boolean isPrivate();
-  public byte[] getJoinKey();
+  public byte[] findJoinKey();
   public java.lang.String toString();
   public long getNumber();
-  public org.fogofwarlabs.sc4j.base.identity.SessionIdentity getIdentity();
+  public org.fogofwarlabs.sc4j.base.identity.SessionIdentity findIdentity();
   public org.fogofwarlabs.sc4j.net.LatencyEstimate getLatencyEstimate();
   public org.fogofwarlabs.sc4j.net.discovery.FoundRoom(A, long, org.fogofwarlabs.sc4j.net.discovery.RoomDescription);
   public org.fogofwarlabs.sc4j.net.discovery.FoundRoom(A, long, org.fogofwarlabs.sc4j.net.discovery.RoomDescription, org.fogofwarlabs.sc4j.base.identity.SessionIdentity, byte[], org.fogofwarlabs.sc4j.net.discovery.JoinRefusal, org.fogofwarlabs.sc4j.net.LatencyEstimate);
   public org.fogofwarlabs.sc4j.net.discovery.FoundRoom(A, long, org.fogofwarlabs.sc4j.net.discovery.RoomDescription, org.fogofwarlabs.sc4j.net.discovery.JoinRefusal, org.fogofwarlabs.sc4j.net.LatencyEstimate);
-  public org.fogofwarlabs.sc4j.net.discovery.JoinRefusal getJoinRefusal();
+  public org.fogofwarlabs.sc4j.net.discovery.JoinRefusal findJoinRefusal();
   public org.fogofwarlabs.sc4j.net.discovery.RoomDescription getDescription();
 }
 
@@ -288,7 +288,7 @@ public interface org.fogofwarlabs.sc4j.net.discovery.RoomDirectory<A> extends ja
 public interface org.fogofwarlabs.sc4j.net.discovery.RoomJoin<A> {
   public abstract A getHost();
   public abstract java.lang.String getPassword();
-  public abstract org.fogofwarlabs.sc4j.net.discovery.JoinRefusal getRefusal();
+  public abstract org.fogofwarlabs.sc4j.net.discovery.JoinRefusal findRefusal();
   public static <A> org.fogofwarlabs.sc4j.net.discovery.RoomJoin<A> direct(A, java.lang.String);
 }
 
@@ -439,9 +439,9 @@ public final class org.fogofwarlabs.sc4j.net.transfer.TransferDownload<A> {
   public A getPeer();
   public boolean isDone();
   public long getReceivedBytes();
-  public org.fogofwarlabs.sc4j.net.transfer.TransferFailure getFailure();
+  public org.fogofwarlabs.sc4j.net.transfer.TransferFailure findFailure();
   public org.fogofwarlabs.sc4j.net.transfer.TransferKey getKey();
-  public org.fogofwarlabs.sc4j.net.transfer.TransferPayload getPayload();
+  public org.fogofwarlabs.sc4j.net.transfer.TransferPayload findPayload();
   public org.fogofwarlabs.sc4j.net.transfer.TransferState getState();
   public void cancel();
 }

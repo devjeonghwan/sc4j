@@ -165,7 +165,7 @@ final class NetworkGameTest {
         }
 
         @Override
-        public @Nullable NetworkGameStart<NetworkAddress> getStart() {
+        public @Nullable NetworkGameStart<NetworkAddress> findStart() {
             return this.polled ? this.start : null;
         }
 
@@ -213,18 +213,18 @@ final class NetworkGameTest {
         }
 
         @Override
-        public @Nullable WaitingState getWaitingState() {
-            return this.transport.getWaitingState();
+        public @Nullable WaitingState findWaitingState() {
+            return this.transport.findWaitingState();
         }
 
         @Override
-        public @Nullable PeerDeparture getLocalDeparture() {
-            return this.transport.getLocalDeparture();
+        public @Nullable PeerDeparture findLocalDeparture() {
+            return this.transport.findLocalDeparture();
         }
 
         @Override
-        public @Nullable PeerTiming getPeerTiming() {
-            return this.transport.getPeerTiming();
+        public @Nullable PeerTiming findPeerTiming() {
+            return this.transport.findPeerTiming();
         }
 
         @Override
@@ -383,7 +383,7 @@ final class NetworkGameTest {
         @Override
         public @Nullable Game createGame(@NotNull NetworkGameStart<NetworkAddress> start, @NotNull GameSource games) {
             NetworkGame<NetworkAddress> current = this.owner;
-            StartBarrier barrier = current == null ? null : current.getStartBarrier();
+            StartBarrier barrier = current == null ? null : current.findStartBarrier();
 
             this.askedCount++;
 
@@ -479,15 +479,15 @@ final class NetworkGameTest {
     }
 
     private static int countDepartures(@NotNull NetworkGame<NetworkAddress> game) {
-        return Objects.requireNonNull(game.getNetworkSession()).getDepartures().size();
+        return Objects.requireNonNull(game.findNetworkSession()).getDepartures().size();
     }
 
     private static int getTick(@NotNull NetworkGame<NetworkAddress> game) {
-        return Objects.requireNonNull(game.getNetworkSession()).getSimulation().getTick();
+        return Objects.requireNonNull(game.findNetworkSession()).getSimulation().getTick();
     }
 
     private static int getHeldTicks(@NotNull NetworkGame<NetworkAddress> game) {
-        return Objects.requireNonNull(game.getNetworkSession()).getStatistics().getHeldTicks();
+        return Objects.requireNonNull(game.findNetworkSession()).getStatistics().getHeldTicks();
     }
 
     /**
@@ -580,7 +580,7 @@ final class NetworkGameTest {
             try (NetworkGame<NetworkAddress> guest = new NetworkGame<>(new DirectWorkService().getRoot(), guestLobby, clock,
                                                                        new ScenarioGames())) {
                 for (int round = 0; round < ROUND_LIMIT && !hostLobby.isReadyToStart(); round++) {
-                    RoomMember local = guestLobby.getLocalMember();
+                    RoomMember local = guestLobby.findLocalMember();
 
                     if (local != null && local.getMapState() == LobbyMapState.PRESENT && !local.isReady()) {
                         guestLobby.request(RoomChange.ready(true));
@@ -594,19 +594,19 @@ final class NetworkGameTest {
                 }
 
                 Assertions.assertTrue(hostLobby.isReadyToStart());
-                Assertions.assertNull(host.getGame());
+                Assertions.assertNull(host.findGame());
 
                 host.start(LockstepGameScenario.SEED);
 
                 Assertions.assertTrue(host.isStarted());
                 Assertions.assertTrue(published.isWithdrawn(), "the start withdraws the published room");
 
-                StartBarrier hostBarrier = Objects.requireNonNull(host.getStartBarrier());
+                StartBarrier hostBarrier = Objects.requireNonNull(host.findStartBarrier());
 
                 hostBarrier.report(READY_STAGE);
 
                 for (int round = 0; round < ROUND_LIMIT && !(guest.isStarted() && hostBarrier.isPassed(READY_STAGE)); round++) {
-                    StartBarrier guestBarrier = guest.getStartBarrier();
+                    StartBarrier guestBarrier = guest.findStartBarrier();
 
                     if (guestBarrier != null && !guestBarrier.isReported(READY_STAGE)) {
                         Assertions.assertFalse(hostBarrier.isPassed(READY_STAGE), "the ready stage awaits the guest");
@@ -618,8 +618,8 @@ final class NetworkGameTest {
                     clock.advance(ROUND_MILLIS);
                 }
 
-                PeerMessages<NetworkAddress> hostMessages = Objects.requireNonNull(host.getMessages());
-                PeerMessages<NetworkAddress> guestMessages = Objects.requireNonNull(guest.getMessages());
+                PeerMessages<NetworkAddress> hostMessages = Objects.requireNonNull(host.findMessages());
+                PeerMessages<NetworkAddress> guestMessages = Objects.requireNonNull(guest.findMessages());
                 LockstepPeer guestPeer = findPeer(hostMessages, guestMessages.getLocalPeer().getNumber());
 
                 Assertions.assertTrue(hostBarrier.isPassed(READY_STAGE));
@@ -631,11 +631,11 @@ final class NetworkGameTest {
 
                 for (int round = 0; round < ROUND_LIMIT && (hostHashes.size() < TICK_COUNT || guestHashes.size() < TICK_COUNT); round++) {
                     if (hostHashes.size() < TICK_COUNT && host.runTick()) {
-                        hostHashes.add(Objects.requireNonNull(host.getGame()).computeStateHash());
+                        hostHashes.add(Objects.requireNonNull(host.findGame()).computeStateHash());
                     }
 
                     if (guestHashes.size() < TICK_COUNT && guest.isStarted() && guest.runTick()) {
-                        guestHashes.add(Objects.requireNonNull(guest.getGame()).computeStateHash());
+                        guestHashes.add(Objects.requireNonNull(guest.findGame()).computeStateHash());
                     }
 
                     if (!guest.isStarted()) {
@@ -652,8 +652,8 @@ final class NetworkGameTest {
                 Assertions.assertNotNull(greeting);
                 Assertions.assertSame(findPeer(guestMessages, hostMessages.getLocalPeer().getNumber()), greeting.getSender());
                 Assertions.assertArrayEquals(GREETING, greeting.getBytes());
-                Assertions.assertNull(guest.getLocalPlayer(), "the guest observes");
-                Assertions.assertNotNull(host.getLocalPlayer());
+                Assertions.assertNull(guest.findLocalPlayer(), "the guest observes");
+                Assertions.assertNotNull(host.findLocalPlayer());
 
                 host.leave();
                 guest.leave();
@@ -703,14 +703,14 @@ final class NetworkGameTest {
                 ReplacingFactory factory = game == host ? hostFactory : guestFactory;
                 NetworkSession session = Objects.requireNonNull(factory.session);
 
-                Assertions.assertSame(factory.transport, game.getTransport());
-                Assertions.assertSame(session, game.getNetworkSession());
+                Assertions.assertSame(factory.transport, game.findTransport());
+                Assertions.assertSame(session, game.findNetworkSession());
                 Assertions.assertSame(factory.simulation, session.getSimulation());
-                Assertions.assertSame(game.getGame(), session.getSimulation().getGame());
+                Assertions.assertSame(game.findGame(), session.getSimulation().getGame());
             }
 
-            StartBarrier hostBarrier = Objects.requireNonNull(host.getStartBarrier());
-            StartBarrier guestBarrier = Objects.requireNonNull(guest.getStartBarrier());
+            StartBarrier hostBarrier = Objects.requireNonNull(host.findStartBarrier());
+            StartBarrier guestBarrier = Objects.requireNonNull(guest.findStartBarrier());
 
             hostBarrier.report(READY_STAGE);
             guestBarrier.report(READY_STAGE);
@@ -721,8 +721,8 @@ final class NetworkGameTest {
                 clock.advance(ROUND_MILLIS);
             }
 
-            PeerMessages<NetworkAddress> hostMessages = Objects.requireNonNull(host.getMessages());
-            PeerMessages<NetworkAddress> guestMessages = Objects.requireNonNull(guest.getMessages());
+            PeerMessages<NetworkAddress> hostMessages = Objects.requireNonNull(host.findMessages());
+            PeerMessages<NetworkAddress> guestMessages = Objects.requireNonNull(guest.findMessages());
 
             Assertions.assertTrue(hostBarrier.isPassed(READY_STAGE) && guestBarrier.isPassed(READY_STAGE));
 
@@ -733,11 +733,11 @@ final class NetworkGameTest {
 
             for (int round = 0; round < ROUND_LIMIT && (hostHashes.size() < TICK_COUNT || guestHashes.size() < TICK_COUNT); round++) {
                 if (hostHashes.size() < TICK_COUNT && host.runTick()) {
-                    hostHashes.add(Objects.requireNonNull(host.getGame()).computeStateHash());
+                    hostHashes.add(Objects.requireNonNull(host.findGame()).computeStateHash());
                 }
 
                 if (guestHashes.size() < TICK_COUNT && guest.runTick()) {
-                    guestHashes.add(Objects.requireNonNull(guest.getGame()).computeStateHash());
+                    guestHashes.add(Objects.requireNonNull(guest.findGame()).computeStateHash());
                 }
 
                 clock.advance(ROUND_MILLIS);
@@ -749,8 +749,8 @@ final class NetworkGameTest {
             Assertions.assertEquals(hostHashes, guestHashes, "the same state hash every tick");
             Assertions.assertNotNull(greeting);
             Assertions.assertArrayEquals(GREETING, greeting.getBytes());
-            Assertions.assertNotNull(host.getLocalPlayer());
-            Assertions.assertNull(guest.getLocalPlayer(), "the guest observes");
+            Assertions.assertNotNull(host.findLocalPlayer());
+            Assertions.assertNull(guest.findLocalPlayer(), "the guest observes");
 
             for (ReplacingFactory factory : List.of(hostFactory, guestFactory)) {
                 WrappingTransport transport = Objects.requireNonNull(factory.transport);
@@ -832,16 +832,16 @@ final class NetworkGameTest {
             guest.poll();
 
             for (NetworkGame<NetworkAddress> game : List.of(host, guest)) {
-                Assertions.assertNotNull(game.getStart());
-                Assertions.assertNotNull(game.getTransport(), "the transport runs from the start");
-                Assertions.assertNotNull(game.getMessages(), "the messages run from the start");
-                Assertions.assertNotNull(game.getStartBarrier(), "the start barrier runs from the start");
+                Assertions.assertNotNull(game.findStart());
+                Assertions.assertNotNull(game.findTransport(), "the transport runs from the start");
+                Assertions.assertNotNull(game.findMessages(), "the messages run from the start");
+                Assertions.assertNotNull(game.findStartBarrier(), "the start barrier runs from the start");
                 Assertions.assertFalse(game.isStarted(), "no game before the factory gives it");
-                Assertions.assertNull(game.getGame());
+                Assertions.assertNull(game.findGame());
                 Assertions.assertFalse(game.runTick());
                 Assertions.assertFalse(game.update());
 
-                Objects.requireNonNull(game.getStartBarrier()).report(READY_STAGE);
+                Objects.requireNonNull(game.findStartBarrier()).report(READY_STAGE);
             }
 
             for (int round = 0; round < ROUND_LIMIT && !(host.isStarted() && guest.isStarted()); round++) {
@@ -857,8 +857,8 @@ final class NetworkGameTest {
                 Simulation simulation = Objects.requireNonNull(factory.simulation);
 
                 Assertions.assertTrue(factory.askedCount > 1, "the factory is asked at every poll until it gives the game");
-                Assertions.assertSame(simulation, Objects.requireNonNull(game.getNetworkSession()).getSimulation());
-                Assertions.assertSame(game.getGame(), simulation.getGame());
+                Assertions.assertSame(simulation, Objects.requireNonNull(game.findNetworkSession()).getSimulation());
+                Assertions.assertSame(game.findGame(), simulation.getGame());
             }
 
             List<Long> hostHashes = new ArrayList<>();
@@ -866,11 +866,11 @@ final class NetworkGameTest {
 
             for (int round = 0; round < ROUND_LIMIT && (hostHashes.size() < TICK_COUNT || guestHashes.size() < TICK_COUNT); round++) {
                 if (hostHashes.size() < TICK_COUNT && host.runTick()) {
-                    hostHashes.add(Objects.requireNonNull(host.getGame()).computeStateHash());
+                    hostHashes.add(Objects.requireNonNull(host.findGame()).computeStateHash());
                 }
 
                 if (guestHashes.size() < TICK_COUNT && guest.runTick()) {
-                    guestHashes.add(Objects.requireNonNull(guest.getGame()).computeStateHash());
+                    guestHashes.add(Objects.requireNonNull(guest.findGame()).computeStateHash());
                 }
 
                 clock.advance(ROUND_MILLIS);
@@ -884,7 +884,7 @@ final class NetworkGameTest {
                 Assertions.assertEquals(TICK_COUNT, factory.heardTicks, "a listener added before the session hears every tick");
             }
 
-            NetworkSession guestSession = Objects.requireNonNull(guest.getNetworkSession());
+            NetworkSession guestSession = Objects.requireNonNull(guest.findNetworkSession());
 
             host.leave(OWN_LEAVE_REASON);
 
@@ -932,8 +932,8 @@ final class NetworkGameTest {
 
             Assertions.assertTrue(guest.isLeft());
 
-            NetworkSession hostSession = Objects.requireNonNull(host.getNetworkSession());
-            PeerMessages<NetworkAddress> hostMessages = Objects.requireNonNull(host.getMessages());
+            NetworkSession hostSession = Objects.requireNonNull(host.findNetworkSession());
+            PeerMessages<NetworkAddress> hostMessages = Objects.requireNonNull(host.findMessages());
             LockstepPeer guestPeer = findPeer(hostMessages, GUEST_NUMBER);
             int hostTicks = 0;
 
@@ -956,7 +956,7 @@ final class NetworkGameTest {
             Assertions.assertEquals(OWN_LEAVE_REASON, departure.getReason());
             Assertions.assertTrue(hostMessages.isDeparted(guestPeer), "the guest's leave departs from the messages");
             Assertions.assertTrue(guest.isDepartureComplete() && guest.isFinished());
-            Assertions.assertNull(guest.getGame(), "a machine that left creates no game");
+            Assertions.assertNull(guest.findGame(), "a machine that left creates no game");
             Assertions.assertNull(guestFactory.simulation);
             Assertions.assertFalse(guest.runTick());
         }
@@ -1057,8 +1057,8 @@ final class NetworkGameTest {
 
             for (int number = leaverCount; number < MACHINE_COUNT; number++) {
                 NetworkGame<NetworkAddress> player = games.get(number);
-                PeerMessages<NetworkAddress> messages = Objects.requireNonNull(player.getMessages());
-                List<PeerDeparture> departures = Objects.requireNonNull(player.getNetworkSession()).getDepartures();
+                PeerMessages<NetworkAddress> messages = Objects.requireNonNull(player.findMessages());
+                List<PeerDeparture> departures = Objects.requireNonNull(player.findNetworkSession()).getDepartures();
 
                 Assertions.assertEquals(leaverCount, departures.size(), "a machine that plays on takes every departure");
                 Assertions.assertEquals(departures, firstHeard.get(number), "the first departure listener hears every departure");
@@ -1139,14 +1139,14 @@ final class NetworkGameTest {
         SessionRules rules = SessionRules.turnBased(new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS));
         List<NetworkGame<NetworkAddress>> games = this.openPacedGames(1, rules, clock);
         NetworkGame<NetworkAddress> game = games.getFirst();
-        GameClock gameClock = Objects.requireNonNull(game.getGame()).getClock();
+        GameClock gameClock = Objects.requireNonNull(game.findGame()).getClock();
         long halfTick = PACED_TICK_MILLIS / 2;
 
         try {
-            SimulationPacer pacer = Objects.requireNonNull(game.getPacer());
+            SimulationPacer pacer = Objects.requireNonNull(game.findPacer());
             int ran = 0;
 
-            Assertions.assertSame(gameClock, pacer.getGameClock(), "the pacer follows the game's clock");
+            Assertions.assertSame(gameClock, pacer.findGameClock(), "the pacer follows the game's clock");
 
             for (int round = 0; round < PACED_ROUNDS; round++) {
                 clock.advance(halfTick);
@@ -1245,8 +1245,8 @@ final class NetworkGameTest {
                 guestTicks += guest.runDueTicks(PACED_TICK_MILLIS);
             }
 
-            this.scenario.submitScoutOrder(Objects.requireNonNull(host.getGame()),
-                                           Objects.requireNonNull(Objects.requireNonNull(host.getSession()).getCommandSink()));
+            this.scenario.submitScoutOrder(Objects.requireNonNull(host.findGame()),
+                                           Objects.requireNonNull(Objects.requireNonNull(host.findSession()).findCommandSink()));
 
             while (getTick(host) < getTick(guest)) {
                 Assertions.assertTrue(host.runTick(), "the host catches up unpaced");
@@ -1256,7 +1256,7 @@ final class NetworkGameTest {
                 guestTicks += runPacedRound(clock, games)[1];
             }
 
-            SessionStatistics statistics = Objects.requireNonNull(guest.getNetworkSession()).getStatistics();
+            SessionStatistics statistics = Objects.requireNonNull(guest.findNetworkSession()).getStatistics();
             int rounds = PACED_ROUNDS + PREDICTING_ROUNDS + PACED_ROUNDS;
 
             Assertions.assertTrue(statistics.getRollbackCount() > 0 && statistics.getResimulatedTicks() > 0, statistics.toString());
@@ -1335,11 +1335,11 @@ final class NetworkGameTest {
         }
 
         for (NetworkGame<NetworkAddress> game : games) {
-            Assertions.assertNull(game.getPacer(), "no pacer before the game is created");
+            Assertions.assertNull(game.findPacer(), "no pacer before the game is created");
             Assertions.assertEquals(0, game.runDueTicks(PACED_TICK_MILLIS), "the call that creates the game runs no tick");
-            Assertions.assertNotNull(game.getPacer());
+            Assertions.assertNotNull(game.findPacer());
 
-            Objects.requireNonNull(game.getGame()).getClock().setTickRate(TickRate.ofMilliseconds(PACED_TICK_MILLIS));
+            Objects.requireNonNull(game.findGame()).getClock().setTickRate(TickRate.ofMilliseconds(PACED_TICK_MILLIS));
         }
 
         return games;

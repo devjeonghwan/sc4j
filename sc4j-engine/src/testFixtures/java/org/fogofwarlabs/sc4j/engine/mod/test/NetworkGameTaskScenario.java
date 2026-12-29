@@ -101,7 +101,7 @@ public final class NetworkGameTaskScenario {
         /**
          * @return the replay of the network game in the mod's replay folder, or {@code null} if the runtime wrote none
          */
-        public byte @Nullable [] getReplay() {
+        public byte @Nullable [] findReplay() {
             return this.replay;
         }
     }

@@ -125,7 +125,7 @@ public abstract sealed class SettingDefinition<T> permits DirectorySetting, File
     /**
      * @return the longer description, or {@code null} when there is none
      */
-    public @Nullable LocalizedText getDescription() {
+    public @Nullable LocalizedText findDescription() {
         return this.description;
     }
 
@@ -139,14 +139,14 @@ public abstract sealed class SettingDefinition<T> permits DirectorySetting, File
     /**
      * @return the value used when none is saved, or {@code null}
      */
-    public @Nullable T getDefaultValue() {
+    public @Nullable T findDefaultValue() {
         return this.defaultValue;
     }
 
     /**
      * @return the localized message shown when a check fails, or {@code null} for the generic message
      */
-    public @Nullable LocalizedText getMessage() {
+    public @Nullable LocalizedText findMessage() {
         return this.message;
     }
 
@@ -155,7 +155,7 @@ public abstract sealed class SettingDefinition<T> permits DirectorySetting, File
      *
      * @return the shared name, or {@code null} when the value belongs to this mod only
      */
-    public @Nullable String getSharedName() {
+    public @Nullable String findSharedName() {
         return null;
     }
 
@@ -180,7 +180,7 @@ public abstract sealed class SettingDefinition<T> permits DirectorySetting, File
      * Runs the type's declarative checks on a value.
      *
      * @param value    the value
-     * @param problems receives a problem for each failed check, with this setting's {@link #getMessage() message}
+     * @param problems receives a problem for each failed check, with this setting's {@link #findMessage() message}
      */
     public abstract void check(@NotNull T value, @NotNull ValidationResult.Builder problems);
 
@@ -211,7 +211,7 @@ public abstract sealed class SettingDefinition<T> permits DirectorySetting, File
      * @return the message to show
      */
     public @NotNull String describeProblem(@NotNull ValidationProblem problem, @NotNull String language) {
-        LocalizedText problemMessage = problem.getMessage();
+        LocalizedText problemMessage = problem.findMessage();
 
         if (problemMessage != null) {
             return problemMessage.get(language);
@@ -257,7 +257,7 @@ public abstract sealed class SettingDefinition<T> permits DirectorySetting, File
      * @return the value, or {@code null} when nothing is saved and there is no default, or the saved value has the wrong type
      */
     public @Nullable T resolve(@Nullable Object saved) {
-        return saved == null ? this.getDefaultValue() : this.convert(saved);
+        return saved == null ? this.findDefaultValue() : this.convert(saved);
     }
 
     /**

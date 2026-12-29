@@ -49,8 +49,8 @@ final class LinkRoomNetworkTest {
         }
 
         @Override
-        public @Nullable LinkAccount getAccount() {
-            return this.recorded.getAccount();
+        public @Nullable LinkAccount findAccount() {
+            return this.recorded.findAccount();
         }
 
         @Override

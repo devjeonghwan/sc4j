@@ -296,7 +296,7 @@ public final class NetworkGameStart<A> {
                                                   @NotNull LockstepTransport transport,
                                                   @NotNull CommandRegistry<? extends CommandType<?>> commands,
                                                   @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
-        TurnSchedule schedule = this.rules.getTurnSchedule();
+        TurnSchedule schedule = this.rules.findTurnSchedule();
 
         if (schedule == null) {
             throw Exceptions.newIllegalStateException("The game is tick-stamped, not turn-based.");

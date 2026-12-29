@@ -69,7 +69,7 @@ final class ModInstallerTest {
             server.addCheckedRelease(REPOSITORY, FIRST_TAG, Map.of(JAR, createJar(directory, MOD_ID, EngineVersion.CURRENT.toString())));
             result = installRelease(installer, install, null);
 
-            Assertions.assertEquals(JAR, result.getJarName());
+            Assertions.assertEquals(JAR, result.findJarName());
             Assertions.assertEquals(List.of(), result.getIssues());
             Assertions.assertTrue(Files.isRegularFile(install.getModsDirectory().resolve(JAR)));
             assertRecord(installer, FIRST_TAG);
@@ -92,7 +92,7 @@ final class ModInstallerTest {
             });
             result     = installer.install(release, downloaded, ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), null);
 
-            Assertions.assertNull(result.getJarName());
+            Assertions.assertNull(result.findJarName());
             Assertions.assertFalse(result.getIssues().isEmpty());
             Assertions.assertFalse(Files.exists(downloaded));
             Assertions.assertFalse(Files.exists(install.getModsDirectory().resolve(JAR)));
@@ -116,7 +116,7 @@ final class ModInstallerTest {
             server.addCheckedRelease(REPOSITORY, FIRST_TAG, Map.of(JAR, createJar(directory, MOD_ID, engine)));
             result = installRelease(installer, install, null);
 
-            Assertions.assertNull(result.getJarName());
+            Assertions.assertNull(result.findJarName());
             Assertions.assertInstanceOf(IdConflictIssue.class, result.getIssues().getFirst());
             Assertions.assertFalse(Files.exists(install.getModsDirectory().resolve(JAR)));
         }
@@ -140,13 +140,13 @@ final class ModInstallerTest {
             releases = ModRelease.findAll(installer.getClient(), requireRepository(), null);
 
             Assertions.assertEquals(List.of(SECOND_TAG, FIRST_TAG), releases.stream().map(ModRelease::getTag).toList());
-            Assertions.assertEquals("copy.jar", installChosenRelease(installer, install, releases.getLast()).getJarName(),
+            Assertions.assertEquals("copy.jar", installChosenRelease(installer, install, releases.getLast()).findJarName(),
                                     "an older release over a copy");
             Assertions.assertEquals("1.0.0", readVersion(copy));
             Assertions.assertEquals(FIRST_TAG, requireSource(installer, "copy.jar").getRelease());
 
-            Assertions.assertEquals("copy.jar", installChosenRelease(installer, install, releases.getLast()).getJarName(), "the same release again");
-            Assertions.assertEquals("copy.jar", installChosenRelease(installer, install, releases.getFirst()).getJarName(), "the latest release");
+            Assertions.assertEquals("copy.jar", installChosenRelease(installer, install, releases.getLast()).findJarName(), "the same release again");
+            Assertions.assertEquals("copy.jar", installChosenRelease(installer, install, releases.getFirst()).findJarName(), "the latest release");
             Assertions.assertEquals("1.1.0", readVersion(copy));
             Assertions.assertEquals(SECOND_TAG, requireSource(installer, "copy.jar").getRelease());
             Assertions.assertEquals(1, installer.getSourcesFile().read().size());
@@ -215,7 +215,7 @@ final class ModInstallerTest {
             installed = catalog.findByJarName(JAR);
 
             Assertions.assertNotNull(installed);
-            Assertions.assertEquals(JAR, installRelease(installer, install, installed).getJarName());
+            Assertions.assertEquals(JAR, installRelease(installer, install, installed).findJarName());
             assertRecord(installer, SECOND_TAG);
             Assertions.assertEquals(Map.of(), installer.findUpdates(ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH)));
         }
@@ -255,7 +255,7 @@ final class ModInstallerTest {
             server.addCheckedRelease(REPOSITORY, FIRST_TAG, Map.of(JAR, jar));
             result = installRelease(createInstaller(install, server.createClient()), install, null);
 
-            Assertions.assertNull(result.getJarName());
+            Assertions.assertNull(result.findJarName());
             Assertions.assertInstanceOf(CodeIssue.class, result.getIssues().getFirst());
             Assertions.assertFalse(Files.exists(install.getModsDirectory().resolve(JAR)));
         }
@@ -305,7 +305,7 @@ final class ModInstallerTest {
             permissions.add(MOD_ID, List.of(Permission.ofNetwork()));
             server.addCheckedRelease(REPOSITORY, SECOND_TAG, Map.of(JAR, createJar(directory, OTHER_MOD_ID, EngineVersion.CURRENT.toString())));
 
-            Assertions.assertEquals(JAR, installRelease(installer, install, requireEntry(install, JAR)).getJarName());
+            Assertions.assertEquals(JAR, installRelease(installer, install, requireEntry(install, JAR)).findJarName());
             Assertions.assertEquals(List.of(), permissions.read(MOD_ID));
         }
     }

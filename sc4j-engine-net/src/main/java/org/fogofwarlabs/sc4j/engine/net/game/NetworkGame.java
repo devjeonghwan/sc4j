@@ -173,7 +173,7 @@ public final class NetworkGame<A> implements Closeable {
     /**
      * @return the start of the game, or {@code null} before the start
      */
-    public @Nullable NetworkGameStart<A> getStart() {
+    public @Nullable NetworkGameStart<A> findStart() {
         return this.start;
     }
 
@@ -187,66 +187,66 @@ public final class NetworkGame<A> implements Closeable {
     /**
      * @return this machine's game, or {@code null} before it is created
      */
-    public @Nullable Game getGame() {
+    public @Nullable Game findGame() {
         return this.game;
     }
 
     /**
      * @return this machine's game session, or {@code null} before the game is created
      */
-    public @Nullable GameSession getSession() {
+    public @Nullable GameSession findSession() {
         return this.session;
     }
 
     /**
      * @return this machine's network session, or {@code null} before the game is created
      */
-    public @Nullable NetworkSession getNetworkSession() {
+    public @Nullable NetworkSession findNetworkSession() {
         return this.networkSession;
     }
 
     /**
      * @return the game's transport, or {@code null} before the start
      */
-    public @Nullable NetworkTransport getTransport() {
+    public @Nullable NetworkTransport findTransport() {
         return this.transport;
     }
 
     /**
      * @return the recorder of this machine's game ({@link NetworkGameFactory#createRecorder}), or {@code null} if it records nothing or before the game is created
      */
-    public @Nullable TickRecorder getRecorder() {
+    public @Nullable TickRecorder findRecorder() {
         return this.recorder;
     }
 
     /**
      * @return the pacer of this machine's game's new ticks ({@link NetworkGameFactory#createPacer}), or {@code null} before the game is created
      */
-    public @Nullable SimulationPacer getPacer() {
+    public @Nullable SimulationPacer findPacer() {
         return this.pacer;
     }
 
     /**
      * @return the game's messages between the participants, or {@code null} before the start
      */
-    public @Nullable PeerMessages<A> getMessages() {
+    public @Nullable PeerMessages<A> findMessages() {
         return this.messages;
     }
 
     /**
      * @return the game's stages before its first tick, or {@code null} before the start
      */
-    public @Nullable StartBarrier getStartBarrier() {
+    public @Nullable StartBarrier findStartBarrier() {
         return this.startBarrier;
     }
 
     /**
      * @return the local player, or {@code null} for an observer and before the game is created
      */
-    public @Nullable Player getLocalPlayer() {
+    public @Nullable Player findLocalPlayer() {
         GameSession current = this.session;
 
-        return current == null ? null : current.getLocalPlayer();
+        return current == null ? null : current.findLocalPlayer();
     }
 
     /**
@@ -335,7 +335,7 @@ public final class NetworkGame<A> implements Closeable {
         this.source.getNetwork().poll();
         this.source.poll();
 
-        NetworkGameStart<A> started = this.source.getStart();
+        NetworkGameStart<A> started = this.source.findStart();
 
         if (started != null && this.start == null) {
             this.takeStart(started);
@@ -496,7 +496,7 @@ public final class NetworkGame<A> implements Closeable {
     }
 
     /**
-     * Runs the new ticks due after an elapsed time through the pacer ({@link #getPacer()}), each by {@link #runTick()}, as
+     * Runs the new ticks due after an elapsed time through the pacer ({@link #findPacer()}), each by {@link #runTick()}, as
      * {@link #runDueTicks(long, BooleanSupplier)} does.
      *
      * @param elapsedMilliseconds the time since the last call in milliseconds, a negative time counts as none
@@ -508,7 +508,7 @@ public final class NetworkGame<A> implements Closeable {
     }
 
     /**
-     * Runs the new ticks due after an elapsed time through the pacer ({@link #getPacer()}). First carries out the work of the network, the
+     * Runs the new ticks due after an elapsed time through the pacer ({@link #findPacer()}). First carries out the work of the network, the
      * source, the transport and the messages; then the pacer runs the ticks its tick rate allows, each through the caller's tick.
      * <p>
      * A tick that cannot run, such as one whose turns are missing, stops the update and keeps its time as the pacer's {@link OwedTimePolicy}
@@ -607,7 +607,7 @@ public final class NetworkGame<A> implements Closeable {
     public boolean isDepartureComplete() {
         NetworkTransport current = this.transport;
         PeerMessages<A> currentMessages = this.messages;
-        PeerDeparture departure = current == null ? null : current.getLocalDeparture();
+        PeerDeparture departure = current == null ? null : current.findLocalDeparture();
 
         if (current == null || currentMessages == null || !this.left) {
             return false;
@@ -703,7 +703,7 @@ public final class NetworkGame<A> implements Closeable {
      * the start. The start is the game's, or the source's when the game did not take it yet.
      */
     private void disconnectParticipants() {
-        NetworkGameStart<A> started = this.start != null ? this.start : this.source.getStart();
+        NetworkGameStart<A> started = this.start != null ? this.start : this.source.findStart();
 
         if (started == null) {
             return;

@@ -469,7 +469,7 @@ final class JsonMapWriterTest {
             Assertions.assertEquals(expectedUnit.getOwnerSlotIndex(), actualUnit.getOwnerSlotIndex());
             Assertions.assertEquals(expectedUnit.getX(), actualUnit.getX());
             Assertions.assertEquals(expectedUnit.getY(), actualUnit.getY());
-            Assertions.assertSame(expectedUnit.getResourceKind(), actualUnit.getResourceKind());
+            Assertions.assertSame(expectedUnit.findResourceKind(), actualUnit.findResourceKind());
             Assertions.assertEquals(expectedUnit.getResourceAmount(), actualUnit.getResourceAmount());
         }
 

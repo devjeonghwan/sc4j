@@ -109,7 +109,7 @@ final class SceneSwitcherTest {
                 return true;
             }
 
-            RecordingScene covered = switcher.getCoveredScene();
+            RecordingScene covered = switcher.findCoveredScene();
 
             return covered != null && covered.handleInput(event);
         }
@@ -264,7 +264,7 @@ final class SceneSwitcherTest {
         Assertions.assertEquals(List.of("open title", "switched - title", "update title 100", "open menu", "close title", "switched title menu",
                                         "update menu 200"), EVENTS);
         Assertions.assertSame(menu, switcher.requireScene());
-        Assertions.assertNull(switcher.getPendingScene());
+        Assertions.assertNull(switcher.findPendingScene());
     }
 
     @Test
@@ -291,7 +291,7 @@ final class SceneSwitcherTest {
         switcher.close();
 
         Assertions.assertEquals(List.of("open title", "switched - title", "open menu", "switched title menu", "close menu", "close title"), EVENTS);
-        Assertions.assertNull(switcher.getScene());
+        Assertions.assertNull(switcher.findScene());
     }
 
     @Test
@@ -322,7 +322,7 @@ final class SceneSwitcherTest {
         switcher.close();
 
         Assertions.assertEquals(List.of("open game", "switched - game", "close game", "close title"), EVENTS);
-        Assertions.assertNull(switcher.getPendingScene(), "the closed switcher drops the requested scene");
+        Assertions.assertNull(switcher.findPendingScene(), "the closed switcher drops the requested scene");
     }
 
     @Test
@@ -382,14 +382,14 @@ final class SceneSwitcherTest {
 
         Assertions.assertTrue(switcher.cover(loading));
         Assertions.assertSame(loading, switcher.requireScene());
-        Assertions.assertSame(game, switcher.getCoveredScene());
+        Assertions.assertSame(game, switcher.findCoveredScene());
 
         switcher.update(FIRST_TIME);
         switcher.draw(surface);
         switcher.uncover();
 
         Assertions.assertSame(game, switcher.requireScene());
-        Assertions.assertNull(switcher.getCoveredScene());
+        Assertions.assertNull(switcher.findCoveredScene());
         Assertions.assertTrue(capture.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, POINTER_X, POINTER_Y)));
         Assertions.assertFalse(capture.isCaptured());
         Assertions.assertEquals(List.of("draw loading"), surface);
@@ -408,7 +408,7 @@ final class SceneSwitcherTest {
 
         Assertions.assertFalse(switcher.cover(new RecordingScene("broken", true)));
         Assertions.assertSame(game, switcher.requireScene());
-        Assertions.assertNull(switcher.getCoveredScene());
+        Assertions.assertNull(switcher.findCoveredScene());
         Assertions.assertTrue(capture.isCaptured());
         Assertions.assertEquals(List.of("open game", "switched - game", "open broken", "failed broken missing broken"), EVENTS);
     }
@@ -426,7 +426,7 @@ final class SceneSwitcherTest {
 
         Assertions.assertThrows(IllegalStateException.class, () -> switcher.cover(new RecordingScene("other", false)));
         Assertions.assertSame(loading, switcher.requireScene());
-        Assertions.assertSame(game, switcher.getCoveredScene());
+        Assertions.assertSame(game, switcher.findCoveredScene());
     }
 
     @Test
@@ -474,7 +474,7 @@ final class SceneSwitcherTest {
         Assertions.assertFalse(switcher.switchTo(new RecordingScene("broken", true)));
         Assertions.assertTrue(switcher.switchTo(menu));
         Assertions.assertSame(loading, switcher.requireScene());
-        Assertions.assertSame(menu, switcher.getCoveredScene());
+        Assertions.assertSame(menu, switcher.findCoveredScene());
 
         switcher.uncover();
 
@@ -495,7 +495,7 @@ final class SceneSwitcherTest {
         switcher.cover(loading);
         switcher.replace(menu);
 
-        Assertions.assertSame(menu, switcher.getPendingScene());
+        Assertions.assertSame(menu, switcher.findPendingScene());
 
         switcher.applyPendingScene(FIRST_TIME);
         switcher.replace(new RecordingScene("credits", false));
@@ -503,8 +503,8 @@ final class SceneSwitcherTest {
         switcher.applyPendingScene(SECOND_TIME);
 
         Assertions.assertSame(loading, switcher.requireScene());
-        Assertions.assertSame(menu, switcher.getCoveredScene());
-        Assertions.assertNull(switcher.getPendingScene());
+        Assertions.assertSame(menu, switcher.findCoveredScene());
+        Assertions.assertNull(switcher.findPendingScene());
         Assertions.assertEquals(List.of("open title", "switched - title", "open loading", "switched title loading", "open menu", "close title",
                                         "covered switched title menu"), EVENTS);
     }
@@ -526,7 +526,7 @@ final class SceneSwitcherTest {
         switcher.draw(surface);
 
         Assertions.assertSame(loading, switcher.requireScene());
-        Assertions.assertSame(menu, switcher.getCoveredScene());
+        Assertions.assertSame(menu, switcher.findCoveredScene());
         Assertions.assertEquals(List.of("draw loading", "draw loading"), surface);
         Assertions.assertEquals(List.of("open title", "switched - title", "transition start 100", "open loading", "switched title loading",
                                         "open menu", "close title", "covered switched title menu"), EVENTS);
@@ -566,8 +566,8 @@ final class SceneSwitcherTest {
         capture.begin(new RecordingDrag());
         switcher.close();
 
-        Assertions.assertNull(switcher.getScene());
-        Assertions.assertNull(switcher.getCoveredScene());
+        Assertions.assertNull(switcher.findScene());
+        Assertions.assertNull(switcher.findCoveredScene());
         Assertions.assertEquals(List.of("open title", "switched - title", "open game", "switched title game", "open loading", "switched game loading",
                                         "drag cancel", "close loading", "close game", "close title"), EVENTS);
     }

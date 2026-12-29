@@ -121,7 +121,7 @@ public abstract class LocalGameScene extends SessionScene {
     /**
      * @return the game, or {@code null} before the scene opens
      */
-    public @Nullable Game getGame() {
+    public @Nullable Game findGame() {
         return this.game;
     }
 
@@ -193,7 +193,7 @@ public abstract class LocalGameScene extends SessionScene {
 
         this.game = created;
 
-        GameFileStart recordingStart = new GameFileStart.Builder(created).addMember(standard.getMemberName(), started.getLocalPlayer())
+        GameFileStart recordingStart = new GameFileStart.Builder(created).addMember(standard.getMemberName(), started.findLocalPlayer())
                                                                          .setRecordingMillis(System.currentTimeMillis())
                                                                          .build();
         GameRecording startedRecording = standard.createRecording(recordingStart);

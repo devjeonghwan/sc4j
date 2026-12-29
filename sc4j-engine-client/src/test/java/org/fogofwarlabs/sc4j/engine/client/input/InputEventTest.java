@@ -31,7 +31,7 @@ final class InputEventTest {
         Assertions.assertTrue(event.isModifierDown(KeyModifier.SHIFT));
         Assertions.assertTrue(event.isModifierDown(KeyModifier.ALT));
         Assertions.assertFalse(event.isModifierDown(KeyModifier.CONTROL));
-        Assertions.assertNull(event.getButton());
+        Assertions.assertNull(event.findButton());
         Assertions.assertFalse(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, Key.F5, 0).isKeyDown());
         Assertions.assertThrows(IllegalArgumentException.class, () -> InputEvent.createKey(InputEvent.Type.POINTER_MOVED, Key.F5, 0));
     }
@@ -45,7 +45,7 @@ final class InputEventTest {
         Assertions.assertEquals(CODE_POINT, character.getCodePoint());
         Assertions.assertEquals(Key.UNKNOWN, character.getKey());
         Assertions.assertFalse(character.isKeyEvent());
-        Assertions.assertEquals(PointerButton.RIGHT, press.getButton());
+        Assertions.assertEquals(PointerButton.RIGHT, press.findButton());
         Assertions.assertEquals(POINTER_X, press.getX());
         Assertions.assertEquals(POINTER_Y, press.getY());
         Assertions.assertTrue(press.isDoublePress());
@@ -64,7 +64,7 @@ final class InputEventTest {
         Assertions.assertTrue(press.isPointerEvent());
         Assertions.assertFalse(InputEvent.createCharacterTyped(CODE_POINT).isPointerEvent());
         Assertions.assertEquals(InputEvent.Type.BUTTON_PRESSED, moved.getType());
-        Assertions.assertEquals(PointerButton.LEFT, moved.getButton());
+        Assertions.assertEquals(PointerButton.LEFT, moved.findButton());
         Assertions.assertTrue(moved.isModifierDown(KeyModifier.SHIFT));
         Assertions.assertTrue(moved.isDoublePress());
         Assertions.assertEquals(POINTER_Y, moved.getX());
@@ -90,9 +90,9 @@ final class InputEventTest {
         InputEvent committed = InputEvent.createCompositionCommitted("\uD55C\uAE00");
         InputEvent canceled = InputEvent.createCompositionCanceled();
 
-        Assertions.assertSame(composition, changed.getComposition());
+        Assertions.assertSame(composition, changed.findComposition());
         Assertions.assertEquals("", changed.getText());
-        Assertions.assertNull(committed.getComposition());
+        Assertions.assertNull(committed.findComposition());
         Assertions.assertEquals("\uD55C\uAE00", committed.getText());
         Assertions.assertEquals(InputEvent.Type.COMPOSITION_CANCELED, canceled.getType());
 

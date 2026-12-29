@@ -43,7 +43,7 @@ public interface MovementSystem extends GameSystem {
      * @return the motion state of the units, with this system's direction resolution, or {@code null} if the system keeps its own motion model
      */
     @ApiStatus.Internal
-    default @Nullable MotionState getMotionState() {
+    default @Nullable MotionState findMotionState() {
         return null;
     }
 
@@ -55,7 +55,7 @@ public interface MovementSystem extends GameSystem {
      */
     @ApiStatus.Internal
     default @NotNull MotionState requireMotionState() {
-        MotionState motion = this.getMotionState();
+        MotionState motion = this.findMotionState();
 
         if (motion == null) {
             throw Exceptions.newIllegalStateException("The movement system {0} keeps its own motion model.", this);

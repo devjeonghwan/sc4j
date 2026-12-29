@@ -41,7 +41,7 @@ import java.util.Arrays;
  * name; received lines show as messages.
  * <p>
  * The game is decided once its outcome is final on this machine ({@link RoomSession#isDecided()}): the scene stores the replay the room recorded
- * ({@link RoomSession#getRecording()}), leaves the game and shows the {@link StandardOutcomeScene} of the local player ({@link #showOutcome}), or
+ * ({@link RoomSession#findRecording()}), leaves the game and shows the {@link StandardOutcomeScene} of the local player ({@link #showOutcome}), or
  * the main menu for an observer. Leaving the scene also stores the replay and leaves the game; a network failure leaves it. Once left, each
  * update answers the other machines until the departure is complete or its time passed ({@link NetworkGame#isFinished()}), and closing the scene
  * finishes the departure ({@link NetworkGame#finish()}) and closes the room.
@@ -84,9 +84,9 @@ public final class NetworkGameScene extends SessionScene {
         super(standard);
 
         NetworkGame<?> started = room.getNetworkGame();
-        Game startedGame = started.getGame();
-        GameSession startedSession = started.getSession();
-        SimulationPacer startedPacer = started.getPacer();
+        Game startedGame = started.findGame();
+        GameSession startedSession = started.findSession();
+        SimulationPacer startedPacer = started.findPacer();
 
         if (startedGame == null || startedSession == null || startedPacer == null) {
             throw Exceptions.newIllegalStateException("The room's game has not started on this machine.");
@@ -101,7 +101,7 @@ public final class NetworkGameScene extends SessionScene {
 
         this.chat = null;
 
-        this.setRecording(room.getRecording());
+        this.setRecording(room.findRecording());
     }
 
     /**
@@ -141,11 +141,11 @@ public final class NetworkGameScene extends SessionScene {
 
             this.openSharedScreen(this.session, this.pacer, null);
 
-            if (this.session.getLocalPlayer() != null) {
+            if (this.session.findLocalPlayer() != null) {
                 this.showCommandCard();
             }
 
-            WaitingDialog waiting = this.getScreen().getWaitingDialog();
+            WaitingDialog waiting = this.getScreen().findWaitingDialog();
 
             if (waiting != null) {
                 waiting.setPeerNames(created::findName);
@@ -271,7 +271,7 @@ public final class NetworkGameScene extends SessionScene {
      * Stores the replay, ends the session and shows the outcome of the local player; an observer leaves to the main menu.
      */
     private void decide() {
-        Player person = this.session.getLocalPlayer();
+        Player person = this.session.findLocalPlayer();
 
         if (person == null) {
             this.leave();

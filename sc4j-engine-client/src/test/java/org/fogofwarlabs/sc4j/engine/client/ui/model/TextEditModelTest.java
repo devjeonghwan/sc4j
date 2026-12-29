@@ -342,10 +342,10 @@ final class TextEditModelTest {
         TextComposition composition = new TextComposition(COMPOSED, 0, 1, 1);
 
         Assertions.assertTrue(edit.compose(composition));
-        Assertions.assertSame(composition, edit.getComposition());
+        Assertions.assertSame(composition, edit.findComposition());
         Assertions.assertEquals("gg", edit.getText());
         Assertions.assertTrue(edit.commitComposition(COMPOSED));
-        Assertions.assertNull(edit.getComposition());
+        Assertions.assertNull(edit.findComposition());
         Assertions.assertEquals("gg" + COMPOSED, edit.getText());
         Assertions.assertEquals(3, edit.getCaret());
     }
@@ -357,7 +357,7 @@ final class TextEditModelTest {
         edit.compose(new TextComposition(COMPOSED, 0, 1, 1));
 
         Assertions.assertTrue(edit.compose(new TextComposition("", 0, 0, 0)));
-        Assertions.assertNull(edit.getComposition());
+        Assertions.assertNull(edit.findComposition());
         Assertions.assertFalse(edit.cancelComposition());
 
         edit.compose(new TextComposition(COMPOSED, 0, 1, 1));
@@ -372,7 +372,7 @@ final class TextEditModelTest {
         TextEditModel refusing = new TextEditModel("", TYPED_MAXIMUM_LENGTH, COMPOSED);
 
         Assertions.assertFalse(limited.compose(new TextComposition(COMPOSED, 0, 1, 1)));
-        Assertions.assertNull(limited.getComposition());
+        Assertions.assertNull(limited.findComposition());
         Assertions.assertFalse(refusing.compose(new TextComposition(COMPOSED, 0, 1, 1)));
         Assertions.assertFalse(refusing.compose(new TextComposition("a\tb", 0, 1, 1)));
     }
@@ -403,11 +403,11 @@ final class TextEditModelTest {
         edit.compose(new TextComposition(COMPOSED, 0, 1, 1));
         edit.type('x');
 
-        Assertions.assertNull(edit.getComposition());
+        Assertions.assertNull(edit.findComposition());
 
         edit.compose(new TextComposition(COMPOSED, 0, 1, 1));
         edit.setText("wp");
 
-        Assertions.assertNull(edit.getComposition());
+        Assertions.assertNull(edit.findComposition());
     }
 }

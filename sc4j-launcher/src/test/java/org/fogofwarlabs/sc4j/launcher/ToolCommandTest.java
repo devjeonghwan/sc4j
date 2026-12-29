@@ -144,7 +144,7 @@ final class ToolCommandTest {
                                         "--log", userData.resolve("logs").resolve("my-mod").toString(),
                                         "--tool", "script", "--", "check", "my folder"),
                                 command.toArguments());
-        Assertions.assertNull(command.getWorkingDirectory());
+        Assertions.assertNull(command.findWorkingDirectory());
         Assertions.assertEquals(Path.of(runtime + "/.cache/tmp"), command.findTemporaryDirectory());
     }
 

@@ -81,7 +81,7 @@ public class StandardClientFactory implements ClientFactory {
      */
     @Override
     public @NotNull ClientScene createFirstScene(@NotNull SceneClient client) throws ModException {
-        JoinTarget join = client.getLaunchRequest().getJoin();
+        JoinTarget join = client.getLaunchRequest().findJoin();
 
         if (join != null && join.findBeaconLinkRoom() != null && client.getRun().getServices().findBeaconLink() == null) {
             throw ModException.create("The engine default client joins {0} over Beacon.Link, which the run does not have.", join);
@@ -89,7 +89,7 @@ public class StandardClientFactory implements ClientFactory {
 
         StandardClient standard = new StandardClient(client, client.getRun().requireGames(), this.lookFactory.createLook(client));
         StandardMenuScene menu = new StandardMenuScene(standard);
-        ReplayRequest replay = client.getLaunchRequest().getReplay();
+        ReplayRequest replay = client.getLaunchRequest().findReplay();
 
         standard.setMenu(menu);
 

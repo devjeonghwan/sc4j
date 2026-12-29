@@ -37,7 +37,7 @@ public final class SceneSession implements AutoCloseable {
     /**
      * @return the held session, or {@code null} before the first session opens
      */
-    public @Nullable GameSession getSession() {
+    public @Nullable GameSession findSession() {
         return this.session;
     }
 

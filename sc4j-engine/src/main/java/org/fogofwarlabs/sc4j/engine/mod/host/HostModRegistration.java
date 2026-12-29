@@ -77,7 +77,7 @@ final class HostModRegistration implements ModRegistration {
     /**
      * @return the registered factory of the client, or {@code null} when the mod registered none
      */
-    @Nullable ClientFactory getClient() {
+    @Nullable ClientFactory findClient() {
         return this.client;
     }
 
@@ -91,7 +91,7 @@ final class HostModRegistration implements ModRegistration {
     /**
      * @return the registered factory of the games ({@link ModGames.Factory}) or of the playback games, or {@code null} when the mod registered none
      */
-    ModPlaybackGames.@Nullable Factory getGames() {
+    ModPlaybackGames.@Nullable Factory findGames() {
         return this.games;
     }
 
@@ -130,7 +130,7 @@ final class HostModRegistration implements ModRegistration {
     /**
      * @return the registered resource provider, or {@code null} when the mod registered none
      */
-    @Nullable ResourceProvider getResourceProvider() {
+    @Nullable ResourceProvider findResourceProvider() {
         return this.resourceProvider;
     }
 
@@ -320,7 +320,7 @@ final class HostModRegistration implements ModRegistration {
     }
 
     /**
-     * Registers the provider of the mod's resources; the mod host hands it to the mod's run ({@link ModRun#getResourceProvider()}). A mod
+     * Registers the provider of the mod's resources; the mod host hands it to the mod's run ({@link ModRun#findResourceProvider()}). A mod
      * registers at most one.
      *
      * @param provider the provider

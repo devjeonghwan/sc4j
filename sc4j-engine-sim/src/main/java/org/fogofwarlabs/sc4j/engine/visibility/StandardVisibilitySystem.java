@@ -371,7 +371,7 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
         requireAttached(this.units);
 
         int index = unit.getIndex();
-        Player owner = unit.getOwner();
+        Player owner = unit.findOwner();
 
         if (!this.concealed.get(index) || owner == player || this.isDetecting(index, player)) {
             return true;
@@ -392,14 +392,14 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
     @Override
     public int getSightRange(@NotNull Unit unit) {
         GameContent attachedContent = requireAttached(this.content);
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
 
         if (type == null) {
             return 0;
         }
 
         int sightRange = attachedContent.getTable(UnitType.KIND).get(UnitProperties.SIGHT_RANGE, type);
-        Player owner = unit.getOwner();
+        Player owner = unit.findOwner();
 
         if (owner == null) {
             return sightRange;
@@ -420,7 +420,7 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
      */
     public int getDetectionRange(@NotNull Unit unit) {
         GameContent attachedContent = requireAttached(this.content);
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
 
         if (type == null) {
             return 0;
@@ -428,7 +428,7 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
 
         int typeRange = attachedContent.getTable(UnitType.KIND).get(UnitProperties.DETECTION_RANGE, type);
         int detectionRange = typeRange == UnitProperties.DETECTION_WITHIN_SIGHT ? this.getSightRange(unit) : typeRange;
-        Player owner = unit.getOwner();
+        Player owner = unit.findOwner();
 
         if (owner == null) {
             return detectionRange;
@@ -451,7 +451,7 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
     public void updateSight(@NotNull Unit unit) {
         GridTopology topology = requireAttached(this.cells);
         GameTerrain attachedTerrain = requireAttached(this.terrain);
-        Player owner = unit.getOwner();
+        Player owner = unit.findOwner();
         int sightRange = this.getSightRange(unit);
         int x = unit.getPositionX();
         int y = unit.getPositionY();
@@ -540,13 +540,13 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
 
         Arrays.fill(this.visible, 0L);
 
-        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+        for (Unit unit = pool.findFirstUsed(); unit != null; unit = pool.findNextUsed(unit)) {
             this.updateSight(unit);
         }
 
         this.collectDetectors(pool);
 
-        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
+        for (Unit unit = pool.findFirstUsed(); unit != null; unit = pool.findNextUsed(unit)) {
             this.clearDetectingPlayers(unit.getIndex());
 
             if (channel.isListened()) {
@@ -726,10 +726,10 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
             this.detectorRanges = new int[pool.getCapacity()];
         }
 
-        for (Unit unit = pool.getFirstUsed(); unit != null; unit = pool.getNextUsed(unit)) {
-            UnitType type = unit.getType();
+        for (Unit unit = pool.findFirstUsed(); unit != null; unit = pool.findNextUsed(unit)) {
+            UnitType type = unit.findType();
 
-            if (type != null && unit.getOwner() != null && unit.isComplete() && unit.isInWorld() &&
+            if (type != null && unit.findOwner() != null && unit.isComplete() && unit.isInWorld() &&
                 types.has(UnitProperties.TAGS, type, UnitTag.DETECTOR)) {
                 this.detectorRanges[this.detectors.size()] = this.getDetectionRange(unit);
                 this.detectors.add(unit);
@@ -744,7 +744,7 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
         PlayerRelations attachedRelations = requireAttached(this.relations);
 
         for (int position = 0; position < this.detectors.size(); position++) {
-            Player owner = this.detectors.get(position).getOwner();
+            Player owner = this.detectors.get(position).findOwner();
 
             if (owner != null && this.reaches(position, unit)) {
                 this.addDetectingPlayers(unit.getIndex(), attachedRelations.getVisionRecipients(owner));
@@ -818,7 +818,7 @@ public class StandardVisibilitySystem implements VisibilitySystem, StateHashCont
         PlayerSet found = requireAttached(this.noPlayers);
 
         for (int position = 0; position < this.detectors.size(); position++) {
-            Player owner = this.detectors.get(position).getOwner();
+            Player owner = this.detectors.get(position).findOwner();
 
             if (owner == null || !this.reaches(position, unit)) {
                 continue;

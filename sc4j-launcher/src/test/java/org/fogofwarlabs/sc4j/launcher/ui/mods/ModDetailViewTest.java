@@ -220,7 +220,7 @@ final class ModDetailViewTest {
         writeMod(install, WITHOUT_ICON_ID + ".jar", MANIFEST.formatted(WITHOUT_ICON_ID, WITHOUT_ICON_ID, EngineVersion.CURRENT, ""), null);
 
         ModEntry entry = requireEntry(ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), WITHOUT_ICON_ID + ".jar");
-        ModManifest manifest = entry.getManifest();
+        ModManifest manifest = entry.findManifest();
 
         Assertions.assertNotNull(manifest);
 
@@ -255,7 +255,7 @@ final class ModDetailViewTest {
         writeMod(install, WITHOUT_ICON_ID + ".jar", MANIFEST.formatted(WITHOUT_ICON_ID, WITHOUT_ICON_ID, EngineVersion.CURRENT, FOLDERS), null);
 
         ModEntry entry = requireEntry(ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), WITHOUT_ICON_ID + ".jar");
-        ModManifest manifest = entry.getManifest();
+        ModManifest manifest = entry.findManifest();
         List<String> opened = new ArrayList<>();
 
         Assertions.assertNotNull(manifest);
@@ -305,7 +305,7 @@ final class ModDetailViewTest {
         writeMod(install, WITHOUT_ICON_ID + ".jar", MANIFEST.formatted(WITHOUT_ICON_ID, WITHOUT_ICON_ID, EngineVersion.CURRENT, ""), null);
 
         ModEntry entry = requireEntry(ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), WITHOUT_ICON_ID + ".jar");
-        ModManifest manifest = entry.getManifest();
+        ModManifest manifest = entry.findManifest();
 
         Assertions.assertNotNull(manifest);
 
@@ -336,7 +336,7 @@ final class ModDetailViewTest {
 
         Platform.runLater(() -> {
             try {
-                ModManifest manifest = entry.getManifest();
+                ModManifest manifest = entry.findManifest();
 
                 Assertions.assertNotNull(manifest);
 

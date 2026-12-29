@@ -38,10 +38,10 @@ final class PictureBoxStyleTest {
             PictureBoxStyle stretched = new PictureBoxStyle(renderer, picture);
             PictureBoxStyle tiled = new PictureBoxStyle(renderer, fill, picture, SliceFill.TILE, PictureRenderer.OPAQUE_WHITE);
 
-            Assertions.assertNull(stretched.getFill());
+            Assertions.assertNull(stretched.findFill());
             Assertions.assertSame(picture, stretched.getPicture());
             Assertions.assertEquals(SliceFill.STRETCH, stretched.getSliceFill());
-            Assertions.assertSame(fill, tiled.getFill());
+            Assertions.assertSame(fill, tiled.findFill());
             Assertions.assertEquals(SliceFill.TILE, tiled.getSliceFill());
         }
     }

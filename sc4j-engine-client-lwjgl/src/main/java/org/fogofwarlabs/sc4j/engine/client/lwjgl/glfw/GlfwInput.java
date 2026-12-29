@@ -176,7 +176,7 @@ public final class GlfwInput implements WindowInput {
     }
 
     private void onButton(int code, int action, int modifiers) {
-        PointerButton button = KEY_CODES.getButton(code);
+        PointerButton button = KEY_CODES.findButton(code);
 
         if (button == null) {
             return;

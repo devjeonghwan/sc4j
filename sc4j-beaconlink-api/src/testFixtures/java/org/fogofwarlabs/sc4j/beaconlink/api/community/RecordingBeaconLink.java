@@ -63,7 +63,7 @@ public final class RecordingBeaconLink implements BeaconLink {
          * @return the source address the node last observed for the session, or {@code null} if it never answered
          */
         @Override
-        public @Nullable InetSocketAddress getObservedAddress() {
+        public @Nullable InetSocketAddress findObservedAddress() {
             return this.observedAddress;
         }
     }
@@ -93,25 +93,25 @@ public final class RecordingBeaconLink implements BeaconLink {
          */
         @Override
         public @NotNull List<@NotNull FoundRoom<LinkParticipant>> getRooms() {
-            return this.rooms.stream().filter(room -> room.getJoinRefusal() == null).toList();
+            return this.rooms.stream().filter(room -> room.findJoinRefusal() == null).toList();
         }
 
         /**
          * Returns the rooms of another version or content of the run's mod found so far, each with the refusal its host gives this machine
-         * ({@link FoundRoom#getJoinRefusal()}). The list is complete when {@link #isComplete()} is {@code true}.
+         * ({@link FoundRoom#findJoinRefusal()}). The list is complete when {@link #isComplete()} is {@code true}.
          *
          * @return the rooms, in the order the network lists them
          */
         @Override
         public @NotNull List<@NotNull FoundRoom<LinkParticipant>> getOtherRooms() {
-            return this.rooms.stream().filter(room -> room.getJoinRefusal() != null).toList();
+            return this.rooms.stream().filter(room -> room.findJoinRefusal() != null).toList();
         }
 
         /**
          * @return why no node could be searched, or {@code null} while the search runs or if at least one node answered
          */
         @Override
-        public @Nullable LinkFailure getFailure() {
+        public @Nullable LinkFailure findFailure() {
             return null;
         }
     }
@@ -159,7 +159,7 @@ public final class RecordingBeaconLink implements BeaconLink {
          * @return the address the first registered node observed for this session, or {@code null} while no node is registered
          */
         @Override
-        public @Nullable InetSocketAddress getObservedAddress() {
+        public @Nullable InetSocketAddress findObservedAddress() {
             return RecordingBeaconLink.this.observedAddress;
         }
 
@@ -183,7 +183,7 @@ public final class RecordingBeaconLink implements BeaconLink {
          * @return why the session cannot reach Beacon.Link, or {@code null} while a node is registered or still being contacted for the first time
          */
         @Override
-        public @Nullable LinkFailure getFailure() {
+        public @Nullable LinkFailure findFailure() {
             return RecordingBeaconLink.this.failure;
         }
 
@@ -407,7 +407,7 @@ public final class RecordingBeaconLink implements BeaconLink {
      * @return the run's account, whose name the mod shows as the player's name and the sessions show, or {@code null} for a run without an account
      */
     @Override
-    public @Nullable LinkAccount getAccount() {
+    public @Nullable LinkAccount findAccount() {
         return this.accountName == null ? null : new LinkAccount(ACCOUNT_ID, this.accountName, createPlayer());
     }
 

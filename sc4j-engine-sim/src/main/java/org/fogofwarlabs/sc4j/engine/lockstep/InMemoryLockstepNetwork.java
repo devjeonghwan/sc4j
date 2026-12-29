@@ -120,7 +120,7 @@ public final class InMemoryLockstepNetwork {
          * @return the transport itself: the participants' ticks as they set them, without delay
          */
         @Override
-        public @NotNull PeerTiming getPeerTiming() {
+        public @NotNull PeerTiming findPeerTiming() {
             return this;
         }
 
@@ -177,7 +177,7 @@ public final class InMemoryLockstepNetwork {
          * @return the waiting state of the all-turns barrier
          */
         @Override
-        public @NotNull WaitingPeers getWaitingState() {
+        public @NotNull WaitingPeers findWaitingState() {
             return this.barrier.getWaitingState();
         }
 
@@ -185,8 +185,8 @@ public final class InMemoryLockstepNetwork {
          * @return the local participant's departure once the session ended for it, or {@code null} while it takes part
          */
         @Override
-        public @Nullable PeerDeparture getLocalDeparture() {
-            return this.barrier.getLocalDeparture();
+        public @Nullable PeerDeparture findLocalDeparture() {
+            return this.barrier.findLocalDeparture();
         }
 
 

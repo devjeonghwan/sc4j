@@ -127,7 +127,7 @@ final class StandardOptionsPopupTest {
 
         rows.sort(Comparator.comparingDouble(Widget::getTop));
 
-        return rows.stream().map(Widget::getName).toList();
+        return rows.stream().map(Widget::findName).toList();
     }
 
     @Test

@@ -482,7 +482,7 @@ final class ReplayPlayerModesTest {
         player.seek(PLAYED_TICKS);
 
         Assertions.assertEquals(2, createdGames.size(), "the seek back restarts the playback");
-        Assertions.assertSame(createdGames.getLast().getClock(), pacer.getGameClock());
+        Assertions.assertSame(createdGames.getLast().getClock(), pacer.findGameClock());
     }
 
     @Test

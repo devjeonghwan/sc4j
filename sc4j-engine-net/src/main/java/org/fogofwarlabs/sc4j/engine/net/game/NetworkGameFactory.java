@@ -114,14 +114,14 @@ public interface NetworkGameFactory<A> {
         DatagramLink<A> link = this.createGameLink(network.openPort(GameNetwork.GAME_PORT), start);
         DatagramLockstepTransport<A> transport = start.createTransport(link, network.getReachability(), clock, this.getTimeouts());
 
-        transport.getWaitingState().setWaitPolicy(this.getWaitPolicy());
+        transport.findWaitingState().setWaitPolicy(this.getWaitPolicy());
 
         return transport;
     }
 
     /**
      * Creates this machine's game of a start. The network game asks at the start and at every poll until a game is returned; then it creates
-     * the simulation, the session and the recorder. The transport, the messages and the start stages ({@link NetworkGame#getStartBarrier()})
+     * the simulation, the session and the recorder. The transport, the messages and the start stages ({@link NetworkGame#findStartBarrier()})
      * run from the start on. A game that loads later returns {@code null} until it is ready. The network game closes the returned game
      * ({@link Game#close()}).
      *
@@ -163,7 +163,7 @@ public interface NetworkGameFactory<A> {
      * @return the created session
      * @implSpec The session the start's rules name ({@link NetworkGameStart#createNetworkSession}), with {@link #getInputsWrapper()},
      *         {@link #createDelayPolicy()}, {@link #getPrediction()}, {@link #getSnapshotIntervalSetting()} and the two receivers; the history
-     *         of {@link #getStateHashHistory()}, if any, is attached to it ({@link StateHashHistory#attach}).
+     *         of {@link #findStateHashHistory()}, if any, is attached to it ({@link StateHashHistory#attach}).
      */
     default @NotNull NetworkSession createSession(@NotNull Simulation simulation, @NotNull NetworkGameStart<A> start,
                                                   @NotNull NetworkTransport transport, @NotNull CommandRegistry<? extends CommandType<?>> commands,
@@ -171,7 +171,7 @@ public interface NetworkGameFactory<A> {
         NetworkSession session = start.createNetworkSession(simulation, this.getInputsWrapper(), transport, commands,
                                                             this.createDelayPolicy(), this.getPrediction(), this.getSnapshotIntervalSetting(),
                                                             desyncListener, departureListener);
-        StateHashHistory history = this.getStateHashHistory();
+        StateHashHistory history = this.findStateHashHistory();
 
         if (history != null) {
             history.attach(simulation, session.getHashExchange());
@@ -209,7 +209,7 @@ public interface NetworkGameFactory<A> {
     /**
      * @return the history of this machine's state hashes for a desync report, or {@code null} (the default) to keep none
      */
-    default @Nullable StateHashHistory getStateHashHistory() {
+    default @Nullable StateHashHistory findStateHashHistory() {
         return null;
     }
 

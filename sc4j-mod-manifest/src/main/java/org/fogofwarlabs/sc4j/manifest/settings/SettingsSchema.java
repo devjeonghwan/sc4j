@@ -75,7 +75,7 @@ public final class SettingsSchema {
         Set<String> sharedNames = new HashSet<>();
 
         for (SettingDefinition<?> definition : definitions) {
-            String sharedName = definition.getSharedName();
+            String sharedName = definition.findSharedName();
 
             if (byKey.putIfAbsent(definition.getName(), definition) != null) {
                 throw Exceptions.newIllegalArgumentException("Duplicate setting key: {0}", definition.getName());
@@ -115,7 +115,7 @@ public final class SettingsSchema {
                 continue;
             }
 
-            String sharedName = definition.getSharedName();
+            String sharedName = definition.findSharedName();
 
             if (byKey.putIfAbsent(definition.getName(), definition) != null) {
                 problems.add(ProblemCode.SETTING_DUPLICATE, entry.getPath(KEY_FIELD),

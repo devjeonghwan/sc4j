@@ -401,7 +401,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
     private void writeBody(@NotNull EngineReplay replay, @NotNull DataOutputStream output) throws IOException {
         List<RecordedCommand> recorded = replay.getCommands();
         List<StateCheckpoint> checkpoints = replay.getCheckpoints();
-        StateSnapshot startSnapshot = replay.getStartSnapshot();
+        StateSnapshot startSnapshot = replay.findStartSnapshot();
         int commandIndex = 0;
         int checkpointIndex = 0;
         int tick = replay.getStartTick();

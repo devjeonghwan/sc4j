@@ -114,8 +114,8 @@ final class JsonTriggerTypesTest {
         SetRelationAction action = (SetRelationAction) relation.read(this.createFields("{\"type\": \"set-relation\", \"otherPlayer\": 1, " +
                                                                                        "\"relation\": \"ally\"}"));
 
-        Assertions.assertSame(this.ford, condition.getUnits().getRegion());
-        Assertions.assertSame(this.schema.getTypes(UnitType.KIND).get(ContentId.of("test", "spearman")), condition.getUnits().getUnitType());
+        Assertions.assertSame(this.ford, condition.getUnits().findRegion());
+        Assertions.assertSame(this.schema.getTypes(UnitType.KIND).get(ContentId.of("test", "spearman")), condition.getUnits().findUnitType());
         Assertions.assertSame(Comparison.AT_MOST, condition.getComparison());
         Assertions.assertEquals(2, condition.getAmount());
         Assertions.assertSame(PlayerSelector.CURRENT, action.getPlayer());

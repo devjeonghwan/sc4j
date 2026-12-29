@@ -102,7 +102,7 @@ final class HeadlessPlatformTest {
             host.run(window, application);
 
             Assertions.assertEquals(FRAMES, window.getPresentedFrameCount());
-            Assertions.assertEquals(VsyncMode.ON, window.getVsync());
+            Assertions.assertEquals(VsyncMode.ON, window.findVsync());
             Assertions.assertEquals(WIDTH, window.getFramebufferWidth());
             Assertions.assertTrue(window.isFocused());
             Assertions.assertTrue(host.getTime() >= 0);

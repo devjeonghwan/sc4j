@@ -168,7 +168,7 @@ public final class LauncherWindow {
         public void onRunOutput(@NotNull RuntimeRun run, @NotNull String line) {
             RunScreen shown = LauncherWindow.this.runScreen;
 
-            if (shown != null && LauncherWindow.this.controller.getRuns().getRun() == run) {
+            if (shown != null && LauncherWindow.this.controller.getRuns().findRun() == run) {
                 shown.appendOutput(line);
             }
         }
@@ -330,7 +330,7 @@ public final class LauncherWindow {
      * Shows the window with the saved window state.
      */
     public void show() {
-        WindowState saved = this.controller.getSettings().getWindow();
+        WindowState saved = this.controller.getSettings().findWindow();
         List<Rectangle2D> screens = new ArrayList<>();
 
         for (Screen screen : Screen.getScreens()) {
@@ -531,7 +531,7 @@ public final class LauncherWindow {
 
         this.updateStatus();
 
-        if (this.controller.getAccount() != null && this.section == LauncherShell.Section.MODS) {
+        if (this.controller.findAccount() != null && this.section == LauncherShell.Section.MODS) {
             this.showSection(LauncherShell.Section.MODS);
         }
 
@@ -622,7 +622,7 @@ public final class LauncherWindow {
         this.stage.setTitle(this.texts.get("app.title"));
         this.updateStatus();
 
-        if (this.controller.getAccount() == null) {
+        if (this.controller.findAccount() == null) {
             this.showLogin();
         } else {
             this.showSection(this.section);
@@ -705,7 +705,7 @@ public final class LauncherWindow {
     }
 
     private @NotNull RunScreen createRunScreen() {
-        RunScreen screen = new RunScreen(this.controller.getRuns().getRun(), this.texts, new RunScreen.Actions() {
+        RunScreen screen = new RunScreen(this.controller.getRuns().findRun(), this.texts, new RunScreen.Actions() {
             /**
              * Called when the user opens the run's log folder.
              *
@@ -756,7 +756,7 @@ public final class LauncherWindow {
         List<ModManifest> manifests = new ArrayList<>();
 
         for (ModEntry entry : this.controller.getMods().getCatalog().getEntries()) {
-            ModManifest manifest = entry.getManifest();
+            ModManifest manifest = entry.findManifest();
 
             if (manifest != null) {
                 manifests.add(manifest);
@@ -775,9 +775,9 @@ public final class LauncherWindow {
         this.stage.setIconified(false);
         this.stage.toFront();
 
-        if (this.controller.getAccount() == null) {
+        if (this.controller.findAccount() == null) {
             this.loginScreen.refresh();
-        } else if (this.controller.getRuns().getRun() == target) {
+        } else if (this.controller.getRuns().findRun() == target) {
             this.showSection(LauncherShell.Section.RUN);
         }
     }

@@ -18,7 +18,7 @@ public final class org.fogofwarlabs.sc4j.catalog.ReleaseCodecUtils {
 public final class org.fogofwarlabs.sc4j.catalog.github.Release {
   public java.lang.String getNotes();
   public java.lang.String getTag();
-  public java.time.Instant getPublishedAt();
+  public java.time.Instant findPublishedAt();
   public java.util.List<org.fogofwarlabs.sc4j.catalog.github.ReleaseAsset> getAssets();
   public org.fogofwarlabs.sc4j.catalog.github.Release(org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository, java.lang.String, java.time.Instant, java.lang.String, java.util.List<org.fogofwarlabs.sc4j.catalog.github.ReleaseAsset>);
   public org.fogofwarlabs.sc4j.catalog.github.ReleaseAsset findAsset(java.lang.String);
@@ -79,7 +79,7 @@ public final class org.fogofwarlabs.sc4j.catalog.mods.ModIndex {
 public final class org.fogofwarlabs.sc4j.catalog.mods.ModIndexEntry {
   public org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository getRepository();
   public org.fogofwarlabs.sc4j.catalog.mods.ModIndexEntry(org.fogofwarlabs.sc4j.manifest.text.LocalizedText, org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository, org.fogofwarlabs.sc4j.manifest.text.LocalizedText);
-  public org.fogofwarlabs.sc4j.manifest.text.LocalizedText getDescription();
+  public org.fogofwarlabs.sc4j.manifest.text.LocalizedText findDescription();
   public org.fogofwarlabs.sc4j.manifest.text.LocalizedText getName();
 }
 

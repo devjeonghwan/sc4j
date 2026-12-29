@@ -33,7 +33,7 @@ final class LanSceneTest {
     private static final @NotNull String UNKNOWN_HOST = "no-such-host.invalid:7455";
 
     private static int countMembers(@NotNull RoomSession<?> session) {
-        RoomState room = session.getLobby().getRoom();
+        RoomState room = session.getLobby().findRoom();
 
         return room == null ? 0 : room.getMembers().size();
     }
@@ -108,7 +108,7 @@ final class LanSceneTest {
             joiner.type(BAD_ADDRESS);
             joiner.press(Key.ENTER);
             joiner.runFrame();
-            Assertions.assertSame(list, joiner.getClient().getScenes().getScene(), "a bad address joins nothing");
+            Assertions.assertSame(list, joiner.getClient().getScenes().findScene(), "a bad address joins nothing");
             Assertions.assertTrue(readStatus(list).startsWith(texts.format(AppText.LAN_JOIN_FAILED, "")),
                                   "the status says why the address cannot be joined");
 
@@ -135,7 +135,7 @@ final class LanSceneTest {
             joiner.start(list);
             joiner.type("localhost:" + findAddress(hostRoom).getPort());
             joiner.press(Key.ENTER);
-            LanClientScenario.runUntil("the room of the host name is joined", () -> joiner.getClient().getScenes().getScene() != list, joiner);
+            LanClientScenario.runUntil("the room of the host name is joined", () -> joiner.getClient().getScenes().findScene() != list, joiner);
 
             RoomScene joinerRoom = joiner.requireScene(RoomScene.class);
 
@@ -156,7 +156,7 @@ final class LanSceneTest {
             joiner.press(Key.ENTER);
             LanClientScenario.runUntil("the status says why", () -> readStatus(list).startsWith(failure), joiner);
 
-            Assertions.assertSame(list, joiner.getClient().getScenes().getScene());
+            Assertions.assertSame(list, joiner.getClient().getScenes().findScene());
         }
     }
 
@@ -181,7 +181,7 @@ final class LanSceneTest {
                 host.start(hostList);
                 host.click(hostList.getLayer(), LanScene.HOST_ID);
                 host.runFrame();
-                Assertions.assertSame(hostList, host.getClient().getScenes().getScene(), "a taken port hosts nothing");
+                Assertions.assertSame(hostList, host.getClient().getScenes().findScene(), "a taken port hosts nothing");
                 Assertions.assertTrue(readStatus(hostList).startsWith(texts.format(AppText.LAN_HOST_FAILED, "")),
                                       "the status says why the room cannot be hosted");
             }

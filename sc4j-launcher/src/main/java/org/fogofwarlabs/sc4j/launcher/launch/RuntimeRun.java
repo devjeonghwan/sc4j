@@ -126,7 +126,7 @@ public final class RuntimeRun {
     /**
      * @return the runtime process, or {@code null} if it has not started or could not be started
      */
-    public @Nullable RuntimeProcess getProcess() {
+    public @Nullable RuntimeProcess findProcess() {
         return this.process;
     }
 
@@ -142,14 +142,14 @@ public final class RuntimeRun {
     /**
      * @return the report of the ended run, or {@code null} while it runs or if it could not be started
      */
-    public @Nullable RunReport getReport() {
+    public @Nullable RunReport findReport() {
         return this.report;
     }
 
     /**
      * @return the reason the runtime could not be started, or {@code null} if it started
      */
-    public @Nullable String getStartFailure() {
+    public @Nullable String findStartFailure() {
         return this.startFailure;
     }
 
@@ -180,7 +180,7 @@ public final class RuntimeRun {
     }
 
     /**
-     * Records the end of the run and creates its report ({@link #getReport()}).
+     * Records the end of the run and creates its report ({@link #findReport()}).
      *
      * @param status  the process exit status
      * @param endTime the end time of the process

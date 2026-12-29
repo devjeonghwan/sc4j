@@ -74,7 +74,7 @@ final class SessionProfileTest {
         }
 
         @Override
-        public @Nullable WaitingState getWaitingState() {
+        public @Nullable WaitingState findWaitingState() {
             return null;
         }
 
@@ -124,7 +124,7 @@ final class SessionProfileTest {
 
         Assertions.assertTrue(profile.isSessionRunning());
         Assertions.assertTrue(measured.isMeasuring());
-        Assertions.assertSame(measured.getPacerProfile(), pacer.getObserver());
+        Assertions.assertSame(measured.getPacerProfile(), pacer.findObserver());
 
         profile.beginFrame();
         profile.endFrame();
@@ -138,7 +138,7 @@ final class SessionProfileTest {
         Assertions.assertEquals(new SessionProfileSource(status).describe(), report.getNotes().getFirst().getText());
         Assertions.assertFalse(profile.isSessionRunning());
         Assertions.assertFalse(measured.isMeasuring());
-        Assertions.assertNull(pacer.getObserver(), "the pacer is detached");
+        Assertions.assertNull(pacer.findObserver(), "the pacer is detached");
         Assertions.assertNull(measured.end(), "an ended session is not ended again");
 
         profile.startSession();
@@ -162,8 +162,8 @@ final class SessionProfileTest {
         measured.start(createSession(null), second);
         now[0] += TimeUnit.SECONDS.toNanos(SECOND_SECONDS);
 
-        Assertions.assertNull(first.getObserver(), "the pacer measured before is detached");
-        Assertions.assertSame(measured.getPacerProfile(), second.getObserver());
+        Assertions.assertNull(first.findObserver(), "the pacer measured before is detached");
+        Assertions.assertSame(measured.getPacerProfile(), second.findObserver());
 
         ProfileReport report = measured.end();
 

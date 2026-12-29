@@ -141,7 +141,7 @@ final class BeaconLinkNodeTest {
             try {
                 Assertions.assertTrue(gateway.awaitRequestedLifetimes(MappingProtocol.PCP, lifetimes -> !lifetimes.isEmpty(), GatewayScenario.WAIT_MILLIS),
                                       "the router maps the node's port: " + gateway.describeRequests());
-                Assertions.assertNotNull(node.getStatus().getPortMappingState(), "the node runs a port mapper");
+                Assertions.assertNotNull(node.getStatus().findPortMappingState(), "the node runs a port mapper");
             } finally {
                 node.close();
             }

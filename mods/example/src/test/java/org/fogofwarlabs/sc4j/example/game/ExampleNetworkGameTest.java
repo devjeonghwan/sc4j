@@ -76,9 +76,9 @@ final class ExampleNetworkGameTest {
          * Creates the machine of a room's started network game.
          */
         private static @NotNull Machine of(@NotNull RoomSession<?> room) {
-            Game game = room.getNetworkGame().getGame();
-            GameSession session = room.getNetworkGame().getSession();
-            GameRecording recording = room.getRecording();
+            Game game = room.getNetworkGame().findGame();
+            GameSession session = room.getNetworkGame().findSession();
+            GameRecording recording = room.findRecording();
 
             Assertions.assertNotNull(game, "the room's game started");
             Assertions.assertNotNull(session, "the room's game started");
@@ -136,8 +136,8 @@ final class ExampleNetworkGameTest {
          * host's start location.
          */
         private void order(@NotNull ExampleOrders orders, @NotNull StartLocation hostStart) {
-            Player person = this.session.getLocalPlayer();
-            CommandSink sink = this.session.getCommandSink();
+            Player person = this.session.findLocalPlayer();
+            CommandSink sink = this.session.findCommandSink();
 
             if (this.ordered || person == null || sink == null || this.game.getClock().getGameTime() != ORDER_TICK) {
                 return;
@@ -165,7 +165,7 @@ final class ExampleNetworkGameTest {
         }
 
         private int getMismatchCount() {
-            NetworkSession network = this.room.getNetworkGame().getNetworkSession();
+            NetworkSession network = this.room.getNetworkGame().findNetworkSession();
 
             Assertions.assertNotNull(network, "the room's game started");
 
@@ -192,7 +192,7 @@ final class ExampleNetworkGameTest {
     }
 
     private static @NotNull RoomSlot requireSlot(@NotNull RoomSession<?> room, int index) {
-        RoomState state = room.getLobby().getRoom();
+        RoomState state = room.getLobby().findRoom();
         RoomSlot slot = state == null ? null : state.findSlot(index);
 
         Assertions.assertNotNull(slot, "the room has the slot");
@@ -263,9 +263,9 @@ final class ExampleNetworkGameTest {
 
         Assertions.assertEquals(NEUTRAL_SLOT + 1, players.size(), "both people and the map's neutral slot");
         Assertions.assertEquals(ControllerKind.HUMAN, players.get(HOST_SLOT).getControllerKind());
-        Assertions.assertSame(hostFaction, players.get(HOST_SLOT).getFaction(), "the host's faction choice");
+        Assertions.assertSame(hostFaction, players.get(HOST_SLOT).findFaction(), "the host's faction choice");
         Assertions.assertEquals(ControllerKind.HUMAN, players.get(GUEST_SLOT).getControllerKind());
-        Assertions.assertSame(guestFaction, players.get(GUEST_SLOT).getFaction(), "the guest's faction choice");
+        Assertions.assertSame(guestFaction, players.get(GUEST_SLOT).findFaction(), "the guest's faction choice");
         Assertions.assertEquals(ControllerKind.NEUTRAL, players.get(NEUTRAL_SLOT).getControllerKind());
     }
 
@@ -295,7 +295,7 @@ final class ExampleNetworkGameTest {
                 };
 
                 waitUntil(() -> {
-                    RoomMember local = guest.getLobby().getLocalMember();
+                    RoomMember local = guest.getLobby().findLocalMember();
 
                     return local != null && local.getMapState() == LobbyMapState.PRESENT;
                 }, poll);
@@ -310,7 +310,7 @@ final class ExampleNetworkGameTest {
 
                 waitUntil(() -> guest.getLobby().getLobbyState() == LobbyState.STARTED, poll);
 
-                NetworkGameStart<NetworkAddress> guestStart = guest.getLobby().getStart();
+                NetworkGameStart<NetworkAddress> guestStart = guest.getLobby().findStart();
 
                 Assertions.assertNotNull(guestStart);
                 assertStartSetup(start.getSetup(), south, north);

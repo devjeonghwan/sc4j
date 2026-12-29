@@ -197,10 +197,10 @@ public final class NetworkGameTask implements HeadlessTask {
         TypeTable<UnitType> unitTypes = game.getContent().getTable(UnitType.KIND);
         EntityPool<Unit> units = game.getPool(Unit.KIND);
 
-        for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-            UnitType type = unit.getType();
+        for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
+            UnitType type = unit.findType();
 
-            if (unit.getOwner() != player || type == null || unitTypes.get(UnitProperties.MOTION_PROFILE, type) == null) {
+            if (unit.findOwner() != player || type == null || unitTypes.get(UnitProperties.MOTION_PROFILE, type) == null) {
                 continue;
             }
 
@@ -302,7 +302,7 @@ public final class NetworkGameTask implements HeadlessTask {
         LocalFile hostFile = options.findSaveFile(HOST_OPTION);
         boolean linkHost = options.has(BEACON_LINK_HOST_FLAG);
         boolean linkJoin = options.has(BEACON_LINK_JOIN_FLAG);
-        JoinTarget join = request.getJoin();
+        JoinTarget join = request.findJoin();
         int ways = (hostFile != null ? 1 : 0) + (linkHost ? 1 : 0) + (linkJoin ? 1 : 0) + (join != null ? 1 : 0);
 
         if (ways != 1) {
@@ -421,9 +421,9 @@ public final class NetworkGameTask implements HeadlessTask {
 
             this.waitForStart(room, seed, deadline);
 
-            Game game = network.getGame();
-            GameSession session = network.getSession();
-            NetworkSession networkSession = network.getNetworkSession();
+            Game game = network.findGame();
+            GameSession session = network.findSession();
+            NetworkSession networkSession = network.findNetworkSession();
 
             if (game == null || session == null || networkSession == null) {
                 throw Exceptions.newIllegalStateException("The room's game has not started.");
@@ -460,7 +460,7 @@ public final class NetworkGameTask implements HeadlessTask {
 
             network.finish();
 
-            GameRecording recording = room.getRecording();
+            GameRecording recording = room.findRecording();
 
             if (recording != null) {
                 run.getReplays().store(recording.write(), REPLAY_BASE_NAME);
@@ -484,7 +484,7 @@ public final class NetworkGameTask implements HeadlessTask {
             NetworkTaskUtils.checkLobby(NAME, lobby);
             NetworkTaskUtils.requestReady(lobby);
 
-            RoomState state = lobby.getRoom();
+            RoomState state = lobby.findRoom();
 
             if (state != null && state.getMembers().size() == NetworkTaskUtils.MEMBER_COUNT && room.isReadyToStart()) {
                 room.start(seed);
@@ -498,8 +498,8 @@ public final class NetworkGameTask implements HeadlessTask {
      * Submits the local player's order to move its first unit that moves to the start location farthest from it, a command of the next turn.
      */
     private void submitMoveOrder(@NotNull ModRun run, @NotNull Game game, @NotNull GameSession session, @NotNull GameSource games) {
-        Player player = session.getLocalPlayer();
-        CommandSink sink = session.getCommandSink();
+        Player player = session.findLocalPlayer();
+        CommandSink sink = session.findCommandSink();
 
         if (player == null || sink == null || !(games.getCommands().find(StandardCommands.ORDER_ID) instanceof IssueOrderCommandType command)) {
             return;

@@ -91,10 +91,10 @@ public final class HudTexts {
      * @return the line
      */
     public @NotNull String describe(@NotNull ActionVerdict verdict, @NotNull ContentNames names) {
-        ResourceKind resourceKind = verdict.getResourceKind();
-        CapacityKind capacityKind = verdict.getCapacityKind();
+        ResourceKind resourceKind = verdict.findResourceKind();
+        CapacityKind capacityKind = verdict.findCapacityKind();
 
-        if (verdict.getRequirement() instanceof MissingUnitResult missing) {
+        if (verdict.findRequirement() instanceof MissingUnitResult missing) {
             return this.format(HudText.REFUSAL_NEEDS, names.getName(missing.getUnitType()));
         }
 

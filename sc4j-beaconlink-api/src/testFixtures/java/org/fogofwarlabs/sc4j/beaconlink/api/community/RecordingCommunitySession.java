@@ -360,7 +360,7 @@ public final class RecordingCommunitySession implements CommunitySession {
      * @return the presence, or {@code null} if the session holds none
      */
     @Override
-    public @Nullable PlayerPresence getPresence(@NotNull LinkPlayer player) {
+    public @Nullable PlayerPresence findPresence(@NotNull LinkPlayer player) {
         for (Channel channel : this.channels) {
             for (PlayerPresence member : channel.getMembers()) {
                 if (member.getPlayer().equals(player)) {
@@ -478,7 +478,7 @@ public final class RecordingCommunitySession implements CommunitySession {
      */
     @Override
     public @NotNull Whisper whisper(@NotNull LinkPlayer player, @NotNull String text) {
-        PlayerPresence target = this.getPresence(player);
+        PlayerPresence target = this.findPresence(player);
         Whisper sent = new Whisper(player, target == null ? player.toString() : target.getName(), false, text, TIMESTAMP_MILLISECONDS);
         WhisperResult result = target == null ? WhisperResult.NOT_ONLINE : WhisperResult.DELIVERED;
 

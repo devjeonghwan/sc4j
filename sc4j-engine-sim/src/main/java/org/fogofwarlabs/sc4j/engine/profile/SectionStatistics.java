@@ -53,7 +53,7 @@ public final class SectionStatistics {
     /**
      * @return the section, or {@code null} for the whole frame
      */
-    public @Nullable ProfileSection getSection() {
+    public @Nullable ProfileSection findSection() {
         return this.section;
     }
 

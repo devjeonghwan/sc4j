@@ -273,7 +273,7 @@ final class GameDefinitionTest {
         GameOption<String> required = GameOption.required("scenario", String.class);
 
         Assertions.assertTrue(required.isRequired());
-        Assertions.assertNull(required.getDefaultValue());
+        Assertions.assertNull(required.findDefaultValue());
         Assertions.assertThrows(IllegalStateException.class, () -> GameOptions.DEFAULTS.get(required));
         Assertions.assertEquals("set", new GameOptions.Builder().set(required, "set").build().get(required));
         Assertions.assertFalse(START_RESOURCES.isRequired());

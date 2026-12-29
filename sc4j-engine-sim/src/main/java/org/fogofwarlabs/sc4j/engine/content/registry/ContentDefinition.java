@@ -218,9 +218,9 @@ public final class ContentDefinition implements ContentSchema {
      * @throws IllegalArgumentException if the kind is not registered
      */
     @SuppressWarnings("unchecked")
-    public <V> @Nullable TypeProperty<V> getInitialValues(@NotNull ContentKind<?> kind, @NotNull TypeProperty<V> playerProperty) {
+    public <V> @Nullable TypeProperty<V> findInitialValues(@NotNull ContentKind<?> kind, @NotNull TypeProperty<V> playerProperty) {
         // The registry accepts only a property of the per-player property's value type as its initial values.
-        return (TypeProperty<V>) this.requireEntry(kind).getInitialValues(playerProperty);
+        return (TypeProperty<V>) this.requireEntry(kind).findInitialValues(playerProperty);
     }
 
     /**

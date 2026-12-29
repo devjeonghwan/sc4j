@@ -41,12 +41,12 @@ public interface ParticipantChannel extends Closeable {
     /**
      * @return why the channel closed, or {@code null} while it is connecting or open, or if its owner closed it
      */
-    @Nullable ChannelFailure getFailure();
+    @Nullable ChannelFailure findFailure();
 
     /**
      * @return why the room's host refused the join, or {@code null} unless the failure is {@link ChannelFailure#JOIN_REFUSED}
      */
-    @Nullable JoinRefusal getJoinRefusal();
+    @Nullable JoinRefusal findJoinRefusal();
 
     /**
      * @return the round trip time last measured on the channel's path, or {@link LatencyEstimate#UNKNOWN} before the first measurement
@@ -80,7 +80,7 @@ public interface ParticipantChannel extends Closeable {
 
     /**
      * Closes the channel of a participant whose join the session's room refused: an open channel tells the other participant the refusal, and
-     * the other participant's channel fails with {@link ChannelFailure#JOIN_REFUSED} and the refusal ({@link #getJoinRefusal()}). Calling it on
+     * the other participant's channel fails with {@link ChannelFailure#JOIN_REFUSED} and the refusal ({@link #findJoinRefusal()}). Calling it on
      * a closed channel does nothing.
      *
      * @param refusal why the join is refused

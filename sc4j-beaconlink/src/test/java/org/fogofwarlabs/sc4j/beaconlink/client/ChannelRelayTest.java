@@ -69,7 +69,7 @@ final class ChannelRelayTest {
 
         BeaconLinkClient client = this.scenario.openClient(IDENTITY, List.of(ClientScenario.listed(shared)), nat.openEndpoint());
 
-        this.scenario.await(() -> client.getObservedAddress() != null, "the client registers");
+        this.scenario.await(() -> client.findObservedAddress() != null, "the client registers");
 
         return client;
     }
@@ -196,7 +196,7 @@ final class ChannelRelayTest {
         this.scenario.advanceUntil(() -> channels[0].getState() == ChannelState.CLOSED && channels[1].getState() == ChannelState.CLOSED,
                                    CONNECT_MILLIS, CHANNEL_STEP_MILLIS, "both sides fail");
 
-        Assertions.assertEquals(ChannelFailure.PAIR_CANNOT_CONNECT, channels[0].getFailure());
-        Assertions.assertEquals(ChannelFailure.PAIR_CANNOT_CONNECT, channels[1].getFailure());
+        Assertions.assertEquals(ChannelFailure.PAIR_CANNOT_CONNECT, channels[0].findFailure());
+        Assertions.assertEquals(ChannelFailure.PAIR_CANNOT_CONNECT, channels[1].findFailure());
     }
 }

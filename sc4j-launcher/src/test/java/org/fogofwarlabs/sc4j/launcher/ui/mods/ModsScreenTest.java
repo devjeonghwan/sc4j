@@ -187,7 +187,7 @@ final class ModsScreenTest {
      */
     private static @Nullable Object readSavedValue(@NotNull InstallLayout install, @NotNull ModCatalog catalog, @NotNull ModEntry entry,
                                                    @NotNull String key) {
-        SettingsForm form = createScreen(install, catalog).getForm(entry);
+        SettingsForm form = createScreen(install, catalog).findForm(entry);
 
         Assertions.assertNotNull(form);
 
@@ -195,7 +195,7 @@ final class ModsScreenTest {
 
         Assertions.assertNotNull(field);
 
-        return field.getValue();
+        return field.findValue();
     }
 
     @Test
@@ -301,7 +301,7 @@ final class ModsScreenTest {
             ModsScreen screen = createScreen(install, catalog);
             HBox root = screen.getRoot();
             Scene scene = new Scene(root, SCENE_WIDTH, SCENE_HEIGHT);
-            SettingsForm form = screen.getForm(entry);
+            SettingsForm form = screen.findForm(entry);
 
             Assertions.assertNotNull(form);
             Assertions.assertEquals(List.of("windowed", "player", "musicVolume"),

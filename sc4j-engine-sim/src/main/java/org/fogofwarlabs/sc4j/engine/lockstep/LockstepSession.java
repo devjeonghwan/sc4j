@@ -68,7 +68,7 @@ public final class LockstepSession implements NetworkSession {
                     session.receivedTurns[index].submitTo(sink);
                 }
 
-                Player player = session.roster.getParticipant(index).getPlayer();
+                Player player = session.roster.getParticipant(index).findPlayer();
 
                 if (player != null && session.departures.isDepartureTick(index, tick)) {
                     sink.submit(player, DepartureCommandType.INSTANCE, DepartureCommand.INSTANCE);
@@ -144,7 +144,7 @@ public final class LockstepSession implements NetworkSession {
         this.schedule  = schedule;
         this.rules     = SessionRules.turnBased(schedule);
 
-        this.outgoing   = new CommandTurnWriter(roster.getLocal().getPlayer());
+        this.outgoing   = new CommandTurnWriter(roster.getLocal().findPlayer());
         this.exchange   = new TurnExchange(transport, this.outgoing);
         this.hashes     = new HashExchange(roster, this.rules.getHashSchedule(), schedule.getLatencyTurns() + HASH_HISTORY_MARGIN,
                                            this.outgoing, desyncListener);
@@ -157,7 +157,7 @@ public final class LockstepSession implements NetworkSession {
         for (int index = 0; index < roster.getCount(); index++) {
             Participant participant = roster.getParticipant(index);
 
-            this.receivedTurns[index] = new CommandTurn(participant.getPeer(), participant.getPlayer());
+            this.receivedTurns[index] = new CommandTurn(participant.getPeer(), participant.findPlayer());
         }
 
         this.hashedTick = 0;
@@ -225,8 +225,8 @@ public final class LockstepSession implements NetworkSession {
      * @return the transport's waiting state of the all-turns barrier, or {@code null} for a transport that never drops a participant
      */
     @Override
-    public @Nullable WaitingState getWaitingState() {
-        return this.transport.getWaitingState();
+    public @Nullable WaitingState findWaitingState() {
+        return this.transport.findWaitingState();
     }
 
     /**

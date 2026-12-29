@@ -91,7 +91,7 @@ final class FogLayerTest {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameView view = skirmish.getView();
         GridTopology tiles = view.getTerrain().getTileGrid();
-        Player local = view.getLocalPlayer();
+        Player local = view.findLocalPlayer();
         Player raider = skirmish.getSession().getGame().getPlayer(RAIDER_SLOT);
         RecordingCanvas canvas = new RecordingCanvas(WIDTH, HEIGHT);
 
@@ -201,7 +201,7 @@ final class FogLayerTest {
     void a_fading_layer_should_show_a_viewed_player_again_after_none_at_once() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         GameView view = skirmish.getView();
-        Player local = view.getLocalPlayer();
+        Player local = view.findLocalPlayer();
         RecordingCanvas canvas = new RecordingCanvas(WIDTH, HEIGHT);
         ViewTransform viewport = createViewport();
 

@@ -103,7 +103,7 @@ public final class LinkRoomNetwork implements RoomNetwork<LinkParticipant> {
     @Override
     public @Nullable String describeFailure(@NotNull Locale locale) {
         BeaconLinkSession current = this.session;
-        LinkFailure linkFailure = current == null ? null : current.getFailure();
+        LinkFailure linkFailure = current == null ? null : current.findFailure();
 
         return linkFailure != null ? linkFailure.get(locale) : this.failure;
     }

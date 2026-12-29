@@ -247,7 +247,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
      * @return the room
      */
     @Override
-    public @NotNull RoomState getRoom() {
+    public @NotNull RoomState findRoom() {
         return this.room;
     }
 
@@ -255,7 +255,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
      * @return the host's member
      */
     @Override
-    public @NotNull RoomMember getLocalMember() {
+    public @NotNull RoomMember findLocalMember() {
         RoomMember member = this.room.findMember(this.localPeer);
 
         if (member == null) {
@@ -277,7 +277,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
      * @return {@code null}: the lobby does not end for its host before the start
      */
     @Override
-    public @Nullable LobbyFailure getFailure() {
+    public @Nullable LobbyFailure findFailure() {
         return null;
     }
 
@@ -285,7 +285,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
      * @return the started game, the same on every machine, or {@code null} before the start
      */
     @Override
-    public @Nullable NetworkGameStart<A> getStart() {
+    public @Nullable NetworkGameStart<A> findStart() {
         return this.start;
     }
 
@@ -299,7 +299,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
     /**
      * @return the room the host publishes, or {@code null} if it publishes none
      */
-    public @Nullable PublishedRoom getPublishedRoom() {
+    public @Nullable PublishedRoom findPublishedRoom() {
         return this.published;
     }
 
@@ -402,7 +402,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
             throw Exceptions.newIllegalArgumentException("The change {0} is made by the host for a guest.", change);
         }
 
-        if (!this.applyRequest(this.getLocalMember(), change)) {
+        if (!this.applyRequest(this.findLocalMember(), change)) {
             return false;
         }
 
@@ -421,7 +421,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
     @Override
     public void sendChat(@NotNull String text) throws IOException {
         this.requireOpen();
-        this.relayChat(this.getLocalMember(), text);
+        this.relayChat(this.findLocalMember(), text);
     }
 
     /**
@@ -691,7 +691,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
             return false;
         }
 
-        RoomMember local = this.getLocalMember();
+        RoomMember local = this.findLocalMember();
 
         if (local.getMapState() != LobbyMapState.PRESENT) {
             this.room = this.room.withMember(local.withMapState(LobbyMapState.PRESENT));

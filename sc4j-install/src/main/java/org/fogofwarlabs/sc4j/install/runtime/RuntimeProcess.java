@@ -89,7 +89,7 @@ public final class RuntimeProcess {
     private static @NotNull ProcessBuilder createBuilder(@NotNull RuntimeCommand command) throws IOException {
         ProcessBuilder builder = new ProcessBuilder(command.toArguments());
         Path temporaryDirectory = command.findTemporaryDirectory();
-        Path workingDirectory = command.getWorkingDirectory();
+        Path workingDirectory = command.findWorkingDirectory();
 
         if (temporaryDirectory != null) {
             Files.createDirectories(temporaryDirectory);

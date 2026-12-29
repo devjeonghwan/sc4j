@@ -85,7 +85,7 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
         @Override
         public @NotNull Reachability getReachability(@NotNull LinkParticipant peer) {
             LinkOverlay overlay = LinkNetwork.this.session.getOverlay();
-            ParticipantChannel channel = overlay.getChannel(peer);
+            ParticipantChannel channel = overlay.findChannel(peer);
 
             if (channel == null || overlay.isLost(peer)) {
                 return Reachability.UNREACHABLE;
@@ -104,7 +104,7 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
          */
         @Override
         public boolean isRelayed(@NotNull LinkParticipant peer) {
-            ParticipantChannel channel = LinkNetwork.this.session.getOverlay().getChannel(peer);
+            ParticipantChannel channel = LinkNetwork.this.session.getOverlay().findChannel(peer);
 
             return channel != null && channel.isRelayed();
         }
@@ -119,7 +119,7 @@ public final class LinkNetwork implements GameNetwork<LinkParticipant> {
         @Override
         public @NotNull LatencyEstimate getLatencyEstimate(@NotNull LinkParticipant peer) {
             LinkOverlay overlay = LinkNetwork.this.session.getOverlay();
-            ParticipantChannel channel = overlay.getChannel(peer);
+            ParticipantChannel channel = overlay.findChannel(peer);
 
             if (channel == null || channel.getState() != ChannelState.OPEN || overlay.isLost(peer)) {
                 return LatencyEstimate.UNKNOWN;

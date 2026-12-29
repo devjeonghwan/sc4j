@@ -380,9 +380,9 @@ final class UiLayerTest {
         Recorder listener = new Recorder(dialog);
 
         Assertions.assertTrue(dialog.handleKey(UiKey.TAB));
-        Assertions.assertSame(requireControl(dialog, OK), dialog.getFocused());
+        Assertions.assertSame(requireControl(dialog, OK), dialog.findFocused());
         Assertions.assertTrue(dialog.handleKey(UiKey.TAB));
-        Assertions.assertSame(requireControl(dialog, CANCEL), dialog.getFocused());
+        Assertions.assertSame(requireControl(dialog, CANCEL), dialog.findFocused());
 
         dialog.handleKey(UiKey.ENTER);
         dialog.setFocused(requireControl(dialog, INPUT));
@@ -445,7 +445,7 @@ final class UiLayerTest {
 
         // The dialog lies at 10, 20: surface positions are relative to the window.
         Assertions.assertTrue(dialog.handleInput(InputEvent.createPointerMoved(15, 25)));
-        Assertions.assertSame(requireControl(dialog, OK), dialog.getHovered());
+        Assertions.assertSame(requireControl(dialog, OK), dialog.findHovered());
         Assertions.assertTrue(dialog.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, 15, 25, false)));
         Assertions.assertTrue(dialog.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, 15, 25)));
         Assertions.assertFalse(dialog.handleInput(InputEvent.createButtonPressed(PointerButton.RIGHT, 0, 15, 25, false)), "right presses no control");
@@ -643,7 +643,7 @@ final class UiLayerTest {
 
         Assertions.assertSame(label, dialog.findWidget(LABEL));
         Assertions.assertSame(label, dialog.findWidget(LABEL_NAME));
-        Assertions.assertSame(dialog, label.getLayer());
+        Assertions.assertSame(dialog, label.findLayer());
         Assertions.assertNull(dialog.findWidget(LABEL + PANEL));
         Assertions.assertNull(dialog.findWidget("missing"));
     }
@@ -779,7 +779,7 @@ final class UiLayerTest {
 
         Assertions.assertEquals(UPPER_MARKER, click(dialog, OVERLAP, OVERLAP));
         Assertions.assertEquals(1, upper.presses);
-        Assertions.assertSame(upper, dialog.getFocused());
+        Assertions.assertSame(upper, dialog.findFocused());
         Assertions.assertEquals(List.of(UPPER_MARKER), listener.activated);
     }
 
@@ -794,7 +794,7 @@ final class UiLayerTest {
 
         Assertions.assertEquals(LOWER_MARKER, click(dialog, OVERLAP, OVERLAP));
         Assertions.assertEquals(1, lower.presses);
-        Assertions.assertNull(dialog.getFocused());
+        Assertions.assertNull(dialog.findFocused());
 
         dialog.cancelPress();
         dialog.pressAt(OVERLAP, OVERLAP);
@@ -819,11 +819,11 @@ final class UiLayerTest {
         Assertions.assertSame(marker, dialog.findWidget(CANCEL));
         Assertions.assertSame(marker, dialog.getChildren().get(1));
         Assertions.assertFalse(dialog.getAllWidgets().contains(cancel));
-        Assertions.assertSame(dialog, marker.getLayer());
-        Assertions.assertNull(cancel.getLayer());
+        Assertions.assertSame(dialog, marker.findLayer());
+        Assertions.assertNull(cancel.findLayer());
         Assertions.assertSame(cancel, marker.replaced);
         Assertions.assertEquals("Back", marker.getText());
-        Assertions.assertSame(marker, dialog.getHovered());
+        Assertions.assertSame(marker, dialog.findHovered());
         Assertions.assertTrue(marker.isHovered());
         Assertions.assertFalse(cancel.isHovered());
 
@@ -842,9 +842,9 @@ final class UiLayerTest {
         label.setVisible(false);
         dialog.replaceWidget(label, marker);
 
-        Assertions.assertSame(panel, marker.getParent());
+        Assertions.assertSame(panel, marker.findParent());
         Assertions.assertEquals(List.of(marker), panel.getChildren());
-        Assertions.assertNull(label.getParent());
+        Assertions.assertNull(label.findParent());
         Assertions.assertFalse(marker.isVisible());
         Assertions.assertThrows(IllegalArgumentException.class, () -> dialog.replaceWidget(label, new MarkerControl()));
         Assertions.assertThrows(IllegalArgumentException.class, () -> dialog.replaceWidget(requireControl(dialog, OK), marker));

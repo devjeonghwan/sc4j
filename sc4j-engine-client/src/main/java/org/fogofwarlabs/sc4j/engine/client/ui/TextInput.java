@@ -43,7 +43,7 @@ public class TextInput extends TextWidget {
         float textTop = y + (height - font.getLineHeight()) / HALF;
         String text = input.getText();
         int cursor = input.getCursor();
-        TextComposition composition = input.getComposition();
+        TextComposition composition = input.findComposition();
         String shown = composition == null ? text : text.substring(0, cursor) + composition.getText() + text.substring(cursor);
         int shownCursor = composition == null ? cursor : cursor + composition.getCursor();
 
@@ -92,8 +92,8 @@ public class TextInput extends TextWidget {
     /**
      * @return the composition of the input method shown at the cursor, not part of the text, or {@code null} without one
      */
-    public final @Nullable TextComposition getComposition() {
-        return this.model.getComposition();
+    public final @Nullable TextComposition findComposition() {
+        return this.model.findComposition();
     }
 
     /**

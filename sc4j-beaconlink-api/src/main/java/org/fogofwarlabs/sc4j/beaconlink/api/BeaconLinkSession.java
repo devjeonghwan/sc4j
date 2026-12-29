@@ -42,7 +42,7 @@ public interface BeaconLinkSession extends Closeable {
     /**
      * @return the address the first registered node observed for this session, or {@code null} while no node is registered
      */
-    @Nullable InetSocketAddress getObservedAddress();
+    @Nullable InetSocketAddress findObservedAddress();
 
     /**
      * Returns what the session knows of its network's direct connections. {@link #poll()} updates it; once settled, it keeps its last settled
@@ -55,7 +55,7 @@ public interface BeaconLinkSession extends Closeable {
     /**
      * @return why the session cannot reach Beacon.Link, or {@code null} while a node is registered or still being contacted for the first time
      */
-    @Nullable LinkFailure getFailure();
+    @Nullable LinkFailure findFailure();
 
     /**
      * Returns what the computer's firewall does with connections that other machines start to the process's executable, which a direct
@@ -158,7 +158,7 @@ public interface BeaconLinkSession extends Closeable {
 
     /**
      * Joins a room: opens a channel to the room's host and asks it to let this participant join. The host checks the session identity
-     * against its own and refuses a room guest that differs ({@link ChannelFailure#JOIN_REFUSED} with {@link ParticipantChannel#getJoinRefusal()}),
+     * against its own and refuses a room guest that differs ({@link ChannelFailure#JOIN_REFUSED} with {@link ParticipantChannel#findJoinRefusal()}),
      * a guest of a private room that does not prove its password ({@link JoinRefusal#WRONG_PASSWORD}), a room guest while it holds the most
      * channels it allows ({@link JoinRefusal#ROOM_FULL}), or a room it no longer holds ({@link ChannelFailure#ROOM_NOT_FOUND}). A channel the
      * session already has to the host closes first (an open one tells the host), and the host replaces its own.

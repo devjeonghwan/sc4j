@@ -374,7 +374,7 @@ final class LanClientScenario implements AutoCloseable {
      * @return the current scene
      */
     <S extends ClientScene> @NotNull S requireScene(@NotNull Class<S> type) {
-        return Assertions.assertInstanceOf(type, this.client.getScenes().getScene());
+        return Assertions.assertInstanceOf(type, this.client.getScenes().findScene());
     }
 
     /**

@@ -394,7 +394,7 @@ final class RollbackGameTest {
 
         LockstepPeer first = network.getPeers().get(0);
         LockstepPeer second = network.getPeers().get(1);
-        PeerTiming timing = network.getTransport(first).getPeerTiming();
+        PeerTiming timing = network.getTransport(first).findPeerTiming();
 
         Assertions.assertNotNull(timing);
         Assertions.assertTrue(timing.getRoundTripMillis(second) >= network.getConditions(first, second).getLatencyMillis() +

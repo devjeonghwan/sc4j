@@ -143,7 +143,7 @@ final class StandardBuildStrategyTest {
         context.refresh();
         new StandardBuildStrategy().decide(context);
 
-        Assertions.assertSame(barracks, rig.getType(), "a unit that becomes a structure takes its type at the start");
+        Assertions.assertSame(barracks, rig.findType(), "a unit that becomes a structure takes its type at the start");
         Assertions.assertTrue(game.getSystem(TransformationSystem.KEY).isTransforming(rig));
 
         context.refresh();
@@ -170,7 +170,7 @@ final class StandardBuildStrategyTest {
         strategy.decide(context);
 
         Assertions.assertTrue(transformations.isTransforming(firstCamp));
-        Assertions.assertSame(this.camp, firstCamp.getType(), "a structure that becomes another structure takes its type at the end");
+        Assertions.assertSame(this.camp, firstCamp.findType(), "a structure that becomes another structure takes its type at the end");
 
         context.refresh();
 
@@ -244,7 +244,7 @@ final class StandardBuildStrategyTest {
     }
 
     private void checkSite(@NotNull SiteCheckingEvent event) {
-        if (event.getBuilder() != null && event.getBuilder() == this.refusedBuilder ||
+        if (event.findBuilder() != null && event.findBuilder() == this.refusedBuilder ||
             this.siteRefused && event.getX() == this.refusedX && event.getY() == this.refusedY) {
             event.setRefusal(REFUSED);
         }

@@ -40,13 +40,13 @@ public final class RecordingTask implements TestTask.Body {
      */
     @Override
     public void run(@NotNull ModRun run, @NotNull LaunchRequest request) {
-        JoinTarget join = request.getJoin();
+        JoinTarget join = request.findJoin();
 
         if (join != null && FAILING_JOIN.equals(join.toString())) {
             throw Exceptions.newIllegalStateException("The test application fails as asked.");
         }
 
-        ReplayRequest replay = request.getReplay();
+        ReplayRequest replay = request.findReplay();
         String text = "headless=" + request.isHeadless() + "\nreplay=" + (replay == null ? null : replay.getFile().getLocation()) + "\njoin=" + join +
                       "\narguments=" + run.getContext().getArguments() + "\nidentity=" + run.getIdentity().getModId() +
                       "\nunits=" + run.getGameDefinition().getPoolCapacities().get(Unit.KIND.getPoolCapacityKey()) +

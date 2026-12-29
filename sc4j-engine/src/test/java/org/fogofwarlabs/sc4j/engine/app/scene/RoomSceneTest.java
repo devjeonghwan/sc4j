@@ -181,7 +181,7 @@ final class RoomSceneTest {
         RoomScene joinerRoom = joiner.requireScene(RoomScene.class);
 
         LanClientScenario.runUntil("the joiner is in the room with the map", () -> {
-            RoomMember local = joinerRoom.getSession().getLobby().getLocalMember();
+            RoomMember local = joinerRoom.getSession().getLobby().findLocalMember();
 
             return local != null && local.getMapState() == LobbyMapState.PRESENT && findMembers(hostRoom).size() == PLAYER_COUNT;
         }, host, joiner);
@@ -190,16 +190,16 @@ final class RoomSceneTest {
     }
 
     private static @NotNull List<@NotNull RoomMember> findMembers(@NotNull RoomScene scene) {
-        RoomState room = scene.getSession().getLobby().getRoom();
+        RoomState room = scene.getSession().getLobby().findRoom();
 
         return room == null ? List.of() : room.getMembers();
     }
 
     private static @Nullable Faction findFaction(@NotNull RoomScene scene, int slotIndex) {
-        RoomState room = scene.getSession().getLobby().getRoom();
+        RoomState room = scene.getSession().getLobby().findRoom();
         RoomSlot slot = room == null ? null : room.findSlot(slotIndex);
 
-        return slot == null ? null : slot.getFaction();
+        return slot == null ? null : slot.findFaction();
     }
 
     private static @NotNull String readStatus(@NotNull RoomScene scene) {
@@ -207,7 +207,7 @@ final class RoomSceneTest {
     }
 
     private static int readTick(@NotNull RoomScene scene) {
-        Game game = scene.getSession().getNetworkGame().getGame();
+        Game game = scene.getSession().getNetworkGame().findGame();
 
         return game == null ? 0 : game.getClock().getTick();
     }
@@ -300,21 +300,21 @@ final class RoomSceneTest {
                                        host, joiner);
             joiner.runFrame();
 
-            NetworkGameStart<?> hostStart = room.host.getSession().getNetworkGame().getStart();
-            NetworkGameStart<?> joinerStart = room.joiner.getSession().getNetworkGame().getStart();
+            NetworkGameStart<?> hostStart = room.host.getSession().getNetworkGame().findStart();
+            NetworkGameStart<?> joinerStart = room.joiner.getSession().getNetworkGame().findStart();
 
             Assertions.assertNotNull(hostStart);
             Assertions.assertNotNull(joinerStart);
             Assertions.assertEquals(hostStart.getSetup().getSeed(), joinerStart.getSetup().getSeed(), "both machines play the same game");
-            Assertions.assertSame(raiders, findPlayer(joinerStart.getSetup(), JOINER_SLOT).getFaction(), "the joiner plays its chosen faction");
-            Assertions.assertSame(joiner.getContent().getWardens(), findPlayer(joinerStart.getSetup(), HOST_SLOT).getFaction(),
+            Assertions.assertSame(raiders, findPlayer(joinerStart.getSetup(), JOINER_SLOT).findFaction(), "the joiner plays its chosen faction");
+            Assertions.assertSame(joiner.getContent().getWardens(), findPlayer(joinerStart.getSetup(), HOST_SLOT).findFaction(),
                                   "a slot without a chosen faction plays the mod's");
             Assertions.assertEquals(texts.get(AppText.ROOM_STARTED), readStatus(room.host));
             Assertions.assertEquals(texts.get(AppText.ROOM_STARTED), readStatus(room.joiner));
 
             LanClientScenario.runUntil("both machines load and open the network game scene",
-                                       () -> host.getClient().getScenes().getScene() instanceof NetworkGameScene &&
-                                             joiner.getClient().getScenes().getScene() instanceof NetworkGameScene,
+                                       () -> host.getClient().getScenes().findScene() instanceof NetworkGameScene &&
+                                             joiner.getClient().getScenes().findScene() instanceof NetworkGameScene,
                                        host, joiner);
 
             Assertions.assertSame(room.host.getSession(), host.requireScene(NetworkGameScene.class).getRoom(),
@@ -348,7 +348,7 @@ final class RoomSceneTest {
             }, host, joiner);
             joiner.runFrame();
 
-            LobbyFailure failure = joinerSession.getLobby().getFailure();
+            LobbyFailure failure = joinerSession.getLobby().findFailure();
             String reason = failure != null ? failure.describe(texts.getLocale()) : texts.get(AppText.ROOM_CLOSED);
 
             Assertions.assertEquals(reason, readStatus(room.joiner));

@@ -129,11 +129,11 @@ final class CursorControllerTest {
         surface.show(arrow);
 
         Assertions.assertFalse(surface.isAvailable());
-        Assertions.assertSame(arrow, surface.getShown());
+        Assertions.assertSame(arrow, surface.findShown());
 
         surface.hide();
 
-        Assertions.assertNull(surface.getShown());
+        Assertions.assertNull(surface.findShown());
     }
 
     @Test
@@ -155,7 +155,7 @@ final class CursorControllerTest {
         controller.show(CursorContext.HOVER_ENEMY, null);
 
         Assertions.assertEquals(List.of(DEFAULT_SHOWN, arrow, attack), surface.shown, "the friend falls back to the shown arrow");
-        Assertions.assertSame(attack, controller.getShown());
+        Assertions.assertSame(attack, controller.findShown());
         Assertions.assertEquals(CursorContext.HOVER_ENEMY, controller.getContext());
     }
 
@@ -206,13 +206,13 @@ final class CursorControllerTest {
 
             screen.update(0);
 
-            Assertions.assertSame(moveCursor, surface.getShown(), "the waiting move shows its order cursor");
+            Assertions.assertSame(moveCursor, surface.findShown(), "the waiting move shows its order cursor");
             Assertions.assertEquals(CursorContext.TARGET, controller.getContext());
 
             screen.getIssuer().cancel();
             screen.update(0);
 
-            Assertions.assertNull(surface.getShown(), "the platform arrow without a normal cursor");
+            Assertions.assertNull(surface.findShown(), "the platform arrow without a normal cursor");
         }
     }
 }

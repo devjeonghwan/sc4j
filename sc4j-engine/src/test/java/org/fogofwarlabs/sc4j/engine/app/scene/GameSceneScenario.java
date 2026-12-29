@@ -760,7 +760,7 @@ final class GameSceneScenario implements AutoCloseable {
      * @return the lines, the oldest first
      */
     @NotNull List<@NotNull String> getMessages(@NotNull SessionScene scene) {
-        MessagePanel messages = Assertions.assertInstanceOf(MessagePanel.class, scene.getScreen().getHud().getMessageDisplay());
+        MessagePanel messages = Assertions.assertInstanceOf(MessagePanel.class, scene.getScreen().getHud().findMessageDisplay());
 
         return messages.getConsole().getLines();
     }
@@ -780,7 +780,7 @@ final class GameSceneScenario implements AutoCloseable {
         for (Unit unit : view.getUnits()) {
             UnitView shown = view.getUnitView(unit);
 
-            if (shown.getOwner() == owner && shown.getType() == type) {
+            if (shown.findOwner() == owner && shown.findType() == type) {
                 return unit;
             }
         }

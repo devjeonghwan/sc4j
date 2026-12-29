@@ -489,7 +489,7 @@ public final class JsonTriggerTypes {
 
         fields.setUnitFilter(order.getUnits());
         fields.setType("order", order.getOrderType());
-        fields.setRegion("destination", order.getDestination());
+        fields.setRegion("destination", order.findDestination());
         fields.setInt("amount", order.getLimit());
 
         return true;

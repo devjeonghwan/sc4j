@@ -236,7 +236,7 @@ final class ReplayPlayerTest {
         Game replayed = this.scenario.createGame(replay.getSetup());
         ReplayInputs inputs = this.scenario.play(replay, replayed, null, played);
 
-        StateSnapshot start = replay.getStartSnapshot();
+        StateSnapshot start = replay.findStartSnapshot();
 
         Assertions.assertEquals(SAVE_TICK, replay.getStartTick());
         Assertions.assertNotNull(start);

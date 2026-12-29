@@ -62,7 +62,7 @@ final class UnloadBehaviorTest {
         }
 
         Assertions.assertEquals(0, cargo.getPassengerCount(scout));
-        Assertions.assertSame(standard.getType(StandardOrder.IDLE), orders.getOrderType(scout));
+        Assertions.assertSame(standard.getType(StandardOrder.IDLE), orders.findOrderType(scout));
         Assertions.assertTrue(Math.abs(scout.getPositionX() - UNLOAD_X) <= StandardRulesetSettings.DEFAULT_ARRIVAL_DISTANCE);
 
         for (Unit passenger : passengers) {
@@ -81,7 +81,7 @@ final class UnloadBehaviorTest {
         orders.assignOrder(scout, standard.getType(StandardOrder.UNLOAD), OrderTarget.ofPoint(UNLOAD_X, ROW_Y));
         new Simulation(game).tick();
 
-        Assertions.assertSame(standard.getType(StandardOrder.IDLE), orders.getOrderType(scout));
+        Assertions.assertSame(standard.getType(StandardOrder.IDLE), orders.findOrderType(scout));
         Assertions.assertEquals(CONTAINER_X, scout.getPositionX());
     }
 

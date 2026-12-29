@@ -132,7 +132,7 @@ public interface ModRegistration {
     void addIdentityData(byte @NotNull [] data);
 
     /**
-     * Registers the provider of the mod's resources; the mod host hands it to the mod's run ({@link ModRun#getResourceProvider()}). A mod
+     * Registers the provider of the mod's resources; the mod host hands it to the mod's run ({@link ModRun#findResourceProvider()}). A mod
      * registers at most one.
      *
      * @param provider the provider

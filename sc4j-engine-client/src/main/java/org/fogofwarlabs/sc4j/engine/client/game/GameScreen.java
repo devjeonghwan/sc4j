@@ -569,7 +569,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         }
 
         /**
-         * Sets the factory of the waiting dialog, created only for a network session ({@link GameSession#getNetworkStatus}).
+         * Sets the factory of the waiting dialog, created only for a network session ({@link GameSession#findNetworkStatus}).
          * <p>
          * The screen places the dialog at the center of the free view and keeps it on the layer stack while the session waits.
          *
@@ -768,7 +768,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     private static @NotNull CommandIssuer createStandardIssuer(@NotNull PartContext context) {
         GameSession session = context.getSession();
 
-        return new StandardCommandIssuer(session.getLocalPlayer(), session.getCommandSink(), context.getScreenSelection().getSelection(),
+        return new StandardCommandIssuer(session.findLocalPlayer(), session.findCommandSink(), context.getScreenSelection().getSelection(),
                                          new KeyBindingTable<>(StandardCommandIssuer.COMPARED_MODIFIERS), context.getTargetPicker());
     }
 
@@ -960,7 +960,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         PartContext context = new PartContext(this);
         GameSession shownSession = builder.session;
         GameView shownView = builder.view;
-        SessionStatus network = shownSession.getNetworkStatus();
+        SessionStatus network = shownSession.findNetworkStatus();
         PartFactory<WorldView> worldViewFactory = builder.worldViewFactory;
         Camera givenCamera = builder.camera;
         ScreenPointer givenPointer = builder.pointer;
@@ -1048,7 +1048,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
 
         this.commandCardSource = null;
 
-        this.commandCardDisplay = this.hud.getCommandDisplay();
+        this.commandCardDisplay = this.hud.findCommandDisplay();
         this.commandCardChanges = STALE_CARD;
         this.commandCardTime    = 0;
         this.commandCardPage    = CommandPage.ROOT;
@@ -1066,7 +1066,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
             this.followViewedPlayer();
         }
 
-        this.hud.setCommanding(shownSession.getLocalPlayer() != null);
+        this.hud.setCommanding(shownSession.findLocalPlayer() != null);
         this.hud.getController().bindAll().onActivated(widget -> this.notices.notePress());
 
         if (this.waitingDialog != null) {
@@ -1263,7 +1263,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * @return the network waiting dialog of a session with a network status, or {@code null} for a local game or a replay
      */
-    public @Nullable WaitingDialog getWaitingDialog() {
+    public @Nullable WaitingDialog findWaitingDialog() {
         return this.waitingDialog;
     }
 
@@ -1324,7 +1324,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * @return the box drawn over the whole screen under the world view, or {@code null} for black
      */
-    public @Nullable BoxStyle getBackdrop() {
+    public @Nullable BoxStyle findBackdrop() {
         return this.backdrop;
     }
 
@@ -1355,7 +1355,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      * @param defaultAction the action of a right press on the map, or {@code null} for none
      */
     public void setCommands(@NotNull List<@NotNull CommandButton> buttons, @Nullable CommandAction defaultAction) {
-        CommandDisplay commands = this.hud.getCommandDisplay();
+        CommandDisplay commands = this.hud.findCommandDisplay();
 
         if (commands != null) {
             commands.setButtons(buttons);
@@ -1376,7 +1376,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      * @param defaultAction the action of a right press on the map, or {@code null} for none
      */
     public void setCommandCardSource(@Nullable CommandCardSource source, @Nullable CommandAction defaultAction) {
-        CommandDisplay commands = this.hud.getCommandDisplay();
+        CommandDisplay commands = this.hud.findCommandDisplay();
 
         this.commandCardSource  = source;
         this.commandCardChanges = STALE_CARD;
@@ -1510,10 +1510,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     public void updateParts(long milliseconds, int interfaceTicks) {
         checkInterfaceTicks(interfaceTicks);
 
-        Player player = this.view.getLocalPlayer();
+        Player player = this.view.findLocalPlayer();
         ThemeTable table = this.themes;
-        MinimapDisplay minimap = this.hud.getMinimapDisplay();
-        MessageDisplay messages = this.hud.getMessageDisplay();
+        MinimapDisplay minimap = this.hud.findMinimapDisplay();
+        MessageDisplay messages = this.hud.findMessageDisplay();
 
         this.selection.update();
 
@@ -1570,12 +1570,12 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      * {@link #update(long, int)}.
      */
     public void updatePlacement() {
-        CommandAction pending = this.issuer.getPendingAction();
+        CommandAction pending = this.issuer.findPendingAction();
         UnitType placed = pending != null ? pending.findPlacementType() : null;
         Unit builder = pending != null && placed != null ? pending.findPlacementBuilder(this.issuer) : null;
 
         if (placed != null) {
-            if (this.placement.getType() != placed || this.placement.findBuilder() != builder) {
+            if (this.placement.findType() != placed || this.placement.findBuilder() != builder) {
                 this.placement.show(placed, builder);
             }
         } else if (this.placement.isShown()) {
@@ -1589,7 +1589,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      */
     public void updateCursor() {
         CursorPresenter presenter = this.cursor;
-        CommandAction pending = this.issuer.getPendingAction();
+        CommandAction pending = this.issuer.findPendingAction();
 
         if (presenter != null) {
             presenter.show(this.cursorResolver.findContext(), pending != null ? pending.findOrderType() : null);
@@ -1689,10 +1689,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      */
     public boolean handleIssuerInput(@NotNull InputEvent event) {
         boolean pointerPress = event.getType() == InputEvent.Type.BUTTON_PRESSED;
-        boolean translated = this.issuer.getPendingAction() != null || event.getButton() != PointerButton.LEFT;
-        CommandDisplay card = this.hud.getCommandDisplay();
+        boolean translated = this.issuer.findPendingAction() != null || event.findButton() != PointerButton.LEFT;
+        CommandDisplay card = this.hud.findCommandDisplay();
 
-        if (event.isKeyDown() && event.getKey() == Key.ESCAPE && this.issuer.getPendingAction() == null && card != null && card.closePage()) {
+        if (event.isKeyDown() && event.getKey() == Key.ESCAPE && this.issuer.findPendingAction() == null && card != null && card.closePage()) {
             return true;
         }
 
@@ -1734,7 +1734,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      */
     @Override
     public @Nullable CommandTarget pick(float x, float y) {
-        MinimapDisplay minimap = this.hud.getMinimapDisplay();
+        MinimapDisplay minimap = this.hud.findMinimapDisplay();
 
         if (minimap != null && minimap.getWidget().isAt(x, y)) {
             return minimap.pick(x, y);
@@ -1752,7 +1752,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
 
         CommandTarget target = this.selection.getPicker().pick(x, y);
         SightingMemory memory = this.sightingMemory;
-        Sighting sighting = memory != null && target != null && target.getUnit() == null ? memory.findSightingAt(target.getX(), target.getY()) : null;
+        Sighting sighting = memory != null && target != null && target.findUnit() == null ? memory.findSightingAt(target.getX(), target.getY()) : null;
 
         return sighting != null ? CommandTarget.at(sighting.getX(), sighting.getY()) : target;
     }
@@ -1762,8 +1762,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      * was last shown.
      */
     private void showViewedPlayer() {
-        ResourceDisplay resources = this.hud.getResourceDisplay();
-        SelectionDisplay selected = this.hud.getSelectionDisplay();
+        ResourceDisplay resources = this.hud.findResourceDisplay();
+        SelectionDisplay selected = this.hud.findSelectionDisplay();
         Player viewed = this.view.findViewedPlayer();
         boolean changed = viewed != this.viewedPlayer;
 
@@ -1827,7 +1827,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      */
     private void updateCommandCard(@Nullable Player player) {
         CommandCardSource source = this.commandCardSource;
-        CommandDisplay card = this.hud.getCommandDisplay();
+        CommandDisplay card = this.hud.findCommandDisplay();
         Selection selected = this.selection.getSelection();
         int changes = selected.getChangeCount();
         int time = this.view.getGameTime();
@@ -1874,7 +1874,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      */
     private @NotNull CommandPage updateCommandPage(@NotNull CommandDisplay card, int changes) {
         CommandPage page = card.getPage();
-        boolean waiting = this.issuer.getPendingAction() != null;
+        boolean waiting = this.issuer.findPendingAction() != null;
 
         if (page != this.commandPage) {
             this.commandPage        = page;
@@ -1905,7 +1905,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
             CommandButton button = buttons.get(index);
             CommandButton shown = this.commandCardButtons.get(index);
 
-            if (!button.getLabel().equals(shown.getLabel()) || !Objects.equals(button.getDescription(), shown.getDescription())) {
+            if (!button.getLabel().equals(shown.getLabel()) || !Objects.equals(button.findDescription(), shown.findDescription())) {
                 return false;
             }
         }
@@ -1914,10 +1914,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     private @NotNull Theme findTheme(@NotNull ThemeTable themes) {
-        Player local = this.view.getLocalPlayer();
+        Player local = this.view.findLocalPlayer();
         Player player = local != null ? local : this.view.findViewedPlayer();
 
-        return themes.findTheme(player != null ? this.view.getPlayerView(player).getFaction() : null);
+        return themes.findTheme(player != null ? this.view.getPlayerView(player).findFaction() : null);
     }
 
     /**

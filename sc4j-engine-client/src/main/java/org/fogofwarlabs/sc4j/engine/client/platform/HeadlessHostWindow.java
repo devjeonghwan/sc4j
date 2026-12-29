@@ -222,7 +222,7 @@ public final class HeadlessHostWindow implements HostWindow {
     /**
      * @return the vertical sync mode last set, or {@code null} before the first
      */
-    public @Nullable VsyncMode getVsync() {
+    public @Nullable VsyncMode findVsync() {
         return this.vsync;
     }
 

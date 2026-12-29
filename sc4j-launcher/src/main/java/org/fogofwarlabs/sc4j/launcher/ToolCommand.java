@@ -115,7 +115,7 @@ final class ToolCommand {
 
         String modId = arguments.get(MOD_ID_ARGUMENT);
         ModEntry entry = findMod(catalog, modId);
-        ModManifest manifest = entry == null ? null : entry.getManifest();
+        ModManifest manifest = entry == null ? null : entry.findManifest();
 
         if (entry == null || manifest == null) {
             errors.println(Exceptions.format("No mod {0} is installed in {1}.", modId, catalog.getModsDirectory()));
@@ -264,7 +264,7 @@ final class ToolCommand {
      */
     private static @Nullable ModEntry findMod(@NotNull ModCatalog catalog, @NotNull String modId) {
         for (ModEntry entry : catalog.getEntries()) {
-            ModManifest manifest = entry.getManifest();
+            ModManifest manifest = entry.findManifest();
 
             if (manifest != null && manifest.getId().equals(modId)) {
                 return entry;
@@ -285,14 +285,14 @@ final class ToolCommand {
         boolean found = false;
 
         for (ModEntry entry : catalog.getEntries()) {
-            ModManifest manifest = entry.getManifest();
+            ModManifest manifest = entry.findManifest();
 
             if (manifest == null || modId != null && !manifest.getId().equals(modId)) {
                 continue;
             }
 
             for (ModToolEntry tool : manifest.getTools()) {
-                LocalizedText description = tool.getDescription();
+                LocalizedText description = tool.findDescription();
 
                 output.println(String.format(Locale.ROOT, LIST_FORMAT, manifest.getId(), tool.getId(),
                                              description == null ? "" : description.get(DESCRIPTION_LANGUAGE)).stripTrailing());

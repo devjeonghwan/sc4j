@@ -90,7 +90,7 @@ public final class Theme {
     public <T> @Nullable T find(@NotNull StyleKey<T> key) {
         Object value = this.styles.get(key);
 
-        return value != null ? (T) value : key.getDefaultValue();
+        return value != null ? (T) value : key.findDefaultValue();
     }
 
     /**

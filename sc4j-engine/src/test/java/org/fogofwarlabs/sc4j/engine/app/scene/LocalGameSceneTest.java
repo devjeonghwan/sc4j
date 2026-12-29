@@ -124,7 +124,7 @@ final class LocalGameSceneTest {
 
             Assertions.assertThrows(IllegalStateException.class, () -> scene.open(scenario.getClient()));
             Assertions.assertEquals(1, system.closeCount);
-            Assertions.assertNull(scene.getGame());
+            Assertions.assertNull(scene.findGame());
         }
     }
 }

@@ -195,8 +195,8 @@ final class ModRoomTickRateTest {
                 return;
             }
 
-            Player person = this.session.getLocalPlayer();
-            CommandSink sink = this.session.getCommandSink();
+            Player person = this.session.findLocalPlayer();
+            CommandSink sink = this.session.findCommandSink();
 
             if (!this.submitted && this.stampTick.getAsInt() >= CHANGE_TICK && person != null && sink != null) {
                 if (person.getIndex() == RoomGameScenario.FIRST_SLOT) {

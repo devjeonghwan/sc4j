@@ -74,7 +74,7 @@ final class ModsPresenter {
      */
     void selectLastMod() {
         ModCatalog catalog = this.controller.getMods().getCatalog();
-        String selectedJar = this.controller.getMods().getSelectedJar();
+        String selectedJar = this.controller.getMods().findSelectedJar();
         ModEntry entry = selectedJar == null ? null : catalog.findByJarName(selectedJar);
 
         if (entry == null && !catalog.getEntries().isEmpty()) {
@@ -132,7 +132,7 @@ final class ModsPresenter {
              */
             @Override
             public void onUpdate(@NotNull ModEntry entry) {
-                ModRelease release = mods.getUpdate(entry.getJarName());
+                ModRelease release = mods.findUpdate(entry.getJarName());
 
                 if (release != null) {
                     ModsPresenter.this.createReleaseDialogs().openUpdate(entry, release);
@@ -198,7 +198,7 @@ final class ModsPresenter {
              */
             @Override
             public void onOpenFolder(@NotNull ModEntry entry, @NotNull ModFolder folder) {
-                ModManifest manifest = entry.getManifest();
+                ModManifest manifest = entry.findManifest();
 
                 if (manifest != null) {
                     Path storage = ModsPresenter.this.services.getInstall().getModLayout(manifest.getId()).resolveFolder(folder.getPath());
@@ -246,7 +246,7 @@ final class ModsPresenter {
      * @param form  the mod's settings form
      */
     private void confirmRun(@NotNull ModEntry entry, @NotNull SettingsForm form) {
-        ModManifest manifest = entry.getManifest();
+        ModManifest manifest = entry.findManifest();
         RunControl runs = this.controller.getRuns();
 
         if (manifest == null || !runs.canStart(entry)) {
@@ -263,7 +263,7 @@ final class ModsPresenter {
 
         LauncherTexts texts = this.window.getTexts();
         LauncherShell shell = this.window.getShell();
-        ModRelease newer = this.controller.getMods().getUpdate(entry.getJarName());
+        ModRelease newer = this.controller.getMods().findUpdate(entry.getJarName());
         boolean older = state == ModReleaseState.OLDER && newer != null;
         ModalDialog dialog = new ModalDialog(texts.get(older ? "run.version.older.title" : "run.version.unreleased.title"));
         Button cancel = ButtonUtils.createButton(texts.get("mods.cancel"), ButtonRole.SECONDARY);

@@ -743,49 +743,49 @@ public final class RuntimeArguments {
     /**
      * @return the absolute mod jar path ({@code --mod}), or {@code null} only with {@code --help}
      */
-    public @Nullable Path getMod() {
+    public @Nullable Path findMod() {
         return this.mod;
     }
 
     /**
      * @return the install folder ({@code --install}), or {@code null} to detect it from the runtime location
      */
-    public @Nullable Path getInstall() {
+    public @Nullable Path findInstall() {
         return this.install;
     }
 
     /**
      * @return the settings value file ({@code --settings}), or {@code null} for the install's default
      */
-    public @Nullable Path getSettings() {
+    public @Nullable Path findSettings() {
         return this.settings;
     }
 
     /**
      * @return the mod's storage folder ({@code --storage}), or {@code null} for the install's default
      */
-    public @Nullable Path getStorage() {
+    public @Nullable Path findStorage() {
         return this.storage;
     }
 
     /**
      * @return the log folder ({@code --log}), or {@code null} for the install's default
      */
-    public @Nullable Path getLog() {
+    public @Nullable Path findLog() {
         return this.log;
     }
 
     /**
      * @return the account folder of the run ({@code --account}), or {@code null} for a guest account
      */
-    public @Nullable Path getAccount() {
+    public @Nullable Path findAccount() {
         return this.account;
     }
 
     /**
      * @return the node list of seeds ({@code --seeds}), or {@code null} if none is given
      */
-    public @Nullable Path getSeedsFile() {
+    public @Nullable Path findSeedsFile() {
         return this.seedsFile;
     }
 
@@ -799,7 +799,7 @@ public final class RuntimeArguments {
     /**
      * @return the shared peers file ({@code --peers}), or {@code null} if none is given
      */
-    public @Nullable Path getPeersFile() {
+    public @Nullable Path findPeersFile() {
         return this.peersFile;
     }
 
@@ -820,28 +820,28 @@ public final class RuntimeArguments {
     /**
      * @return the socket of the launcher's link ({@code --launcher-link}), or {@code null} for a run without a launcher
      */
-    public @Nullable Path getLauncherLink() {
+    public @Nullable Path findLauncherLink() {
         return this.launcherLink;
     }
 
     /**
      * @return the id of the translation preset used without the launcher ({@code --translation-preset}), or {@code null} for none
      */
-    public @Nullable String getTranslationPreset() {
+    public @Nullable String findTranslationPreset() {
         return this.translationPreset;
     }
 
     /**
      * @return the device the model of the translation preset runs on as written ({@code --translation-device}), or {@code null} for the default
      */
-    public @Nullable String getTranslationDevice() {
+    public @Nullable String findTranslationDevice() {
         return this.translationDevice;
     }
 
     /**
      * @return the user's language ({@code --language}), or {@code null} for the operating system's
      */
-    public @Nullable Locale getLanguage() {
+    public @Nullable Locale findLanguage() {
         return this.language;
     }
 
@@ -876,35 +876,35 @@ public final class RuntimeArguments {
     /**
      * @return the headless task to run ({@code --task}), or {@code null} to run the mod's client
      */
-    public @Nullable String getTask() {
+    public @Nullable String findTask() {
         return this.task;
     }
 
     /**
      * @return the replay to play ({@code --replay}), or {@code null} for none
      */
-    public @Nullable Path getReplay() {
+    public @Nullable Path findReplay() {
         return this.replay;
     }
 
     /**
      * @return the game to join as written ({@code --join}), or {@code null} for none
      */
-    public @Nullable String getJoin() {
+    public @Nullable String findJoin() {
         return this.join;
     }
 
     /**
      * @return the input script of the client ({@code --input-script}), or {@code null} for none
      */
-    public @Nullable Path getInputScript() {
+    public @Nullable Path findInputScript() {
         return this.inputScript;
     }
 
     /**
      * @return the id of the mod's tool to run ({@code --tool}), or {@code null} to run the game
      */
-    public @Nullable String getTool() {
+    public @Nullable String findTool() {
         return this.tool;
     }
 

@@ -460,7 +460,7 @@ registration.getGameDefinition()
 - 게임 안에 있지만 맵 밖에 있는 유닛(`Unit.isInWorld()`가 false)은 공격하지도, 투사체를 쏘지도, 표적이 되지도 않습니다.
 - 플레이어는 유닛이 선 땅의 어느 부분이든 시야에 들면 그 유닛을 봅니다: 위치의 맵 칸이나 경계와 겹치는 맵 칸(`isUnitVisible`).
 - 경제는 플레이어마다 자원 양(`setAmount`, `spend`, `refund`)과 용량을 가집니다. `setCapacityLimit(player, kind, faction, limit)`는 용량의 상한을 정하고, 제공 용량은 상한까지만 셉니다(`getCapacityProvided`, `hasCapacityFor`). 양이 바뀔 때마다 `ResourceAmountChangedEvent`(플레이어, 종류, 이전 양과 지금 양)를 냅니다. `spend`와 `refund`는 비용의 양을 모두 바꾼 뒤 첫 이벤트를 냅니다.
-- 채집은 자원 컨테이너가 가진 것과 일꾼이 나르는 것을 가집니다: 자원 종류와 양, `UnitFilter`를 받는 `findResourceContainer(kind, x, y, range, filter)`, `findDropOff`, `isInReach`, `getGatherTarget`. 구현마다 탐색이 유닛을 방문하는 순서를 정하고, 맵 밖의 유닛은 채집에서 빠집니다.
+- 채집은 자원 컨테이너가 가진 것과 일꾼이 나르는 것을 가집니다: 자원 종류와 양, `UnitFilter`를 받는 `findResourceContainer(kind, x, y, range, filter)`, `findDropOff`, `isInReach`, `findGatherTarget`. 구현마다 탐색이 유닛을 방문하는 순서를 정하고, 맵 밖의 유닛은 채집에서 빠집니다.
   - 변경은 맵 채우기 `setResources`와 일꾼 행동의 단계 `setCarried`, `setGatherTarget`, `gather`, `deliver(worker, dropOff)`이며, `gather`와 `deliver`는 `ResourcesGatheredEvent`와 `ResourcesDeliveredEvent`를 냅니다.
   - 일꾼이 자기 명령으로 채집하는 게임은 단계에서 `UnsupportedOperationException`을 던지고, 표준 규칙 세트 뒤에 자기 채집과 반납 행동을 등록합니다.
   - `StandardHarvestSystem`은 스스로 `UnitBlockingEvent`를 듣고, 채집하는 일꾼 둘이 서로 지나가게 합니다.
@@ -525,13 +525,13 @@ registration.getGameDefinition()
 - 준비 틱(`Simulation.setupTick()`, 첫 틱 전)은 일정이 준비 틱을 포함하는 단계를 돌립니다(`PhaseSchedule.RUNNING_AND_SETUP` 등).
   - 시뮬레이션의 틱 리스너는 그때마다 듣습니다(`TickListener.onSetupTick(game)`, 아무것도 하지 않는 기본 구현).
   - 준비 틱 전에 더한 리스너는 준비 틱이 낸 효과를 틱 `TickEffects.SETUP_TICK`으로 제출합니다. 저널은 이를 롤백용으로 보관하지 않고, 다른 틱의 효과처럼 다음 재생 단계에서 재생합니다(`SoundEffectListener`가 이렇게 합니다).
-- 이동 시스템의 이동 상태(`MotionState`, `MovementSystem.getMotionState()`)는 엔진 내부입니다. 게임은 `MovementSystem` 변경 메서드로 이동을 바꿉니다.
+- 이동 시스템의 이동 상태(`MotionState`, `MovementSystem.findMotionState()`)는 엔진 내부입니다. 게임은 `MovementSystem` 변경 메서드로 이동을 바꿉니다.
 - `MovementSystem`은 `translate(unit, dx, dy)`(위치, 목적지, 경유점을 함께), `place(unit, x, y)`(위치만), `setHeading(unit, direction)`, `setSpeed(unit, speed)`로 이동을 바로 바꿉니다. 못 하는 시스템은 `UnsupportedOperationException`을 던집니다.
 - `place`는 목적지, 속도, 방향을 그대로 두므로, 어딘가로 가던 유닛은 새 위치에서 계속 갑니다. 뒤이어 `stop(unit)`을 부르면 그 자리에 섭니다.
 - `MovementSystem.setImmovable(unit, true)`는 유닛을 그 자리에 세우고 자리를 지키게 합니다(`isImmovable`): 표준 충돌은 밀지 않고 표준 배치는 막는 유닛으로 셉니다. 목적지나 `setImmovable(unit, false)`가 이를 끝냅니다.
 - `PathfindingSystem.hasRoom(unit, x, y)`와 `isClear(unit, fromX, fromY, toX, toY)`는 유닛의 크기와 이동 층으로 답합니다. `StraightLinePathfinding`은 `true`로 답합니다.
 - 게임 안에 있지만 맵 밖에 있는 유닛(`Unit.isInWorld()`가 `false`)은 명령 행동을 돌리지 않고 경로 장애물이 아닙니다.
-- 투사체의 이동 상태(`ProjectileSystem.getMotionState()`)도 같은 방식으로 엔진 내부이며 기본값은 `null`입니다: 자기 이동 모델을 가진 투사체 시스템도, 투사체를 날리지 않는 `InstantHitProjectiles`도 주지 않습니다.
+- 투사체의 이동 상태(`ProjectileSystem.findMotionState()`)도 같은 방식으로 엔진 내부이며 기본값은 `null`입니다: 자기 이동 모델을 가진 투사체 시스템도, 투사체를 날리지 않는 `InstantHitProjectiles`도 주지 않습니다.
   - 그러면 투사체 시각 바인딩은 투사체에 시각을 주지 않고, `StandardMovementEffects`는 움직이지 않으며, `StandardGameView`는 보여 주지 않으므로 게임이 직접 그리고 움직입니다.
   - `StandardProjectileSystem`은 이동 상태가 없는 이동 시스템 옆에서도 돕니다: 그런 발사원에서 표적 위에서 시작하는 투사체는 새 이동 상태가 시작하는 방향인 위쪽을 봅니다.
 
@@ -708,7 +708,7 @@ registration.getGameDefinition()
 컨텍스트와 타이머:
 
 - 조건은 `TriggerContext`를 읽습니다: 게임과 현재 플레이어, 그리고 기본값이 `null`인 선택 서비스 `findTimers`(`TriggerTimers`), `findMessages`(`TriggerMessages`), `findRegions`(`TriggerRegions`).
-- 게임 자신의 트리거 시스템은 `getGame`과 `getCurrentPlayer`만 구현합니다. 엔진 타이머와 메시지의 조건과 행동(`requireTimers`, `requireMessages`)은 그것이 없는 컨텍스트에서 실패합니다.
+- 게임 자신의 트리거 시스템은 `getGame`과 `findCurrentPlayer`만 구현합니다. 엔진 타이머와 메시지의 조건과 행동(`requireTimers`, `requireMessages`)은 그것이 없는 컨텍스트에서 실패합니다.
 - 표준 트리거 시스템은 `setTimerCount`개의 표준 타이머(`StandardTriggerTimers`, 틱 단위)나 게임 자신의 `TriggerTimers`(`setTimers`, 예를 들어 게임 자신의 메모리에 있어 함께 해시와 스냅샷에 들어가는 타이머)를 가지며, `setInterval`을 가집니다.
 - 타이머는 게임 초 같은 자기 시간 단위로 셉니다: `countDown(ticks)`의 틱을 변환하고, 지난 시간을 그 단위로 줍니다(`getElapsedTime(game)`, 기본값은 게임 틱). `ElapsedTimeCondition`이 이를 비교하고, `TimerCondition`과 `SetTimerAction`도 같은 단위를 씁니다.
 - 멈춘 타이머(`setPaused`, `PauseTimerAction`)는 다시 갈 때까지 시간을 유지하며, 시간을 정해도 다시 가지 않습니다.
@@ -754,7 +754,7 @@ registration.getGameDefinition()
   - `DeclarativeRequirements.Builder.require(action, type, Requirement.allOf(...))`.
 - 타입별, 플레이어별 값: 종류에 더한 `TypeProperty`(`ContentRegistry.addProperty`, `addPlayerProperty`)나 모드 자신의 종류 전체(`addKind`).
 - 유닛별 값: 모드의 시스템이 `Unit.KIND`에 선언한 열(패키지 `engine.column`, 참조는 `EntityRefColumn`), 또는 `setEntityFactory`로 정한 자기 `Unit` 하위 클래스의 필드.
-- 열과 시스템을 가진 모드 자신의 개체 종류 전체(`addEntityKind`). 시스템은 사용 중인 슬롯을 할당 순서로 `EntityPool.getFirstUsed`/`getNextUsed`로 읽습니다.
+- 열과 시스템을 가진 모드 자신의 개체 종류 전체(`addEntityKind`). 시스템은 사용 중인 슬롯을 할당 순서로 `EntityPool.findFirstUsed`/`findNextUsed`로 읽습니다.
 - 체력 앞의 피해 계층(보호막, 장갑판): 유닛 타입마다 `ContentRegistry.addDamageLayer`로 더한 `DamageLayer`로, 모든 게임이 함께 쓰며 호출마다 게임을 받습니다. 표준 전투 시스템은 사슬 순서로 계층에 묻고, HUD는 계층마다 막대를 보여 줍니다.
 - 지형 종류: 모드 자신의 `MovementLayer`(`content.register(naval)`, `MovementLayerProperties.PATHING`, `COLLISION`). 그 유닛은 맵이 범례에서 정한 걷기 셀을 지납니다(`"passable": ["my-mod:naval"]`). 길 찾기는 길 찾기가 있는 계층마다 여유 공간 하나를 두므로, 해상 유닛은 물 위로만 길을 찾습니다.
 - 이동: `StandardMovementSystem`의 하위 클래스(`MotionModel`과 `MotionStep` 위의 이동 걸음), 예상 걸음을 옮기거나 취소하는 `UnitSteppingEvent` 리스너, 또는 자기 이동 시스템.
@@ -809,7 +809,7 @@ sink.submit(player, train, train.create(game, building, type));
 - `OrderType`은 `interruptible`, `queueable`(둘 다 기본값 `true`), `targetKind`(`OrderTargetKind`: `NONE`, `POINT`, `UNIT`, 기본값 `POINT_OR_UNIT`)를 가진 콘텐츠이며, 능력으로는 `energyCost`, `cooldown`, `castRange`, `targets`([2.2.12절](#2212-능력과-에너지))를 가집니다.
 - 그 `OrderBehavior`(`MoveBehavior`, `AttackBehavior`, `GatherBehavior`, `BuildBehavior`, ...)는 게임마다 규칙 세트가 등록하거나 `new StandardOrderSystem((game, behaviors) -> behaviors.register(move, new MoveBehavior(16)))`로 등록합니다(도착 거리 16 월드 단위).
 - 명령은 `OrderTarget`을 겨냥합니다: `NONE`, `ofPoint`, `ofUnit`, `of(x, y, unit)`. 자주 쓰는 경로에는 `MutableOrderTarget`을 두고, 행동에서는 `OrderContext.getScratchTarget()`을 씁니다.
-- 표적은 건설 명령의 건물 타입 같은 콘텐츠 피연산자를 가질 수 있습니다(`of(x, y, unit, operand)`, `ofOperand`, `MutableOrderTarget.setOperand`. `getOperand()`나 `findOperand(UnitType.KIND)`로 읽고, `IssueOrderCommandType`이 싣습니다).
+- 표적은 건설 명령의 건물 타입 같은 콘텐츠 피연산자를 가질 수 있습니다(`of(x, y, unit, operand)`, `ofOperand`, `MutableOrderTarget.setOperand`. `findOperand()`나 `findOperand(UnitType.KIND)`로 읽고, `IssueOrderCommandType`이 싣습니다).
   - 표준 명령 시스템은 현재 명령과 대기 명령마다 피연산자를 가집니다.
   - 행동은 `OrderSystem.findOrderOperand(unit)`으로 읽습니다(가지지 않는 시스템은 `null`).
 - `OrderSystem.issue(request, unit, type, target, queued)`는 시스템의 `OrderValidator`(기본값 `StandardOrderValidator`: 표적 종류, 대기 가능, 중단 가능, `ISSUE_ORDER` 요구 조건)를 돌리고 `ActionVerdict`를 돌려줍니다. 대기 명령이 더 남지 않으면 대기 명령(미리 보기 포함)은 `QUEUE_FULL`입니다.
@@ -1030,9 +1030,9 @@ private static void copySeeds(ModContext context) throws IOException {
 - `client.getScenes().replace(...)`(`SceneSwitcher`)로 전환하고, 팝업, 대화상자, 오버레이는 `client.getLayers()`(`UiLayerStack`)에 두며, 묻지 않고 끝내는 `client.requestQuit()`로 끝냅니다.
 - 로딩 화면처럼 잠시 현재 씬을 덮는 씬은 `client.getScenes().cover(scene)`로 덮고 `uncover()`로 걷습니다.
   - 덮은 씬이 현재 씬입니다: 갱신되고, 그려지고, 입력을 받고, 프레임 컨텍스트, 렌더러, 텍스트 입력을 질문받습니다.
-  - 덮인 씬은 진행 중인 포인터 드래그와 함께 열린 채 남습니다(`getCoveredScene()`).
+  - 덮인 씬은 진행 중인 포인터 드래그와 함께 열린 채 남습니다(`findCoveredScene()`).
   - 그동안의 전환(`switchTo`, `replace`, `clearPendingScene`)은 덮인 씬을 바꾸며, 덮인 씬은 `uncover()` 뒤에 다시 현재 씬이 됩니다.
-  - 입력을 넘기는 덮은 씬은 이벤트를 `getCoveredScene().handleInput(event)`에 넘깁니다.
+  - 입력을 넘기는 덮은 씬은 이벤트를 `findCoveredScene().handleInput(event)`에 넘깁니다.
 - 사용자가 창을 닫으면 클라이언트가 씬에 묻습니다(`handleCloseRequest()`). 기본값은 클라이언트를 끝내게 둡니다. `true`를 돌려주는 씬은 클라이언트를 열어 두고, 플레이어에게 직접 물은 뒤 `client.requestQuit()`를 부릅니다. 닫기 요청은 올 때마다 다시 씬에 옵니다.
 - 자기 렌더 패스로 그리는 씬은 `findFrameRenderer()`에서 `FrameRenderer`를 돌려줍니다: 캔버스 그리기 전에 창의 대상(`client.getGraphicsDevice()`)에 그리며, 클라이언트는 그 아래에 배경을 그리지 않습니다.
 - 한 프레임보다 오래 읽는 씬은 단계 사이에 `client.presentFrame()`을 불러 진행을 보여 줍니다. 음악 같은 스트리밍 소리는 계속 재생됩니다.
@@ -1085,7 +1085,7 @@ client.captureFrame(screenshots.getFreeFile("screenshot.png")).whenCompleteAsync
 - 툴킷은 먼저 코드로 만듭니다. 위젯 기반은 하나입니다: `Widget`(id, 이름, 경계, 표시, 사용 가능, 호버, 누름, 포커스, 텍스트, 정렬, 단축키, 기본과 취소 표시)과 `Layout`(`GridLayout`, `LinearLayout`, 또는 자체 경계)을 가진 `Container`.
 - 컨트롤: `Panel`, `Label`, `Button`(누를 때 실행, 선택, 고정, 사용 불가, 아이콘), `CheckBox`, `ListBox`, `TableBox`, `ComboBox`, `TextInput`, `ScrollBar`, `Slider`, `TabBar`, `TabPane`, `ScrollPane`, `KeyCaptureField`. `ui.model`의 모델 위에서 동작합니다.
 - `ListBox`(글)와 `TableBox`(열, 선택적 머리글)는 `ListWidget`이며 같은 규칙을 따릅니다: 누르기나 키가 선택한 행을 바꾸면 `onChanged`, 이미 선택된 행을 두 번 누르면 `onActivated`. 빈 곳과 머리글은 둘 다 일으키지 않고, Enter는 기본 위젯의 몫입니다. 위젯은 입력을 처리하는 동안 `getModifiers()`와 함께 `UiLayer.isDoublePress()`를 읽습니다.
-- `Slider`는 최솟값과 최댓값 사이의 정수를 간격 단위로 가집니다(`setRange`, `setStep`). `TabBar`는 탭 하나를 고르고, `TabPane`은 막대 아래에 고른 탭의 페이지를 보여 줍니다(`addTab`). `ScrollPane`은 내용을 스크롤하고(`getContent`, `setContentHeight`, `setStep`) 자식이 거는 클립을 자기 경계 안에 두며, 포커스를 받은 내용 위젯이 보이게 스크롤합니다. `KeyCaptureField`는 누르기나 Enter 뒤에 기다리다가 다음 키 누름을 수정 키와 함께 자기 키로 받습니다(`getCapturedKey`). Escape는 기다림을 멈추고 Backspace는 키를 지웁니다.
+- `Slider`는 최솟값과 최댓값 사이의 정수를 간격 단위로 가집니다(`setRange`, `setStep`). `TabBar`는 탭 하나를 고르고, `TabPane`은 막대 아래에 고른 탭의 페이지를 보여 줍니다(`addTab`). `ScrollPane`은 내용을 스크롤하고(`getContent`, `setContentHeight`, `setStep`) 자식이 거는 클립을 자기 경계 안에 두며, 포커스를 받은 내용 위젯이 보이게 스크롤합니다. `KeyCaptureField`는 누르기나 Enter 뒤에 기다리다가 다음 키 누름을 수정 키와 함께 자기 키로 받습니다(`findCapturedKey`). Escape는 기다림을 멈추고 Backspace는 키를 지웁니다.
 - 모양은 다른 컨트롤처럼 스타일 키입니다: `Slider.SKIN`, `Slider.THUMB_WIDTH`, `Slider.TRACK_HEIGHT`, `TabBar.SKIN`, `TabBar.STYLE`, `TabPane.BAR_HEIGHT`, `ScrollPane.BAR_WIDTH`, `KeyCaptureField.SKIN`, `KeyCaptureField.TEXT_INSET`.
 - 위젯에는 이 코드 API만 있으며 대화상자 파일을 모릅니다.
 - 코드로 만들기: `UiLayer layer = new UiLayer("menu", theme, false)`, 위젯을 `setBounds`, `setId`/`setName`, `setText`, `setDefault`/`setCancel`/`setHotkey`로 정해 더한 뒤 처리기를 바인딩합니다(엔진: `GameFileListScene`, `WaitingDialog`, 그리고 `MenuLayerBuilder`를 쓰는 기본 씬).
@@ -1289,7 +1289,7 @@ HUD 위젯:
 게임 뷰:
 
 - `GameView`는 게임을 시스템 인터페이스와 공간 색인으로 읽습니다(`StandardGameView.Builder(game)`: 로컬 플레이어, 자원 종류, 팀 색, 패싯).
-- 로컬 플레이어(`getLocalPlayer()`)는 명령하는 플레이어이며 세션 동안 바뀌지 않습니다. 시점 플레이어(`findViewedPlayer()`)는 뷰가 시야를 보여 주는 플레이어입니다: 안개, 미니맵, 유닛 레이어, 고를 수 있는 유닛, 자원 막대, 목격 기억이 그를 따릅니다. 처음에는 로컬 플레이어이고, `setViewedPlayer(player)`로 바꾸며, `null`이면 안개 없이 모든 유닛을 보여 줍니다. 게임 자신의 `GameView`는 두 메서드를 모두 구현하지 않으면 로컬 플레이어만 보여 줍니다.
+- 로컬 플레이어(`findLocalPlayer()`)는 명령하는 플레이어이며 세션 동안 바뀌지 않습니다. 시점 플레이어(`findViewedPlayer()`)는 뷰가 시야를 보여 주는 플레이어입니다: 안개, 미니맵, 유닛 레이어, 고를 수 있는 유닛, 자원 막대, 목격 기억이 그를 따릅니다. 처음에는 로컬 플레이어이고, `setViewedPlayer(player)`로 바꾸며, `null`이면 안개 없이 모든 유닛을 보여 줍니다. 게임 자신의 `GameView`는 두 메서드를 모두 구현하지 않으면 로컬 플레이어만 보여 줍니다.
 - `getPlayerView(player)`는 진영, 팀, 색, 컨트롤러를, `getRelations()`는 동맹과 적을, `findPlacementRules()`는 건설 규칙이나 `null`을 줍니다.
 - 배치 규칙과 패싯은 선택 사항입니다: 건설과 유닛 상태가 자기 것인 게임은 `GameView`와 `UnitView`를 직접 구현하며, 자기 `PlacementRules`나 규칙 없음, 자기 패싯이나 패싯 없음을 씁니다(`UnitView.find`는 기본으로 아무것도 주지 않음). 규칙이 없으면 클라이언트는 점유 영역을 보여 주지 않고 건설 커맨드는 고른 표적을 씁니다.
 - `UnitView`는 모든 유닛의 핵심(타입, 소유자, 위치, 경계, 명령, 시뮬레이션의 `Direction`인 방향, 이동, 시각)과, 유닛이 가진 동안 `find(UnitFacets.COMBAT)`, `PRODUCTION`, `RESEARCH`, `CONSTRUCTION`, `RALLY_POINT`, `RESOURCES`, `CARGO`로 찾는 패싯을 가집니다.
@@ -1517,7 +1517,7 @@ machine.run("main.js", "log('hello');");
 호출:
 
 - `evaluate(fileName, source)`는 전역 코드를 돌리고 완료 값을 돌려주며, `run(fileName, source)`는 돌리고 값을 버리고(함수로 끝나는 스크립트 파일), `call(name, arguments...)`는 전역 함수를 돌립니다.
-- `defineFunction(name, argumentCount, call -> ...)`는 스크립트에 호스트 함수를 주며, 함수는 `ScriptCall`에서 인자를 읽습니다(`getInt`, `getDouble`, `getBoolean`, `getString`, `getPlainValue`, `getObject`).
+- `defineFunction(name, argumentCount, call -> ...)`는 스크립트에 호스트 함수를 주며, 함수는 `ScriptCall`에서 인자를 읽습니다(`getInt`, `getDouble`, `getBoolean`, `getString`, `findPlainValue`, `getObject`).
 - 모든 호출은 머신 자신의 스레드에서 돌고 호출자는 기다립니다. 호스트 함수는 머신을 다시 부를 수 있고, 호출이 도는 동안 다른 것은 머신을 부르지 않습니다.
 - 스크립트의 오류는 오류 이름, 오류 메시지, 스크립트 스택을 가진 `ScriptException`입니다.
 - `checkSyntax(fileName, source)`는 코드를 돌리지 않고 컴파일하며, `ScriptSyntaxProblem`(파일 이름, 오류 이름, 메시지, 줄, 열)을 돌려주고 컴파일되면 `null`입니다.
@@ -1564,7 +1564,7 @@ machine.run("main.js", "log('hello');");
 - `machine.findDebugger()`는 그 `ScriptDebugger`를 줍니다: 중단점, 단계 실행, 프레임, 범위, 값(`ScriptDebugValue`)을 가진 일시 정지. 자세한 것은 Javadoc에 있습니다.
 - DevTools 검사기(`org.fogofwarlabs.sc4j.engine.script.inspector`): `ScriptInspector`는 Chrome DevTools Protocol의 `Runtime`과 `Debugger` 도메인으로 디버그 가능한 머신(`ScriptMachineSettings.Builder.setDebuggable(true)`)에 Chrome과 Edge DevTools의 콘솔과 디버거를 줍니다.
 - `--script-inspector <port>`로 시작한 실행에는 검사기가 있습니다: `run.getServices().findScriptInspector()`가 처음 부를 때 시작해서 주며, 옵션이 없거나 포트를 쓸 수 없으면 `null`입니다. 포트에 닿는 쪽은 게임 안에서 코드를 돌릴 수 있으므로, 실행하는 사용자가 정합니다.
-- 실행이 끝날 때까지 `127.0.0.1`에서만 듣고(포트 `0`은 빈 포트를 고름. 로그와 `getFrontendUrl()`이 `devtools://` 주소를 줌), 루프백 호스트와, 출처 없음, `devtools://`, 올바른 포트의 `http://127.0.0.1`/`http://localhost` 출처만 받습니다.
+- 실행이 끝날 때까지 `127.0.0.1`에서만 듣고(포트 `0`은 빈 포트를 고름. 로그와 `findFrontendUrl()`이 `devtools://` 주소를 줌), 루프백 호스트와, 출처 없음, `devtools://`, 올바른 포트의 `http://127.0.0.1`/`http://localhost` 출처만 받습니다.
 - 모드는 한 번에 대상 하나를 붙입니다(`attach(ScriptInspectorTarget)`, `detach(target)`):
   - 대상의 이름과 디버거;
   - 스크립트 파일의 소스(DevTools가 나열하고 거기에 중단점을 둠);
@@ -1787,7 +1787,7 @@ RoomSession<NetworkAddress> session = factory.host(rooms, rules, room, "Host", "
 
 방 디렉터리:
 
-- `RoomDirectory<A>`(패키지 `discovery`): `publish(RoomDescription, password)`는 `PublishedRoom`을, `search()`는 `RoomSearch<A>`(`getRooms()`는 같은 정체성, `getOtherRooms()`는 `FoundRoom.getJoinRefusal()`을 가진 다른 버전, `isComplete()`)를, `join(room, password)`는 `RoomJoin<A>`를 돌려줍니다. 소유자가 `poll()`을 부릅니다.
+- `RoomDirectory<A>`(패키지 `discovery`): `publish(RoomDescription, password)`는 `PublishedRoom`을, `search()`는 `RoomSearch<A>`(`getRooms()`는 같은 정체성, `getOtherRooms()`는 `FoundRoom.findJoinRefusal()`을 가진 다른 버전, `isComplete()`)를, `join(room, password)`는 `RoomJoin<A>`를 돌려줍니다. 소유자가 `poll()`을 부릅니다.
 - `LanRoomDirectory(network, clock, identity)`는 루프백과 모든 브로드캐스트 주소의 포트 6120에 직접 묻습니다(또는 주어진 대상에). `LinkRoomDirectory(linkNetwork)`는 Beacon.Link에서 같은 일을 합니다. `RoomNetwork`는 자기 방을 위해 이 둘을 엽니다.
   - 물러난 LAN 방은 지난 1.5초(`LanRoomDirectory.SEARCH_MILLIS`) 동안 검색한 주소들에 작별 인사를 보내고, 그 주소들의 진행 중인 검색은 방을 바로 뺍니다(`RoomSearch.isWithdrawn(room)`, 기본값 `false`).
 - `RoomJoin.direct(address, password)`는 입력한 주소로 참가합니다.
@@ -1817,7 +1817,7 @@ RoomSession<NetworkAddress> session = factory.host(rooms, rules, room, "Host", "
 - `addListener(LobbyListener)`, `removeListener`: 리스너는 알린 방(`onRoomChanged(previous, current)`), 들어오고 나간 구성원, 구성원의 맵 상태와 진행, 채팅 줄, 로비 상태, 시작을 로비 자신의 호출 안에서, 리스너를 더한 순서로 듣습니다.
 - `NetworkGameStart.withRoom(room)`은 다른 방을 가진 시작을 줍니다. 예를 들어 게임 자신의 규칙이 시작 때 자리를 정한 방입니다. 세션 id, 방 키, 설정, 경로는 그대로입니다.
 - `JoinCheck`는 다른 프로토콜, 다른 정체성, 시작했거나 가득 찬 방, 틀린 비밀번호를 거부합니다(`JoinRefusal`).
-- `getFailure()`(`LobbyFailure`: `REFUSED`, `HOST_UNREACHABLE`, `MEMBER_UNREACHABLE`, `CONNECTION_LOST`, `KICKED`)는 참가가 끝난 이유를 알려 줍니다.
+- `findFailure()`(`LobbyFailure`: `REFUSED`, `HOST_UNREACHABLE`, `MEMBER_UNREACHABLE`, `CONNECTION_LOST`, `KICKED`)는 참가가 끝난 이유를 알려 줍니다.
 - 손님은 닿지 않는 구성원에 최대 `LobbyGuest.MEMBER_RETRY_MILLIS`마다 한 번 다시 연결하며, 앞선 구성원이 `LobbyGuest.MEMBER_TIMEOUT_MILLIS` 동안 닿지 않을 때만 `MEMBER_UNREACHABLE`로 떠납니다.
 - 호스트가 손님 없이 알린 방은 그 손님의 로비를 `CONNECTION_LOST`로 끝냅니다.
 - 호스트는 떠난 손님이 스스로 연결을 닫지 않았고 그 주소에서 온 다른 열린 손님 연결이 없을 때만 그 주소의 연결을 끊습니다.
@@ -1829,7 +1829,7 @@ RoomSession<NetworkAddress> session = factory.host(rooms, rules, room, "Host", "
   - `getState()`는 `RoomNetworkState`(`CONNECTING`, `READY`, `FAILED`, `CLOSED`)이고, `describeFailure(locale)`는 아무에게도 닿지 않는 이유를 말합니다.
   - 열린 방은 방 네트워크가 닫힌 뒤에도 자기 연결을 유지하며, Beacon.Link에서는 세션도 유지합니다.
 - `RoomSessionFactory`는 방을 열거나(`host(rooms, rules, room, hostName, password, roomName)`: 방 목록에 게시된 `LobbyHost`) 방에 참가하고(목록에서는 `join(rooms, found, password, name)`, 입력한 주소로는 `join(rooms, RoomJoin.direct(address, password), name)`: `LobbyGuest`) `RoomSession`을 줍니다. 둘 다 모드 자신의 `GameNetwork`도 받습니다.
-- `RoomSession`은 로비 위의 `NetworkGame`이며 부품은 `NetworkGameFactory`, 기본은 `StandardNetworkGameFactory`에서 옵니다: 링크, 타임아웃, 스냅샷 간격은 `NetworkGameSettings`를 따르고, 시작된 게임을 `RoomSessionFactory`에 준 리플레이 형식으로 기록하거나 기록하지 않습니다(`getRecording()`; `StandardClient.createRoomSessionFactory`는 실행의 첫 리플레이 형식을 줍니다).
+- `RoomSession`은 로비 위의 `NetworkGame`이며 부품은 `NetworkGameFactory`, 기본은 `StandardNetworkGameFactory`에서 옵니다: 링크, 타임아웃, 스냅샷 간격은 `NetworkGameSettings`를 따르고, 시작된 게임을 `RoomSessionFactory`에 준 리플레이 형식으로 기록하거나 기록하지 않습니다(`findRecording()`; `StandardClient.createRoomSessionFactory`는 실행의 첫 리플레이 형식을 줍니다).
   - `RoomGames.createNetworkGameFactory(settings, clock, format)`가 방마다 팩토리를 줍니다. 모드는 예를 들어 `StandardNetworkGameFactory`의 하위 클래스로 이를 재정의합니다.
   - `reportReady()`는 시작 장벽의 준비 단계를 보고합니다: 첫 틱은 모든 기계를 기다리고, 설정의 준비 탈락 시간(`NetworkGameSettings.getReadyDropMillis()`, 기본은 연결이 끊긴 참가자의 전송 탈락 시간. `withReadyDropMillis`) 안에 보고하지 않은 기계는 빠집니다.
   - `runDueTicks(elapsedMilliseconds)`는 때가 된 틱을 돌리고, `isDecided()`는 결과가 확정됐는지 알리며, `close()`는 로비와 네트워크를 닫습니다.
@@ -1874,7 +1874,7 @@ RoomSession<NetworkAddress> session = factory.host(rooms, rules, room, "Host", "
 - `GameSource`는 `createGame(setup)`과 `getCommands()`를 줍니다.
 - `close()`는 네트워크, 공급원, 세션, 게임을 닫습니다.
 - 팩토리는 선택적으로 게임을 만드는 시각, 게임과 메시지 링크, 시간 제한, 세션의 확장 지점, 기록기, 그리고 자기 전송, 시뮬레이션, 입력 래퍼, 세션, 대기 정책을 줍니다.
-- 시작 뒤에는 `getMessages()`와 `getStartBarrier()`가 게임의 `PeerMessages`와 `StartBarrier`를 줍니다.
+- 시작 뒤에는 `getMessages()`와 `findStartBarrier()`가 게임의 `PeerMessages`와 `StartBarrier`를 줍니다.
   - 세션이 탈락시킨 참가자는 메시지에서 빠지고, 떠난 참가자는 마지막 메시지 뒤에 자기 떠남으로 메시지에서 떠나며(또는 세션이 이탈을 받은 2초 뒤에 빠짐), `leave()`도 메시지를 떠납니다.
 - 클라이언트의 프레임 프로파일이나 `SessionProfile`을 거친 헤드리스 루프는 `SessionProfileSource`(패키지 `profile`)로 세션의 통계(`NetworkSession.getStatistics()`)를 보고합니다: 틱, 확정 틱, 입력 방식과 지연, 롤백, 다시 시뮬레이션한 틱, 예측 실패, 멈춘 틱.
 
@@ -1981,14 +1981,14 @@ RoomSession<NetworkAddress> session = factory.host(rooms, rules, room, "Host", "
 - `BeaconLink.open()`은 계정의 연결 하나인 `BeaconLinkSession`을 돌려줍니다(`getParticipant()`: 플레이어와 연결 번호를 가진 `LinkParticipant`).
 - 호출은 일을 시작만 합니다. 세션의 스레드가 루프에서 `poll()`을, 끝에 `close()`를 부릅니다.
 - `isRegistered()`는 노드가 등록된 동안, 곧 방을 나열하고 열고 참가할 수 있는 동안 `true`입니다.
-- `getFailure()`(`LinkFailure`)는 닿는 노드가 없는 이유를, `getNodes()`는 노드마다 상태를 줍니다.
+- `findFailure()`(`LinkFailure`)는 닿는 노드가 없는 이유를, `getNodes()`는 노드마다 상태를 줍니다.
 - `getConnectivity()`(`LinkConnectivity`)는 다른 플레이어와의 직접 연결이 될 것 같은지 알려 줍니다: 노드들이 세션을 서로 다른 포트로 관찰했으면 `RESTRICTED`입니다([프로토콜](beaconlink/protocol.ko.md#등록과-관찰된-주소)).
 
 방:
 
 - 호스트: `publishRoom(description, password)`(빈 비밀번호는 공개)는 `HostedRoom`(`PublishedRoom`)을 돌려줍니다: `getState()`(`PUBLISHING`, `PUBLISHED`, `WITHDRAWN`, `FAILED`), `update(description)`, 검사를 통과한 참가자마다 `acceptChannel()`, `withdraw()`.
   - 방, 호스트, 맵 이름은 각각 최대 48 UTF-8 바이트이며, 검색의 `RoomDescription.getHostName()`은 호스트의 이름입니다.
-- 검색: `searchRooms()`는 `LinkRoomSearch`(`getFailure()`를 가진 `RoomSearch<LinkParticipant>`)를 돌려줍니다.
+- 검색: `searchRooms()`는 `LinkRoomSearch`(`findFailure()`를 가진 `RoomSearch<LinkParticipant>`)를 돌려줍니다.
   - `FoundRoom`은 호스트, 설명, `isJoinable()`, `isPrivate()`, `getIdentity()`(모드 id와 버전), `getLatencyEstimate()`(`LatencyEstimate.getLatencyClass()`: 100 ms까지 `GOOD`, 200 ms까지 `FAIR`, `POOR`, `UNKNOWN`)를 줍니다.
 - 참가: `joinRoom(room, password)`는 `ParticipantChannel`을 엽니다: `CONNECTING`, 그다음 `OPEN`, 또는 `ChannelFailure`와 함께 `CLOSED`. `JOIN_REFUSED`는 `JoinRefusal`을 가집니다.
 
@@ -1998,7 +1998,7 @@ RoomSession<NetworkAddress> session = factory.host(rooms, rules, room, "Host", "
 - `LinkRoomDirectory`는 검사를 통과한 참가자를 자기 `LinkAdmission`에 넘깁니다(`new LinkRoomDirectory(network, admission)`: 구성원 상한, 게임이 구성원마다 정하는 데이터).
   - `findRefusal(room, channel)`이 `null`을 돌려주면 참가자를 받아들여 오버레이에 넣고, `ROOM_FULL` 같은 `JoinRefusal`을 돌려주면 채널을 그 이유와 함께 닫습니다(`ParticipantChannel.refuse`). 그 참가는 `JOIN_REFUSED`와 그 이유로 끝납니다(`LinkRoomJoin.getRefusal()`, `LobbyGuest.getRefusal()`).
   - 받아들였지만 오버레이가 받을 수 없는 참가자의 채널도 닫히며, 폴링이 이를 던지지 않고 기록해 `LinkAdmission.onAdmissionFailed`에 알립니다.
-- 채널의 거부를 참가의 거부로 바꾸며, 그 참가는 채널의 상태와 실패(`getState()`, `getFailure()`)를 가진 `LinkRoomJoin`입니다.
+- 채널의 거부를 참가의 거부로 바꾸며, 그 참가는 채널의 상태와 실패(`getState()`, `findFailure()`)를 가진 `LinkRoomJoin`입니다.
 - `LinkNetwork`는 포트를 열거나 피어에 닿을 때만 세션의 오버레이를 읽습니다.
 - 게임이 가진 피어는 채널을 다시 여는 동안 `CONNECTING`, 잃은 동안(`LinkOverlay.isLost`: 채널이 열리기 전에 닫힘, 예를 들어 그 프로그램이 끝난 뒤) 채널이 열릴 때까지 `DISCONNECTED`입니다.
 - `LobbyHost`, `LobbyGuest`, `NetworkGame`은 로컬 네트워크에서와 같이 돕니다.
@@ -2039,7 +2039,7 @@ community.joinChannel("my-mod").say("Hello");
 `BeaconLinkSession.getCommunity()`는 `CommunitySession`을 돌려줍니다.
 
 - 접속 상태: `getSelf()`, `setStatus(PlayerStatus)`(`AVAILABLE`, `AWAY`, `IN_ROOM`, `IN_GAME`), `setAwayText`(최대 32 UTF-8 바이트), `setAppearOffline`.
-  - `getPresence(player)`는 플레이어의 연결들을 합친 `PlayerPresence`를 줍니다: 이름과 태그, 상태, 모드 id와 버전, `canPlayTogether()`, 채널들(`getChannels()`, 없으면 빈 목록), 자리 비움 문구, 지연 추정, 기기 수.
+  - `findPresence(player)`는 플레이어의 연결들을 합친 `PlayerPresence`를 줍니다: 이름과 태그, 상태, 모드 id와 버전, `canPlayTogether()`, 채널들(`getChannels()`, 없으면 빈 목록), 자리 비움 문구, 지연 추정, 기기 수.
 - 채팅: `joinChannel(name)`(동시에 최대 4개, 모든 모드가 함께 씀)은 `ChatChannel`을 돌려줍니다: `say`, `emote`(최대 255 UTF-8 바이트. 다섯 줄 연속 뒤에는 초당 한 줄), `getLines()`, `getMembers()`, `leave()`. `listChannels()`.
   - 참가한 채널은 내용 없이 시작합니다. 홈 노드가 자신이 가진 구성원과 최근 줄로 답하면 `isLoaded()`가 `true`가 됩니다. 그 전에 들어온 것은 이 첫 내용이고, 그 뒤에 들어온 것은 새것입니다.
 - 귓속말: `whisper(player, text)`. 결과(`DELIVERED`, `NOT_ONLINE`)는 리스너에게 갑니다.
@@ -2752,7 +2752,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 실행이 주는 것:
 
 - `ModRun`은 실행이 받는 것입니다: 컨텍스트, 정체성, 게임 정의, 게임(`findGames()`, `requireGames()`, `findPlaybackGames()`, `requirePlaybackGames()`), 리소스 제공자, 리플레이와 저장 게임(`getReplays()`, `getSaves()`, [2.8절](#28-리플레이와-저장-게임)), 옵션, 로컬 네트워크 방(`createLanRooms()`), 서비스(`getServices()`: `findBeaconLink()`, `findReleaseStatus()`, `findScriptInspector()`).
-- `LaunchRequest`는 시작할 것입니다: 태스크(`getTask()`), 요청된 리플레이(`getReplay()`, 파일과 그 파일의 모드 형식을 가진 `ReplayRequest`)나 참가할 게임(`getJoin()`, 주소 `host:port`나 Beacon.Link 방 `beaconlink:<room id>`인 `JoinTarget`), 클라이언트 실행 옵션의 값(`getOptions()`).
+- `LaunchRequest`는 시작할 것입니다: 태스크(`findTask()`), 요청된 리플레이(`findReplay()`, 파일과 그 파일의 모드 형식을 가진 `ReplayRequest`)나 참가할 게임(`findJoin()`, 주소 `host:port`나 Beacon.Link 방 `beaconlink:<room id>`인 `JoinTarget`), 클라이언트 실행 옵션의 값(`getOptions()`).
 
 릴리즈 상태:
 
@@ -2860,7 +2860,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 
 #### 3.4.2 열과 참조
 
-- 시스템이 개체마다 가지는 것은 모두 그 시스템이 선언한 열입니다(`GameSystem.declareColumns(ColumnRegistrar)`): 이동 시스템의 이동 상태(속도, `Direction`인 방향, `MovementFlags`, 목적지. 엔진 내부), 명령 시스템의 명령(`OrderSystem.getOrderType(unit)`, `getOrderTargetUnit(unit)`), 전투 시스템의 체력(`CombatSystem.getHitPoints(unit)`), 경로, 공간 색인 노드, 생산, 채집.
+- 시스템이 개체마다 가지는 것은 모두 그 시스템이 선언한 열입니다(`GameSystem.declareColumns(ColumnRegistrar)`): 이동 시스템의 이동 상태(속도, `Direction`인 방향, `MovementFlags`, 목적지. 엔진 내부), 명령 시스템의 명령(`OrderSystem.getOrderType(unit)`, `findOrderTargetUnit(unit)`), 전투 시스템의 체력(`CombatSystem.getHitPoints(unit)`), 경로, 공간 색인 노드, 생산, 채집.
 - 다른 개체에 대한 참조는 `EntityRefColumn`(`EntityRefColumn.key(name, Unit.KIND, reset)`)입니다: 64비트 값 하나로 저장되고(슬롯 인덱스와 세대 각 32비트, `EntityRef.encode`), 풀과 함께 해시와 스냅샷에 들어가며, 개체가 풀리면 `null`로 읽힙니다.
 - 모드 자신의 개체별 상태는 자기 시스템에서 같은 방법으로 선언한 열이거나, `GameDefinition.Builder.addColumn(kind, key)`로 더한 열입니다.
 
@@ -2889,7 +2889,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
   - 게임별 정책은 `SlotPolicy.onColumnsCreated(columns)`에서 이를 받아 자기 호출에서 읽고 쓰며, 풀이 해시하고, 스냅샷하고, 키웁니다.
   - 게임 밖의 풀(시스템의 개인 풀, 테스트)은 `EntityAllocator`의 열 키로 그런 열을 선언합니다.
 - 빈 목록과 그 링크는 정책에 속합니다(`SlotPolicy`의 링크 계약).
-  - 풀은 빈 목록에서 첫 인덱스와 호출자가 가리킨 빈 슬롯의 다음 인덱스만 읽고(`getFirstFree`, `getNextFree`), 정책의 호출, `EntityAllocator.clear()`, `restoreFree`로만 씁니다.
+  - 풀은 빈 목록에서 첫 인덱스와 호출자가 가리킨 빈 슬롯의 다음 인덱스만 읽고(`findFirstFree`, `findNextFree`), 정책의 호출, `EntityAllocator.clear()`, `restoreFree`로만 씁니다.
   - 확정, 풀기, 은퇴, 해제는 그 슬롯의 빈 목록 링크를 정책에 맡기므로, 정책은 할당된 슬롯의 링크에 자기 목록(활성 목록)을 둘 수 있고, 해시와 스냅샷은 모든 링크를 있는 그대로 담습니다.
 - 게임의 메모리가 빈 목록에 링크로 넣은 할당된 슬롯은 첫 빈 슬롯이 되면 거부됩니다(`AllocatedSlotRule.REFUSE`, 기본값).
 - `SlotPolicy.getAllocatedSlotRule()`에서 `REUSE`를 돌려주는 정책은 할당이 그 슬롯을 사용 중인 슬롯 사이의 그 자리에서, 세대를 올리고 `ON_ALLOCATE` 열을 초기화해 다시 내주게 합니다.
@@ -3121,8 +3121,8 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | `GameChat.createLocalLine(text)`, `String`을 주는 `receive()`, `boolean`을 주는 `sendTo` | `send`, `sendTo`, `receive`가 돌려주는 `RoomChatLine` |
 | `getRoundTripMillis(peer)`, `UNKNOWN_ROUND_TRIP`, `ParticipantChannel.getDelayMillis()`, `UNKNOWN_DELAY` | `getLatencyEstimate(peer)`, `getLatencyEstimate()` |
 | `HostWindow.getDisplayMode()`, `getPointerClip()`, `getClipboardText()` | `findDisplayMode()`, `findPointerClip()`, `findClipboardText()` |
-| `StandardCommandCardSource.getCancelAction()` | `findCancelAction()` |
+| `StandardCommandCardSource.findCancelAction()` | `findCancelAction()` |
 | 취소 커맨드를 받는 `StandardCommandCardSource.Builder` | `setCancellation(command)` |
-| `GameFileListScene.getSelectedEntry()`, `getBackdrop()` | `findSelectedEntry()`, `findBackdrop()` |
+| `GameFileListScene.getSelectedEntry()`, `findBackdrop()` | `findSelectedEntry()`, `findBackdrop()` |
 | `MapFolders.getSaveFolder()` | `findSaveFolder()` |
 | `LinkScene.getNetwork()` | `findRoomNetwork()` |

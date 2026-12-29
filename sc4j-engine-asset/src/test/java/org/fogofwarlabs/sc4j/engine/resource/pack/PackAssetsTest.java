@@ -488,11 +488,11 @@ final class PackAssetsTest {
         try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
             Picture menu = pack.load(ResourceTypes.PICTURE, ResourceKey.of("screens/menu"));
             Picture panel = pack.load(ResourceTypes.PICTURE, ResourceKey.of("hud/panel"));
-            PixelStorage teamMask = panel.getTeamMask();
+            PixelStorage teamMask = panel.findTeamMask();
 
             Assertions.assertEquals(FRAME_SIZE * COLUMNS, menu.getWidth());
             Assertions.assertEquals(FRAME_SIZE, menu.getHeight());
-            Assertions.assertNull(menu.getTeamMask());
+            Assertions.assertNull(menu.findTeamMask());
             Assertions.assertEquals(0, menu.getBorderLeft() + menu.getBorderRight() + menu.getAnchorX());
             Assertions.assertEquals(OPAQUE | 1, menu.getColor().getValue(FRAME_SIZE, 0));
             Assertions.assertNotNull(teamMask);
@@ -541,8 +541,8 @@ final class PackAssetsTest {
                           StandardCharsets.UTF_8);
 
         try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
-            Assertions.assertEquals("test", pack.getManifest().getNamespace());
-            Assertions.assertEquals("content.json", pack.getManifest().getContent());
+            Assertions.assertEquals("test", pack.getManifest().findNamespace());
+            Assertions.assertEquals("content.json", pack.getManifest().findContent());
         }
     }
 

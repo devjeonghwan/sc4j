@@ -108,11 +108,11 @@ final class JsonMapLoaderTest {
         Assertions.assertEquals(1, map.getStartLocations().get(1).getSlotIndex());
         Assertions.assertEquals(List.of(2), map.getNeutralSlots());
         Assertions.assertEquals(5, units.size());
-        Assertions.assertEquals(4, units.stream().filter(unit -> unit.getResourceKind() != null).count());
-        Assertions.assertSame(this.gold, units.getFirst().getResourceKind());
+        Assertions.assertEquals(4, units.stream().filter(unit -> unit.findResourceKind() != null).count());
+        Assertions.assertSame(this.gold, units.getFirst().findResourceKind());
         Assertions.assertEquals(2, units.getFirst().getOwnerSlotIndex());
         Assertions.assertSame(this.scout, units.getLast().getType());
-        Assertions.assertNull(units.getLast().getResourceKind());
+        Assertions.assertNull(units.getLast().findResourceKind());
         Assertions.assertNotNull(data.findLocation("center"));
 
         List<Trigger> triggers = data.getTriggers();
@@ -125,7 +125,7 @@ final class JsonMapLoaderTest {
 
         UnitCountCondition center = Assertions.assertInstanceOf(UnitCountCondition.class, triggers.get(3).getRecords().getCondition(0));
 
-        Assertions.assertSame(data.findLocation("center"), center.getUnits().getRegion());
+        Assertions.assertSame(data.findLocation("center"), center.getUnits().findRegion());
     }
 
     @Test
@@ -150,8 +150,8 @@ final class JsonMapLoaderTest {
         MoveRegionAction move = Assertions.assertInstanceOf(MoveRegionAction.class, data.getTriggers().getFirst().getRecords().getAction(0));
 
         Assertions.assertSame(data.findLocation("gate"), move.getRegion());
-        Assertions.assertSame(data.findLocation("yard"), move.getUnits().getRegion());
-        Assertions.assertSame(this.scout, move.getUnits().getUnitType());
+        Assertions.assertSame(data.findLocation("yard"), move.getUnits().findRegion());
+        Assertions.assertSame(this.scout, move.getUnits().findUnitType());
     }
 
     @Test
@@ -230,7 +230,7 @@ final class JsonMapLoaderTest {
         MapModel map = this.read(", \"resources\": [{\"type\": \"test:gold-mine\", \"kind\": \"test:gold\", \"amount\": 0, \"x\": 1, \"y\": 1}]");
         PreplacedUnit container = map.getPreplacedUnits().getFirst();
 
-        Assertions.assertSame(this.gold, container.getResourceKind());
+        Assertions.assertSame(this.gold, container.findResourceKind());
         Assertions.assertEquals(0, container.getResourceAmount());
     }
 

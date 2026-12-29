@@ -48,7 +48,7 @@ final class ComputerContextTest {
         Assertions.assertFalse(context.isKnown(enemy));
         Assertions.assertTrue(new ComputerContext(game, game.getPlayer(0), omniscient).isKnown(enemy));
         Assertions.assertEquals(1, context.getCount(this.scenario.getScout()));
-        Assertions.assertNull(context.getBase(), "no town hall");
+        Assertions.assertNull(context.findBase(), "no town hall");
     }
 
     private @NotNull Game createGame() {

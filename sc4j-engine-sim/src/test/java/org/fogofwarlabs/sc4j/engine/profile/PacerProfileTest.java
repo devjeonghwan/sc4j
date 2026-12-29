@@ -73,7 +73,7 @@ final class PacerProfileTest {
         Assertions.assertEquals(MAXIMUM_TICKS_PER_UPDATE * TICK_WORK_NANOSECONDS, report.getTotal().getMaximumNanoseconds(),
                                 "the wait is no part of the frame that ends it");
         Assertions.assertEquals(Set.of(pacerProfile.getTicks()), report.getWorstFrameSections().keySet(), "the wait is no section of a frame");
-        Assertions.assertSame(update, pacerProfile.getTicks().getParent());
+        Assertions.assertSame(update, pacerProfile.getTicks().findParent());
         Assertions.assertEquals(TimeUnit.MILLISECONDS.toNanos(TICK_MILLISECONDS), profile.getTickBudgetNanoseconds());
     }
 

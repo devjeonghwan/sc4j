@@ -115,7 +115,7 @@ final class ClientRooms {
      * @return the first differing part as a refusal, or {@code null} if the identities are equal
      */
     @Nullable JoinRefusal findJoinRefusal(@NotNull ModFingerprint other) {
-        SessionIdentity session = this.client.getIdentity().getSession();
+        SessionIdentity session = this.client.getIdentity().findSession();
         SessionIdentity otherIdentity = readIdentity(other);
 
         if (otherIdentity == null) {

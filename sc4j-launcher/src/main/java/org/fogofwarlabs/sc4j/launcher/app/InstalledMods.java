@@ -68,14 +68,14 @@ public final class InstalledMods {
     /**
      * @return the error message of the last failed mods folder scan, or {@code null} if the scan succeeded
      */
-    public @Nullable String getProblem() {
+    public @Nullable String findProblem() {
         return this.problem;
     }
 
     /**
      * @return the jar name of the mod selected last, or {@code null} if none
      */
-    public @Nullable String getSelectedJar() {
+    public @Nullable String findSelectedJar() {
         return this.selectedJar;
     }
 
@@ -94,7 +94,7 @@ public final class InstalledMods {
      * @param jarName the mod's jar name
      * @return the newer release, or {@code null} if none is known
      */
-    public @Nullable ModRelease getUpdate(@NotNull String jarName) {
+    public @Nullable ModRelease findUpdate(@NotNull String jarName) {
         return this.updates.get(jarName);
     }
 
@@ -120,7 +120,7 @@ public final class InstalledMods {
      */
     public @NotNull String findName(@NotNull String modId) {
         for (ModEntry entry : this.catalog.getEntries()) {
-            ModManifest manifest = entry.getManifest();
+            ModManifest manifest = entry.findManifest();
 
             if (manifest != null && manifest.getId().equals(modId)) {
                 return this.controller.getTexts().localize(manifest.getName());

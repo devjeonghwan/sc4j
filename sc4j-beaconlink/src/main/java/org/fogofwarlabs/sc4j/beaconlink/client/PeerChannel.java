@@ -252,7 +252,7 @@ final class PeerChannel implements ParticipantChannel {
      * @return why the channel closed, or {@code null} while it is connecting or open, or if its owner closed it
      */
     @Override
-    public @Nullable ChannelFailure getFailure() {
+    public @Nullable ChannelFailure findFailure() {
         return this.failure;
     }
 
@@ -260,7 +260,7 @@ final class PeerChannel implements ParticipantChannel {
      * @return why the room's host refused the join, or {@code null} unless the failure is {@link ChannelFailure#JOIN_REFUSED}
      */
     @Override
-    public @Nullable JoinRefusal getJoinRefusal() {
+    public @Nullable JoinRefusal findJoinRefusal() {
         return this.joinRefusal;
     }
 
@@ -507,7 +507,7 @@ final class PeerChannel implements ParticipantChannel {
             return false;
         }
 
-        this.joinRefusal = refusal.getJoinRefusal();
+        this.joinRefusal = refusal.findJoinRefusal();
         this.fail(this.joinRefusal == null ? ChannelFailure.ROOM_NOT_FOUND : ChannelFailure.JOIN_REFUSED);
 
         return true;
@@ -620,7 +620,7 @@ final class PeerChannel implements ParticipantChannel {
                 }
             }
             case SEARCHING_RELAY -> {
-                PeerChannel chosen = this.relays.getBest();
+                PeerChannel chosen = this.relays.findBest();
 
                 if (!this.relays.isOver(nowMillis)) {
                     return;
@@ -879,7 +879,7 @@ final class PeerChannel implements ParticipantChannel {
 
     /**
      * Closes the channel of a participant whose join the session's room refused: an open channel tells the other participant the refusal, and
-     * the other participant's channel fails with {@link ChannelFailure#JOIN_REFUSED} and the refusal ({@link #getJoinRefusal()}). Calling it on
+     * the other participant's channel fails with {@link ChannelFailure#JOIN_REFUSED} and the refusal ({@link #findJoinRefusal()}). Calling it on
      * a closed channel does nothing.
      *
      * @param refusal why the join is refused

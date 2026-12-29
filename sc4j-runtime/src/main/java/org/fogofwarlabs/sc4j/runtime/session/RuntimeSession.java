@@ -272,7 +272,7 @@ public final class RuntimeSession {
     /**
      * @return the link to the launcher that started the run, or {@code null} while no link is connected
      */
-    public @Nullable LauncherLinkClient getLauncherLink() {
+    public @Nullable LauncherLinkClient findLauncherLink() {
         return this.launcherLink;
     }
 
@@ -323,13 +323,13 @@ public final class RuntimeSession {
     }
 
     private void runSequence() throws SessionFailure {
-        Path modJar = this.commandLine.getMod();
+        Path modJar = this.commandLine.findMod();
 
         if (modJar == null) {
             throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "No mod jar is given (--mod).");
         }
 
-        this.openLog(this.commandLine.getLog(), true);
+        this.openLog(this.commandLine.findLog(), true);
         LOGGER.info("RUNTIME START: engine {0}, mod {1}", EngineVersion.CURRENT, modJar);
 
         InstallLayout install = this.resolveInstall();
@@ -355,8 +355,8 @@ public final class RuntimeSession {
 
         this.connectLauncherLink(work);
 
-        String toolId = this.commandLine.getTool();
-        Locale language = this.commandLine.getLanguage();
+        String toolId = this.commandLine.findTool();
+        Locale language = this.commandLine.findLanguage();
         ClientUserPrompt prompt = new ClientUserPrompt(this.createPrompt(), work.getBlocking());
         PermissionStore permissions = PermissionStoreUtils.createStore(install, modLayout, this.commandLine.getAllowed(), prompt, work.getBlocking());
         RuntimeStarter starter = toolId == null
@@ -410,11 +410,11 @@ public final class RuntimeSession {
      * join, and for a client run the launch option values from the mod arguments and the checked input script.
      */
     private @NotNull LaunchRequest createLaunchRequest(@NotNull ModHost host, @NotNull PermissionStore permissions) throws SessionFailure {
-        Path replay = this.commandLine.getReplay();
-        String joinText = this.commandLine.getJoin();
+        Path replay = this.commandLine.findReplay();
+        String joinText = this.commandLine.findJoin();
         ReplayRequest replayRequest = replay == null ? null : findReplay(replay, permissions, host);
-        String task = this.commandLine.getTask();
-        Path inputScript = this.commandLine.getInputScript();
+        String task = this.commandLine.findTask();
+        Path inputScript = this.commandLine.findInputScript();
         JoinTarget join;
         SettingValues options;
 
@@ -447,9 +447,9 @@ public final class RuntimeSession {
      */
     private @NotNull ModLayout resolveLayout(@NotNull InstallLayout install, @NotNull ModManifest manifest) {
         ModLayout modLayout = install.getModLayout(manifest.getId());
-        Path settings = this.commandLine.getSettings();
-        Path storage = this.commandLine.getStorage();
-        Path log = this.commandLine.getLog();
+        Path settings = this.commandLine.findSettings();
+        Path storage = this.commandLine.findStorage();
+        Path log = this.commandLine.findLog();
 
         if (settings != null) {
             modLayout = modLayout.withSettingsFile(settings);
@@ -533,7 +533,7 @@ public final class RuntimeSession {
      * @param work the work scope whose blocking lane reads the launcher link's frames
      */
     private void connectLauncherLink(@NotNull WorkScope work) {
-        Path socket = this.commandLine.getLauncherLink();
+        Path socket = this.commandLine.findLauncherLink();
 
         if (socket == null) {
             return;
@@ -602,7 +602,7 @@ public final class RuntimeSession {
      * @throws SessionFailure if the command line names an unknown device
      */
     private @NotNull Translator openTranslator(@NotNull InstallLayout install, @NotNull WorkScope work) throws SessionFailure {
-        String presetId = this.commandLine.getTranslationPreset();
+        String presetId = this.commandLine.findTranslationPreset();
         TranslationPreset preset = presetId == null ? null : TranslationPresetUtils.findPreset(presetId);
         TranslationFiles translationFiles = install.getTranslationFiles();
         TranslationModelOptions options = new TranslationModelOptions(this.readTranslationDevice());
@@ -643,7 +643,7 @@ public final class RuntimeSession {
      * @throws SessionFailure if the command line names an unknown device
      */
     private @NotNull TranslationDevice readTranslationDevice() throws SessionFailure {
-        String name = this.commandLine.getTranslationDevice();
+        String name = this.commandLine.findTranslationDevice();
 
         if (name == null) {
             return TranslationDevice.AUTOMATIC;
@@ -666,7 +666,7 @@ public final class RuntimeSession {
      * @throws SessionFailure if the account folder cannot be read or the account cannot be used
      */
     private @Nullable Account useAccount() throws SessionFailure {
-        Path folder = this.commandLine.getAccount();
+        Path folder = this.commandLine.findAccount();
 
         if (folder == null) {
             return null;
@@ -701,7 +701,7 @@ public final class RuntimeSession {
             return null;
         }
 
-        Path nodeListFile = this.commandLine.getSeedsFile();
+        Path nodeListFile = this.commandLine.findSeedsFile();
         List<ConfiguredNode> configuredNodes = new ArrayList<>();
 
         if (nodeListFile != null) {
@@ -725,13 +725,13 @@ public final class RuntimeSession {
             }
         }
 
-        LOGGER.info("BEACON.LINK: {0} configured nodes, peers file {1}", configuredNodes.size(), this.commandLine.getPeersFile());
+        LOGGER.info("BEACON.LINK: {0} configured nodes, peers file {1}", configuredNodes.size(), this.commandLine.findPeersFile());
 
-        return ClientSetup.of(account, configuredNodes, this.commandLine.getPeersFile());
+        return ClientSetup.of(account, configuredNodes, this.commandLine.findPeersFile());
     }
 
     private @NotNull InstallLayout resolveInstall() throws SessionFailure {
-        Path configured = this.commandLine.getInstall();
+        Path configured = this.commandLine.findInstall();
         InstallLayout install = configured != null ? InstallLayout.of(configured)
                                                    : InstallLayout.detect(RuntimeSession.class, InstallLayout.RUNTIME_FOLDER);
 

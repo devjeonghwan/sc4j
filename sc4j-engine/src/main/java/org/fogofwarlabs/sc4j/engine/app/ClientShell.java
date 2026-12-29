@@ -32,7 +32,7 @@ import java.util.concurrent.TimeUnit;
  * run's engine settings ({@link EngineSettings}), the window's {@link ClientDisplay}, the {@link DeviceCanvas} of the window's
  * {@link GraphicsDevice}, the platform's audio (or silence without a usable output), the window's cursor surface and the window input (with the
  * client's double-press detector and input clock, {@link SceneClient#getDoublePresses}, {@link SceneClient#readInputTime}). It starts the mod's
- * first scene on a {@link SceneClient}, which also runs the input script of the launch request ({@link LaunchRequest#getInputScript()}), and
+ * first scene on a {@link SceneClient}, which also runs the input script of the launch request ({@link LaunchRequest#findInputScript()}), and
  * runs the frames on the {@link ClientHost} until the window is closed or a scene asks the client to end. Then it closes the scenes, the cursor
  * surface, the audio, the canvas, the display and the host in reverse order.
  * <p>

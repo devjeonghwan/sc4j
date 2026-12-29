@@ -102,8 +102,8 @@ final class ModRoomSharedHashTest {
             EntityPool<Unit> units = game.getPool(Unit.KIND);
             long sum = 0L;
 
-            for (Unit unit = units.getFirstUsed(); unit != null; unit = units.getNextUsed(unit)) {
-                if (unit.getOwner() == this.localPlayer) {
+            for (Unit unit = units.findFirstUsed(); unit != null; unit = units.findNextUsed(unit)) {
+                if (unit.findOwner() == this.localPlayer) {
                     sum += unit.getPositionY() * ROW_FACTOR + unit.getPositionX();
                 }
             }

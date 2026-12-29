@@ -85,7 +85,7 @@ public final class PlayReplayTask implements HeadlessTask {
     public void run(@NotNull ModRun run, @NotNull LaunchRequest request) throws ModException {
         ProgramOptions options = run.getContext().getArguments().parseOptions(NAME, VALUE_OPTIONS, Set.of());
         ModPlaybackGames games = run.requirePlaybackGames();
-        ReplayRequest replayRequest = request.getReplay();
+        ReplayRequest replayRequest = request.findReplay();
 
         if (replayRequest == null) {
             throw ModException.create("The task {0} plays the replay of --replay; none is given.", NAME);

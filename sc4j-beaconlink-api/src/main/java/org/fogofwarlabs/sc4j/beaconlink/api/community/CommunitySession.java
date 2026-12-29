@@ -57,7 +57,7 @@ public interface CommunitySession {
      * @param player the player
      * @return the merged presence, or {@code null} if the session holds no live presence of the player
      */
-    @Nullable PlayerPresence getPresence(@NotNull LinkPlayer player);
+    @Nullable PlayerPresence findPresence(@NotNull LinkPlayer player);
 
     /**
      * @return the friends: players whose presence the session follows in their player topics, in the order they were added

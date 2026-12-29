@@ -121,7 +121,7 @@ public class StandardClient implements AutoCloseable {
      * @return the shown name
      */
     public @NotNull String getPlayerName(@NotNull PlayerSlot slot) {
-        Faction faction = slot.getFaction();
+        Faction faction = slot.findFaction();
 
         return faction != null ? this.look.getNames().getName(faction) : this.texts.format(AppText.PLAYER, slot.getSlotIndex() + 1);
     }
@@ -134,7 +134,7 @@ public class StandardClient implements AutoCloseable {
      */
     public @NotNull String getMemberName() {
         BeaconLink beaconLink = this.client.getRun().getServices().findBeaconLink();
-        LinkAccount account = beaconLink == null ? null : beaconLink.getAccount();
+        LinkAccount account = beaconLink == null ? null : beaconLink.findAccount();
 
         return account == null ? BeaconLink.GUEST_NAME : account.getTaggedName();
     }

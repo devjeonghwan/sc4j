@@ -160,7 +160,7 @@ final class StandardAnimationSystemTest {
         Game game = createGame(pack, effects);
         Simulation simulation = new Simulation(game);
         VisualState visuals = game.getSystem(AnimationSystem.KEY).findVisuals(Unit.KIND);
-        Unit unit = game.getPool(Unit.KIND).getFirstUsed();
+        Unit unit = game.getPool(Unit.KIND).findFirstUsed();
         int[] frames = new int[TICK_COUNT];
         int[] positions = new int[TICK_COUNT];
         long[] hashes = new long[TICK_COUNT];
@@ -176,7 +176,7 @@ final class StandardAnimationSystemTest {
             hashes[tick]    = game.computeStateHash();
         }
 
-        Assertions.assertSame(AnimationKind.IDLE, visuals.getAnimationKind(unit));
+        Assertions.assertSame(AnimationKind.IDLE, visuals.findAnimationKind(unit));
 
         return new Run(frames, positions, hashes, game.getRandom().saveState(), List.copyOf(effects.calls));
     }
@@ -288,7 +288,7 @@ final class StandardAnimationSystemTest {
                 restoredHashes[tick] = restored.computeStateHash();
             }
 
-            Unit unit = restored.getPool(Unit.KIND).getFirstUsed();
+            Unit unit = restored.getPool(Unit.KIND).findFirstUsed();
             VisualState visuals = restored.getSystem(AnimationSystem.KEY).findVisuals(Unit.KIND);
 
             Assertions.assertNotNull(unit);

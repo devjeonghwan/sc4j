@@ -107,10 +107,10 @@ final class SettingsFormTest {
         }
 
         Assertions.assertEquals(Arrays.stream(SettingType.values()).filter(SettingType::isManifestType).toList(), types);
-        Assertions.assertNull(requireField(form, "folder").getValue());
-        Assertions.assertEquals("ko-KR", requireField(form, "locale").getValue());
-        Assertions.assertEquals(Boolean.FALSE, requireField(form, "windowed").getValue());
-        Assertions.assertEquals(60L, requireField(form, "frames").getValue());
+        Assertions.assertNull(requireField(form, "folder").findValue());
+        Assertions.assertEquals("ko-KR", requireField(form, "locale").findValue());
+        Assertions.assertEquals(Boolean.FALSE, requireField(form, "windowed").findValue());
+        Assertions.assertEquals(60L, requireField(form, "frames").findValue());
     }
 
     @Test
@@ -234,7 +234,7 @@ final class SettingsFormTest {
         secondForm.resetToDefaults();
         firstForm.save(firstStore);
 
-        Assertions.assertEquals(directory.toString(), folder.getValue());
+        Assertions.assertEquals(directory.toString(), folder.findValue());
         Assertions.assertEquals(Map.of(), firstFile.read(), "the locale at its default is not saved");
         Assertions.assertEquals(Map.of("example-game", directory.toString()), sharedFile.read());
         Assertions.assertTrue(SettingsForm.create(second.getSettings(), secondStore.read()).isValid());
@@ -246,8 +246,8 @@ final class SettingsFormTest {
 
         form.resetToDefaults();
 
-        Assertions.assertEquals("ko-KR", requireField(form, "locale").getValue());
-        Assertions.assertEquals(60L, requireField(form, "frames").getValue());
+        Assertions.assertEquals("ko-KR", requireField(form, "locale").findValue());
+        Assertions.assertEquals(60L, requireField(form, "frames").findValue());
     }
 
     @Test
@@ -271,8 +271,8 @@ final class SettingsFormTest {
         Assertions.assertEquals(List.of(SettingType.ENUM, SettingType.DECIMAL, SettingType.KEY_BINDINGS, SettingType.LIST, SettingType.PAIR,
                                         SettingType.DECIMAL_PAIR, SettingType.BOOLEAN),
                                 form.getFields().stream().map(field -> field.getDefinition().getType()).toList());
-        Assertions.assertEquals(speed.toJson(Speed.SLOW), requireField(form, "speed").getValue());
-        Assertions.assertEquals("1.0x1.0", requireField(form, "scale").getValue(), "a field holds the value in the settings value file's form");
+        Assertions.assertEquals(speed.toJson(Speed.SLOW), requireField(form, "speed").findValue());
+        Assertions.assertEquals("1.0x1.0", requireField(form, "scale").findValue(), "a field holds the value in the settings value file's form");
         Assertions.assertTrue(form.isValid());
 
         Assertions.assertTrue(requireField(form, "speed").setInput(speed.toJson(Speed.FAST)));
@@ -308,7 +308,7 @@ final class SettingsFormTest {
 
         SettingsForm form = SettingsForm.create(values);
 
-        Assertions.assertEquals("2.0x2.0", requireField(form, "scale").getValue());
+        Assertions.assertEquals("2.0x2.0", requireField(form, "scale").findValue());
         Assertions.assertTrue(requireField(form, "scale").setInput("  "));
 
         form.applyTo(values);

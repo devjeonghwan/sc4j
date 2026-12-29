@@ -16,7 +16,7 @@ import java.util.List;
 /**
  * Checks requirements from data: the engine default {@link RequirementSystem}.
  * <p>
- * A check tests the built-in condition of the action ({@link RequirementAction#getBaseCondition}) first, then the declared {@link Requirement}
+ * A check tests the built-in condition of the action ({@link RequirementAction#findBaseCondition}) first, then the declared {@link Requirement}
  * of the action and the type, if any. The declared requirements are resolved by type index when the system is attached; a check allocates
  * nothing.
  * <p>
@@ -112,7 +112,7 @@ public class StandardRequirementSystem implements RequirementSystem {
 
         checkContext.set(action, type, typeIndex, player, actor);
 
-        RequirementCondition baseCondition = action.getBaseCondition();
+        RequirementCondition baseCondition = action.findBaseCondition();
 
         if (baseCondition != null) {
             RequirementResult builtIn = baseCondition.test(checkContext);

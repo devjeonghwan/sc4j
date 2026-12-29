@@ -32,7 +32,7 @@ final class StandardRequirementSystemTest {
     private static final class SameTypeActorCondition implements RequirementCondition {
         @Override
         public @NotNull RequirementResult test(@NotNull RequirementContext context) {
-            return context.getActorType() == context.getType() ? StandardRequirementResult.MET : StandardRequirementResult.WRONG_ACTOR;
+            return context.findActorType() == context.getType() ? StandardRequirementResult.MET : StandardRequirementResult.WRONG_ACTOR;
         }
     }
 
@@ -56,7 +56,7 @@ final class StandardRequirementSystemTest {
     }
 
     private static @NotNull RequirementResult requireActor(@NotNull RequirementContext context) {
-        return context.getActor() != null ? StandardRequirementResult.MET : StandardRequirementResult.WRONG_ACTOR;
+        return context.findActor() != null ? StandardRequirementResult.MET : StandardRequirementResult.WRONG_ACTOR;
     }
 
     private static @NotNull Unit createUnit(@NotNull Game game, @NotNull UnitType type) {

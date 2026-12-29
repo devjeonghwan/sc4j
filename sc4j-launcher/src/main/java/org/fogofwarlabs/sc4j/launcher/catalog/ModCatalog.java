@@ -324,7 +324,7 @@ public final class ModCatalog {
             List<String> otherJarNames = new ArrayList<>();
 
             for (ModEntry entry : this.entries) {
-                ModManifest manifest = entry.getManifest();
+                ModManifest manifest = entry.findManifest();
 
                 if (manifest != null && manifest.getId().equals(id) && !entry.getJarName().equals(replacedJarName)) {
                     otherJarNames.add(entry.getJarName());
@@ -354,7 +354,7 @@ public final class ModCatalog {
         List<ModEntry> checked = new ArrayList<>(this.entries.size());
 
         for (ModEntry entry : this.entries) {
-            if (entry.getManifest() == null || entry.getStatus() == ModStatus.ERROR) {
+            if (entry.findManifest() == null || entry.getStatus() == ModStatus.ERROR) {
                 checked.add(entry);
 
                 continue;
@@ -362,8 +362,8 @@ public final class ModCatalog {
 
             List<ModIssue> issues = new ArrayList<>(entry.getIssues());
 
-            this.addCodeIssue(checker, entry.getJar(), entry.getManifest(), issues);
-            checked.add(new ModEntry(entry.getJar(), entry.getArchive(), issues));
+            this.addCodeIssue(checker, entry.getJar(), entry.findManifest(), issues);
+            checked.add(new ModEntry(entry.getJar(), entry.findArchive(), issues));
         }
 
         return new ModCatalog(this.modsDirectory, checked);
@@ -393,7 +393,7 @@ public final class ModCatalog {
     private void addRequired(@NotNull ModManifest manifest, @NotNull List<@NotNull Path> required, @NotNull Set<@NotNull String> visited) {
         for (ModRequirement requirement : manifest.getRequirements()) {
             for (ModEntry entry : this.entries) {
-                ModManifest installed = entry.getManifest();
+                ModManifest installed = entry.findManifest();
 
                 if (installed != null && installed.getId().equals(requirement.getId()) && visited.add(installed.getId())) {
                     this.addRequired(installed, required, visited);

@@ -248,7 +248,7 @@ public final class WindowsTextInputMethod implements TextInputMethod {
      * @return the locale, or {@code null} while text input is disabled, in alphanumeric mode or without input method
      */
     @Override
-    public @Nullable Locale getCompositionLocale() {
+    public @Nullable Locale findCompositionLocale() {
         if (!this.enabled) {
             return null;
         }

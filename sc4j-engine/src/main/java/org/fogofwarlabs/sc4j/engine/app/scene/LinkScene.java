@@ -269,7 +269,7 @@ public final class LinkScene implements ClientScene {
     /**
      * @return the open popup of the scene (the host popup or the password prompt), or {@code null} while none is open
      */
-    public @Nullable UiLayer getPopup() {
+    public @Nullable UiLayer findPopup() {
         UiLayer shown = this.popup;
 
         return shown != null && this.standard.getClient().getLayers().contains(shown) ? shown : null;
@@ -456,7 +456,7 @@ public final class LinkScene implements ClientScene {
         AppTexts texts = this.standard.getTexts();
         RoomDescription description = room.getDescription();
 
-        if (room.getJoinRefusal() != null) {
+        if (room.findJoinRefusal() != null) {
             return CommunityText.OTHER_VERSION.get(texts.getLocale());
         }
 
@@ -528,7 +528,7 @@ public final class LinkScene implements ClientScene {
     private void joinRoom(@NotNull FoundRoom<LinkParticipant> room) {
         AppTexts texts = this.standard.getTexts();
 
-        if (this.getPopup() != null) {
+        if (this.findPopup() != null) {
             return;
         }
 
@@ -563,7 +563,7 @@ public final class LinkScene implements ClientScene {
     private void openHostPopup() {
         List<MapReference> maps = this.listHostMaps();
 
-        if (this.getPopup() != null || this.roomNetwork == null || maps.isEmpty()) {
+        if (this.findPopup() != null || this.roomNetwork == null || maps.isEmpty()) {
             return;
         }
 

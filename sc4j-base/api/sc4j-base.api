@@ -576,7 +576,7 @@ public final class org.fogofwarlabs.sc4j.base.work.ThreadSpec {
   public boolean isNumbered();
   public java.lang.String getName();
   public long getStackSize();
-  public org.fogofwarlabs.sc4j.base.work.ThreadBinding getBinding();
+  public org.fogofwarlabs.sc4j.base.work.ThreadBinding findBinding();
   public org.fogofwarlabs.sc4j.base.work.ThreadSpec withBinding(org.fogofwarlabs.sc4j.base.work.ThreadBinding);
   public org.fogofwarlabs.sc4j.base.work.ThreadSpec withNumbering();
   public org.fogofwarlabs.sc4j.base.work.ThreadSpec withPriority(org.fogofwarlabs.sc4j.base.work.WorkPriority);

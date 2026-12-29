@@ -199,14 +199,14 @@ public final class ModDetailView {
 
     private @NotNull StackPane createBanner() {
         ModManifest manifest = this.requireManifest();
-        Image bannerImage = this.art.getBanner(this.entry);
+        Image bannerImage = this.art.findBanner(this.entry);
         VBox heading = LayoutUtils.createColumn(Spacing.XS,
                                                 LabelUtils.createLabel(this.texts.localize(manifest.getName()), "text-display"),
                                                 LabelUtils.createLabel(this.texts.format("detail.version.line", manifest.getVersion(),
                                                                                          String.join(", ", manifest.getAuthors())),
                                                                        "text-subtitle", "text-muted"));
         HBox caption = LayoutUtils.createRow(Spacing.L,
-                                             new Thumbnail(this.art.getIcon(this.entry, BANNER_ICON_SIZE), BANNER_ICON_SIZE, BANNER_ICON_SIZE),
+                                             new Thumbnail(this.art.findIcon(this.entry, BANNER_ICON_SIZE), BANNER_ICON_SIZE, BANNER_ICON_SIZE),
                                              heading,
                                              LayoutUtils.createGrowingSpacer(),
                                              ModStatusUtils.createBadge(this.entry.getStatus(), this.texts));
@@ -236,16 +236,16 @@ public final class ModDetailView {
     private @NotNull VBox createAboutPanel() {
         ModManifest manifest = this.requireManifest();
         MetaGrid meta = new MetaGrid();
-        LocalizedText description = manifest.getDescription();
-        String website = manifest.getWebsite();
+        LocalizedText description = manifest.findDescription();
+        String website = manifest.findWebsite();
 
         meta.addEntry(this.texts.get("detail.id"), manifest.getId());
         meta.addEntry(this.texts.get("detail.version"), manifest.getVersion().toString());
         meta.addEntry(this.texts.get("detail.engine"), manifest.getEngine().toString());
         meta.addEntry(this.texts.get("detail.authors"), String.join(", ", manifest.getAuthors()));
 
-        if (manifest.getLicense() != null) {
-            meta.addEntry(this.texts.get("detail.license"), manifest.getLicense());
+        if (manifest.findLicense() != null) {
+            meta.addEntry(this.texts.get("detail.license"), manifest.findLicense());
         }
 
         meta.addEntry(this.texts.get("detail.file"), this.entry.getJarName());
@@ -286,7 +286,7 @@ public final class ModDetailView {
             HBox screenshots = LayoutUtils.createRow(Spacing.S);
 
             for (String screenshot : manifest.getImages().getScreenshots()) {
-                screenshots.getChildren().add(new Thumbnail(this.art.getImage(this.entry, screenshot, SCREENSHOT_WIDTH, SCREENSHOT_HEIGHT),
+                screenshots.getChildren().add(new Thumbnail(this.art.findImage(this.entry, screenshot, SCREENSHOT_WIDTH, SCREENSHOT_HEIGHT),
                                                             SCREENSHOT_WIDTH, SCREENSHOT_HEIGHT));
             }
 
@@ -312,7 +312,7 @@ public final class ModDetailView {
         Region blockerIcon = new Region();
 
         for (ModIssue issue : this.entry.getIssues()) {
-            if (issue instanceof SettingsIssue settingsIssue && settingsIssue.getDefinition() == null) {
+            if (issue instanceof SettingsIssue settingsIssue && settingsIssue.findDefinition() == null) {
                 body.getChildren().add(new Notice(Tone.WARNING, issue.describe(this.texts)));
             }
         }
@@ -348,13 +348,13 @@ public final class ModDetailView {
     }
 
     private @NotNull Region createUnusableView() {
-        ModManifest manifest = this.entry.getManifest();
+        ModManifest manifest = this.entry.findManifest();
         VBox identityText = LayoutUtils.createColumn(Spacing.XS,
                                                      LabelUtils.createLabel(ModArt.getName(this.entry, this.texts), "text-title"),
                                                      LabelUtils.createLabel(this.entry.getJar().toString(), "text-mono", "text-muted"));
         HBox badgeRow = LayoutUtils.createRow(Spacing.S, ModStatusUtils.createBadge(this.entry.getStatus(), this.texts));
         HBox identity = LayoutUtils.createRow(Spacing.L,
-                                              new Thumbnail(this.art.getIcon(this.entry, ICON_SIZE), ICON_SIZE, ICON_SIZE),
+                                              new Thumbnail(this.art.findIcon(this.entry, ICON_SIZE), ICON_SIZE, ICON_SIZE),
                                               identityText);
         VBox report = PanelUtils.createDangerPanel(LabelUtils.createLabel(this.texts.get("detail.error.title"), "text-subtitle", "text-danger"));
         List<String> details = new ArrayList<>();
@@ -401,7 +401,7 @@ public final class ModDetailView {
     }
 
     private @NotNull ModManifest requireManifest() {
-        ModManifest manifest = this.entry.getManifest();
+        ModManifest manifest = this.entry.findManifest();
 
         if (manifest == null) {
             throw Exceptions.newIllegalStateException("The mod {0} has no valid manifest.", this.entry.getJar());

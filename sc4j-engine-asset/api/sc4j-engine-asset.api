@@ -215,8 +215,8 @@ public final class org.fogofwarlabs.sc4j.engine.resource.graphics.Picture {
   public int getWidth();
   public org.fogofwarlabs.sc4j.engine.resource.graphics.Picture(org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage);
   public org.fogofwarlabs.sc4j.engine.resource.graphics.Picture(org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage, org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage, int, int, int, int, int, int);
+  public org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage findTeamMask();
   public org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage getColor();
-  public org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage getTeamMask();
   public org.fogofwarlabs.sc4j.engine.resource.graphics.SpriteSheet getSheet();
 }
 
@@ -407,7 +407,7 @@ public final class org.fogofwarlabs.sc4j.engine.resource.graphics.build.AtlasPla
 public final class org.fogofwarlabs.sc4j.engine.resource.graphics.build.AtlasRequest {
   public int getHeight();
   public int getWidth();
-  public java.lang.Object getContentKey();
+  public java.lang.Object findContentKey();
   public org.fogofwarlabs.sc4j.engine.resource.graphics.build.AtlasRequest(int, int, java.lang.Object);
 }
 
@@ -446,9 +446,9 @@ public final class org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets impleme
 }
 
 public final class org.fogofwarlabs.sc4j.engine.resource.pack.PackManifest {
+  public java.lang.String findContent();
+  public java.lang.String findNamespace();
   public java.lang.String findPath(java.lang.String, org.fogofwarlabs.sc4j.engine.resource.ResourceKey);
-  public java.lang.String getContent();
-  public java.lang.String getNamespace();
   public java.util.List<org.fogofwarlabs.sc4j.engine.resource.ResourceKey> getKeys(java.lang.String);
   public static final int FORMAT = 1;
   public static final java.lang.String FILE_NAME = "pack.json";

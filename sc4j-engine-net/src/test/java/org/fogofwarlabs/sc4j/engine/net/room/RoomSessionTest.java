@@ -208,10 +208,10 @@ final class RoomSessionTest {
             Machines machines = new Machines(host, joiner);
             LobbyHost<?> hostLobby = Assertions.assertInstanceOf(LobbyHost.class, host.getLobby());
 
-            Assertions.assertNotNull(hostLobby.getPublishedRoom(), "the host publishes the room in the directory");
+            Assertions.assertNotNull(hostLobby.findPublishedRoom(), "the host publishes the room in the directory");
 
             waitUntil(() -> {
-                RoomMember local = joiner.getLobby().getLocalMember();
+                RoomMember local = joiner.getLobby().findLocalMember();
 
                 return local != null && local.getMapState() == LobbyMapState.PRESENT;
             }, machines::poll);
@@ -316,7 +316,7 @@ final class RoomSessionTest {
                 Assertions.assertEquals(ROOM_NAME, found.getDescription().getRoomName());
 
                 try (RoomSession<NetworkAddress> joiner = factory.join(guestRooms, found, NO_PASSWORD, "joiner")) {
-                    waitUntil(() -> joiner.getLobby().getLocalMember() != null, () -> {
+                    waitUntil(() -> joiner.getLobby().findLocalMember() != null, () -> {
                         pollRoom(host);
                         pollRoom(joiner);
                     });
@@ -325,7 +325,7 @@ final class RoomSessionTest {
                 RoomJoin<NetworkAddress> direct = RoomJoin.direct(hostAddress, NO_PASSWORD);
 
                 try (RoomSession<NetworkAddress> joiner = factory.join(guestRooms, direct, "typing joiner")) {
-                    waitUntil(() -> joiner.getLobby().getLocalMember() != null, () -> {
+                    waitUntil(() -> joiner.getLobby().findLocalMember() != null, () -> {
                         pollRoom(host);
                         pollRoom(joiner);
                     });
@@ -359,8 +359,8 @@ final class RoomSessionTest {
                 runTick(joiner, ticks, 1);
             });
 
-            PeerMessages<NetworkAddress> hostMessages = Objects.requireNonNull(host.getNetworkGame().getMessages());
-            PeerMessages<NetworkAddress> joinerMessages = Objects.requireNonNull(joiner.getNetworkGame().getMessages());
+            PeerMessages<NetworkAddress> hostMessages = Objects.requireNonNull(host.getNetworkGame().findMessages());
+            PeerMessages<NetworkAddress> joinerMessages = Objects.requireNonNull(joiner.getNetworkGame().findMessages());
             GameChat hostChat = host.createChat();
             GameChat joinerChat = joiner.createChat();
             List<RoomChatLine> hostLines = new ArrayList<>();
@@ -457,9 +457,9 @@ final class RoomSessionTest {
         runStarted(folder, SHORT_TIMEOUTS, machines -> {
             RoomSession<NetworkAddress> host = machines.host;
             RoomSession<NetworkAddress> joiner = machines.joiner;
-            PeerMessages<NetworkAddress> hostMessages = host.getNetworkGame().getMessages();
-            PeerMessages<NetworkAddress> joinerMessages = joiner.getNetworkGame().getMessages();
-            NetworkSession hostSession = host.getNetworkGame().getNetworkSession();
+            PeerMessages<NetworkAddress> hostMessages = host.getNetworkGame().findMessages();
+            PeerMessages<NetworkAddress> joinerMessages = joiner.getNetworkGame().findMessages();
+            NetworkSession hostSession = host.getNetworkGame().findNetworkSession();
             long reportedMillis = NetworkClock.SYSTEM.getMillis();
             int[] ticks = new int[1];
 

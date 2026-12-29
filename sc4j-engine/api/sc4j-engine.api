@@ -162,14 +162,14 @@ public final class org.fogofwarlabs.sc4j.engine.app.ClientDisplay implements jav
   public int getFrameLimit(org.fogofwarlabs.sc4j.engine.app.FrameContext);
   public int getWindowHeight();
   public int getWindowWidth();
-  public java.lang.Integer getFrameLimitOverride();
+  public java.lang.Integer findFrameLimitOverride();
   public org.fogofwarlabs.sc4j.engine.app.ClientDisplay(org.fogofwarlabs.sc4j.engine.client.host.HostWindow, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues);
   public org.fogofwarlabs.sc4j.engine.app.FrameContext getFrameContext();
   public org.fogofwarlabs.sc4j.engine.client.host.HostWindow getWindow();
   public org.fogofwarlabs.sc4j.manifest.settings.DisplayMode getDisplayMode();
+  public org.fogofwarlabs.sc4j.manifest.settings.VsyncMode findVsyncOverride();
   public org.fogofwarlabs.sc4j.manifest.settings.VsyncMode getAppliedVsync();
   public org.fogofwarlabs.sc4j.manifest.settings.VsyncMode getVsync();
-  public org.fogofwarlabs.sc4j.manifest.settings.VsyncMode getVsyncOverride();
   public static org.fogofwarlabs.sc4j.engine.app.ClientDisplay createOffscreen(org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues, int, int);
   public void close();
   public void setDisplayMode(org.fogofwarlabs.sc4j.manifest.settings.DisplayMode);
@@ -293,7 +293,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.SceneClient implements java.
   public org.fogofwarlabs.sc4j.engine.client.audio.MusicPlaylist getMusic();
   public org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface getCursor();
   public org.fogofwarlabs.sc4j.engine.client.display.DisplayScale getDisplayScale();
-  public org.fogofwarlabs.sc4j.engine.client.display.UiSurface getSurface();
+  public org.fogofwarlabs.sc4j.engine.client.display.UiSurface findSurface();
   public org.fogofwarlabs.sc4j.engine.client.host.FrameResult runFrame(long, int, int) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.client.host.HostProfile getHostProfile();
   public org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector getDoublePresses();
@@ -444,7 +444,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.form.SettingsFormPanel exten
 
 public final class org.fogofwarlabs.sc4j.engine.app.form.SliderFieldView implements org.fogofwarlabs.sc4j.engine.app.form.FieldView {
   public int getRowCount();
-  public java.util.List<java.lang.Integer> getValues();
+  public java.util.List<java.lang.Integer> findValues();
   public org.fogofwarlabs.sc4j.engine.client.ui.Widget getWidget();
   public org.fogofwarlabs.sc4j.manifest.settings.form.FormField getField();
   public static org.fogofwarlabs.sc4j.engine.app.form.SliderFieldView ofRange(org.fogofwarlabs.sc4j.manifest.settings.form.FormField, org.fogofwarlabs.sc4j.engine.client.ui.Slider, java.lang.Runnable);
@@ -472,7 +472,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.lobby.RoomFilter {
   public int getMaximumCapacity();
   public java.lang.String getQuery();
   public org.fogofwarlabs.sc4j.engine.app.lobby.RoomFilter();
-  public org.fogofwarlabs.sc4j.net.LatencyClass getWorstLatency();
+  public org.fogofwarlabs.sc4j.net.LatencyClass findWorstLatency();
   public static final int ANY_CAPACITY = 0;
   public void copy(org.fogofwarlabs.sc4j.engine.app.lobby.RoomFilter);
   public void reset();
@@ -527,10 +527,10 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.ClientSound {
 
 public final class org.fogofwarlabs.sc4j.engine.app.scene.CommandCardSetup {
   public org.fogofwarlabs.sc4j.engine.app.scene.CommandCardSetup(org.fogofwarlabs.sc4j.engine.client.hud.CommandCardSource, org.fogofwarlabs.sc4j.engine.client.command.CommandAction, org.fogofwarlabs.sc4j.engine.client.command.CancelAction, org.fogofwarlabs.sc4j.engine.client.hud.OrderTexts);
-  public org.fogofwarlabs.sc4j.engine.client.command.CancelAction getCancelAction();
-  public org.fogofwarlabs.sc4j.engine.client.command.CommandAction getDefaultAction();
+  public org.fogofwarlabs.sc4j.engine.client.command.CancelAction findCancelAction();
+  public org.fogofwarlabs.sc4j.engine.client.command.CommandAction findDefaultAction();
   public org.fogofwarlabs.sc4j.engine.client.hud.CommandCardSource getSource();
-  public org.fogofwarlabs.sc4j.engine.client.hud.OrderTexts getOrderTexts();
+  public org.fogofwarlabs.sc4j.engine.client.hud.OrderTexts findOrderTexts();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.scene.CommandCardUtils {
@@ -588,8 +588,8 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.LinkScene implements o
   public org.fogofwarlabs.sc4j.engine.app.scene.LinkScene(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient, org.fogofwarlabs.sc4j.engine.mod.JoinTarget);
   public org.fogofwarlabs.sc4j.engine.app.scene.RoomScene host(java.lang.String, org.fogofwarlabs.sc4j.engine.game.MapReference, int, java.lang.String) throws java.io.IOException;
   public org.fogofwarlabs.sc4j.engine.app.scene.RoomScene join(org.fogofwarlabs.sc4j.net.discovery.FoundRoom<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant>, java.lang.String) throws java.io.IOException;
+  public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer findPopup();
   public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer getLayer();
-  public org.fogofwarlabs.sc4j.engine.client.ui.UiLayer getPopup();
   public static final int ACCESS_ID = 102;
   public static final int BACK_ID = 13;
   public static final int CANCEL_ID = 11;
@@ -645,7 +645,7 @@ public abstract class org.fogofwarlabs.sc4j.engine.app.scene.LocalGameScene exte
   protected org.fogofwarlabs.sc4j.engine.app.scene.LocalGameScene(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient, org.fogofwarlabs.sc4j.base.file.LocalFile);
   protected org.fogofwarlabs.sc4j.engine.app.scene.LocalGameScene(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient, org.fogofwarlabs.sc4j.engine.game.GameSetup);
   public boolean isDecided();
-  public org.fogofwarlabs.sc4j.engine.game.Game getGame();
+  public org.fogofwarlabs.sc4j.engine.game.Game findGame();
   public org.fogofwarlabs.sc4j.engine.session.SimulationPacer getPacer();
   public void close();
   public void open(java.lang.Object) throws java.io.IOException;
@@ -722,7 +722,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.RoomScene implements o
 public final class org.fogofwarlabs.sc4j.engine.app.scene.SceneSession implements java.lang.AutoCloseable {
   public org.fogofwarlabs.sc4j.engine.app.scene.SceneSession(org.fogofwarlabs.sc4j.engine.app.SceneClient);
   public org.fogofwarlabs.sc4j.engine.profile.SessionProfile getProfile();
-  public org.fogofwarlabs.sc4j.engine.session.GameSession getSession();
+  public org.fogofwarlabs.sc4j.engine.session.GameSession findSession();
   public void close();
   public void endProfile();
   public void open(org.fogofwarlabs.sc4j.engine.session.GameSession, org.fogofwarlabs.sc4j.engine.session.SimulationPacer);
@@ -987,10 +987,10 @@ public final class org.fogofwarlabs.sc4j.engine.mod.JoinTarget {
 public final class org.fogofwarlabs.sc4j.engine.mod.LaunchRequest {
   public boolean isHeadless();
   public boolean isInputScripted();
-  public java.lang.String getTask();
-  public java.nio.file.Path getInputScript();
-  public org.fogofwarlabs.sc4j.engine.mod.JoinTarget getJoin();
-  public org.fogofwarlabs.sc4j.engine.mod.ReplayRequest getReplay();
+  public java.lang.String findTask();
+  public java.nio.file.Path findInputScript();
+  public org.fogofwarlabs.sc4j.engine.mod.JoinTarget findJoin();
+  public org.fogofwarlabs.sc4j.engine.mod.ReplayRequest findReplay();
   public org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues getOptions();
   public static final org.fogofwarlabs.sc4j.engine.mod.LaunchRequest CLIENT;
 }
@@ -1105,7 +1105,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.ModRun {
   public org.fogofwarlabs.sc4j.engine.mod.ModRun(org.fogofwarlabs.sc4j.engine.mod.ModContext, org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity, org.fogofwarlabs.sc4j.engine.game.GameDefinition, org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames, org.fogofwarlabs.sc4j.engine.resource.ResourceProvider, java.util.List<org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>>, java.util.List<org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>>, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile, org.fogofwarlabs.sc4j.engine.mod.ModServices);
   public org.fogofwarlabs.sc4j.engine.mod.ModServices getServices();
   public org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity getIdentity();
-  public org.fogofwarlabs.sc4j.engine.resource.ResourceProvider getResourceProvider();
+  public org.fogofwarlabs.sc4j.engine.resource.ResourceProvider findResourceProvider();
   public org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues getOptions();
   public org.fogofwarlabs.sc4j.net.discovery.LanRoomNetwork createLanRooms();
   public void saveChangedSettings() throws java.io.IOException;
@@ -1203,17 +1203,17 @@ public final class org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions {
   public java.lang.ClassLoader getParentClassLoader();
   public java.util.List<java.lang.String> getArguments();
   public java.util.Locale getLocale();
-  public org.fogofwarlabs.sc4j.base.permission.PermissionStore getPermissions();
-  public org.fogofwarlabs.sc4j.base.work.WorkScope getWork();
+  public org.fogofwarlabs.sc4j.base.permission.PermissionStore findPermissions();
+  public org.fogofwarlabs.sc4j.base.work.WorkScope findWork();
   public org.fogofwarlabs.sc4j.engine.client.host.ClientUserPrompt getUserPrompt();
-  public org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform getClientPlatform();
+  public org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform findClientPlatform();
   public org.fogofwarlabs.sc4j.engine.mod.RuntimeStarter getRuntimeStarter();
-  public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$BeaconLinkFactory getBeaconLinkFactory();
+  public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$BeaconLinkFactory findBeaconLinkFactory();
   public org.fogofwarlabs.sc4j.install.InstallLayout getInstall();
-  public org.fogofwarlabs.sc4j.install.ModLayout getModLayout();
+  public org.fogofwarlabs.sc4j.install.ModLayout findModLayout();
   public org.fogofwarlabs.sc4j.install.records.InstallationRecords getInstallationRecords();
-  public org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues getSettings();
-  public org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus getReleaseStatus();
+  public org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues findSettings();
+  public org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus findReleaseStatus();
   public org.fogofwarlabs.sc4j.translate.Translator getTranslator();
   public static org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder builder(org.fogofwarlabs.sc4j.install.InstallLayout);
 }

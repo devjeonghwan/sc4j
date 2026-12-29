@@ -5,7 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Tells whom the all-turns barrier of a lockstep transport awaits ({@link LockstepTransport#getWaitingState()}): the awaited and overdue
+ * Tells whom the all-turns barrier of a lockstep transport awaits ({@link LockstepTransport#findWaitingState()}): the awaited and overdue
  * participants, their connection states and, per overdue participant, the time until a person may drop it and until it is dropped
  * automatically. The engine default is {@link WaitingPeers}.
  * <p>

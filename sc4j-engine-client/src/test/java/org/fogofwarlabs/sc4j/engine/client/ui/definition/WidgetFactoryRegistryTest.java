@@ -58,7 +58,7 @@ final class WidgetFactoryRegistryTest {
 
         UiLayer layer = new DialogBuilder(new GameClient("> "), factories, null).build(definition, Theme.EMPTY, false);
 
-        Assertions.assertNull(BANNER.getFactory());
+        Assertions.assertNull(BANNER.findFactory());
         Assertions.assertEquals("> Ready", layer.getController().get("banner", Label.class).getText());
     }
 

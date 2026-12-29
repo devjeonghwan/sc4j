@@ -82,7 +82,7 @@ final class GlRenderTarget implements RenderTarget {
      * @throws IndexOutOfBoundsException if the index is outside the colour targets
      */
     @Override
-    public @Nullable Texture getColorTarget(int index) {
+    public @Nullable Texture findColorTarget(int index) {
         return this.colorTargets[requireIndex(index)];
     }
 

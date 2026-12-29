@@ -38,7 +38,7 @@ final class ReleaseStatusTest {
         newer.getState();
 
         Assertions.assertEquals(ReleaseState.UPDATE_AVAILABLE, newer.getState());
-        Assertions.assertEquals(LATEST, newer.getLatestVersion());
+        Assertions.assertEquals(LATEST, newer.findLatestVersion());
         Assertions.assertEquals(RUNNING, newer.getRunningVersion());
         Assertions.assertEquals(1, reads.get());
 
@@ -56,7 +56,7 @@ final class ReleaseStatusTest {
         status.getState();
 
         Assertions.assertEquals(ReleaseState.UNKNOWN, status.getState());
-        Assertions.assertNull(status.getLatestVersion());
+        Assertions.assertNull(status.findLatestVersion());
     }
 
     @Test
@@ -64,7 +64,7 @@ final class ReleaseStatusTest {
         ReleaseStatus status = ReleaseStatus.of(RUNNING, ReleaseState.UP_TO_DATE, RUNNING);
 
         Assertions.assertEquals(ReleaseState.UP_TO_DATE, status.getState());
-        Assertions.assertEquals(RUNNING, status.getLatestVersion());
+        Assertions.assertEquals(RUNNING, status.findLatestVersion());
         Assertions.assertEquals(ReleaseState.UNKNOWN, ReleaseStatus.of(RUNNING, ReleaseState.UNKNOWN, null).getState());
         Assertions.assertThrows(IllegalArgumentException.class, () -> ReleaseStatus.of(RUNNING, ReleaseState.CHECKING, null));
         Assertions.assertThrows(IllegalArgumentException.class, () -> ReleaseStatus.of(RUNNING, ReleaseState.UPDATE_AVAILABLE, null));

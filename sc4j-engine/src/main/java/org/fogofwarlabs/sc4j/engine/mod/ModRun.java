@@ -166,7 +166,7 @@ public final class ModRun {
     /**
      * @return the provider of the mod's resources, or {@code null} if the mod registered none
      */
-    public @Nullable ResourceProvider getResourceProvider() {
+    public @Nullable ResourceProvider findResourceProvider() {
         return this.resourceProvider;
     }
 

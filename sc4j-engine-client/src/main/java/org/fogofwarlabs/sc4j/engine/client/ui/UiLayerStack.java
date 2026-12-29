@@ -88,14 +88,14 @@ public final class UiLayerStack {
     /**
      * @return the layer drawn last and asked first, or {@code null} without layers
      */
-    public @Nullable UiLayer getTop() {
+    public @Nullable UiLayer findTop() {
         return this.layers.isEmpty() ? null : this.layers.getFirst();
     }
 
     /**
      * @return the top modal layer, or {@code null} if no modal layer is open
      */
-    public @Nullable UiLayer getModal() {
+    public @Nullable UiLayer findModal() {
         for (UiLayer layer : this.layers) {
             if (layer.isModal()) {
                 return layer;
@@ -109,7 +109,7 @@ public final class UiLayerStack {
      * @return {@code true} if a modal layer is open, {@code false} otherwise
      */
     public boolean hasModal() {
-        return this.getModal() != null;
+        return this.findModal() != null;
     }
 
     /**
@@ -119,7 +119,7 @@ public final class UiLayerStack {
      * @return {@code true} if a layer takes typed text, {@code false} otherwise
      */
     public boolean isTakingText() {
-        UiLayer modal = this.getModal();
+        UiLayer modal = this.findModal();
 
         if (modal != null) {
             return modal.isTakingText();
@@ -256,7 +256,7 @@ public final class UiLayerStack {
         return switch (event.getType()) {
             case POINTER_MOVED -> this.movePointer(event);
             case BUTTON_PRESSED -> {
-                if (event.getButton() == PointerButton.LEFT) {
+                if (event.findButton() == PointerButton.LEFT) {
                     for (UiLayer layer : List.copyOf(this.layers)) {
                         layer.cancelPress();
                     }
@@ -365,7 +365,7 @@ public final class UiLayerStack {
      * layers top first until one uses it.
      */
     private boolean routeKey(@NotNull InputEvent event) {
-        UiLayer modal = this.getModal();
+        UiLayer modal = this.findModal();
 
         if (modal != null) {
             return modal.handleInput(event) || !event.isCompositionEvent();

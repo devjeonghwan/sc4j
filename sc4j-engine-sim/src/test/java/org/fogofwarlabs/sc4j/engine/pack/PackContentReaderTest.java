@@ -122,8 +122,8 @@ final class PackContentReaderTest {
         Assertions.assertSame(definition.getTypes(MotionProfile.KIND).get(1), sling.get(WeaponProperties.PROJECTILE));
         Assertions.assertEquals(Set.of(mounted), slingerDefinition.get(UnitProperties.TAGS));
         Assertions.assertEquals(2, slingerDefinition.get(UnitProperties.WEAPONS).size());
-        Assertions.assertNull(slingerDefinition.get(UnitProperties.WEAPONS).get(0).getTargets());
-        Assertions.assertEquals(Set.of(water), slingerDefinition.get(UnitProperties.WEAPONS).get(1).getTargets().getLayers());
+        Assertions.assertNull(slingerDefinition.get(UnitProperties.WEAPONS).get(0).findTargets());
+        Assertions.assertEquals(Set.of(water), slingerDefinition.get(UnitProperties.WEAPONS).get(1).findTargets().getLayers());
         Assertions.assertEquals(3, sharpeningDefinition.get(UpgradeProperties.MAXIMUM_LEVEL));
         Assertions.assertEquals(100, sharpeningDefinition.get(UpgradeProperties.COST).getAmount(gold, 1));
         Assertions.assertEquals(150, sharpeningDefinition.get(UpgradeProperties.COST).getAmount(gold, 2));

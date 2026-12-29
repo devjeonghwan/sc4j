@@ -55,9 +55,9 @@ final class MapModelTest {
         PreplacedUnit emptied = new PreplacedUnit(mine, 0, 48, 48, gold, 0);
         PreplacedUnit typeDefault = new PreplacedUnit(mine, 0, 48, 48);
 
-        Assertions.assertSame(gold, emptied.getResourceKind());
+        Assertions.assertSame(gold, emptied.findResourceKind());
         Assertions.assertEquals(0, emptied.getResourceAmount());
-        Assertions.assertNull(typeDefault.getResourceKind(), "no kind leaves the resources to the type");
+        Assertions.assertNull(typeDefault.findResourceKind(), "no kind leaves the resources to the type");
         Assertions.assertEquals(0, typeDefault.getResourceAmount());
         Assertions.assertThrows(IllegalArgumentException.class, () -> new PreplacedUnit(mine, 0, 48, 48, gold, -1));
         Assertions.assertThrows(IllegalArgumentException.class, () -> new PreplacedUnit(mine, 0, 48, 48, null, 1));

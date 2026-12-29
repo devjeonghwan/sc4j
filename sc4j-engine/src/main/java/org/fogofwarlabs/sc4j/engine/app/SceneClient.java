@@ -79,7 +79,7 @@ import java.util.function.LongSupplier;
  * unless a scene sets another, {@link #setInputClock}) and pairs them into double presses with the client's detector
  * ({@link #getDoublePresses}).
  * <p>
- * An input script ({@link InputScript}, the launch request's {@link LaunchRequest#getInputScript()} or {@link #runInputScript}) feeds input
+ * An input script ({@link InputScript}, the launch request's {@link LaunchRequest#findInputScript()} or {@link #runInputScript}) feeds input
  * events through the same route each frame; the keys it holds down count as down for {@link #isKeyDown}, with those of the window.
  * <p>
  * The client connects the window's input method and file drops to the scenes: the composition events of the input method
@@ -930,7 +930,7 @@ public final class SceneClient implements AutoCloseable {
     /**
      * @return the interface surface of the current frame, or {@code null} before the first frame
      */
-    public @Nullable UiSurface getSurface() {
+    public @Nullable UiSurface findSurface() {
         return this.surface;
     }
 
@@ -974,7 +974,7 @@ public final class SceneClient implements AutoCloseable {
 
 
     /**
-     * Creates the first scene with the mod's factory and opens it; the input script of the launch request ({@link LaunchRequest#getInputScript()})
+     * Creates the first scene with the mod's factory and opens it; the input script of the launch request ({@link LaunchRequest#findInputScript()})
      * runs from the first frame on ({@link #runInputScript}).
      *
      * @param factory the mod's factory of the first scene
@@ -985,11 +985,11 @@ public final class SceneClient implements AutoCloseable {
      */
     @OpenToMods("Reads the input script the user typed.")
     public void start(@NotNull ClientFactory factory) throws ModException, IOException {
-        if (this.scenes.getScene() != null) {
+        if (this.scenes.findScene() != null) {
             throw Exceptions.newIllegalStateException("The client was started already.");
         }
 
-        Path inputScriptFile = this.request.getInputScript();
+        Path inputScriptFile = this.request.findInputScript();
 
         if (inputScriptFile != null) {
             this.startInputScript(InputScript.load(inputScriptFile), true);
@@ -1197,7 +1197,7 @@ public final class SceneClient implements AutoCloseable {
      * @return {@code true} to keep the window open, {@code false} to close it, also after {@link #requestQuit}
      */
     boolean handleCloseRequest() {
-        ClientScene scene = this.scenes.getScene();
+        ClientScene scene = this.scenes.findScene();
 
         return !this.quitRequested && scene != null && scene.handleCloseRequest();
     }
@@ -1243,7 +1243,7 @@ public final class SceneClient implements AutoCloseable {
             this.cursor.setScale(this.displayScale.getWholeScale());
             this.scenes.applyPendingScene(time);
 
-            ClientScene scene = this.scenes.getScene();
+            ClientScene scene = this.scenes.findScene();
 
             current = this.placeSurface(framebufferWidth, framebufferHeight);
 
@@ -1335,7 +1335,7 @@ public final class SceneClient implements AutoCloseable {
     }
 
     private boolean isSceneTakingText() {
-        ClientScene scene = this.scenes.getScene();
+        ClientScene scene = this.scenes.findScene();
 
         return scene != null && scene.isTakingText();
     }
@@ -1465,7 +1465,7 @@ public final class SceneClient implements AutoCloseable {
     }
 
     private void drawFrame(@NotNull UiSurface current) throws IOException {
-        ClientScene scene = this.scenes.getScene();
+        ClientScene scene = this.scenes.findScene();
         FrameRenderer renderer = scene != null ? scene.findFrameRenderer() : null;
 
         this.drawSection.begin();
@@ -1523,14 +1523,14 @@ public final class SceneClient implements AutoCloseable {
     }
 
     private int findMinimumWidth() {
-        ClientScene current = this.scenes.getScene();
+        ClientScene current = this.scenes.findScene();
         int width = Math.max(UiSurface.MINIMUM_WIDTH, current != null ? current.getMinimumWidth() : 0);
 
         return Math.max(width, this.layers.getMinimumWidth());
     }
 
     private int findMinimumHeight() {
-        ClientScene current = this.scenes.getScene();
+        ClientScene current = this.scenes.findScene();
         int height = Math.max(UiSurface.MINIMUM_HEIGHT, current != null ? current.getMinimumHeight() : 0);
 
         return Math.max(height, this.layers.getMinimumHeight());

@@ -277,7 +277,7 @@ final class DistributionTest {
 
         NodeListReading seeds = new NodeListFile(install.getBeaconLinkFiles().getSeedsFile()).read();
 
-        Assertions.assertNull(seeds.getProblem());
+        Assertions.assertNull(seeds.findProblem());
         Assertions.assertFalse(seeds.getNodes().isEmpty(), "the shipped seed list names a node");
         Assertions.assertFalse(Files.exists(install.getUserDataDirectory()));
         Assertions.assertEquals(List.of(temporaryFolder.getParent()), caches);

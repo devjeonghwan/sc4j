@@ -412,7 +412,7 @@ final class LauncherNodeTest {
      * Checks whether a session learned every peer of the keys, from its nodes' PEERS answers or as full peers of its embedded peer.
      */
     private static boolean hasLearnedPeers(@NotNull BeaconLinkClient session, @NotNull List<@NotNull IdentityKey> keys) {
-        MeshPeer peer = session.getPeer();
+        MeshPeer peer = session.findPeer();
         List<IdentityKey> proved = peer == null ? List.of() : peer.getFullPeerEndpoints().stream().map(NodeEndpoint::getKey).toList();
 
         return hasKnownNodes(session, keys) || proved.containsAll(keys);
@@ -629,7 +629,7 @@ final class LauncherNodeTest {
                 Assertions.assertNotNull(node);
                 Assertions.assertTrue(gateway.awaitRequestedLifetimes(MappingProtocol.PCP, lifetimes -> !lifetimes.isEmpty(), WAIT_MILLIS),
                                       "the router maps the node's port: " + gateway.describeRequests());
-                Assertions.assertNull(node.getStatus().getNode().getPortMapping(), "the loopback address the peers observe chooses no mapping");
+                Assertions.assertNull(node.getStatus().getNode().findPortMapping(), "the loopback address the peers observe chooses no mapping");
             }
 
             Assertions.assertTrue(gateway.awaitRequestedLifetimes(MappingProtocol.PCP, lifetimes -> lifetimes.size() > 1, WAIT_MILLIS),
@@ -647,7 +647,7 @@ final class LauncherNodeTest {
                                                             createConfiguration(), clock, gateway.createConfiguration().build(),
                                                             this.service.getRoot())) {
                     Assertions.assertNotNull(node);
-                    Assertions.assertNull(node.getStatus().getNode().getPortMappingState(), "the node runs no port mapper");
+                    Assertions.assertNull(node.getStatus().getNode().findPortMappingState(), "the node runs no port mapper");
                 }
             }
 
@@ -707,7 +707,7 @@ final class LauncherNodeTest {
 
             Assertions.assertEquals(Reachability.NOT_VERIFIED, status.getReachability());
             Assertions.assertEquals(0, status.getLiveNodeCount());
-            Assertions.assertNull(status.getObservedAddress());
+            Assertions.assertNull(status.findObservedAddress());
         }
     }
 

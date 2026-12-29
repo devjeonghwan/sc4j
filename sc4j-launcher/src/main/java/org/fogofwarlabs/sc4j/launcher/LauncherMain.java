@@ -150,7 +150,7 @@ public final class LauncherMain {
         output.println("Mods in " + catalog.getModsDirectory());
 
         for (ModEntry entry : catalog.getEntries()) {
-            ModManifest manifest = entry.getManifest();
+            ModManifest manifest = entry.findManifest();
 
             output.println(String.format(Locale.ROOT, LIST_FORMAT,
                                          entry.getStatus().name(), manifest == null ? "-" : manifest.getId(), entry.getJarName()));
@@ -191,7 +191,7 @@ public final class LauncherMain {
             settings = LauncherSettings.DEFAULT;
         }
 
-        return UiLanguage.select(settings.getLanguage(), Locale.getDefault()).getLocale();
+        return UiLanguage.select(settings.findLanguage(), Locale.getDefault()).getLocale();
     }
 
     /**

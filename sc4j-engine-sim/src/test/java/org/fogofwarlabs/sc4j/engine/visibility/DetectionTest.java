@@ -282,7 +282,7 @@ final class DetectionTest {
         Player player = game.getPlayer(playerIndex);
         Unit unit = game.getPool(Unit.KIND).get(unitIndex);
         VisibilitySystem visibility = game.getSystem(VisibilitySystem.KEY);
-        Player owner = unit.getOwner();
+        Player owner = unit.findOwner();
 
         return owner != null && visibility.isCloaked(unit) && !game.getRelations().sharesVision(owner, player) && visibility.isDetected(player, unit);
     }
@@ -296,9 +296,9 @@ final class DetectionTest {
     private void answerConcealing(@NotNull UnitConcealingEvent event) {
         Unit unit = event.getUnit();
 
-        this.asked.add(unit.getOwner() + " " + event.isConcealed() + " " + event.getDetectingPlayers());
+        this.asked.add(unit.findOwner() + " " + event.isConcealed() + " " + event.getDetectingPlayers());
 
-        if (unit.getType() == this.watchtower) {
+        if (unit.findType() == this.watchtower) {
             event.setConcealed(true);
         } else {
             event.setDetectingPlayers(PlayerSet.all(event.getDetectingPlayers().getPlayerCount()));

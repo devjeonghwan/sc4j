@@ -95,7 +95,7 @@ public final class MapExchange<A> implements Closeable {
             }
 
             TransferDownload<A> running = this.download;
-            TransferPayload payload = running == null ? null : running.getPayload();
+            TransferPayload payload = running == null ? null : running.findPayload();
 
             if (running == null || payload == null || payload.getSize() <= 0) {
                 return 0;
@@ -178,7 +178,7 @@ public final class MapExchange<A> implements Closeable {
                 return;
             }
 
-            TransferPayload payload = running.getPayload();
+            TransferPayload payload = running.findPayload();
             boolean matching = payload != null && payload.getSize() == file.getSize() && MessageDigest.isEqual(payload.getDigest(), file.getDigest());
 
             if (!running.isDone() && payload != null && !matching) {
@@ -195,9 +195,9 @@ public final class MapExchange<A> implements Closeable {
             this.download  = null;
             this.receiver  = null;
             this.state     = LobbyMapState.MISSING;
-            this.retryable = running.getState() == TransferState.FAILED && isPassingFailure(running.getFailure());
+            this.retryable = running.getState() == TransferState.FAILED && isPassingFailure(running.findFailure());
 
-            if (running.getState() == TransferState.FAILED && isBadBytesFailure(running.getFailure())) {
+            if (running.getState() == TransferState.FAILED && isBadBytesFailure(running.findFailure())) {
                 IgnoreException.execute(
                         received::truncate
                 );
@@ -333,8 +333,8 @@ public final class MapExchange<A> implements Closeable {
     /**
      * @return the map this member asked for last, or {@code null} before the first request
      */
-    public @Nullable MapReference getRequestedMap() {
-        return this.getRequestedMap(LobbyFileKind.MAP);
+    public @Nullable MapReference findRequestedMap() {
+        return this.findRequestedMap(LobbyFileKind.MAP);
     }
 
     /**
@@ -344,7 +344,7 @@ public final class MapExchange<A> implements Closeable {
      * @return the file, or {@code null} before the first request of the kind
      * @throws IllegalArgumentException if the exchange has no store of the kind
      */
-    public @Nullable MapReference getRequestedMap(@NotNull LobbyFileKind kind) {
+    public @Nullable MapReference findRequestedMap(@NotNull LobbyFileKind kind) {
         return this.requireKind(kind).requested;
     }
 
@@ -391,8 +391,8 @@ public final class MapExchange<A> implements Closeable {
     /**
      * @return the running download of the map, for its progress, or {@code null} if none runs
      */
-    public @Nullable TransferDownload<A> getDownload() {
-        return this.getDownload(LobbyFileKind.MAP);
+    public @Nullable TransferDownload<A> findDownload() {
+        return this.findDownload(LobbyFileKind.MAP);
     }
 
     /**
@@ -402,7 +402,7 @@ public final class MapExchange<A> implements Closeable {
      * @return the download, or {@code null} if none runs
      * @throws IllegalArgumentException if the exchange has no store of the kind
      */
-    public @Nullable TransferDownload<A> getDownload(@NotNull LobbyFileKind kind) {
+    public @Nullable TransferDownload<A> findDownload(@NotNull LobbyFileKind kind) {
         return this.requireKind(kind).download;
     }
 

@@ -51,7 +51,7 @@ final class OverlayRoomNetworkTest {
         }
 
         @Override
-        public @Nullable LinkAccount getAccount() {
+        public @Nullable LinkAccount findAccount() {
             return null;
         }
 
@@ -106,8 +106,8 @@ final class OverlayRoomNetworkTest {
 
             this.playRoom(host, guest, "First duel");
 
-            Assertions.assertNull(hostSession.getOverlay().getChannel(guestSession.getParticipant()), "the host's room closed the channel");
-            Assertions.assertNull(guestSession.getOverlay().getChannel(hostSession.getParticipant()), "the guest's room closed the channel");
+            Assertions.assertNull(hostSession.getOverlay().findChannel(guestSession.getParticipant()), "the host's room closed the channel");
+            Assertions.assertNull(guestSession.getOverlay().findChannel(hostSession.getParticipant()), "the guest's room closed the channel");
             Assertions.assertFalse(hostSession.isClosed());
             Assertions.assertFalse(guestSession.isClosed());
 

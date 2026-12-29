@@ -97,7 +97,7 @@ final class NetworkGameSceneTest {
         Runnable poll = () -> pollRooms(host, joiner);
 
         waitUntil(() -> {
-            RoomMember local = joiner.getLobby().getLocalMember();
+            RoomMember local = joiner.getLobby().findLocalMember();
 
             return local != null && local.getMapState() == LobbyMapState.PRESENT;
         }, poll);
@@ -148,7 +148,7 @@ final class NetworkGameSceneTest {
         Game game = scene.getSession().getGame();
 
         for (PlayerSlot slot : game.getSetup().getPlayers()) {
-            if (game.getPlayer(slot.getSlotIndex()) == scene.getSession().getLocalPlayer()) {
+            if (game.getPlayer(slot.getSlotIndex()) == scene.getSession().findLocalPlayer()) {
                 return slot;
             }
         }
@@ -180,7 +180,7 @@ final class NetworkGameSceneTest {
 
             Assertions.assertEquals(0, hostGame.getClock().getTick(), "the game waits for the joiner's scene");
             Assertions.assertTrue(hostScene.describeStatus().endsWith(waiting), hostScene.describeStatus());
-            Assertions.assertNotNull(hostScene.getScreen().getWaitingDialog(), "a network game shows a waiting dialog");
+            Assertions.assertNotNull(hostScene.getScreen().findWaitingDialog(), "a network game shows a waiting dialog");
             Assertions.assertTrue(first.getMessages(hostScene).contains(first.getStandard().describe(hostGame.getSetup())), "the game's description");
 
             NetworkGameScene joinerScene = second.startNetworkGame(joiner);

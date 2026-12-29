@@ -111,8 +111,8 @@ final class TransferServiceTest {
 
             run(network, download::isDone, holder, requester);
 
-            Assertions.assertEquals(TransferState.COMPLETE, download.getState(), () -> String.valueOf(download.getFailure()));
-            Assertions.assertEquals(offer.getPayload(), download.getPayload());
+            Assertions.assertEquals(TransferState.COMPLETE, download.getState(), () -> String.valueOf(download.findFailure()));
+            Assertions.assertEquals(offer.getPayload(), download.findPayload());
             Assertions.assertEquals(contents.length, download.getReceivedBytes());
 
             run(network, () -> holder.getUploadCount() == 0, holder, requester);
@@ -158,7 +158,7 @@ final class TransferServiceTest {
                 run(network, download::isDone, holder, requester);
 
                 Assertions.assertEquals(TransferState.FAILED, download.getState());
-                Assertions.assertEquals(TransferFailure.VERIFICATION_FAILED, download.getFailure());
+                Assertions.assertEquals(TransferFailure.VERIFICATION_FAILED, download.findFailure());
             }
 
             Assertions.assertEquals(0, Files.size(corrupt), "the bytes that do not match are dropped");
@@ -183,13 +183,13 @@ final class TransferServiceTest {
 
             run(network, () -> unknown.isDone() && download.getReceivedBytes() > 0, holder, requester);
 
-            Assertions.assertEquals(TransferFailure.REFUSED, unknown.getFailure());
+            Assertions.assertEquals(TransferFailure.REFUSED, unknown.findFailure());
             Assertions.assertEquals(TransferState.RECEIVING, download.getState());
 
             offer.withdraw();
             run(network, download::isDone, holder, requester);
 
-            Assertions.assertEquals(TransferFailure.CANCELED_BY_PEER, download.getFailure());
+            Assertions.assertEquals(TransferFailure.CANCELED_BY_PEER, download.findFailure());
             Assertions.assertEquals(0, holder.getUploadCount());
             Assertions.assertTrue(holder.getOffers().isEmpty());
         }
@@ -215,8 +215,8 @@ final class TransferServiceTest {
             run(network, download::isDone, holder, requester);
             run(network, () -> holder.getUploadCount() == 0, holder, requester);
 
-            Assertions.assertEquals(TransferFailure.TOO_LARGE, download.getFailure());
-            Assertions.assertEquals(contents.length, Objects.requireNonNull(download.getPayload()).getSize());
+            Assertions.assertEquals(TransferFailure.TOO_LARGE, download.findFailure());
+            Assertions.assertEquals(contents.length, Objects.requireNonNull(download.findPayload()).getSize());
             Assertions.assertEquals(0, output.getLength());
         }
 
@@ -271,7 +271,7 @@ final class TransferServiceTest {
 
             run(network, silent::isDone, holder, requester);
 
-            Assertions.assertEquals(TransferFailure.TIMED_OUT, silent.getFailure());
+            Assertions.assertEquals(TransferFailure.TIMED_OUT, silent.findFailure());
             Assertions.assertTrue(network.getClock().getMillis() - start >= TransferService.IDLE_MILLIS);
 
             run(network, () -> holder.getUploadCount() == 0, holder, requester);

@@ -82,7 +82,7 @@ public class StandardNotifications {
 
             notifications.forget(event);
 
-            if (unit.getOwner() != notifications.player) {
+            if (unit.findOwner() != notifications.player) {
                 return;
             }
 
@@ -124,7 +124,7 @@ public class StandardNotifications {
 
             notifications.forget(event);
 
-            if (unit.getOwner() == notifications.player && unit.isComplete()) {
+            if (unit.findOwner() == notifications.player && unit.isComplete()) {
                 notifications.notify(event, unit, ClientSound.UNIT_READY, AppText.NOTICE_READY);
             }
         }
@@ -368,7 +368,7 @@ public class StandardNotifications {
         Unit unit = event.getTargetUnit();
         int tick = this.game.getClock().getTick();
 
-        if (unit.getOwner() != this.player || !unit.isComplete() || event.getCredit().getAttackerPlayer() == this.player) {
+        if (unit.findOwner() != this.player || !unit.isComplete() || event.getCredit().findAttackerPlayer() == this.player) {
             return;
         }
 
@@ -377,7 +377,7 @@ public class StandardNotifications {
         }
 
         UnitView unitView = this.screen.getView().getUnitView(unit);
-        MinimapDisplay minimap = this.screen.getHud().getMinimapDisplay();
+        MinimapDisplay minimap = this.screen.getHud().findMinimapDisplay();
 
         this.previousAttacked   = this.attacked;
         this.previousAttackTick = this.attackTick;
@@ -399,7 +399,7 @@ public class StandardNotifications {
         Unit producer = event.getProducer();
         HudTexts texts = this.screen.getTexts();
 
-        if (producer.getOwner() != this.player || !producer.isInGame() || this.waited) {
+        if (producer.findOwner() != this.player || !producer.isInGame() || this.waited) {
             return;
         }
 
@@ -410,7 +410,7 @@ public class StandardNotifications {
     }
 
     private void notify(@NotNull PostEvent event, @NotNull Unit unit, @NotNull ClientSound sound, @NotNull AppText text) {
-        UnitType type = unit.getType();
+        UnitType type = unit.findType();
 
         if (type != null) {
             this.show(event, sound, this.standard.getTexts().format(text, this.standard.getLook().getNames().getName(type)));

@@ -132,7 +132,7 @@ final class ModRuntimeStarter implements RuntimeStarter {
                                                                            .setSettings(this.modLayout.getSettingsFile())
                                                                            .setStorage(this.modLayout.getStorageDirectory())
                                                                            .setLog(this.modLayout.getLogDirectory())
-                                                                           .setLanguage(this.running.getLanguage())
+                                                                           .setLanguage(this.running.findLanguage())
                                                                            .setEverythingAllowed(this.running.isEverythingAllowed())
                                                                            .setScriptInspectorPort(this.running.getScriptInspectorPort())
                                                                            .setStartedByMod(true)

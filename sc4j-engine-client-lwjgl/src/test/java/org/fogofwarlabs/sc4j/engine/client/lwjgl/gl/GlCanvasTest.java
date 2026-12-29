@@ -98,7 +98,7 @@ final class GlCanvasTest {
         }
 
         @Override
-        public @Nullable SpriteMaterial getFallback() {
+        public @Nullable SpriteMaterial findFallback() {
             return null;
         }
     }

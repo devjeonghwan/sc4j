@@ -25,7 +25,7 @@ import java.util.*;
  * Joins a room on a {@link GameNetwork}: the engine's lobby guest ({@link LobbyHost} has the wire format).
  * <p>
  * The guest greets the host at the join's address once the host is reachable. A host the network cannot reach ends the join, and so does a
- * connection to the host that ends, with the network's refusal if the network checks joins itself ({@link RoomJoin#getRefusal()}). Once
+ * connection to the host that ends, with the network's refusal if the network checks joins itself ({@link RoomJoin#findRefusal()}). Once
  * welcomed, the guest takes the room the host announces, downloads a missing map ({@link MapExchange}) and reports its map state, connects
  * every other member the host names and reports the ones it reaches ({@link MeshCheck}), and asks the host for changes of the room
  * ({@link #request}). Its listeners ({@link #addListener}) hear the announced rooms, the chat lines, the lobby's state and the start.
@@ -167,7 +167,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
      * @return the room as the host announced it last, or {@code null} while the guest has not heard it
      */
     @Override
-    public @Nullable RoomState getRoom() {
+    public @Nullable RoomState findRoom() {
         return this.room;
     }
 
@@ -175,7 +175,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
      * @return this machine's member, or {@code null} until the host welcomed it and announced the room
      */
     @Override
-    public @Nullable RoomMember getLocalMember() {
+    public @Nullable RoomMember findLocalMember() {
         RoomState current = this.room;
         LockstepPeer local = this.localPeer;
 
@@ -194,24 +194,24 @@ public final class LobbyGuest<A> implements GameLobby<A> {
      * @return why the lobby ended for this guest before the start, or {@code null} while it did not
      */
     @Override
-    public @Nullable LobbyFailure getFailure() {
+    public @Nullable LobbyFailure findFailure() {
         return this.failure;
     }
 
     /**
      * @return why the host refused this guest, or {@code null} if it did not
      */
-    public @Nullable JoinRefusal getRefusal() {
+    public @Nullable JoinRefusal findRefusal() {
         LobbyFailure ended = this.failure;
 
-        return ended == null ? null : ended.getRefusal();
+        return ended == null ? null : ended.findRefusal();
     }
 
     /**
      * @return the started game, the same on every machine, or {@code null} before the start
      */
     @Override
-    public @Nullable NetworkGameStart<A> getStart() {
+    public @Nullable NetworkGameStart<A> findStart() {
         return this.start;
     }
 
@@ -337,7 +337,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
 
         if ((this.state == LobbyState.JOINING || this.state == LobbyState.OPEN) && this.isEnded(current)) {
             boolean answered = this.state == LobbyState.OPEN || !current.isFailed();
-            JoinRefusal refused = this.join.getRefusal();
+            JoinRefusal refused = this.join.findRefusal();
             LobbyFailureKind kind = answered ? LobbyFailureKind.CONNECTION_LOST : LobbyFailureKind.HOST_UNREACHABLE;
 
             this.fail(new LobbyFailure(refused == null ? kind : LobbyFailureKind.REFUSED, refused, null, null));
@@ -355,7 +355,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
         Reachability reachability = this.network.getReachability().getReachability(host);
 
         if (reachability == Reachability.UNREACHABLE) {
-            JoinRefusal refused = this.join.getRefusal();
+            JoinRefusal refused = this.join.findRefusal();
 
             this.fail(new LobbyFailure(refused == null ? LobbyFailureKind.HOST_UNREACHABLE : LobbyFailureKind.REFUSED, refused, null, null));
 
@@ -459,7 +459,7 @@ public final class LobbyGuest<A> implements GameLobby<A> {
      */
     private void reportMapState(@NotNull LobbyConnection<A> current) throws IOException {
         RoomState announced = this.room;
-        MapReference requested = this.mapExchange.getRequestedMap();
+        MapReference requested = this.mapExchange.findRequestedMap();
         LobbyMapState mapState = this.mapExchange.getState();
         int progress = this.mapExchange.getProgress();
         MapReference reported = this.reportedMap;

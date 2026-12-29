@@ -13,7 +13,7 @@ import java.util.List;
 /**
  * Reports the state of this machine's part of a network game and takes a person's network actions: participants, departures, waiting state,
  * statistics, the drop of overdue participants and the leave. Every {@link NetworkSession} implements it; a game with its own network driver
- * implements it for that driver ({@link SessionFactory}). A client reads it through {@link GameSession#getNetworkStatus()}.
+ * implements it for that driver ({@link SessionFactory}). A client reads it through {@link GameSession#findNetworkStatus()}.
  */
 public interface SessionStatus {
     /**
@@ -29,7 +29,7 @@ public interface SessionStatus {
     /**
      * @return the transport's waiting state of the session, or {@code null} for a transport that never drops a participant
      */
-    @Nullable WaitingState getWaitingState();
+    @Nullable WaitingState findWaitingState();
 
     /**
      * @return what the session counted and measured so far

@@ -129,7 +129,7 @@ public class org.fogofwarlabs.sc4j.install.runtime.InstalledRuntimeProgram exten
   protected org.fogofwarlabs.sc4j.install.runtime.InstalledRuntimeProgram(org.fogofwarlabs.sc4j.install.InstallLayout, java.nio.file.Path, java.util.List<java.lang.String>);
   public java.nio.file.Path findMissingFile();
   public java.util.List<java.lang.String> createArguments(java.util.List<java.lang.String>);
-  public java.util.List<java.lang.String> getLaunchArguments();
+  public java.util.List<java.lang.String> findLaunchArguments();
   public org.fogofwarlabs.sc4j.install.InstallLayout getInstall();
   public static final java.lang.String APPLICATION_HOME_TOKEN = "${APP_HOME}";
   public static final java.lang.String LAUNCH_FILE = "sc4j-runtime.launch";
@@ -139,7 +139,7 @@ public class org.fogofwarlabs.sc4j.install.runtime.InstalledRuntimeProgram exten
 public final class org.fogofwarlabs.sc4j.install.runtime.RuntimeCommand {
   public java.lang.String describe();
   public java.nio.file.Path findTemporaryDirectory();
-  public java.nio.file.Path getWorkingDirectory();
+  public java.nio.file.Path findWorkingDirectory();
   public java.util.List<java.lang.String> getArguments();
   public java.util.List<java.lang.String> getJvmOptions();
   public java.util.List<java.lang.String> toArguments();

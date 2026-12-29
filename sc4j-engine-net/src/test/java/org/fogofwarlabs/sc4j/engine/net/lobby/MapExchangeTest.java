@@ -291,14 +291,14 @@ final class MapExchangeTest {
         host.offer(small);
         guest.request(this.networks.getFirst().getLocalAddress(), small);
 
-        TransferDownload<NetworkAddress> download = Objects.requireNonNull(guest.getDownload());
+        TransferDownload<NetworkAddress> download = Objects.requireNonNull(guest.findDownload());
 
         this.pollUntil(() -> guest.getState() != LobbyMapState.TRANSFERRING);
 
         CheckingReceiver receiver = guestMaps.receivers.getFirst();
 
         Assertions.assertEquals(LobbyMapState.MISSING, guest.getState());
-        Assertions.assertEquals(TransferFailure.TOO_LARGE, download.getFailure());
+        Assertions.assertEquals(TransferFailure.TOO_LARGE, download.findFailure());
         Assertions.assertEquals(0L, receiver.writtenBytes, "no byte is written");
         Assertions.assertFalse(receiver.kept);
         Assertions.assertTrue(receiver.closed);
@@ -318,12 +318,12 @@ final class MapExchangeTest {
 
         guest.request(hostAddress, small);
 
-        TransferDownload<NetworkAddress> refused = Objects.requireNonNull(guest.getDownload());
+        TransferDownload<NetworkAddress> refused = Objects.requireNonNull(guest.findDownload());
 
         this.pollUntil(() -> guest.getState() != LobbyMapState.TRANSFERRING);
 
         Assertions.assertEquals(LobbyMapState.MISSING, guest.getState(), "the host offers no map yet");
-        Assertions.assertEquals(TransferFailure.REFUSED, refused.getFailure());
+        Assertions.assertEquals(TransferFailure.REFUSED, refused.findFailure());
 
         host.offer(small);
 
@@ -352,7 +352,7 @@ final class MapExchangeTest {
         this.pollUntil(() -> guest.getState(savedGame) != LobbyMapState.TRANSFERRING);
 
         Assertions.assertEquals(LobbyMapState.PRESENT, guest.getState(savedGame));
-        Assertions.assertEquals(save, guest.getRequestedMap(savedGame));
+        Assertions.assertEquals(save, guest.findRequestedMap(savedGame));
         Assertions.assertTrue(guestSaves.receivers.getFirst().kept);
         Assertions.assertEquals(LobbyMapState.UNKNOWN, guest.getState(), "the map stays unasked");
         Assertions.assertEquals(List.of(), guestMaps.receivers);
@@ -372,12 +372,12 @@ final class MapExchangeTest {
         host.offer(small);
         guest.request(this.networks.getFirst().getLocalAddress(), small);
 
-        TransferDownload<NetworkAddress> download = Objects.requireNonNull(guest.getDownload());
+        TransferDownload<NetworkAddress> download = Objects.requireNonNull(guest.findDownload());
 
         this.pollUntil(() -> guest.getState() != LobbyMapState.TRANSFERRING);
 
         Assertions.assertEquals(LobbyMapState.MISSING, guest.getState());
-        Assertions.assertEquals(TransferFailure.VERIFICATION_FAILED, download.getFailure());
+        Assertions.assertEquals(TransferFailure.VERIFICATION_FAILED, download.findFailure());
         Assertions.assertFalse(guestMaps.receivers.getFirst().kept);
     }
 
@@ -431,12 +431,12 @@ final class MapExchangeTest {
 
         Assertions.assertEquals(held, partial.getSize(), "the next download resumes after the bytes left behind");
 
-        TransferDownload<NetworkAddress> download = Objects.requireNonNull(guest.getDownload());
+        TransferDownload<NetworkAddress> download = Objects.requireNonNull(guest.findDownload());
 
         this.pollUntil(() -> guest.getState() != LobbyMapState.TRANSFERRING);
 
         Assertions.assertEquals(LobbyMapState.MISSING, guest.getState());
-        Assertions.assertEquals(TransferFailure.VERIFICATION_FAILED, download.getFailure());
+        Assertions.assertEquals(TransferFailure.VERIFICATION_FAILED, download.findFailure());
         Assertions.assertEquals(List.of(), listNames(folder.resolve(DOWNLOAD_FOLDER)), "the download that failed the digest deletes its partial file");
     }
 

@@ -48,12 +48,12 @@ public interface GameLobby<A> extends GameStartSource<A> {
     /**
      * @return the room as the host announced it last, or {@code null} while a guest has not heard it
      */
-    @Nullable RoomState getRoom();
+    @Nullable RoomState findRoom();
 
     /**
      * @return this machine's member, or {@code null} while this machine holds no place in the room
      */
-    @Nullable RoomMember getLocalMember();
+    @Nullable RoomMember findLocalMember();
 
     /**
      * @return the room's chat lines this machine received, the oldest first, at most {@value #MAXIMUM_CHAT_LINES}
@@ -63,13 +63,13 @@ public interface GameLobby<A> extends GameStartSource<A> {
     /**
      * @return why the lobby ended for this guest before the start, or {@code null} while it did not
      */
-    @Nullable LobbyFailure getFailure();
+    @Nullable LobbyFailure findFailure();
 
     /**
      * @return the started game, the same on every machine, or {@code null} before the start
      */
     @Override
-    @Nullable NetworkGameStart<A> getStart();
+    @Nullable NetworkGameStart<A> findStart();
 
     /**
      * Returns the round trip time to a member's machine: the one the network last measured ({@link PeerReachability#getLatencyEstimate}), or

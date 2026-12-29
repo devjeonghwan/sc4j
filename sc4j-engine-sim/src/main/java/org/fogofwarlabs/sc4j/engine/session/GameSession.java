@@ -135,21 +135,21 @@ public final class GameSession implements AutoCloseable {
     /**
      * @return the player this machine plays, or {@code null} for a replay, an observer and a local game without local player
      */
-    public @Nullable Player getLocalPlayer() {
+    public @Nullable Player findLocalPlayer() {
         return this.localPlayer;
     }
 
     /**
      * @return the sink of the local player's commands, or {@code null} for a session without local player
      */
-    public @Nullable CommandSink getCommandSink() {
+    public @Nullable CommandSink findCommandSink() {
         return this.commandSink;
     }
 
     /**
      * @return the status of the network session, or {@code null} for a session without one
      */
-    public @Nullable SessionStatus getNetworkStatus() {
+    public @Nullable SessionStatus findNetworkStatus() {
         return this.networkStatus;
     }
 

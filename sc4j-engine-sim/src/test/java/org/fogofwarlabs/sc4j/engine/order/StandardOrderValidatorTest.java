@@ -49,16 +49,16 @@ final class StandardOrderValidatorTest {
         Assertions.assertSame(ActionVerdict.INVALID_TARGET, orders.issue(request, unit, patrol, OrderTarget.NONE, false));
 
         Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(request, unit, patrol, OrderTarget.ofUnit(other), false));
-        Assertions.assertNull(orders.getOrderTargetUnit(unit), "a point order drops the unit");
+        Assertions.assertNull(orders.findOrderTargetUnit(unit), "a point order drops the unit");
         Assertions.assertEquals(other.getPositionX(), orders.getOrderTargetX(unit));
 
         Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(request, unit, stop, OrderTarget.of(TARGET_X, TARGET_Y, other), false));
-        Assertions.assertNull(orders.getOrderTargetUnit(unit), "an order without target drops it");
+        Assertions.assertNull(orders.findOrderTargetUnit(unit), "an order without target drops it");
         Assertions.assertEquals(unit.getPositionX(), orders.getOrderTargetX(unit));
         Assertions.assertEquals(unit.getPositionY(), orders.getOrderTargetY(unit));
 
         Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(request, unit, move, OrderTarget.of(TARGET_X, TARGET_Y, other), false));
-        Assertions.assertSame(other, orders.getOrderTargetUnit(unit));
+        Assertions.assertSame(other, orders.findOrderTargetUnit(unit));
         Assertions.assertEquals(TARGET_X, orders.getOrderTargetX(unit));
     }
 
@@ -79,7 +79,7 @@ final class StandardOrderValidatorTest {
 
         Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(request, unit, move, OrderTarget.ofPoint(TARGET_X, TARGET_Y), false));
         Assertions.assertSame(ActionVerdict.BUSY, orders.issue(request, unit, stop, OrderTarget.NONE, false));
-        Assertions.assertSame(move, orders.getOrderType(unit));
+        Assertions.assertSame(move, orders.findOrderType(unit));
 
         Assertions.assertSame(ActionVerdict.NOT_QUEUEABLE, orders.issue(request, unit, patrol, OrderTarget.ofPoint(UNIT_X, UNIT_Y), true));
         Assertions.assertSame(ActionVerdict.ALLOWED, orders.issue(request, unit, stop, OrderTarget.NONE, true));

@@ -262,7 +262,7 @@ public final class SettingValues {
 
     /**
      * Returns the values in the settings value file's form ({@link SettingValuesFile#write}). A value equal to its setting's default is left
-     * out, except for a shared setting ({@link SettingDefinition#getSharedName}).
+     * out, except for a shared setting ({@link SettingDefinition#findSharedName}).
      *
      * @return the JSON values by name, in schema order
      */
@@ -272,7 +272,7 @@ public final class SettingValues {
         for (SettingDefinition<?> definition : this.schema.getDefinitions()) {
             Object value = this.values.get(definition.getName());
 
-            if (value != null && (definition.getSharedName() != null || !value.equals(definition.getDefaultValue()))) {
+            if (value != null && (definition.findSharedName() != null || !value.equals(definition.findDefaultValue()))) {
                 savedValues.put(definition.getName(), toJson(definition, value));
             }
         }

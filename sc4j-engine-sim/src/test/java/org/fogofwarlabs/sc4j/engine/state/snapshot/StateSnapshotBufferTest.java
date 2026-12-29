@@ -796,7 +796,7 @@ final class StateSnapshotBufferTest {
         Game game = createSkirmishGame();
         InterfaceSystem ui = game.getSystem(INTERFACE_KEY);
         EntityPool<Unit> units = game.getPool(Unit.KIND);
-        Unit unit = units.getFirstUsed();
+        Unit unit = units.findFirstUsed();
         long stateHash = game.computeStateHash();
         long sharedHash = game.computeSharedStateHash();
         StateSnapshotBuffer buffer = new StateSnapshotBuffer();
@@ -831,7 +831,7 @@ final class StateSnapshotBufferTest {
         EntityPool<Unit> units = game.getPool(Unit.KIND);
         IntColumn alert = units.getColumn(ALERT);
         IntColumn hover = units.getColumn(HOVER);
-        Unit unit = units.getFirstUsed();
+        Unit unit = units.findFirstUsed();
         StateSnapshotBuffer buffer = new StateSnapshotBuffer();
 
         Assertions.assertNotNull(unit);

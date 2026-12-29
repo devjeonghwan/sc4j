@@ -264,7 +264,7 @@ public final class JsonMapWriter implements MapWriter {
 
             element.put("type", unit.getType().getId().toString());
 
-            if (unit.getResourceKind() == null) {
+            if (unit.findResourceKind() == null) {
                 element.put("slot", unit.getOwnerSlotIndex());
                 element.put("x", unit.getX());
                 element.put("y", unit.getY());
@@ -279,7 +279,7 @@ public final class JsonMapWriter implements MapWriter {
                                                 resources.size());
             }
 
-            element.put("kind", unit.getResourceKind().getId().toString());
+            element.put("kind", unit.findResourceKind().getId().toString());
             element.put("amount", unit.getResourceAmount());
             element.put("x", unit.getX());
             element.put("y", unit.getY());

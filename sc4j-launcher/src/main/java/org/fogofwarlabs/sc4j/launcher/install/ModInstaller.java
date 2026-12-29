@@ -117,7 +117,7 @@ public final class ModInstaller {
     public @NotNull ModInstallResult install(@NotNull ModRelease release, @NotNull Path downloaded, @NotNull ModCatalog catalog,
                                              @Nullable ModEntry replaced) throws IOException {
         ModEntry checked = catalog.checkNewJar(downloaded, replaced == null ? null : replaced.getJarName(), this.codeChecker);
-        ModManifest manifest = checked.getManifest();
+        ModManifest manifest = checked.findManifest();
         ModEntry target = replaced;
 
         if (target == null && manifest != null) {
@@ -144,8 +144,8 @@ public final class ModInstaller {
             this.permissionsFile.removeMod(manifest.getId());
         }
 
-        if (target != null && target.getManifest() != null && !target.getManifest().getId().equals(manifest.getId())) {
-            this.permissionsFile.removeMod(target.getManifest().getId());
+        if (target != null && target.findManifest() != null && !target.findManifest().getId().equals(manifest.getId())) {
+            this.permissionsFile.removeMod(target.findManifest().getId());
         }
 
         Files.createDirectories(modsDirectory);
@@ -189,7 +189,7 @@ public final class ModInstaller {
      * @throws IllegalArgumentException if the mod has no valid manifest
      */
     public @NotNull ModReleaseState findReleaseState(@NotNull ModEntry entry, boolean newerKnown) throws IOException {
-        ModManifest manifest = entry.getManifest();
+        ModManifest manifest = entry.findManifest();
 
         if (manifest == null) {
             throw Exceptions.newIllegalArgumentException("The mod {0} has no valid manifest.", entry.getJar());
@@ -213,7 +213,7 @@ public final class ModInstaller {
         ModEntry found = null;
 
         for (ModEntry entry : catalog.getEntries()) {
-            ModManifest manifest = entry.getManifest();
+            ModManifest manifest = entry.findManifest();
 
             if (manifest != null && manifest.getId().equals(modId)) {
                 if (found != null) {
@@ -234,7 +234,7 @@ public final class ModInstaller {
      * @throws IOException if the jar cannot be deleted, such as while the mod runs, or if a record cannot be written
      */
     public void remove(@NotNull ModEntry entry) throws IOException {
-        ModManifest manifest = entry.getManifest();
+        ModManifest manifest = entry.findManifest();
 
         if (manifest != null) {
             this.permissionsFile.removeMod(manifest.getId());

@@ -125,7 +125,7 @@ public final class RunControl {
      * @return the jar name and the manifest version, joined by {@code @}
      */
     private static @NotNull String getConfirmedVersion(@NotNull ModEntry entry) {
-        ModManifest manifest = entry.getManifest();
+        ModManifest manifest = entry.findManifest();
 
         return entry.getJarName() + CONFIRMED_VERSION_SEPARATOR + (manifest == null ? "" : manifest.getVersion().toString());
     }
@@ -161,7 +161,7 @@ public final class RunControl {
     /**
      * @return the last run, or {@code null} before the first one
      */
-    public @Nullable RuntimeRun getRun() {
+    public @Nullable RuntimeRun findRun() {
         return this.run;
     }
 
@@ -180,7 +180,7 @@ public final class RunControl {
      * @return {@code true} if the mod can start, {@code false} otherwise
      */
     public boolean canStart(@NotNull ModEntry entry) {
-        return entry.getManifest() != null && this.controller.getAccount() != null && !this.running;
+        return entry.findManifest() != null && this.controller.findAccount() != null && !this.running;
     }
 
     /**
@@ -195,7 +195,7 @@ public final class RunControl {
         ModReleaseState state;
 
         try {
-            state = this.services.getModInstaller().findReleaseState(entry, this.controller.getMods().getUpdate(entry.getJarName()) != null);
+            state = this.services.getModInstaller().findReleaseState(entry, this.controller.getMods().findUpdate(entry.getJarName()) != null);
         } catch (IOException exception) {
             state = ModReleaseState.LATEST;
         }
@@ -222,8 +222,8 @@ public final class RunControl {
      * @return the started run, or {@code null} if the mod cannot start ({@link #canStart})
      */
     public @Nullable RuntimeRun start(@NotNull ModEntry entry, @NotNull SettingsForm form) {
-        ModManifest manifest = entry.getManifest();
-        Account chosen = this.controller.getAccount();
+        ModManifest manifest = entry.findManifest();
+        Account chosen = this.controller.findAccount();
 
         if (manifest == null || chosen == null || this.running) {
             return null;
@@ -233,8 +233,8 @@ public final class RunControl {
         InstallLayout install = this.services.getInstall();
         RuntimeCommandLine commandLine = RuntimeCommandLine.create(install, manifest.getId(), entry.getJar(), chosen.getDirectory(),
                                                                    this.services.getNodeRunner().getSettings().isPortMapping(),
-                                                                   this.services.getLauncherLinkAddress(),
-                                                                   this.services.getTranslation().getActivePresetId(),
+                                                                   this.services.findLauncherLinkAddress(),
+                                                                   this.services.getTranslation().findActivePresetId(),
                                                                    this.services.getTranslation().getDevice(), texts.getLocale(),
                                                                    RuntimeProgram.getCurrentJavaHome(), OperatingSystemUtils.isCurrentSystemWindows());
         String failure = null;
@@ -302,7 +302,7 @@ public final class RunControl {
      * @param stopped the run
      */
     public void stop(@NotNull RuntimeRun stopped) {
-        RuntimeProcess process = stopped.getProcess();
+        RuntimeProcess process = stopped.findProcess();
 
         if (process != null) {
             process.stop();

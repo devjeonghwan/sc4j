@@ -119,8 +119,8 @@ public final class NetworkTestTask implements HeadlessTask {
         private final @NotNull SessionProfile profile;
 
         private Machine(@NotNull RoomSession<A> room, @NotNull String name) {
-            NetworkSession started = room.getNetworkGame().getNetworkSession();
-            GameSession playing = room.getNetworkGame().getSession();
+            NetworkSession started = room.getNetworkGame().findNetworkSession();
+            GameSession playing = room.getNetworkGame().findSession();
 
             if (started == null || playing == null) {
                 throw Exceptions.newIllegalStateException("The network game has not started.");
@@ -272,7 +272,7 @@ public final class NetworkTestTask implements HeadlessTask {
     }
 
     private static <A> boolean isRoomFull(@NotNull RoomSession<A> room) {
-        RoomState state = room.getLobby().getRoom();
+        RoomState state = room.getLobby().findRoom();
 
         return state != null && state.getMembers().size() == NetworkTaskUtils.MEMBER_COUNT;
     }

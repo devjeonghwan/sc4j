@@ -61,7 +61,7 @@ final class ReleaseCheckReaderTest {
             server.addRelease(REPOSITORY, "v" + LATEST, Map.of());
 
             Assertions.assertEquals(ReleaseState.UPDATE_AVAILABLE, awaitState(status), "the release was added before the status was asked");
-            Assertions.assertEquals(LATEST, status.getLatestVersion());
+            Assertions.assertEquals(LATEST, status.findLatestVersion());
             Assertions.assertEquals(RUNNING, status.getRunningVersion());
         }
     }
@@ -72,7 +72,7 @@ final class ReleaseCheckReaderTest {
             ReleaseStatus status = this.createStatus(server);
 
             Assertions.assertEquals(ReleaseState.UNKNOWN, awaitState(status), "a repository without release");
-            Assertions.assertNull(status.getLatestVersion());
+            Assertions.assertNull(status.findLatestVersion());
         }
     }
 

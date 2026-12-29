@@ -119,9 +119,9 @@ final class CommandCardUtilsTest {
 
         Assertions.assertNotNull(card);
         Assertions.assertNotNull(cancelling);
-        Assertions.assertNotNull(card.getDefaultAction());
-        Assertions.assertNull(card.getCancelAction(), "the command stream has no cancel command");
-        Assertions.assertNotNull(cancelling.getCancelAction());
+        Assertions.assertNotNull(card.findDefaultAction());
+        Assertions.assertNull(card.findCancelAction(), "the command stream has no cancel command");
+        Assertions.assertNotNull(cancelling.findCancelAction());
         Assertions.assertNull(createCard(game), "the command stream has no order command");
     }
 

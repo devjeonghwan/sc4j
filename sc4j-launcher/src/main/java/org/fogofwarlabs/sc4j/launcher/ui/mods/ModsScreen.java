@@ -165,8 +165,8 @@ public final class ModsScreen {
      * @param entry the mod
      * @return the form, or {@code null} for a mod without a valid manifest
      */
-    public @Nullable SettingsForm getForm(@NotNull ModEntry entry) {
-        ModManifest manifest = entry.getManifest();
+    public @Nullable SettingsForm findForm(@NotNull ModEntry entry) {
+        ModManifest manifest = entry.findManifest();
 
         if (manifest == null) {
             return null;
@@ -191,7 +191,7 @@ public final class ModsScreen {
      * Saves the values of a mod's settings form, as the user entered them.
      */
     private void saveForm(@NotNull ModEntry entry) {
-        ModManifest manifest = entry.getManifest();
+        ModManifest manifest = entry.findManifest();
         SettingsForm form = this.forms.get(entry.getJarName());
 
         if (manifest == null || form == null) {
@@ -206,7 +206,7 @@ public final class ModsScreen {
     }
 
     private @NotNull List<@NotNull Permission> readPermissions(@NotNull ModEntry entry) {
-        ModManifest manifest = entry.getManifest();
+        ModManifest manifest = entry.findManifest();
 
         if (manifest == null) {
             return List.of();
@@ -222,7 +222,7 @@ public final class ModsScreen {
     }
 
     private void removePermission(@NotNull ModEntry entry, @NotNull Permission permission) {
-        ModManifest manifest = entry.getManifest();
+        ModManifest manifest = entry.findManifest();
 
         if (manifest == null) {
             return;
@@ -238,7 +238,7 @@ public final class ModsScreen {
     }
 
     private void showDetail(@NotNull ModEntry entry) {
-        SettingsForm form = this.getForm(entry);
+        SettingsForm form = this.findForm(entry);
         ModDetailView view = new ModDetailView(entry, this.updates.get(entry.getJarName()), this.readPermissions(entry), form, this.texts, this.art,
                                                this.running, () -> this.saveForm(entry), permission -> this.removePermission(entry, permission),
                                                this.actions);

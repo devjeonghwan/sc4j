@@ -191,7 +191,7 @@ final class ModDetailViewTest {
         writeMod(install, WITH_ICON_ID + ".jar", MANIFEST.formatted(WITH_ICON_ID, WITH_ICON_ID, EngineVersion.CURRENT, ICON_IMAGES), createIcon());
         writeMod(install, WITHOUT_ICON_ID + ".jar", MANIFEST.formatted(WITHOUT_ICON_ID, WITHOUT_ICON_ID, EngineVersion.CURRENT, ""), null);
 
-        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
+        ModCatalog catalog = ModCatalog.scan(install, Locale.ENGLISH);
         BannerLayout withIcon = layOut(requireEntry(catalog, WITH_ICON_ID + ".jar"));
         BannerLayout withoutIcon = layOut(requireEntry(catalog, WITHOUT_ICON_ID + ".jar"));
 
@@ -215,15 +215,15 @@ final class ModDetailViewTest {
 
         writeMod(install, WITHOUT_ICON_ID + ".jar", MANIFEST.formatted(WITHOUT_ICON_ID, WITHOUT_ICON_ID, EngineVersion.CURRENT, ""), null);
 
-        ModEntry entry = requireEntry(ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), WITHOUT_ICON_ID + ".jar");
+        ModEntry entry = requireEntry(ModCatalog.scan(install, Locale.ENGLISH), WITHOUT_ICON_ID + ".jar");
         ModManifest manifest = entry.getManifest();
 
         Assertions.assertNotNull(manifest);
 
         LauncherFxScenario.run(() -> {
             SimpleBooleanProperty running = new SimpleBooleanProperty(true);
-            ModDetailView view = new ModDetailView(entry, null, SettingsForm.create(manifest.getSettings(), Map.of()), texts, new ModArt(1),
-                                                   running, NO_CHANGE, new NoActions());
+            ModDetailView view = new ModDetailView(entry, null, List.of(), SettingsForm.create(manifest.getSettings(), Map.of()), texts, new ModArt(1),
+                                                   running, NO_CHANGE, permission -> { }, new NoActions());
             Region root = view.getRoot();
             Scene scene = new Scene(root, SCENE_WIDTH, SCENE_HEIGHT);
 
@@ -250,15 +250,15 @@ final class ModDetailViewTest {
 
         writeMod(install, WITHOUT_ICON_ID + ".jar", MANIFEST.formatted(WITHOUT_ICON_ID, WITHOUT_ICON_ID, EngineVersion.CURRENT, FOLDERS), null);
 
-        ModEntry entry = requireEntry(ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), WITHOUT_ICON_ID + ".jar");
+        ModEntry entry = requireEntry(ModCatalog.scan(install, Locale.ENGLISH), WITHOUT_ICON_ID + ".jar");
         ModManifest manifest = entry.getManifest();
         List<String> opened = new ArrayList<>();
 
         Assertions.assertNotNull(manifest);
 
         LauncherFxScenario.run(() -> {
-            ModDetailView view = new ModDetailView(entry, null, SettingsForm.create(manifest.getSettings(), Map.of()), texts, new ModArt(1),
-                                                   new SimpleBooleanProperty(false), NO_CHANGE, new NoActions() {
+            ModDetailView view = new ModDetailView(entry, null, List.of(), SettingsForm.create(manifest.getSettings(), Map.of()), texts, new ModArt(1),
+                                                   new SimpleBooleanProperty(false), NO_CHANGE, permission -> { }, new NoActions() {
                 /**
                  * Called when the user opens a folder of the mod's storage that its manifest declares.
                  *
@@ -300,14 +300,14 @@ final class ModDetailViewTest {
 
         writeMod(install, WITHOUT_ICON_ID + ".jar", MANIFEST.formatted(WITHOUT_ICON_ID, WITHOUT_ICON_ID, EngineVersion.CURRENT, ""), null);
 
-        ModEntry entry = requireEntry(ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), WITHOUT_ICON_ID + ".jar");
+        ModEntry entry = requireEntry(ModCatalog.scan(install, Locale.ENGLISH), WITHOUT_ICON_ID + ".jar");
         ModManifest manifest = entry.getManifest();
 
         Assertions.assertNotNull(manifest);
 
         LauncherFxScenario.run(() -> {
-            ModDetailView view = new ModDetailView(entry, UPDATE_RELEASE, SettingsForm.create(manifest.getSettings(), Map.of()), texts,
-                                                   new ModArt(1), new SimpleBooleanProperty(false), NO_CHANGE, new NoActions());
+            ModDetailView view = new ModDetailView(entry, UPDATE_RELEASE, List.of(), SettingsForm.create(manifest.getSettings(), Map.of()), texts,
+                                                   new ModArt(1), new SimpleBooleanProperty(false), NO_CHANGE, permission -> { }, new NoActions());
             Region root = view.getRoot();
             Scene scene = new Scene(root, SCENE_WIDTH, SCENE_HEIGHT);
 
@@ -337,8 +337,8 @@ final class ModDetailViewTest {
                 Assertions.assertNotNull(manifest);
 
                 SettingsForm form = SettingsForm.create(manifest.getSettings(), Map.of());
-                ModDetailView view = new ModDetailView(entry, null, form, LauncherTexts.of(UiLanguage.ENGLISH), new ModArt(1),
-                                                       new SimpleBooleanProperty(false), NO_CHANGE, new NoActions());
+                ModDetailView view = new ModDetailView(entry, null, List.of(), form, LauncherTexts.of(UiLanguage.ENGLISH), new ModArt(1),
+                                                       new SimpleBooleanProperty(false), NO_CHANGE, permission -> { }, new NoActions());
                 Region root = view.getRoot();
                 Scene scene = new Scene(root, SCENE_WIDTH, SCENE_HEIGHT);
 

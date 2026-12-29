@@ -6,6 +6,7 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.PermissionsFile;
 import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModCatalog;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
@@ -168,7 +169,7 @@ final class ModsScreenTest {
     }
 
     private static @NotNull ModsScreen createScreen(@NotNull InstallLayout install, @NotNull ModCatalog catalog) {
-        return new ModsScreen(install, catalog, LauncherTexts.of(UiLanguage.ENGLISH), 1, new SimpleBooleanProperty(false), new NoActions());
+        return new ModsScreen(install, new PermissionsFile(install.getUserDataDirectory().resolve("permissions.json")), catalog, LauncherTexts.of(UiLanguage.ENGLISH), 1, new SimpleBooleanProperty(false), new NoActions());
     }
 
     /**
@@ -196,7 +197,7 @@ final class ModsScreenTest {
         TestJarUtils.write(install.getModsDirectory().resolve(JAR_NAME),
                            Map.of(TestJarUtils.MANIFEST_ENTRY, MANIFEST.getBytes(StandardCharsets.UTF_8)));
 
-        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
+        ModCatalog catalog = ModCatalog.scan(install, Locale.ENGLISH);
         ModEntry entry = catalog.findByJarName(JAR_NAME);
 
         Assertions.assertNotNull(entry);
@@ -235,14 +236,14 @@ final class ModsScreenTest {
     @Test
     void the_form_shows_the_listed_engine_settings_and_a_save_keeps_the_others(@TempDir @NotNull Path directory) throws Exception {
         InstallLayout install = InstallLayout.of(directory);
-        SettingValuesFile file = new SettingValuesFile(install.getModFiles("example").getSettingsFile());
+        SettingValuesFile file = new SettingValuesFile(install.getModLayout("example").getSettingsFile());
         byte[] manifest = SHOWING_MANIFEST.getBytes(StandardCharsets.UTF_8);
 
         Files.createDirectories(install.getModsDirectory());
         TestJarUtils.write(install.getModsDirectory().resolve(JAR_NAME), Map.of(TestJarUtils.MANIFEST_ENTRY, manifest));
         file.write(Map.of("uiScale", 150L, "musicVolume", 30L));
 
-        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
+        ModCatalog catalog = ModCatalog.scan(install, Locale.ENGLISH);
         ModEntry entry = catalog.findByJarName(JAR_NAME);
 
         Assertions.assertNotNull(entry);

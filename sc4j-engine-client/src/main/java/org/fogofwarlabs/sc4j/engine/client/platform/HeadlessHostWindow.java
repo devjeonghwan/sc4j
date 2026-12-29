@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.platform;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.permission.ClosedToMods;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.cursor.HeadlessCursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.host.*;
@@ -169,7 +170,7 @@ public final class HeadlessHostWindow implements HostWindow {
      * @return the display mode last applied with {@link #setDisplayMode}, or {@code null} before the first
      */
     @Override
-    public @Nullable DisplayMode getDisplayMode() {
+    public @Nullable DisplayMode findDisplayMode() {
         return this.displayMode;
     }
 
@@ -338,7 +339,7 @@ public final class HeadlessHostWindow implements HostWindow {
      * @return the text of the window's own clipboard, or {@code null} if it holds no text
      */
     @Override
-    public @Nullable String getClipboardText() {
+    public @Nullable String findClipboardText() {
         return this.clipboardText;
     }
 
@@ -373,7 +374,7 @@ public final class HeadlessHostWindow implements HostWindow {
      * @return the pointer clip last set, applied or not, or {@code null} for none
      */
     @Override
-    public @Nullable PointerClip getPointerClip() {
+    public @Nullable PointerClip findPointerClip() {
         return this.pointerClip;
     }
 
@@ -472,6 +473,7 @@ public final class HeadlessHostWindow implements HostWindow {
      *
      * @param files the dropped files
      */
+    @ClosedToMods("Dropped files may be read; only the user drops them.")
     public void dropFiles(@NotNull List<Path> files) {
         FileDropListener listener = this.fileDropListener;
 
@@ -486,6 +488,13 @@ public final class HeadlessHostWindow implements HostWindow {
     @Override
     public void requestClose() {
         this.closeRequested = true;
+    }
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void cancelCloseRequest() {
+        this.closeRequested = false;
     }
 
     /**
@@ -571,6 +580,15 @@ public final class HeadlessHostWindow implements HostWindow {
         return new HeadlessCursorSurface();
     }
 
+
+    /**
+     * Does nothing: a headless window has no place on a screen.
+     *
+     * @param yielding whether the window yields
+     */
+    @Override
+    public void setYielding(boolean yielding) {
+    }
 
     /**
      * Disposes resources.

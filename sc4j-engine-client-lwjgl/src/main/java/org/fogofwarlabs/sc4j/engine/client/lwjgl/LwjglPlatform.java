@@ -3,11 +3,12 @@ package org.fogofwarlabs.sc4j.engine.client.lwjgl;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.host.ClientHost;
-import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.host.HostWindow;
+import org.fogofwarlabs.sc4j.engine.client.host.HostTickClock;
 import org.fogofwarlabs.sc4j.engine.client.host.SystemPointerSpeed;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw.GlfwClientHost;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw.GlfwHostWindow;
+import org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw.GlfwPointerSpeed;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.openal.OpenAlAudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.stb.StbOutlineFont;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.stb.VorbisCodec;
@@ -47,11 +48,13 @@ public final class LwjglPlatform implements ClientPlatform {
      * Offers the Windows pointer speed and tick count and the GLFW gamma control.
      */
     private static final class LwjglExtras implements PlatformExtras {
-        private final @Nullable SystemPointerSpeed pointerSpeed;
+        private final @Nullable GlfwPointerSpeed pointerSpeed;
         private final @Nullable HostTickClock tickClock;
 
         private LwjglExtras() {
-            this.pointerSpeed = WindowsSystemPointerSpeed.create();
+            SystemPointerSpeed system = WindowsSystemPointerSpeed.create();
+
+            this.pointerSpeed = system != null ? new GlfwPointerSpeed(system) : null;
             this.tickClock    = WindowsHostTickClock.create();
         }
 
@@ -93,7 +96,7 @@ public final class LwjglPlatform implements ClientPlatform {
     private final int contextMinorVersion;
 
     private final @NotNull SoundCodecs soundCodecs;
-    private final @NotNull PlatformExtras extras;
+    private final @NotNull LwjglExtras extras;
 
     /**
      * Creates a {@link LwjglPlatform} instance whose windows have OpenGL 3.3 core profile contexts.
@@ -197,7 +200,7 @@ public final class LwjglPlatform implements ClientPlatform {
      */
     @Override
     public @NotNull ClientHost createHost() {
-        return GlfwClientHost.initialize(this.contextMajorVersion, this.contextMinorVersion);
+        return GlfwClientHost.initialize(this.contextMajorVersion, this.contextMinorVersion, this.extras.pointerSpeed);
     }
 
     /**

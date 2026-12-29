@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.base.work.WorkSettings;
 import org.fogofwarlabs.sc4j.catalog.ReleaseCodecUtils;
-import org.fogofwarlabs.sc4j.catalog.ReleaseReader;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseReader;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseProblem;
 import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress;

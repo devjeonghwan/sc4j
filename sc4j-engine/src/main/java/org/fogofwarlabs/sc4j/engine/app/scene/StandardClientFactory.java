@@ -6,12 +6,11 @@ import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
-import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.net.InetSocketAddress;
 
 /**
  * Creates the engine default client of a mod's games: the shared services in the look of a {@link LookFactory} ({@link StandardLook} by
@@ -64,9 +63,9 @@ public class StandardClientFactory implements ClientFactory {
     @Override
     public @NotNull ClientScene createFirstScene(@NotNull SceneClient client) throws ModException {
         JoinTarget join = client.getLaunchRequest().getJoin();
-        InetSocketAddress joinAddress = join == null ? null : join.findAddress();
+        NetworkAddress joinAddress = join == null ? null : join.findAddress();
 
-        if (join != null && joinAddress == null && client.getRun().getServices().findBeaconLink() == null) {
+        if (join != null && join.findBeaconLinkRoom() != null && client.getRun().getServices().findBeaconLink() == null) {
             throw ModException.create("The engine default client joins {0} over Beacon.Link, which the run does not have.", join);
         }
 
@@ -78,7 +77,7 @@ public class StandardClientFactory implements ClientFactory {
 
         if (joinAddress != null) {
             try {
-                return new LanScene(standard).join(RoomJoin.direct(joinAddress, ""));
+                return new LanScene(standard).join(joinAddress);
             } catch (IOException | UncheckedIOException | IllegalStateException exception) {
                 throw ModException.create(exception, "The engine default client cannot join {0}: {1}", join, LanScene.describe(exception));
             }

@@ -1,10 +1,14 @@
 package org.fogofwarlabs.sc4j.runtime.session;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.log.Logging;
 import org.fogofwarlabs.sc4j.base.log.RollingLogFile;
+import org.fogofwarlabs.sc4j.base.permission.Permission;
+import org.fogofwarlabs.sc4j.base.permission.PermissionStore;
+import org.fogofwarlabs.sc4j.base.prompt.UserPrompt;
 import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
 import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
@@ -19,9 +23,9 @@ import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountLock;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.AccountStore;
 import org.fogofwarlabs.sc4j.beaconlink.peer.bootstrap.KnownNodes;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
-import org.fogofwarlabs.sc4j.catalog.ReleaseReader;
-import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
+import org.fogofwarlabs.sc4j.catalog.ReleaseCheck;
 import org.fogofwarlabs.sc4j.engine.client.ffmpeg.FfmpegVideoDecoder;
+import org.fogofwarlabs.sc4j.engine.client.host.ClientUserPrompt;
 import org.fogofwarlabs.sc4j.engine.client.input.InputScript;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.LwjglPlatform;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
@@ -29,18 +33,22 @@ import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
+import org.fogofwarlabs.sc4j.engine.mod.RuntimeStarter;
 import org.fogofwarlabs.sc4j.engine.mod.host.JarModSource;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
-import org.fogofwarlabs.sc4j.install.ModFiles;
+import org.fogofwarlabs.sc4j.install.ModLayout;
 import org.fogofwarlabs.sc4j.install.TranslationFiles;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseReader;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus;
 import org.fogofwarlabs.sc4j.runtime.link.*;
+import org.fogofwarlabs.sc4j.runtime.link.prompt.LinkUserPrompt;
 import org.fogofwarlabs.sc4j.translate.Translator;
 import org.fogofwarlabs.sc4j.translate.link.LinkTranslator;
 import org.fogofwarlabs.sc4j.translate.service.TranslationPresetUtils;
@@ -67,8 +75,11 @@ import java.util.function.Supplier;
  * with a local service of the preset the command line names ({@code --translation-preset}), else answers every request as unavailable. The
  * Beacon.Link is offered when the command line names a seed source; it opens nothing until the mod opens a Beacon.Link session, and without
  * an account ({@code --account}) it plays as a guest account. The release status reads the latest SC4J release through the launcher link when the
- * run has one ({@link LauncherReleaseReader}), else from the SC4J releases. The mod starts new runs of the runtime with itself through
+ * run has one ({@link LauncherReleaseReader}), else from the SC4J releases. A tool starts new runs of the runtime with its mod through
  * {@link ModRuntimeStarter}.
+ * <p>
+ * The run asks the user through the launcher link too; without one every question is refused. What the user allowed the mod for always and what the
+ * command line allows ({@code --allow}) needs no question ({@link PermissionStoreUtils}).
  * <p>
  * A failure ends the run with its {@link RuntimeExitCode}: command line and settings errors with {@link RuntimeExitCode#CONFIGURATION_ERROR},
  * a mod that cannot be loaded or validated, or that refuses the run, with {@link RuntimeExitCode#MOD_FAILURE}, and a failure while the mod
@@ -199,12 +210,18 @@ public final class RuntimeSession {
         }
     }
 
-    private static @NotNull ReplayRequest findReplay(@NotNull Path replay, @NotNull ModHost host) throws SessionFailure {
-        List<GameFileFormat<?>> replayFormats = host.getRun().getReplayFormats();
+    /**
+     * Finds the format of the replay the command line names, which the user allowed the mod to read by typing it.
+     */
+    private static @NotNull ReplayRequest findReplay(@NotNull Path replay, @NotNull PermissionStore permissions,
+                                                     @NotNull ModHost host) throws SessionFailure {
+        List<? extends GameFileFormat<?>> replayFormats = host.getRun().getReplays().getFormats();
         ReplayRequest request;
 
         try {
-            request = ReplayRequest.find(replay, replayFormats);
+            permissions.grant(Permission.ofReadFile(replay.toString()));
+
+            request = ReplayRequest.find(LocalFile.of(replay, permissions), replayFormats);
         } catch (IOException exception) {
             throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception,
                                         "The replay cannot be read: {0} ({1})", replay, exception.getMessage());
@@ -329,10 +346,12 @@ public final class RuntimeSession {
         }
 
         JarModSource source = readSource(modJar);
-        ModFiles files = this.resolveFiles(install, source.getManifest());
+        ModLayout modLayout = this.resolveLayout(install, source.getManifest());
+
+        this.shutdownSteps.push(source::close);
 
         if (this.logFile == null) {
-            this.openLog(files.getLogDirectory(), false);
+            this.openLog(modLayout.getLogDirectory(), false);
         }
 
         WorkScope work = this.openWork();
@@ -341,19 +360,27 @@ public final class RuntimeSession {
 
         String toolId = this.commandLine.getTool();
         Locale language = this.commandLine.getLanguage();
+        ClientUserPrompt prompt = new ClientUserPrompt(this.createPrompt(), work.getBlocking());
+        PermissionStore permissions = PermissionStoreUtils.createStore(install, modLayout, this.commandLine.getAllowed(), prompt, work.getBlocking());
         ModHostOptions options = ModHostOptions.builder(install)
-                                               .setFiles(files)
+                                               .setModLayout(modLayout)
+                                               .setPermissions(permissions)
+                                               .setUserPrompt(prompt)
                                                .setLocale(language != null ? language : Locale.getDefault())
-                                               .setArguments(toolId == null ? this.commandLine.getModArguments() : List.of())
+                                               .setArguments(this.commandLine.getModArguments())
+                                               .setArgumentsTyped(!this.commandLine.isStartedByMod())
                                                .setTranslator(this.openTranslator(install, work))
-                                               .setRuntimeStarter(new ModRuntimeStarter(ModRuntimeStarter.findCurrentProgram(install), install, modJar,
-                                                                                        files, language))
+                                               .setRuntimeStarter(toolId == null
+                                                                  ? RuntimeStarter.unavailable()
+                                                                  : new ModRuntimeStarter(ModRuntimeStarter.findCurrentProgram(install), install, modJar,
+                                                                                          modLayout, permissions, this.commandLine))
                                                .setWork(work)
                                                .setParentClassLoader(this.modParent)
                                                .setBeaconLinkFactory(beaconLinkSetup == null
                                                                      ? null
                                                                      : identity -> this.createBeaconLink(beaconLinkSetup, identity, work))
                                                .setReleaseStatus(toolId == null ? this.createReleaseStatus(work) : null)
+                                               .setScriptInspectorPort(this.commandLine.getScriptInspectorPort())
                                                .setClientPlatform(new LwjglPlatform(new FfmpegVideoDecoder()))
                                                .build();
         ModHost host = openHost(source, options);
@@ -363,13 +390,13 @@ public final class RuntimeSession {
         if (toolId != null) {
             this.runTool(host, toolId);
         } else {
-            launch(host, this.createLaunchRequest(host));
+            launch(host, this.createLaunchRequest(host, permissions));
         }
     }
 
     private void runTool(@NotNull ModHost host, @NotNull String toolId) throws SessionFailure {
         try {
-            this.toolStatus = host.runTool(toolId, this.commandLine.getModArguments());
+            this.toolStatus = host.runTool(toolId);
         } catch (ModException exception) {
             throw SessionFailure.create(RuntimeExitCode.MOD_FAILURE, exception.getCause(),
                                         "The tool {0} failed: {1}", toolId, exception.getMessage());
@@ -384,10 +411,10 @@ public final class RuntimeSession {
      * Creates the launch request of the command line: the headless task or the client, the replay in the mod's format it is in, the game to
      * join, and for a client run the launch option values from the mod arguments and the checked input script.
      */
-    private @NotNull LaunchRequest createLaunchRequest(@NotNull ModHost host) throws SessionFailure {
+    private @NotNull LaunchRequest createLaunchRequest(@NotNull ModHost host, @NotNull PermissionStore permissions) throws SessionFailure {
         Path replay = this.commandLine.getReplay();
         String joinText = this.commandLine.getJoin();
-        ReplayRequest replayRequest = replay == null ? null : findReplay(replay, host);
+        ReplayRequest replayRequest = replay == null ? null : findReplay(replay, permissions, host);
         String task = this.commandLine.getTask();
         Path inputScript = this.commandLine.getInputScript();
         JoinTarget join;
@@ -400,7 +427,7 @@ public final class RuntimeSession {
         }
 
         try {
-            options = task == null ? host.readLaunchOptions(this.commandLine.getModArguments()) : SettingValues.createEmpty();
+            options = task == null ? host.readLaunchOptions() : SettingValues.createEmpty();
         } catch (ModException exception) {
             throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "{0}", exception.getMessage());
         }
@@ -420,25 +447,25 @@ public final class RuntimeSession {
     /**
      * Resolves the mod's files in the install, with the settings file, storage and log folders the command line names.
      */
-    private @NotNull ModFiles resolveFiles(@NotNull InstallLayout install, @NotNull ModManifest manifest) {
-        ModFiles files = install.getModFiles(manifest.getId());
+    private @NotNull ModLayout resolveLayout(@NotNull InstallLayout install, @NotNull ModManifest manifest) {
+        ModLayout modLayout = install.getModLayout(manifest.getId());
         Path settings = this.commandLine.getSettings();
         Path storage = this.commandLine.getStorage();
         Path log = this.commandLine.getLog();
 
         if (settings != null) {
-            files = files.withSettingsFile(settings);
+            modLayout = modLayout.withSettingsFile(settings);
         }
 
         if (storage != null) {
-            files = files.withStorageDirectory(storage);
+            modLayout = modLayout.withStorageDirectory(storage);
         }
 
         if (log != null) {
-            files = files.withLogDirectory(log);
+            modLayout = modLayout.withLogDirectory(log);
         }
 
-        return files;
+        return modLayout;
     }
 
     /**
@@ -450,6 +477,8 @@ public final class RuntimeSession {
     private @NotNull WorkScope openWork() {
         WorkService service = WorkService.create(WorkSettings.createDefault());
 
+        // Ctrl+C and a stop of the system end the JVM without the steps of a normal end; the hook waits for the durable writes.
+        service.closeOnShutdown();
         this.shutdownSteps.push(service::close);
 
         return service.getRoot();
@@ -538,6 +567,19 @@ public final class RuntimeSession {
     }
 
     /**
+     * Creates the prompt of the run: the windows of the launcher over its link, or none without a link; {@code --allow all} answers yes to every question
+     * for permissions instead.
+     *
+     * @return the created prompt
+     */
+    private @NotNull UserPrompt createPrompt() {
+        LauncherLinkClient link = this.launcherLink;
+        UserPrompt windows = link == null ? UserPrompt.unavailable() : new LinkUserPrompt(link);
+
+        return this.commandLine.isEverythingAllowed() ? new AllowingUserPrompt(windows) : windows;
+    }
+
+    /**
      * Creates the run's release status. It reads the latest SC4J release through the launcher link when the run has one, with the SC4J
      * releases as the fallback, else from the SC4J releases.
      *
@@ -547,12 +589,9 @@ public final class RuntimeSession {
     private @NotNull ReleaseStatus createReleaseStatus(@NotNull WorkScope work) {
         LauncherLinkClient link = this.launcherLink;
         WorkLane lane = work.getBlocking();
+        ReleaseReader releases = ReleaseCheck.createReader(lane);
 
-        if (link == null) {
-            return ReleaseStatus.ofRunningVersion(lane);
-        }
-
-        return ReleaseStatus.ofReader(Sc4jVersion.CURRENT, new LauncherReleaseReader(link, ReleaseReader.ofSc4jReleases(lane)), lane);
+        return ReleaseStatus.ofReader(Sc4jVersion.CURRENT, link == null ? releases : new LauncherReleaseReader(link, releases), lane);
     }
 
     /**

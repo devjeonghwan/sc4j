@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.runtime.link;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.work.NoWaitSection;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.jetbrains.annotations.NotNull;
 
@@ -200,6 +201,12 @@ public final class LauncherLinkClient implements Closeable {
     }
 
     private void readFrames() {
+        try (var ignored = NoWaitSection.enter()) {
+            this.readUntilEnd();
+        }
+    }
+
+    private void readUntilEnd() {
         LauncherLinkException failure = null;
 
         try {

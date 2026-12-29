@@ -1,9 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.mod;
 
-import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.GameFactory;
-import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -29,14 +27,4 @@ public interface ModPlaybackGames extends GameFactory {
          */
         @NotNull ModPlaybackGames create(@NotNull GameDefinition definition);
     }
-
-    /**
-     * Creates a game of a setup in its start state, ready for its first tick.
-     *
-     * @param setup the setup, whose map is one of the mod's
-     * @return the created {@link Game} instance
-     * @throws IllegalArgumentException if the mod has no map of the setup
-     */
-    @Override
-    @NotNull Game createGame(@NotNull GameSetup setup);
 }

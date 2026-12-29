@@ -16,9 +16,10 @@ import org.fogofwarlabs.sc4j.engine.math.MutablePoint;
 import org.fogofwarlabs.sc4j.engine.order.OrderSystem;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.*;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrder;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirementSystem;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.StandardRequirementSystem;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirements;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -195,7 +196,7 @@ final class StandardBuildStrategyTest {
 
     private @NotNull ComputerContext createContext(@NotNull Game game, int capacityMargin) {
         StandardRulesetSettings settings = this.scenario.createSettings().build();
-        ComputerSettings computer = new ComputerSettings.Builder(settings.getOrders().getGather(), settings.getOrders().getAttackMove())
+        ComputerSettings computer = new ComputerSettings.Builder(settings.getOrders().getType(StandardOrder.GATHER), settings.getOrders().getType(StandardOrder.ATTACK_MOVE))
                 .setCapacityMargin(capacityMargin)
                 .build();
 
@@ -233,7 +234,7 @@ final class StandardBuildStrategyTest {
         builder.getContent().register(this.engineer, engineerDefinition);
         builder.getContent().register(this.rig, rigDefinition);
         builder.getContent().register(this.camp, campDefinition);
-        builder.useSystem(RequirementSystem.KEY, context -> new DeclarativeRequirementSystem(new DeclarativeRequirements.Builder().build()));
+        builder.useSystem(RequirementSystem.KEY, context -> new StandardRequirementSystem(new DeclarativeRequirements.Builder().build()));
         builder.useSystem(TransformationSystem.KEY, context -> new StandardTransformationSystem());
         builder.addEventListeners((context, events) -> events.addListener(SiteCheckingEvent.TYPE, this::checkSite));
 

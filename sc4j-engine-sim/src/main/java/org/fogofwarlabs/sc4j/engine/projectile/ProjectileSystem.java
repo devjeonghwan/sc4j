@@ -37,7 +37,7 @@ public interface ProjectileSystem extends GameSystem {
     /**
      * The key of the projectile system.
      */
-    @NotNull SystemKey<ProjectileSystem> KEY = SystemKey.of("projectiles", ProjectileSystem.class);
+    @NotNull SystemKey<ProjectileSystem> KEY = SystemKey.of("projectiles", ProjectileSystem.class, InstantHitProjectiles::new);
 
     /**
      * @return the number of projectiles in flight

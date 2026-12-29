@@ -12,11 +12,6 @@ import org.jetbrains.annotations.NotNull;
  */
 public interface PeerReachability<A> {
     /**
-     * The round trip time of a peer whose round trip was not measured.
-     */
-    long UNKNOWN_ROUND_TRIP = -1L;
-
-    /**
      * Returns the reachability of a network of plain sockets: every peer is reachable directly, and the connection calls do nothing.
      *
      * @param <A> the type of the network's addresses
@@ -44,11 +39,11 @@ public interface PeerReachability<A> {
      * Returns the round trip time last measured on the connection to a peer.
      *
      * @param peer the peer's address
-     * @return the round trip time in milliseconds, or {@link #UNKNOWN_ROUND_TRIP} if the network measured none to the peer
-     * @implSpec {@link #UNKNOWN_ROUND_TRIP}.
+     * @return the round trip time, or {@link LatencyEstimate#UNKNOWN} if the network measured none to the peer
+     * @implSpec {@link LatencyEstimate#UNKNOWN}.
      */
-    default long getRoundTripMillis(@NotNull A peer) {
-        return UNKNOWN_ROUND_TRIP;
+    default @NotNull LatencyEstimate getLatencyEstimate(@NotNull A peer) {
+        return LatencyEstimate.UNKNOWN;
     }
 
 

@@ -1,15 +1,23 @@
 package org.fogofwarlabs.sc4j.engine.mod;
 
+import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
-import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus;
+import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
+
 /**
- * Holds the optional services the process offers a mod's run: its Beacon.Link and the status of the engine's check for a newer SC4J release.
+ * Holds the optional services the process offers a mod's run: its Beacon.Link, the status of the engine's check for a newer SC4J release and the script
+ * inspector.
  * A service the run does not offer is absent; nothing of a service is opened before the mod asks it.
  */
 public final class ModServices {
+    private static final @NotNull Logger LOGGER = Logger.of(ModServices.class);
+
     /**
      * The services of a run that offers none.
      */
@@ -21,13 +29,17 @@ public final class ModServices {
     public static final class Builder {
         private @Nullable BeaconLink beaconLink;
         private @Nullable ReleaseStatus releaseStatus;
+        private @Nullable ScriptInspector scriptInspector;
+        private int scriptInspectorPort;
 
         /**
          * Creates a {@link Builder} instance without services.
          */
         public Builder() {
-            this.beaconLink    = null;
-            this.releaseStatus = null;
+            this.beaconLink          = null;
+            this.releaseStatus       = null;
+            this.scriptInspector     = null;
+            this.scriptInspectorPort = 0;
         }
 
         /**
@@ -55,12 +67,26 @@ public final class ModServices {
         }
 
         /**
+         * Sets the run's script inspector, which opens its port when the mod first asks for it.
+         *
+         * @param scriptInspector the inspector, not started, or {@code null} for none
+         * @param port            the port of this computer it listens on, or {@code 0} for a free one
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setScriptInspector(@Nullable ScriptInspector scriptInspector, int port) {
+            this.scriptInspector     = scriptInspector;
+            this.scriptInspectorPort = port;
+
+            return this;
+        }
+
+        /**
          * Builds a {@link ModServices} instance with the services set.
          *
          * @return the created {@link ModServices} instance
          */
         public @NotNull ModServices build() {
-            return new ModServices(this.beaconLink, this.releaseStatus);
+            return new ModServices(this);
         }
     }
 
@@ -68,15 +94,20 @@ public final class ModServices {
     private final @Nullable BeaconLink beaconLink;
     private final @Nullable ReleaseStatus releaseStatus;
 
+    private @Nullable ScriptInspector scriptInspector;
+    private final int scriptInspectorPort;
+
     /**
      * Creates a {@link ModServices} instance.
      *
-     * @param beaconLink    the run's Beacon.Link, or {@code null}
-     * @param releaseStatus the run's release status, or {@code null}
+     * @param builder the builder
      */
-    private ModServices(@Nullable BeaconLink beaconLink, @Nullable ReleaseStatus releaseStatus) {
-        this.beaconLink    = beaconLink;
-        this.releaseStatus = releaseStatus;
+    private ModServices(@NotNull Builder builder) {
+        this.beaconLink    = builder.beaconLink;
+        this.releaseStatus = builder.releaseStatus;
+
+        this.scriptInspector     = builder.scriptInspector;
+        this.scriptInspectorPort = builder.scriptInspectorPort;
     }
 
     /**
@@ -96,5 +127,25 @@ public final class ModServices {
      */
     public @Nullable ReleaseStatus findReleaseStatus() {
         return this.releaseStatus;
+    }
+
+    /**
+     * Finds the run's script inspector, which gives Chrome and Edge DevTools a console and a debugger on the scripts of the mod. It listens on this
+     * computer from the first call on, until the run ends.
+     *
+     * @return the listening inspector, or {@code null} if the run was started without {@code --script-inspector} or its port cannot be used
+     */
+    @OpenToMods("The user started the run with the inspector.")
+    public synchronized @Nullable ScriptInspector findScriptInspector() {
+        if (this.scriptInspector != null && !this.scriptInspector.isRunning()) {
+            try {
+                LOGGER.info("SCRIPT INSPECTOR: port {0}", this.scriptInspector.start(this.scriptInspectorPort));
+            } catch (IOException exception) {
+                LOGGER.warning("SCRIPT INSPECTOR: port {0} cannot be used: {1}", this.scriptInspectorPort, exception.getMessage());
+                this.scriptInspector = null;
+            }
+        }
+
+        return this.scriptInspector;
     }
 }

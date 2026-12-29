@@ -46,7 +46,7 @@ final class ExampleModTest {
                                                                                                                     ModException,
                                                                                                                     SettingValuesException {
         return ModHost.open(JarModSource.read(ExampleTestResources.getModJar()),
-                            TestModHost.createOptions(directory).setArguments(List.of(arguments)).build());
+                            TestModHost.createOptions(directory).setArguments(List.of(arguments)).setArgumentsTyped(true).setArgumentsTyped(true).build());
     }
 
     private static @NotNull ModHost openClasses(@NotNull Path directory, @NotNull String @NotNull ... arguments) throws IOException,

@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModCatalog;
+import org.fogofwarlabs.sc4j.launcher.catalog.ModCodeChecker;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModIssue;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModStatus;
@@ -143,7 +144,7 @@ public final class LauncherMain {
         ModCatalog catalog;
 
         try {
-            catalog = ModCatalog.scan(install, InstallationRecords.system(), findDisplayLocale(install));
+            catalog = readCatalog(install, InstallationRecords.system());
         } catch (IOException exception) {
             output.println("The mods folder cannot be listed: " + exception.getMessage());
 
@@ -164,6 +165,18 @@ public final class LauncherMain {
         }
 
         return catalog.countStatus(ModStatus.ERROR) == 0 ? SUCCESS_STATUS : FAILURE_STATUS;
+    }
+
+    /**
+     * Reads the installed mods and checks their code, so a command tells the same as the launcher window and the runtime.
+     *
+     * @param install the install
+     * @param records the computer's installation records, which fill an empty directory setting that declares {@code detect}
+     * @return the catalog of the checked mods
+     * @throws IOException if the mods folder cannot be listed
+     */
+    static @NotNull ModCatalog readCatalog(@NotNull InstallLayout install, @NotNull InstallationRecords records) throws IOException {
+        return ModCatalog.scan(install, records, findDisplayLocale(install)).checkCode(new ModCodeChecker(install));
     }
 
     /**

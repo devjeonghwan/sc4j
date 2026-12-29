@@ -17,7 +17,8 @@ import java.nio.file.Path;
  * value and the Java value of the type and the type's declarative checks. Types a manifest cannot declare ({@link SettingType#isManifestType})
  * are built in code.
  * <p>
- * Checks are declarative only: they look at the value and, for paths, at the file system; they never run mod code. A problem of a value is
+ * Checks are declarative only: they look at the value and never run mod code. Only the launcher
+ * looks also at the file system, for paths ({@link SettingsSchema#withPlaceChecks}). A problem of a value is
  * shown in a language with the setting's label and what its checks expect ({@link #describeProblem}), the same in every form.
  *
  * @param <T> the Java type of the setting's value
@@ -44,21 +45,23 @@ public abstract sealed class SettingDefinition<T> permits DirectorySetting, File
     }
 
     /**
-     * Converts a JSON value to a path: a string that is not blank and a valid path.
+     * Converts a JSON value to the text of a path: a string that is not blank and a valid path.
      *
      * @param json the parsed JSON value
-     * @return the path, or {@code null} if the value is not a valid path string
+     * @return the text, or {@code null} if the value is not a valid path string
      */
-    static @Nullable Path convertPath(@NotNull Object json) {
+    static @Nullable String convertPath(@NotNull Object json) {
         if (!(json instanceof String text) || text.isBlank()) {
             return null;
         }
 
         try {
-            return Path.of(text);
+            Path.of(text);
         } catch (InvalidPathException exception) {
             return null;
         }
+
+        return text;
     }
 
 

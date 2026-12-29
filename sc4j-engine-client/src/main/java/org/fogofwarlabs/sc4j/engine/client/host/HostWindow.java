@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.host;
 
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface;
 import org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector;
 import org.fogofwarlabs.sc4j.engine.client.input.InputListener;
@@ -16,6 +17,7 @@ import java.util.function.LongSupplier;
  * Holds one window of a {@link ClientHost} with its {@link GraphicsDevice}, input, pointer and window services.
  * A window is created hidden ({@link ClientHost#createWindow}); {@link #show} shows it.
  */
+@OpenToMods("The window of the game itself.")
 public interface HostWindow extends AutoCloseable {
     /**
      * @return the settings the window was created with
@@ -33,7 +35,7 @@ public interface HostWindow extends AutoCloseable {
     /**
      * @return the display mode last applied with {@link #setDisplayMode}, or {@code null} before the first
      */
-    @Nullable DisplayMode getDisplayMode();
+    @Nullable DisplayMode findDisplayMode();
 
     /**
      * Applies a display mode when it differs from the applied one. Leaving windowed mode remembers the window bounds;
@@ -97,6 +99,11 @@ public interface HostWindow extends AutoCloseable {
     boolean isCloseRequested();
 
     /**
+     * Keeps a window open that was asked to close, and shows it again if it is minimized.
+     */
+    void cancelCloseRequest();
+
+    /**
      * @return {@code true} if the window has the input focus, {@code false} otherwise
      */
     boolean isFocused();
@@ -132,7 +139,7 @@ public interface HostWindow extends AutoCloseable {
     /**
      * @return the text of the system clipboard, or {@code null} if it holds no text
      */
-    @Nullable String getClipboardText();
+    @Nullable String findClipboardText();
 
     /**
      * Sets the text of the system clipboard.
@@ -151,7 +158,7 @@ public interface HostWindow extends AutoCloseable {
     /**
      * @return the pointer clip last set, applied or not, or {@code null} for none
      */
-    @Nullable PointerClip getPointerClip();
+    @Nullable PointerClip findPointerClip();
 
     /**
      * Sets the rectangle of the content area the pointer stays in.
@@ -181,7 +188,8 @@ public interface HostWindow extends AutoCloseable {
 
 
     /**
-     * Asks the window to close; the host's frame loop ends before its next frame.
+     * Asks the window to close; the scene may ask the player first
+     * ({@link HostApplication#handleCloseRequest}), else the frame loop ends before its next frame.
      */
     void requestClose();
 
@@ -195,6 +203,14 @@ public interface HostWindow extends AutoCloseable {
      * Shows the window.
      */
     void show();
+
+    /**
+     * Lets a window of the launcher come in front of this one, or ends that. A yielding window stays visible without the focus, also in full screen,
+     * leaves the pointer to the user and lets the launcher take the focus.
+     *
+     * @param yielding whether the window yields
+     */
+    void setYielding(boolean yielding);
 
     /**
      * Presents the frame drawn into the window's target ({@link GraphicsDevice#getWindowTarget}).

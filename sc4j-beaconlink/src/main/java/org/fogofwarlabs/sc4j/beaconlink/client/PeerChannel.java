@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKey;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.room.ModFingerprint;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireReader;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.wire.WireWriter;
+import org.fogofwarlabs.sc4j.net.LatencyEstimate;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -175,7 +176,7 @@ final class PeerChannel implements ParticipantChannel {
 
     private long lastReceivedMillis;
     private long nextPingMillis;
-    private long delayMillis;
+    private @NotNull LatencyEstimate latencyEstimate;
 
     /**
      * Creates a {@link PeerChannel} instance: an initiator sends its first offer with the next maintenance, a responder waits for the offer.
@@ -223,7 +224,7 @@ final class PeerChannel implements ParticipantChannel {
 
         this.lastReceivedMillis = nowMillis;
         this.nextPingMillis     = nowMillis;
-        this.delayMillis        = UNKNOWN_DELAY;
+        this.latencyEstimate    = LatencyEstimate.UNKNOWN;
     }
 
     /**
@@ -264,11 +265,11 @@ final class PeerChannel implements ParticipantChannel {
     }
 
     /**
-     * @return the round trip time last measured on the channel's path in milliseconds, or {@link #UNKNOWN_DELAY} before the first measurement
+     * @return the round trip time last measured on the channel's path, or {@link LatencyEstimate#UNKNOWN} before the first measurement
      */
     @Override
-    public long getDelayMillis() {
-        return this.delayMillis;
+    public @NotNull LatencyEstimate getLatencyEstimate() {
+        return this.latencyEstimate;
     }
 
     /**
@@ -345,7 +346,7 @@ final class PeerChannel implements ParticipantChannel {
      * @return {@code true} if the channel is open on a direct path with a measured delay, {@code false} otherwise
      */
     boolean isDirectlyOpen() {
-        return this.phase == Phase.OPEN && this.directAddress != null && this.delayMillis != UNKNOWN_DELAY;
+        return this.phase == Phase.OPEN && this.directAddress != null && this.latencyEstimate.isKnown();
     }
 
 
@@ -562,7 +563,7 @@ final class PeerChannel implements ParticipantChannel {
      */
     void offerRelay(@NotNull PeerChannel candidate, long relayDelay) {
         if (this.phase == Phase.SEARCHING_RELAY && candidate.isDirectlyOpen()) {
-            this.relays.offer(candidate, candidate.delayMillis + relayDelay);
+            this.relays.offer(candidate, candidate.latencyEstimate.getRoundTripMillis() + relayDelay);
         }
     }
 
@@ -813,7 +814,7 @@ final class PeerChannel implements ParticipantChannel {
         long sentMillis = frame.readBody().readInt64();
 
         if (sentMillis <= nowMillis) {
-            this.delayMillis = nowMillis - sentMillis;
+            this.latencyEstimate = LatencyEstimate.of(Math.max(0L, nowMillis - sentMillis));
         }
     }
 

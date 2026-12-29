@@ -48,7 +48,7 @@ public interface OrderSystem extends GameSystem {
     /**
      * The key of the order system.
      */
-    @NotNull SystemKey<OrderSystem> KEY = SystemKey.of("orders", OrderSystem.class);
+    @NotNull SystemKey<OrderSystem> KEY = SystemKey.of("orders", OrderSystem.class, NoOrders::new);
 
     /**
      * Returns the current order type of a unit.

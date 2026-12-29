@@ -368,7 +368,7 @@ final class DistributionTest {
                                   "the runtime keeps the node in the peers file");
         }
 
-        String run = Files.readString(install.getModFiles(MOD_ID).getStorageDirectory().resolve(BeaconLinkMod.RUN_FILE), StandardCharsets.UTF_8);
+        String run = Files.readString(install.getModLayout(MOD_ID).getStorageDirectory().resolve(BeaconLinkMod.RUN_FILE), StandardCharsets.UTF_8);
 
         Assertions.assertTrue(run.startsWith(BeaconLinkMod.REGISTERED + " ") && run.contains(LOOPBACK.getHostAddress()), run);
         Assertions.assertFalse(Files.exists(install.getBeaconLinkFiles().getNodesFile()), "the runtime writes no node list of the user");

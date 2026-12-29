@@ -9,7 +9,7 @@ import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
-import org.fogofwarlabs.sc4j.install.ModFiles;
+import org.fogofwarlabs.sc4j.install.ModLayout;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
 import org.jetbrains.annotations.NotNull;
@@ -70,7 +70,7 @@ public interface ModRegistration {
 
     /**
      * Registers the mod's in-game options: settings of the same model as the pre-run settings, which the mod's options screen changes and the
-     * mod host keeps in the mod's options file ({@link ModFiles#getOptionsFile()}). The run holds their values
+     * mod host keeps in the mod's options file ({@link ModLayout#getOptionsFile()}). The run holds their values
      * ({@link ModRun#getOptions()}). A mod registers at most one schema; its keys differ from the pre-run and engine settings.
      * <p>
      * A run whose options file is missing or holds values that fail the options' checks takes the defaults; a required option without a

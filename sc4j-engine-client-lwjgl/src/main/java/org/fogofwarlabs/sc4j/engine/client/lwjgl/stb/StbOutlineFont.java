@@ -210,6 +210,8 @@ public class StbOutlineFont implements OutlineFont {
                 return GlyphImage.EMPTY;
             }
 
+            OutlineFont.checkImageSize(((double) maximumX - minimumX) * scale, ((double) maximumY - minimumY) * scale);
+
             int left = (int) Math.floor(minimumX * scale);
             int top = (int) Math.floor(-maximumY * scale);
             int width = Math.max(1, (int) Math.ceil(maximumX * scale) - left);
@@ -249,6 +251,14 @@ public class StbOutlineFont implements OutlineFont {
     @Override
     public @NotNull GlyphImage renderDistanceField(int codePoint, float scale, int padding, int edgeValue, float distanceScale) {
         int glyph = STBTruetype.stbtt_FindGlyphIndex(this.fontInformation, codePoint);
+        GlyphBounds bounds = this.findBounds(codePoint);
+
+        if (bounds == null) {
+            return GlyphImage.EMPTY;
+        }
+
+        OutlineFont.checkImageSize(((double) bounds.getRight() - bounds.getLeft()) * scale + 2.0 * padding,
+                                   ((double) bounds.getTop() - bounds.getBottom()) * scale + 2.0 * padding);
 
         try (MemoryStack stack = MemoryStack.stackPush()) {
             IntBuffer width = stack.mallocInt(1);

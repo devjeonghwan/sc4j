@@ -8,4 +8,5 @@ plugins {
 // base.
 dependencies {
     implementation project(':sc4j-base')
+    implementation project(':sc4j-mod-check')
 }

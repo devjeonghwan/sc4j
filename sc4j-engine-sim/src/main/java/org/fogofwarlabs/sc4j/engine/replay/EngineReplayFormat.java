@@ -202,56 +202,6 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
         return snapshot;
     }
 
-    private static @NotNull List<GameFileSummary.@NotNull Member> readMembers(@NotNull DataInputStream input,
-                                                                              @NotNull GameSetup setup) throws IOException {
-        int count = input.readUnsignedShort();
-        List<GameFileSummary.Member> members = new ArrayList<>(count);
-
-        for (int index = 0; index < count; index++) {
-            String name = input.readUTF();
-            int slotIndex = input.readShort();
-            PlayerSlot slot = slotIndex == OBSERVER_SLOT ? null : findSlot(setup, slotIndex);
-
-            if (slotIndex != OBSERVER_SLOT && slot == null) {
-                throw Exceptions.newIOException("The engine replay's member {0} plays the slot {1}, which the setup does not have.", name,
-                                                slotIndex);
-            }
-
-            members.add(new GameFileSummary.Member(name, slot));
-        }
-
-        return members;
-    }
-
-    private static @Nullable PlayerSlot findSlot(@NotNull GameSetup setup, int slotIndex) {
-        for (PlayerSlot slot : setup.getPlayers()) {
-            if (slot.getSlotIndex() == slotIndex) {
-                return slot;
-            }
-        }
-
-        return null;
-    }
-
-    private static @NotNull List<GameFileSummary.@NotNull Member> createMembers(@NotNull RecordingStart start) {
-        GameSetup setup = start.getGame().getSetup();
-        List<GameFileSummary.Member> members = new ArrayList<>(start.getMembers().size());
-
-        for (RecordingStart.Member member : start.getMembers()) {
-            Player player = member.findPlayer();
-            PlayerSlot slot = player == null ? null : findSlot(setup, player.getIndex());
-
-            if (player != null && slot == null) {
-                throw Exceptions.newIllegalArgumentException("The member {0} plays the player {1}, which has no slot in the setup.", member.getName(),
-                                                             player);
-            }
-
-            members.add(new GameFileSummary.Member(member.getName(), slot));
-        }
-
-        return members;
-    }
-
     private static void writeRecordStart(@NotNull DataOutputStream output, int kind, int tickDelta) throws IOException {
         if (tickDelta < 0) {
             throw Exceptions.newIllegalArgumentException("The records of the replay are {0} ticks apart.", tickDelta);
@@ -315,7 +265,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
      * @throws IllegalStateException    if a game at a later tick cannot be captured ({@link StateSnapshot#capture})
      */
     public @NotNull ReplayRecorder createRecorder(@NotNull Game game, int checkpointInterval) {
-        return this.createRecorder(RecordingStart.of(game), checkpointInterval);
+        return this.createRecorder(GameFileStart.of(game), checkpointInterval);
     }
 
     /**
@@ -329,11 +279,11 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
      * @throws IllegalArgumentException if the interval is negative or a member plays a player without slot in the setup
      * @throws IllegalStateException    if a game at a later tick cannot be captured ({@link StateSnapshot#capture})
      */
-    public @NotNull ReplayRecorder createRecorder(@NotNull RecordingStart start, int checkpointInterval) {
+    public @NotNull ReplayRecorder createRecorder(@NotNull GameFileStart start, int checkpointInterval) {
         Game game = start.getGame();
         StateSnapshot snapshot = game.getClock().getTick() == 0 ? null : StateSnapshot.capture(game).withoutLocalSection();
 
-        return new ReplayRecorder(this.identity, game.getSetup(), createMembers(start), start.getRecordingMillis(), snapshot, checkpointInterval);
+        return new ReplayRecorder(this.identity, game.getSetup(), GameFileMemberUtils.create(start), start.getRecordingMillis(), snapshot, checkpointInterval);
     }
 
     /**
@@ -341,7 +291,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
      * tick. The start holds what the file needs beside the ticks: the game, the session members, the session rules, the recording time and the
      * game's own start data.
      * <p>
-     * The recording is a {@link #createRecorder(RecordingStart, int) recorder} of the start; it records the session members and the recording
+     * The recording is a {@link #createRecorder(GameFileStart, int) recorder} of the start; it records the session members and the recording
      * time, not the session rules or the session commands.
      *
      * @param start              the start of the game, between ticks
@@ -351,7 +301,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
      * @throws IllegalStateException    if a game at a later tick cannot be captured ({@link StateSnapshot#capture})
      */
     @Override
-    public @NotNull GameRecording createRecording(@NotNull RecordingStart start, int checkpointInterval) {
+    public @NotNull GameRecording createRecording(@NotNull GameFileStart start, int checkpointInterval) {
         return new Recording(this, this.createRecorder(start, checkpointInterval));
     }
 
@@ -408,7 +358,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
         try {
             GameSetup setup = this.setupCodec.read(input);
             int endTick = readEndTick(input);
-            List<GameFileSummary.Member> members = readMembers(input, setup);
+            List<GameFileSummary.Member> members = GameFileMemberUtils.read(input, setup);
             long recordingMillis = input.readLong();
             StateSnapshot startSnapshot = readStartSnapshot(input, endTick);
             List<RecordedCommand> recordedCommands = new ArrayList<>();
@@ -444,7 +394,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
         try {
             GameSetup setup = this.setupCodec.read(input);
             int endTick = readEndTick(input);
-            List<GameFileSummary.Member> members = readMembers(input, setup);
+            List<GameFileSummary.Member> members = GameFileMemberUtils.read(input, setup);
 
             return new GameFileSummary(setup.getMap().getName(), endTick, GameFileSummary.findPlayingSlots(setup.getPlayers()), members,
                                        input.readLong(), mismatch);
@@ -463,15 +413,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
 
         this.setupCodec.write(replay.getSetup(), output);
         output.writeInt(replay.getEndTick());
-        output.writeShort(replay.getMembers().size());
-
-        for (GameFileSummary.Member member : replay.getMembers()) {
-            PlayerSlot slot = member.findSlot();
-
-            output.writeUTF(member.getName());
-            output.writeShort(slot != null ? slot.getSlotIndex() : OBSERVER_SLOT);
-        }
-
+        GameFileMemberUtils.write(replay.getMembers(), output);
         output.writeLong(replay.getRecordingMillis());
 
         if (startSnapshot != null) {

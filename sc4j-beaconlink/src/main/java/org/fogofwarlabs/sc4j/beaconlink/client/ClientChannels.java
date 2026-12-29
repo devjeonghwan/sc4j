@@ -344,7 +344,7 @@ final class ClientChannels {
 
                 status.writeBytes(otherBytes);
                 status.writeUnsigned8(available ? 1 : 0);
-                status.writeUnsigned32(available ? Math.min(channel.getDelayMillis(), MAXIMUM_REPORTED_DELAY_MILLIS) : 0L);
+                status.writeUnsigned32(available ? Math.min(channel.getLatencyEstimate().getRoundTripMillis(), MAXIMUM_REPORTED_DELAY_MILLIS) : 0L);
 
                 return from.sendOnPath(new ChannelFrame(ChannelFrameType.RELAY_STATUS, status.toByteArray()));
             }

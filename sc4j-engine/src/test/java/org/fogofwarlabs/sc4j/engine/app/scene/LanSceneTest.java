@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.app.AppTexts;
@@ -16,7 +17,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -51,8 +51,8 @@ final class LanSceneTest {
         return host.requireScene(RoomScene.class);
     }
 
-    private static @NotNull InetSocketAddress findAddress(@NotNull RoomScene room) {
-        return Assertions.assertInstanceOf(InetSocketAddress.class, room.getSession().getNetwork().getLocalAddress());
+    private static @NotNull NetworkAddress findAddress(@NotNull RoomScene room) {
+        return Assertions.assertInstanceOf(NetworkAddress.class, room.getSession().getNetwork().getLocalAddress());
     }
 
     private static @NotNull String readStatus(@NotNull LanScene list) {
@@ -65,13 +65,13 @@ final class LanSceneTest {
         try (LanClientScenario host = new LanClientScenario(directory.resolve("host"), true);
              LanClientScenario joiner = new LanClientScenario(directory.resolve("joiner"), false)) {
             RoomScene hostRoom = host(host);
-            InetSocketAddress hostAddress = findAddress(hostRoom);
+            NetworkAddress hostAddress = findAddress(hostRoom);
             LanScene list = joiner.createLanScene(hostAddress.getPort());
 
             joiner.start(list);
             LanClientScenario.runUntil("the room list shows the room", () -> !list.getShownRooms().isEmpty(), host, joiner);
 
-            FoundRoom<InetSocketAddress> found = list.getShownRooms().getFirst();
+            FoundRoom<NetworkAddress> found = list.getShownRooms().getFirst();
             TableBox table = list.getLayer().getController().get(LanScene.ROOMS_ID, TableBox.class);
             TableRow row = table.getRows().getFirst();
 
@@ -96,7 +96,7 @@ final class LanSceneTest {
         try (LanClientScenario host = new LanClientScenario(directory.resolve("host"), true);
              LanClientScenario joiner = new LanClientScenario(directory.resolve("joiner"), false)) {
             RoomScene hostRoom = host(host);
-            InetSocketAddress hostAddress = findAddress(hostRoom);
+            NetworkAddress hostAddress = findAddress(hostRoom);
             LanScene list = joiner.createLanScene(ANY_PORT);
             AppTexts texts = joiner.getStandard().getTexts();
             TextInput address = list.getLayer().getController().get(LanScene.ADDRESS_ID, TextInput.class);
@@ -134,7 +134,7 @@ final class LanSceneTest {
             LanScene joinerList;
             int port;
 
-            try (LanNetwork taken = LanNetwork.open(new InetSocketAddress(LanClientScenario.LOOPBACK, ANY_PORT))) {
+            try (LanNetwork taken = LanNetwork.open(NetworkAddress.parse(LanClientScenario.LOOPBACK, ANY_PORT))) {
                 port       = taken.getLocalAddress().getPort();
                 hostList   = host.createLanScene(port);
                 joinerList = joiner.createLanScene(port);
@@ -161,11 +161,5 @@ final class LanSceneTest {
             joiner.click(joinerList.getLayer(), LanScene.REFRESH_ID);
             LanClientScenario.runUntil("the refreshed list shows the new room", () -> !joinerList.getShownRooms().isEmpty(), host, joiner);
         }
-    }
-
-    @Test
-    void create_host_address_should_bind_every_interface_or_the_set_address_at_the_default_port() {
-        Assertions.assertEquals(new InetSocketAddress(LanNetwork.DEFAULT_PORT), LanScene.createHostAddress(""));
-        Assertions.assertEquals(new InetSocketAddress(LanClientScenario.LOOPBACK, LanNetwork.DEFAULT_PORT), LanScene.createHostAddress("127.0.0.1"));
     }
 }

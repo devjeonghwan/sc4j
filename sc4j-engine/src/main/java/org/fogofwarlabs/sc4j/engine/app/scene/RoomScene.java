@@ -99,7 +99,7 @@ public final class RoomScene implements ClientScene {
     private final @NotNull Button ready;
     private final @NotNull UiLayer layer;
 
-    private @NotNull List<@NotNull LobbyChatLine> shownChat;
+    private @NotNull List<@NotNull RoomChatLine> shownChat;
     private @Nullable StandardLoadingScene loadingScene;
     private @Nullable String actionFailure;
 
@@ -126,7 +126,7 @@ public final class RoomScene implements ClientScene {
         this.members     = builder.addTable(MEMBER_ROWS, MEMBER_COLUMNS, memberHeaders, false);
         this.factionList = builder.addList(texts.get(AppText.SETUP_FACTION));
         this.chat        = builder.addWidget(new ChatLogBox(GameLobby.MAXIMUM_CHAT_LINES), CHAT_ROWS);
-        this.chatInput   = builder.addInput(texts.get(AppText.ROOM_CHAT), LobbyChatLine.MAXIMUM_TEXT_LENGTH);
+        this.chatInput   = builder.addInput(texts.get(AppText.ROOM_CHAT), RoomChatLine.MAXIMUM_TEXT_LENGTH);
 
         builder.addButton(texts.get(AppText.ROOM_SEND));
 
@@ -270,7 +270,7 @@ public final class RoomScene implements ClientScene {
         AppTexts texts = this.standard.getTexts();
         GameLobby<?> lobby = this.session.getLobby();
         RoomState room = lobby.getRoom();
-        List<LobbyChatLine> lines = lobby.getChat();
+        List<RoomChatLine> lines = lobby.getChat();
 
         this.map.setText(room == null ? NONE : room.getMap().getName());
         this.showMembers(room);
@@ -278,7 +278,7 @@ public final class RoomScene implements ClientScene {
         if (!lines.equals(this.shownChat)) {
             this.chat.clear();
 
-            for (LobbyChatLine line : lines) {
+            for (RoomChatLine line : lines) {
                 this.chat.addLine(texts.format(AppText.ROOM_CHAT_LINE, line.getName(), line.getText()), CHAT_COLOR);
             }
 

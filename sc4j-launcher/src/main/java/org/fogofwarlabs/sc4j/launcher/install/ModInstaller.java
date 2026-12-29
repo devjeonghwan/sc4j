@@ -6,7 +6,9 @@ import org.fogofwarlabs.sc4j.catalog.github.ReleaseClient;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseException;
 import org.fogofwarlabs.sc4j.catalog.mods.ModRelease;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.PermissionsFile;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModCatalog;
+import org.fogofwarlabs.sc4j.launcher.catalog.ModCodeChecker;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModStatus;
 import org.fogofwarlabs.sc4j.launcher.update.PackageSwap;
@@ -30,12 +32,14 @@ import java.util.function.DoubleConsumer;
  * checksum file {@code <id>.jar.sha256}.
  * <p>
  * A downloaded jar waits in the update folder ({@link UpdateFolder#getModsDirectory()}) until it is checked: its checksum must match and the
- * launcher's checks ({@link ModCatalog#checkNewJar}) must pass: a valid manifest and images, a supported engine version and an id that no
+ * launcher's checks ({@link ModCatalog#checkNewJar}) must pass: a valid manifest and images, a supported engine version, code that is open to mods and an id that no
  * other jar of {@code mods/} declares, apart from the jar it replaces. A jar whose id one installed jar declares replaces that jar, including
  * with the installed or an older release. A refused jar never joins {@code mods/}.
  * <p>
  * The repository and release of each installed mod are recorded in {@code userdata/mod-sources.json} ({@link ModSourcesFile}) for
  * {@link #findUpdates} and {@link #findReleaseState}. Removing a mod removes its record.
+ * <p>
+ * What the user allowed a mod for always ({@link PermissionsFile}) goes when the mod is removed or replaced by a jar of another repository.
  */
 public final class ModInstaller {
     private static final @NotNull String JAR_EXTENSION = ".jar";
@@ -43,21 +47,28 @@ public final class ModInstaller {
 
     private final @NotNull InstallLayout install;
     private final @NotNull ReleaseClient client;
+    private final @NotNull ModCodeChecker codeChecker;
 
     private final @NotNull ModSourcesFile sourcesFile;
+    private final @NotNull PermissionsFile permissionsFile;
     private final @NotNull Path downloadDirectory;
 
     /**
      * Creates a {@link ModInstaller} instance.
      *
-     * @param install the install
-     * @param client  the client that reads the releases
+     * @param install         the install
+     * @param client          the client that reads the releases
+     * @param codeChecker     the checker of the code of a downloaded mod
+     * @param permissionsFile what the user allowed the mods for always
      */
-    public ModInstaller(@NotNull InstallLayout install, @NotNull ReleaseClient client) {
-        this.install = install;
-        this.client  = client;
+    public ModInstaller(@NotNull InstallLayout install, @NotNull ReleaseClient client, @NotNull ModCodeChecker codeChecker,
+                        @NotNull PermissionsFile permissionsFile) {
+        this.install     = install;
+        this.client      = client;
+        this.codeChecker = codeChecker;
 
         this.sourcesFile       = new ModSourcesFile(install.getLauncherFiles().getModSourcesFile());
+        this.permissionsFile   = permissionsFile;
         this.downloadDirectory = UpdateFolder.of(install).getModsDirectory();
     }
 
@@ -105,7 +116,7 @@ public final class ModInstaller {
      */
     public @NotNull ModInstallResult install(@NotNull ModRelease release, @NotNull Path downloaded, @NotNull ModCatalog catalog,
                                              @Nullable ModEntry replaced) throws IOException {
-        ModEntry checked = catalog.checkNewJar(downloaded, replaced == null ? null : replaced.getJarName());
+        ModEntry checked = catalog.checkNewJar(downloaded, replaced == null ? null : replaced.getJarName(), this.codeChecker);
         ModManifest manifest = checked.getManifest();
         ModEntry target = replaced;
 
@@ -113,7 +124,7 @@ public final class ModInstaller {
             target = findInstalled(catalog, manifest.getId());
 
             if (target != null) {
-                checked = catalog.checkNewJar(downloaded, target.getJarName());
+                checked = catalog.checkNewJar(downloaded, target.getJarName(), this.codeChecker);
             }
         }
 
@@ -126,6 +137,13 @@ public final class ModInstaller {
         Path modsDirectory = this.install.getModsDirectory();
         Path targetJar = target != null ? target.getJar() : modsDirectory.resolve(manifest.getId() + JAR_EXTENSION);
         String jarName = String.valueOf(targetJar.getFileName());
+
+        ModSource previous = this.findSource(jarName);
+
+        // Removed before the jar takes its place: a failure in between only makes the new mod ask again.
+        if (previous == null || !previous.getRepository().toString().equals(release.getRepository().toString())) {
+            this.permissionsFile.removeMod(manifest.getId());
+        }
 
         Files.createDirectories(modsDirectory);
 
@@ -213,7 +231,14 @@ public final class ModInstaller {
      * @throws IOException if the jar cannot be deleted, such as while the mod runs, or if the record cannot be written
      */
     public void remove(@NotNull ModEntry entry) throws IOException {
+        ModManifest manifest = entry.getManifest();
+
         Files.deleteIfExists(entry.getJar());
+
+        if (manifest != null) {
+            this.permissionsFile.removeMod(manifest.getId());
+        }
+
         this.record(entry.getJarName(), null);
     }
 

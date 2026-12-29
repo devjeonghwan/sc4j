@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.app.scene;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.app.*;
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
@@ -29,6 +30,8 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.event.PresentationEventBus;
 import org.fogofwarlabs.sc4j.engine.event.StandardPresentationEventBus;
+import org.fogofwarlabs.sc4j.engine.file.AutomaticReplay;
+import org.fogofwarlabs.sc4j.engine.file.GameFileStart;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
@@ -222,7 +225,7 @@ public abstract class SessionScene implements ClientScene {
     private @Nullable UiLayer options;
     private boolean cardShown;
 
-    private @Nullable GameRecording recording;
+    private @Nullable AutomaticReplay replay;
 
     private long lastTime;
     private boolean centered;
@@ -254,7 +257,7 @@ public abstract class SessionScene implements ClientScene {
         this.options       = null;
         this.cardShown     = false;
 
-        this.recording = null;
+        this.replay = null;
 
         this.lastTime = -1;
         this.centered = false;
@@ -685,7 +688,7 @@ public abstract class SessionScene implements ClientScene {
                                                                  texts.get(AppText.MENU_OPTIONS), texts.get(AppText.GAME_MENU_LEAVE)));
         GameSession session = this.getSession();
         boolean savable = session.getKind() == GameSession.Kind.LOCAL && session.getLocalPlayer() != null &&
-                          !services.getClient().getRun().getSaveFormats().isEmpty();
+                          !services.getClient().getRun().getSaves().getFormats().isEmpty();
 
         shown.getController().get(SAVE_ID, Button.class).setEnabled(savable);
         shown.getController().bind(RESUME_ID).onActivated(button -> this.closeMenu());
@@ -705,10 +708,14 @@ public abstract class SessionScene implements ClientScene {
 
     private void saveGame() {
         AppTexts texts = this.standard.getTexts();
-        String name = this.standard.storeSave(this.getSession().getGame());
+        GameSession session = this.getSession();
+        LocalFile saved = this.standard.storeSave(new GameFileStart.Builder(session.getGame())
+                                                          .addMember(this.standard.getMemberName(), session.getLocalPlayer())
+                                                          .setRecordingMillis(System.currentTimeMillis())
+                                                          .build());
 
         this.closeMenu();
-        this.addMessage(name.isEmpty() ? texts.get(AppText.GAME_NOT_SAVED) : texts.format(AppText.GAME_SAVED, name));
+        this.addMessage(saved == null ? texts.get(AppText.GAME_NOT_SAVED) : texts.format(AppText.GAME_SAVED, saved.getName()));
     }
 
     private void closeMenu() {
@@ -741,32 +748,31 @@ public abstract class SessionScene implements ClientScene {
 
     /**
      * Sets the recording of the shown game, whose replay the scene stores once ({@link #storeReplay()}), at the latest when the session is left or
-     * ended; the replay library forgets the replay written before ({@link ReplayLibrary#startGame()}).
+     * ended.
      *
      * @param recording the recording, or {@code null} to store no replay
      */
     protected final void setRecording(@Nullable GameRecording recording) {
-        this.recording = recording;
-
-        this.standard.getReplays().startGame();
+        this.replay = recording == null ? null : new AutomaticReplay(this.standard.getClient().getRun().getReplays(), recording::write);
     }
 
     /**
-     * Stores the replay of the recording ({@link #setRecording}) in the mod's replay library ({@link StandardClient#storeReplay}) unless it was
-     * stored already.
+     * Stores the replay of the recording ({@link #setRecording}) in the mod's replay folder unless it was stored already.
      *
      * @return the stored replay's file name, or an empty text if none was stored
      */
     protected final @NotNull String storeReplay() {
-        GameRecording current = this.recording;
+        AutomaticReplay current = this.replay;
 
         if (current == null) {
             return "";
         }
 
-        this.recording = null;
+        current.storeAtEnd();
 
-        return this.standard.storeReplay(current);
+        LocalFile stored = current.findStored();
+
+        return stored == null ? "" : stored.getName();
     }
 
     /**

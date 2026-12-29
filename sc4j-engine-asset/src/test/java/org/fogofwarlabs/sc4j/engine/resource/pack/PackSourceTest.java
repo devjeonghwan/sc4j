@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.resource.pack;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceInput;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -96,7 +98,7 @@ final class PackSourceTest {
 
         writeFolder(folder, contents);
 
-        try (PackSource source = PackSource.open(folder)) {
+        try (PackSource source = PackSource.open(LocalFolder.of(folder))) {
             assertRanges(source, contents);
 
             Assertions.assertThrows(IOException.class, () -> source.open("blocks"));
@@ -112,7 +114,7 @@ final class PackSourceTest {
 
         ResourceInput input;
 
-        try (PackSource source = PackSource.open(archive)) {
+        try (PackSource source = PackSource.open(LocalFile.of(archive))) {
             assertRanges(source, contents);
 
             Assertions.assertThrows(IOException.class, () -> source.open("blocks"));

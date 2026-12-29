@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.mod.room;
 
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkNetwork;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkRoomDirectory;
@@ -35,7 +36,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -215,9 +215,9 @@ final class ModRoomRollbackTest {
 
         scenario.getRoomRules().setMemberKind(ControllerKind.COMPUTER);
 
-        try (RoomSession<InetSocketAddress> host = scenario.host(LanNetwork.open(new InetSocketAddress(LOOPBACK, ANY_PORT)), null,
+        try (RoomSession<NetworkAddress> host = scenario.host(LanNetwork.open(NetworkAddress.parse(LOOPBACK, ANY_PORT)), null,
                                                                  RoomGameScenario.PLAYER_COUNT, "host", settings, NetworkClock.SYSTEM);
-             RoomSession<InetSocketAddress> joiner = scenario.join(LanNetwork.open(new InetSocketAddress(LOOPBACK, ANY_PORT)),
+             RoomSession<NetworkAddress> joiner = scenario.join(LanNetwork.open(NetworkAddress.parse(LOOPBACK, ANY_PORT)),
                                                                    RoomJoin.direct(host.getNetwork().getLocalAddress(), RoomGameScenario.NO_PASSWORD),
                                                                    "joiner", joinerSettings, NetworkClock.SYSTEM)) {
             Runnable poll = () -> {
@@ -239,7 +239,7 @@ final class ModRoomRollbackTest {
             host.start(SEED);
             RoomGameScenario.waitUntil(() -> joiner.getLobby().getLobbyState() == LobbyState.STARTED, poll);
 
-            NetworkGameStart<InetSocketAddress> joinerStart = joiner.getLobby().getStart();
+            NetworkGameStart<NetworkAddress> joinerStart = joiner.getLobby().getStart();
 
             Assertions.assertNotNull(joinerStart);
             Assertions.assertEquals(SessionKind.TICK_STAMPED, joinerStart.getRules().getKind(), "the joiner takes the host's tick-stamped game");

@@ -61,7 +61,7 @@ import java.util.function.BooleanSupplier;
  * departure time passed ({@link #isFinished()}, or {@link #finish()} to wait for it). A network that fails at the leave or after it, such as a
  * closed one, ends the departure at once: the leave and the polls do not throw, the game is finished and its polls do nothing more.
  * <p>
- * A client scene or a headless task polls the network game from its loop. The network game owns the network and the source and closes them.
+ * A client scene or a headless task polls the network game from its loop. The network game owns the network, the source and the game and closes them.
  * From the start it also owns the connections to the other participants and disconnects them when it closes. It is not thread-safe.
  *
  * @param <A> the type of the network's addresses
@@ -462,13 +462,14 @@ public final class NetworkGame<A> implements Closeable {
             return;
         }
 
+        this.game = created;
+
         NetworkSession createdSession = this.factory.createSession(this.factory.createSimulation(created), started, current, this.games.getCommands(),
                                                                    this::notifyDesync, this::notifyDeparture);
-        TickRecorder createdRecorder = this.factory.createRecorder(started.createRecordingStart(created));
+        TickRecorder createdRecorder = this.factory.createRecorder(started.createFileStart(created));
 
         createdSession.getSimulation().setRecorder(createdRecorder);
 
-        this.game           = created;
         this.networkSession = createdSession;
         this.session        = SessionFactory.createNetwork(this.work, createdSession, this.games.getCommands(), started.findLocalPlayer(created));
         this.recorder       = createdRecorder;
@@ -667,8 +668,9 @@ public final class NetworkGame<A> implements Closeable {
 
     /**
      * Closes the game: the messages (the other machines are told), the source (a guest leaves the room before the start), the other
-     * participants of a started game, which the network disconnects ({@link PeerReachability#disconnect}), the network with its ports, and the
-     * game's session ({@link GameSession#close()}). A part that cannot be closed or disconnected is logged and ignored; calling it again does
+     * participants of a started game, which the network disconnects ({@link PeerReachability#disconnect}), the network with its ports, the
+     * game's session ({@link GameSession#close()}) and the game ({@link Game#close()}). A part that cannot be closed or disconnected is logged
+     * and ignored; calling it again does
      * nothing.
      */
     @Override
@@ -684,7 +686,8 @@ public final class NetworkGame<A> implements Closeable {
                 this.source::close,
                 this::disconnectParticipants,
                 this.source.getNetwork()::close,
-                this::closeSession
+                this::closeSession,
+                this::closeGame
         );
     }
 
@@ -718,6 +721,14 @@ public final class NetworkGame<A> implements Closeable {
 
     private void closeSession() {
         GameSession current = this.session;
+
+        if (current != null) {
+            current.close();
+        }
+    }
+
+    private void closeGame() {
+        Game current = this.game;
 
         if (current != null) {
             current.close();

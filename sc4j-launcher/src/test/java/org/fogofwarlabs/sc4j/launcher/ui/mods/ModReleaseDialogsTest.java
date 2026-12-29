@@ -16,8 +16,10 @@ import org.fogofwarlabs.sc4j.catalog.mods.ModIndex;
 import org.fogofwarlabs.sc4j.catalog.mods.ModRelease;
 import org.fogofwarlabs.sc4j.catalog.test.ReleaseServerScenario;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.PermissionsFile;
 import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModCatalog;
+import org.fogofwarlabs.sc4j.launcher.catalog.ModCodeChecker;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.i18n.UiLanguage;
@@ -116,7 +118,7 @@ final class ModReleaseDialogsTest {
         // The catalog lists the mod under its name in the display language.
         UiLanguage language = UiLanguage.KOREAN;
         LauncherTexts texts = LauncherTexts.of(language);
-        InstallLayout install = InstallLayout.of(directory.resolve("install"));
+        InstallLayout install = InstallLayout.of(directory.resolve("install")); Files.copy(Path.of(System.getProperty("runtime.jar")), Files.createDirectories(install.getRuntimeDirectory().resolve("lib")).resolve("sc4j-base.jar"));
         List<String> changed = new CopyOnWriteArrayList<>();
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
@@ -158,7 +160,7 @@ final class ModReleaseDialogsTest {
     @Test
     void install_should_show_why_a_jar_was_refused(@TempDir @NotNull Path directory) throws Exception {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
-        InstallLayout install = InstallLayout.of(directory.resolve("install"));
+        InstallLayout install = InstallLayout.of(directory.resolve("install")); Files.copy(Path.of(System.getProperty("runtime.jar")), Files.createDirectories(install.getRuntimeDirectory().resolve("lib")).resolve("sc4j-base.jar"));
         List<String> changed = new CopyOnWriteArrayList<>();
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
@@ -191,12 +193,12 @@ final class ModReleaseDialogsTest {
     void change_version_should_offer_the_releases_newest_first_and_install_the_chosen_one(@TempDir @NotNull Path directory) throws Exception {
         UiLanguage language = UiLanguage.ENGLISH;
         LauncherTexts texts = LauncherTexts.of(language);
-        InstallLayout install = InstallLayout.of(directory.resolve("install"));
+        InstallLayout install = InstallLayout.of(directory.resolve("install")); Files.copy(Path.of(System.getProperty("runtime.jar")), Files.createDirectories(install.getRuntimeDirectory().resolve("lib")).resolve("sc4j-base.jar"));
         List<String> changed = new CopyOnWriteArrayList<>();
         String engine = EngineVersion.CURRENT.toString();
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ModInstaller installer = new ModInstaller(install, server.createClient());
+            ModInstaller installer = new ModInstaller(install, server.createClient(), new ModCodeChecker(install), new PermissionsFile(install.getUserDataDirectory().resolve("permissions.json")));
 
             server.addCheckedRelease(REPOSITORY, TAG, Map.of(JAR, createJar(directory, "1.0.0", engine)));
             server.addCheckedRelease(REPOSITORY, NEWER_TAG, Map.of(JAR, createJar(directory, "1.1.0", engine)));
@@ -252,7 +254,7 @@ final class ModReleaseDialogsTest {
     @Test
     void remove_should_delete_the_jar_after_the_confirmation(@TempDir @NotNull Path directory) throws Exception {
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
-        InstallLayout install = InstallLayout.of(directory.resolve("install"));
+        InstallLayout install = InstallLayout.of(directory.resolve("install")); Files.copy(Path.of(System.getProperty("runtime.jar")), Files.createDirectories(install.getRuntimeDirectory().resolve("lib")).resolve("sc4j-base.jar"));
         List<String> changed = new CopyOnWriteArrayList<>();
 
         Files.createDirectories(install.getModsDirectory());
@@ -260,7 +262,7 @@ final class ModReleaseDialogsTest {
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
             Dialogs shown = open(server, texts, UiLanguage.ENGLISH, install, changed);
-            ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH).findByJarName(JAR);
+            ModEntry entry = ModCatalog.scan(install, Locale.ENGLISH).findByJarName(JAR);
 
             Assertions.assertNotNull(entry);
 
@@ -282,7 +284,7 @@ final class ModReleaseDialogsTest {
                                          @NotNull InstallLayout install, @NotNull List<@NotNull String> changed) throws Exception {
         ReleaseClient client = server.createClient();
         ModIndex index = new ModIndex(client, server.addFile("mods.json", CATALOG.getBytes(StandardCharsets.UTF_8)));
-        ModInstaller installer = new ModInstaller(install, client);
+        ModInstaller installer = new ModInstaller(install, client, new ModCodeChecker(install), new PermissionsFile(install.getUserDataDirectory().resolve("permissions.json")));
 
         return LauncherFxScenario.run(() -> {
             LauncherShell shell = new LauncherShell(texts, install, 1, section -> {
@@ -301,7 +303,7 @@ final class ModReleaseDialogsTest {
 
     private static @NotNull ModCatalog scanCatalog(@NotNull InstallLayout install) {
         try {
-            return ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
+            return ModCatalog.scan(install, Locale.ENGLISH);
         } catch (IOException exception) {
             throw Exceptions.newAssertionError(exception, "The mods folder of {0} cannot be listed.", install.getRoot());
         }

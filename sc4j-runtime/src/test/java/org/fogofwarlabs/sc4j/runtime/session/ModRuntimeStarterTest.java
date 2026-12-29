@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.runtime.session;
 
 import org.fogofwarlabs.sc4j.install.InstallLayout;
-import org.fogofwarlabs.sc4j.install.ModFiles;
+import org.fogofwarlabs.sc4j.install.ModLayout;
 import org.fogofwarlabs.sc4j.install.runtime.ClasspathRuntimeProgram;
 import org.fogofwarlabs.sc4j.install.runtime.RuntimeCommand;
 import org.fogofwarlabs.sc4j.install.runtime.RuntimeProgram;
@@ -24,7 +24,7 @@ final class ModRuntimeStarterTest {
     @Test
     void create_command_should_name_the_install_the_mod_and_its_files_before_the_mod_arguments(@TempDir @NotNull Path directory) {
         InstallLayout install = InstallLayout.of(directory);
-        ModFiles files = install.getModFiles("example");
+        ModLayout files = install.getModLayout("example");
         Path modJar = directory.resolve("mods").resolve("example.jar");
         ClasspathRuntimeProgram program = ClasspathRuntimeProgram.create(directory, false, List.of(), List.of(directory), "main.Main");
         RuntimeCommand command = new ModRuntimeStarter(program, install, modJar, files, Locale.KOREAN).createCommand(List.of("--ums", "map.scx"))

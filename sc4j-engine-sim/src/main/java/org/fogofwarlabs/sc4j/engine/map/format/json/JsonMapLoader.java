@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.map.format.json;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.engine.content.property.PropertyReadContext;
 import org.fogofwarlabs.sc4j.engine.content.property.TypeProperty;
@@ -20,8 +21,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.*;
 import java.util.regex.Pattern;
 
@@ -203,8 +202,8 @@ public final class JsonMapLoader implements MapLoader {
      * @throws IOException if the file cannot be read or is not a map of the format
      */
     @Override
-    public @NotNull MapModel load(@NotNull Path file) throws IOException {
-        return this.read(Files.readAllBytes(file), file.toString());
+    public @NotNull MapModel load(@NotNull LocalFile file) throws IOException {
+        return this.read(file.readAllBytes(), file.getLocation());
     }
 
     /**

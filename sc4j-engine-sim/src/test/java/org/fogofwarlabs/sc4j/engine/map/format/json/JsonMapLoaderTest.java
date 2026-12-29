@@ -11,7 +11,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
-import org.fogofwarlabs.sc4j.engine.map.MapDataKey;
+import org.fogofwarlabs.sc4j.engine.content.type.DataKey;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
 import org.fogofwarlabs.sc4j.engine.map.PreplacedUnit;
@@ -306,7 +306,7 @@ final class JsonMapLoaderTest {
 
     @Test
     void read_should_let_a_trigger_type_name_what_a_mod_section_holds() throws IOException {
-        MapDataKey<String> bannerKey = MapDataKey.of("test:banner", String.class);
+        DataKey<String> bannerKey = DataKey.of("test:banner", String.class);
         JsonMapSections sections = new JsonMapSections.Builder()
                 .addSection("banner", (value, location, terrain, map, types) -> map.set(bannerKey, JsonObjectReader.toText(value, location)),
                             map -> null)

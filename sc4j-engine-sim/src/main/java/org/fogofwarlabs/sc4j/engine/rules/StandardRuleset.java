@@ -34,7 +34,7 @@ import org.fogofwarlabs.sc4j.engine.production.*;
 import org.fogofwarlabs.sc4j.engine.projectile.ProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.projectile.StandardProjectileSystem;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirementSystem;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.StandardRequirementSystem;
 import org.fogofwarlabs.sc4j.engine.spatial.SpatialIndex;
 import org.fogofwarlabs.sc4j.engine.spatial.StandardSpatialIndex;
 import org.fogofwarlabs.sc4j.engine.trigger.*;
@@ -60,7 +60,7 @@ import java.util.function.BiConsumer;
  * <p>
  * The systems in registration order, which is also the order in which they listen to the unit lifecycle events: {@link StandardSpatialIndex},
  * {@link StandardPathfindingSystem}, {@link StandardMovementSystem}, {@link StandardCollisionSystem}, {@link StandardVisibilitySystem},
- * {@link StandardEconomySystem}, the {@link DeclarativeRequirementSystem} of the settings' requirements, {@link StandardCombatSystem},
+ * {@link StandardEconomySystem}, the {@link StandardRequirementSystem} of the settings' requirements, {@link StandardCombatSystem},
  * {@link StandardProjectileSystem}, {@link StandardRallyPoints} (moves to the rally point), {@link StandardProductionSystem},
  * {@link StandardResearchSystem}, {@link StandardConstructionSystem} (the build order), {@link StandardHarvestSystem},
  * {@link StandardOrderSystem}, {@link StandardTriggerVariables} (the settings' variables, then the map's), {@link StandardTriggerSystem} (the
@@ -145,17 +145,19 @@ public class StandardRuleset {
                .useSystem(CollisionSystem.KEY, context -> new StandardCollisionSystem(StandardCollisionSystem.DEFAULT_SEARCH_DISTANCE))
                .useSystem(VisibilitySystem.KEY, context -> new StandardVisibilitySystem())
                .useSystem(EconomySystem.KEY, context -> new StandardEconomySystem())
-               .useSystem(RequirementSystem.KEY, context -> new DeclarativeRequirementSystem(ownSettings.getRequirements()))
+               .useSystem(RequirementSystem.KEY, context -> new StandardRequirementSystem(ownSettings.getRequirements()))
                .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
                .useSystem(ProjectileSystem.KEY, context -> new StandardProjectileSystem(
                        StandardProjectileSystem.DEFAULT_MAXIMUM_FLIGHT_TIME, motionModel
                ))
-               .useSystem(RallyPoints.KEY, context -> new StandardRallyPoints(orders.getMove()))
+               .useSystem(RallyPoints.KEY, context -> new StandardRallyPoints(orders.getType(StandardOrder.MOVE)))
                .useSystem(ProductionSystem.KEY, context -> new StandardProductionSystem.Builder(
                        StandardProductionSystem.DEFAULT_QUEUE_CAPACITY
                ).build())
                .useSystem(ResearchSystem.KEY, context -> new StandardResearchSystem())
-               .useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder().setBuildOrder(orders.getBuild()).build())
+               .useSystem(ConstructionSystem.KEY, context -> new StandardConstructionSystem.Builder()
+                       .setBuildOrder(orders.getType(StandardOrder.BUILD))
+                       .build())
                .useSystem(HarvestSystem.KEY, context -> new StandardHarvestSystem(StandardHarvestSystem.DEFAULT_REACH))
                .useSystem(OrderSystem.KEY, context -> new StandardOrderSystem(this::registerBehaviors))
                .useSystem(TriggerVariables.KEY, this::createVariables)
@@ -188,22 +190,25 @@ public class StandardRuleset {
         int groupArrivalDistance = this.settings.getGroupArrivalDistance();
         GroupArrival groupArrival = groupArrivalDistance > 0 ? new GroupArrival(groupArrivalDistance) : null;
 
-        behaviors.register(orders.getGuard(), new GuardBehavior(combat, orders.getAttack()));
-        behaviors.register(orders.getMove(), new MoveBehavior(arrivalDistance, groupArrival));
-        behaviors.register(orders.getStop(), new StopBehavior());
-        behaviors.register(orders.getAttack(), new AttackBehavior(combat));
-        behaviors.register(orders.getAttackMove(), new AttackMoveBehavior(combat, arrivalDistance, groupArrival));
-        behaviors.register(orders.getPatrol(), new PatrolBehavior(game, combat, arrivalDistance));
-        behaviors.register(orders.getHoldPosition(), new HoldPositionBehavior(combat));
-        behaviors.register(orders.getGather(), new GatherBehavior(harvest, orders.getReturnResources(), this.settings.getResourceSearchRange()));
-        behaviors.register(orders.getReturnResources(), new ReturnResourcesBehavior(harvest, orders.getGather()));
-        behaviors.register(orders.getBuild(), new BuildBehavior(construction, this.settings.getBuildReach(), this.settings.isBuilderStaying()));
+        behaviors.register(orders.getType(StandardOrder.GUARD), new GuardBehavior(combat, orders.getType(StandardOrder.ATTACK)));
+        behaviors.register(orders.getType(StandardOrder.MOVE), new MoveBehavior(arrivalDistance, groupArrival));
+        behaviors.register(orders.getType(StandardOrder.STOP), new StopBehavior());
+        behaviors.register(orders.getType(StandardOrder.ATTACK), new AttackBehavior(combat));
+        behaviors.register(orders.getType(StandardOrder.ATTACK_MOVE), new AttackMoveBehavior(combat, arrivalDistance, groupArrival));
+        behaviors.register(orders.getType(StandardOrder.PATROL), new PatrolBehavior(game, combat, arrivalDistance));
+        behaviors.register(orders.getType(StandardOrder.HOLD_POSITION), new HoldPositionBehavior(combat));
+        behaviors.register(orders.getType(StandardOrder.GATHER), new GatherBehavior(harvest, orders.getType(StandardOrder.RETURN_RESOURCES),
+                                                                                    this.settings.getResourceSearchRange()));
+        behaviors.register(orders.getType(StandardOrder.RETURN_RESOURCES),
+                           new ReturnResourcesBehavior(harvest, orders.getType(StandardOrder.GATHER)));
+        behaviors.register(orders.getType(StandardOrder.BUILD), new BuildBehavior(construction, this.settings.getBuildReach(),
+                                                                                  this.settings.isBuilderStaying()));
 
         CargoSystem cargo = game.findSystem(CargoSystem.KEY);
 
         if (cargo != null) {
-            behaviors.register(orders.getLoad(), new LoadBehavior(cargo, LoadBehavior.DEFAULT_REACH));
-            behaviors.register(orders.getUnload(), new UnloadBehavior(cargo, arrivalDistance));
+            behaviors.register(orders.getType(StandardOrder.LOAD), new LoadBehavior(cargo, LoadBehavior.DEFAULT_REACH));
+            behaviors.register(orders.getType(StandardOrder.UNLOAD), new UnloadBehavior(cargo, arrivalDistance));
         }
 
         for (BiConsumer<Game, OrderRegistry<OrderBehavior<OrderContext>>> registration : this.settings.getBehaviors()) {

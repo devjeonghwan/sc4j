@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.ui;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
@@ -213,7 +214,7 @@ final class UiLayerStackTest {
      * Keeps the files dropped onto it and takes every press on it.
      */
     private static final class DropTarget extends Widget {
-        private final @NotNull List<Path> dropped;
+        private final @NotNull List<org.fogofwarlabs.sc4j.base.file.LocalFile> dropped;
 
         private DropTarget() {
             this.dropped = new ArrayList<>();
@@ -225,7 +226,7 @@ final class UiLayerStackTest {
         }
 
         @Override
-        public boolean handleFilesDropped(@NotNull List<Path> files) {
+        public boolean handleFilesDropped(@NotNull List<org.fogofwarlabs.sc4j.base.file.LocalFile> files, @NotNull List<org.fogofwarlabs.sc4j.base.file.LocalFolder> folders) {
             this.dropped.addAll(files);
 
             return true;
@@ -627,17 +628,17 @@ final class UiLayerStackTest {
         UiLayerStack stack = new UiLayerStack();
         UiLayer screen = createLayer("screen", 0, 0, false, activated);
         DropTarget target = new DropTarget();
-        List<Path> files = List.of(Path.of("game.rep"));
+        List<org.fogofwarlabs.sc4j.base.file.LocalFile> files = List.of(LocalFile.of(Path.of("game.rep")));
 
         target.setBounds(BUTTON_SIZE, BUTTON_SIZE, BUTTON_SIZE, BUTTON_SIZE);
         screen.add(target);
 
         stack.push(screen);
 
-        Assertions.assertTrue(stack.handleInput(InputEvent.createFilesDropped(files, BUTTON_SIZE + 1, BUTTON_SIZE + 1)));
+        Assertions.assertTrue(stack.handleInput(InputEvent.createFilesDropped(files, List.of(), BUTTON_SIZE + 1, BUTTON_SIZE + 1)));
         Assertions.assertEquals(files, target.dropped);
-        Assertions.assertFalse(stack.handleInput(InputEvent.createFilesDropped(files, 1, 1)), "a button takes no drop and is not solid");
-        Assertions.assertFalse(stack.handleInput(InputEvent.createFilesDropped(files, SURFACE_SIZE - 1, SURFACE_SIZE - 1)));
+        Assertions.assertFalse(stack.handleInput(InputEvent.createFilesDropped(files, List.of(), 1, 1)), "a button takes no drop and is not solid");
+        Assertions.assertFalse(stack.handleInput(InputEvent.createFilesDropped(files, List.of(), SURFACE_SIZE - 1, SURFACE_SIZE - 1)));
         Assertions.assertTrue(activated.isEmpty());
     }
 }

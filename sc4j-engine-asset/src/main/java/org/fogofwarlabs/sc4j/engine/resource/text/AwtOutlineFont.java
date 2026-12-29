@@ -301,6 +301,8 @@ public class AwtOutlineFont implements OutlineFont {
             return GlyphImage.EMPTY;
         }
 
+        OutlineFont.checkImageSize(bounds.getWidth(), bounds.getHeight());
+
         int left = (int) Math.floor(bounds.getMinX());
         int top = (int) Math.floor(bounds.getMinY());
         int width = Math.max(1, (int) Math.ceil(bounds.getMaxX()) - left);
@@ -349,6 +351,8 @@ public class AwtOutlineFont implements OutlineFont {
         if (bounds.isEmpty()) {
             return GlyphImage.EMPTY;
         }
+
+        OutlineFont.checkImageSize(bounds.getWidth() + 2.0 * padding, bounds.getHeight() + 2.0 * padding);
 
         int left = (int) Math.floor(bounds.getMinX()) - padding;
         int top = (int) Math.floor(bounds.getMinY()) - padding;

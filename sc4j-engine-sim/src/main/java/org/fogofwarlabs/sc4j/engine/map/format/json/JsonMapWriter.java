@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.map.format.json;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
 import org.fogofwarlabs.sc4j.engine.content.type.MovementLayer;
@@ -18,7 +18,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -353,8 +352,8 @@ public final class JsonMapWriter implements MapWriter {
      * @throws IOException if the file cannot be written or the format cannot hold the map
      */
     @Override
-    public void write(@NotNull MapModel map, @NotNull Path file) throws IOException {
-        AtomicFileUtils.write(file, this.write(map));
+    public void write(@NotNull MapModel map, @NotNull LocalFile file) throws IOException {
+        file.write(this.write(map));
     }
 
     /**

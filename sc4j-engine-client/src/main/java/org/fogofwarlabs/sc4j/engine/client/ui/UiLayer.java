@@ -835,11 +835,11 @@ public class UiLayer extends Container {
                     Widget target = this.findWidgetAt(x, y);
                     Widget solid = this.findSolidAt(x, y);
 
-                    if (target != null && target.handleFilesDropped(event.getFiles())) {
+                    if (target != null && target.handleFilesDropped(event.getFiles(), event.getFolders())) {
                         yield true;
                     }
 
-                    if (solid != null && solid != target && solid.handleFilesDropped(event.getFiles())) {
+                    if (solid != null && solid != target && solid.handleFilesDropped(event.getFiles(), event.getFolders())) {
                         yield true;
                     }
 

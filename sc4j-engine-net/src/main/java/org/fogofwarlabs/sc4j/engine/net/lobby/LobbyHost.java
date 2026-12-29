@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
 import org.fogofwarlabs.sc4j.engine.net.transport.PeerRoute;
 import org.fogofwarlabs.sc4j.net.*;
+import org.fogofwarlabs.sc4j.net.LatencyEstimate;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.net.discovery.PublishedRoom;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
@@ -99,7 +100,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
     /**
      * Adds a chat line, dropping the oldest one beyond {@value #MAXIMUM_CHAT_LINES}.
      */
-    static void addChatLine(@NotNull List<@NotNull LobbyChatLine> chat, @NotNull LobbyChatLine line) {
+    static void addChatLine(@NotNull List<@NotNull RoomChatLine> chat, @NotNull RoomChatLine line) {
         chat.add(line);
 
         if (chat.size() > MAXIMUM_CHAT_LINES) {
@@ -123,7 +124,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
 
     private final @NotNull List<@NotNull Guest<A>> guests;
 
-    private final @NotNull List<@NotNull LobbyChatLine> chat;
+    private final @NotNull List<@NotNull RoomChatLine> chat;
     private final @NotNull LobbyListeners<A> listeners;
 
     private final @NotNull LockstepPeer localPeer;
@@ -269,7 +270,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
      * @return the room's chat lines this machine received, the oldest first, at most {@value #MAXIMUM_CHAT_LINES}
      */
     @Override
-    public @NotNull List<@NotNull LobbyChatLine> getChat() {
+    public @NotNull List<@NotNull RoomChatLine> getChat() {
         return List.copyOf(this.chat);
     }
 
@@ -321,19 +322,19 @@ public final class LobbyHost<A> implements GameLobby<A> {
     }
 
     /**
-     * Returns the round trip time to a member's machine: the one the network last measured ({@link PeerReachability#getRoundTripMillis}), or
+     * Returns the round trip time to a member's machine: the one the network last measured ({@link PeerReachability#getLatencyEstimate}), or
      * between the host and a guest on a network that measures none, the one their lobby connection measured.
      * <p>
      * Returns the round trip time to a guest at the address of its lobby connection.
      *
      * @param peer the member's participant
-     * @return the round trip time in milliseconds, or {@link PeerReachability#UNKNOWN_ROUND_TRIP} for the host's member, a peer that is no guest and before a measurement
+     * @return the round trip time, or {@link LatencyEstimate#UNKNOWN} for the host's member, a peer that is no guest and before a measurement
      */
     @Override
-    public long getRoundTripMillis(@NotNull LockstepPeer peer) {
+    public @NotNull LatencyEstimate getLatencyEstimate(@NotNull LockstepPeer peer) {
         Guest<A> guest = this.findGuest(peer);
 
-        return guest == null ? PeerReachability.UNKNOWN_ROUND_TRIP : guest.connection.getRoundTripMillis(this.network.getReachability());
+        return guest == null ? LatencyEstimate.UNKNOWN : guest.connection.getLatencyEstimate(this.network.getReachability());
     }
 
     /**
@@ -414,7 +415,7 @@ public final class LobbyHost<A> implements GameLobby<A> {
     /**
      * Sends a chat line of the host to every member.
      *
-     * @param text the text, at most {@value LobbyChatLine#MAXIMUM_TEXT_LENGTH} characters (longer text is cut)
+     * @param text the text, at most {@value RoomChatLine#MAXIMUM_TEXT_LENGTH} characters (longer text is cut)
      * @throws IOException           if a message cannot be written
      * @throws IllegalStateException if the room's game started
      */
@@ -792,8 +793,8 @@ public final class LobbyHost<A> implements GameLobby<A> {
     }
 
     private void relayChat(@NotNull RoomMember member, @NotNull String text) throws IOException {
-        String cut = text.length() > LobbyChatLine.MAXIMUM_TEXT_LENGTH ? text.substring(0, LobbyChatLine.MAXIMUM_TEXT_LENGTH) : text;
-        LobbyChatLine line = new LobbyChatLine(member.getPeer(), member.getName(), cut);
+        String cut = text.length() > RoomChatLine.MAXIMUM_TEXT_LENGTH ? text.substring(0, RoomChatLine.MAXIMUM_TEXT_LENGTH) : text;
+        RoomChatLine line = new RoomChatLine(member.getPeer(), member.getName(), cut);
         byte[] message = this.codec.createMessage(LobbyCodec.MessageType.CHAT_LINE, output -> {
             output.writeShort(line.getPeer().getNumber());
             output.writeUTF(line.getName());

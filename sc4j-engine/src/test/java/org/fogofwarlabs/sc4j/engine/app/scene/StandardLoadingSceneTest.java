@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
@@ -265,7 +266,7 @@ final class StandardLoadingSceneTest {
             StandardClient standard = scenario.getStandard();
             StandardMenuScene menu = scenario.addMenu();
             Path save = Files.writeString(storage.resolve("unreadable.save"), "not a saved game");
-            StandardGameScene game = new StandardGameScene(standard, save);
+            StandardGameScene game = new StandardGameScene(standard, LocalFile.of(save));
             StandardLoadingScene loading = new StandardLoadingScene(standard, "Unreadable", List.of(), game);
 
             scenario.getClient().start(started -> loading);

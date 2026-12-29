@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.manifest.settings;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.permission.ClosedToMods;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.manifest.validation.JsonFieldReader;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
@@ -588,6 +589,27 @@ public final class SettingsSchema {
             }
 
             byKey.put(definition.getName(), resolved);
+        }
+
+        return new SettingsSchema(byKey);
+    }
+
+    /**
+     * Creates the schema whose {@code directory} and {@code file} settings also look at the disk when they check a value. Only the launcher does so, where the
+     * user picks the value; a run opens the place with the permission of the user and finds out then.
+     *
+     * @return the schema that looks at the disk, in the same order
+     */
+    @ClosedToMods("Looks at the disk without a permission. Open the place.")
+    public @NotNull SettingsSchema withPlaceChecks() {
+        Map<String, SettingDefinition<?>> byKey = new LinkedHashMap<>();
+
+        for (SettingDefinition<?> definition : this.definitions) {
+            byKey.put(definition.getName(), switch (definition) {
+                case DirectorySetting directory -> directory.withPlaceChecks();
+                case FileSetting file -> file.withPlaceChecks();
+                default -> definition;
+            });
         }
 
         return new SettingsSchema(byKey);

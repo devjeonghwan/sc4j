@@ -25,6 +25,7 @@ import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
+import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.settings.*;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
@@ -231,7 +232,7 @@ final class SceneClientTest {
                 }
                 case COMPOSITION_COMMITTED -> this.events.add("committed " + event.getText());
                 case COMPOSITION_CANCELED -> this.events.add("canceled");
-                case FILES_DROPPED -> this.events.add("dropped " + event.getFiles() + " at " + (int) event.getX() + "," + (int) event.getY());
+                case FILES_DROPPED -> this.events.add("dropped " + event.getFiles().stream().map(file -> file.getName()).toList() + " at " + (int) event.getX() + "," + (int) event.getY());
                 default -> {
                     return false;
                 }
@@ -597,7 +598,7 @@ final class SceneClientTest {
             Assertions.assertEquals(1.5f, client.getDisplayScale().getUserScale(), TOLERANCE);
             Assertions.assertEquals(DOUBLE_PRESS_INTERVAL, client.getDoublePresses().getTimeLimit());
             Assertions.assertEquals(VsyncMode.ON, window.getVsync());
-            Assertions.assertEquals(DisplayMode.BORDERLESS, window.getDisplayMode());
+            Assertions.assertEquals(DisplayMode.BORDERLESS, window.findDisplayMode());
             Assertions.assertEquals(1600, window.getWindowedWidth());
             Assertions.assertEquals(900, window.getWindowedHeight());
             Assertions.assertEquals(GAME_FRAME_LIMIT, display.getFrameLimit(FrameContext.GAME));
@@ -719,45 +720,45 @@ final class SceneClientTest {
 
             client.handleInput(press);
 
-            Assertions.assertEquals(shownClip, window.getPointerClip(), "the rectangle is converted to framebuffer pixels");
+            Assertions.assertEquals(shownClip, window.findPointerClip(), "the rectangle is converted to framebuffer pixels");
 
             client.handleInput(InputEvent.createButtonReleased(PointerButton.LEFT, 0, POINTER_X, POINTER_Y));
 
-            Assertions.assertNull(window.getPointerClip());
+            Assertions.assertNull(window.findPointerClip());
 
             window.setPointerClip(ownClip);
             client.handleInput(press);
 
-            Assertions.assertEquals(shownClip, window.getPointerClip());
+            Assertions.assertEquals(shownClip, window.findPointerClip());
 
             client.getLayers().getPointerCapture().cancel();
             client.runFrame(FRAME_TIME * 2, LOGICAL_WIDTH * 2, LOGICAL_HEIGHT * 2);
 
-            Assertions.assertEquals(ownClip, window.getPointerClip(), "the clip set before the drag comes back");
+            Assertions.assertEquals(ownClip, window.findPointerClip(), "the clip set before the drag comes back");
 
             client.handleInput(press);
             window.setPointerClip(laterClip);
             client.runFrame(FRAME_TIME * 3, LOGICAL_WIDTH * 2, LOGICAL_HEIGHT * 2);
 
-            Assertions.assertEquals(PointerClip.of(CLIP_LEFT * 2, CLIP_TOP * 2, CLIP_RIGHT, CLIP_BOTTOM), window.getPointerClip(),
+            Assertions.assertEquals(PointerClip.of(CLIP_LEFT * 2, CLIP_TOP * 2, CLIP_RIGHT, CLIP_BOTTOM), window.findPointerClip(),
                                     "the drag's clip is cut to the window's own clip");
 
             window.setPointerClip(outsideClip);
             client.runFrame(FRAME_TIME * 4, LOGICAL_WIDTH * 2, LOGICAL_HEIGHT * 2);
 
-            Assertions.assertEquals(outsideClip, window.getPointerClip(), "the window's own clip holds alone beside the drag's rectangle");
+            Assertions.assertEquals(outsideClip, window.findPointerClip(), "the window's own clip holds alone beside the drag's rectangle");
 
             window.setPointerClip(laterClip);
 
             client.getScenes().replace(new DraggingScene(new ClippedDrag(null)));
             client.runFrame(FRAME_TIME * 5, LOGICAL_WIDTH * 2, LOGICAL_HEIGHT * 2);
 
-            Assertions.assertEquals(laterClip, window.getPointerClip(), "a scene switch gives back the clip set during the drag");
+            Assertions.assertEquals(laterClip, window.findPointerClip(), "a scene switch gives back the clip set during the drag");
 
             client.handleInput(press);
 
             Assertions.assertTrue(client.getLayers().getPointerCapture().isCaptured());
-            Assertions.assertEquals(laterClip, window.getPointerClip(), "a drag without a rectangle leaves the window's clip");
+            Assertions.assertEquals(laterClip, window.findPointerClip(), "a drag without a rectangle leaves the window's clip");
         }
     }
 
@@ -777,10 +778,10 @@ final class SceneClientTest {
             client.runFrame(FRAME_TIME, LOGICAL_WIDTH, LOGICAL_HEIGHT);
             client.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, POINTER_X, POINTER_Y, false));
 
-            Assertions.assertEquals(dragClip, window.getPointerClip());
+            Assertions.assertEquals(dragClip, window.findPointerClip());
         }
 
-        Assertions.assertEquals(ownClip, window.getPointerClip());
+        Assertions.assertEquals(ownClip, window.findPointerClip());
     }
 
     @Test
@@ -894,7 +895,7 @@ final class SceneClientTest {
             ModRun run = host.getRun();
             SettingValues settings = run.getContext().getSettings();
 
-            file = new SettingValuesFile(run.getContext().getFiles().getSettingsFile());
+            file = new SettingValuesFile(InstallLayout.of(storage.toAbsolutePath()).getModLayout(run.getIdentity().getModId()).getSettingsFile());
             client.start(started -> new RecordingScene("menu", RED, new ArrayList<>()));
             client.runFrame(FRAME_TIME, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
@@ -977,7 +978,7 @@ final class SceneClientTest {
             Assertions.assertEquals(COMPOSED, input.getText(), "a layer that takes text goes first");
 
             window.setPointerPosition(POINTER_X, POINTER_Y);
-            window.dropFiles(List.of(Path.of("game.rep")));
+            window.dropFiles(List.of(Path.of("game.rep").toAbsolutePath()));
         }
 
         Assertions.assertFalse(method.isEnabled(), "the closed client disables text input");

@@ -1,11 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.client.input;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.nio.file.Path;
 import java.util.List;
 
 /**
@@ -66,7 +67,7 @@ public final class InputEvent {
          */
         COMPOSITION_CANCELED,
         /**
-         * Files were dropped onto the window at the pointer ({@link #getFiles}).
+         * Files and folders were dropped onto the window at the pointer ({@link #getFiles}, {@link #getFolders}).
          */
         FILES_DROPPED
     }
@@ -104,7 +105,7 @@ public final class InputEvent {
                               key, keyCharacter, modifiers, 0,
                               null, 0, 0, false,
                               0, 0,
-                              null, "", List.of());
+                              null, "", List.of(), List.of());
     }
 
     /**
@@ -118,7 +119,7 @@ public final class InputEvent {
                               Key.UNKNOWN, 0, 0, codePoint,
                               null, 0, 0, false,
                               0, 0,
-                              null, "", List.of());
+                              null, "", List.of(), List.of());
     }
 
     /**
@@ -133,7 +134,7 @@ public final class InputEvent {
                               Key.UNKNOWN, 0, 0, 0,
                               null, x, y, false,
                               0, 0,
-                              null, "", List.of());
+                              null, "", List.of(), List.of());
     }
 
     /**
@@ -151,7 +152,7 @@ public final class InputEvent {
                               Key.UNKNOWN, 0, modifiers, 0,
                               button, x, y, doublePress,
                               0, 0,
-                              null, "", List.of());
+                              null, "", List.of(), List.of());
     }
 
     /**
@@ -168,7 +169,7 @@ public final class InputEvent {
                               Key.UNKNOWN, 0, modifiers, 0,
                               button, x, y, false,
                               0, 0,
-                              null, "", List.of());
+                              null, "", List.of(), List.of());
     }
 
     /**
@@ -185,7 +186,7 @@ public final class InputEvent {
                               Key.UNKNOWN, 0, 0, 0,
                               null, x, y, false,
                               horizontalOffset, verticalOffset,
-                              null, "", List.of());
+                              null, "", List.of(), List.of());
     }
 
     /**
@@ -199,7 +200,7 @@ public final class InputEvent {
                               Key.UNKNOWN, 0, 0, 0,
                               null, 0, 0, false,
                               0, 0,
-                              composition, "", List.of());
+                              composition, "", List.of(), List.of());
     }
 
     /**
@@ -213,7 +214,7 @@ public final class InputEvent {
                               Key.UNKNOWN, 0, 0, 0,
                               null, 0, 0, false,
                               0, 0,
-                              null, text, List.of());
+                              null, text, List.of(), List.of());
     }
 
     /**
@@ -226,20 +227,22 @@ public final class InputEvent {
                               Key.UNKNOWN, 0, 0, 0,
                               null, 0, 0, false,
                               0, 0,
-                              null, "", List.of());
+                              null, "", List.of(), List.of());
     }
 
     /**
-     * Creates an {@link InputEvent} instance of files dropped onto the window.
+     * Creates the {@link Type#FILES_DROPPED} event.
      *
-     * @param files the dropped files in the platform's order
-     * @param x     the framebuffer column of the pointer
-     * @param y     the framebuffer row of the pointer
+     * @param files   the dropped files in the platform's order
+     * @param folders the dropped folders in the platform's order
+     * @param x       the pointer column in framebuffer pixels
+     * @param y       the pointer row in framebuffer pixels
      * @return the created {@link InputEvent} instance
-     * @throws IllegalArgumentException if no file is given
+     * @throws IllegalArgumentException if nothing is dropped
      */
-    public static @NotNull InputEvent createFilesDropped(@NotNull List<@NotNull Path> files, float x, float y) {
-        if (files.isEmpty()) {
+    public static @NotNull InputEvent createFilesDropped(@NotNull List<@NotNull LocalFile> files, @NotNull List<@NotNull LocalFolder> folders,
+                                                         float x, float y) {
+        if (files.isEmpty() && folders.isEmpty()) {
             throw Exceptions.newIllegalArgumentException("A drop holds no file");
         }
 
@@ -247,7 +250,7 @@ public final class InputEvent {
                               Key.UNKNOWN, 0, 0, 0,
                               null, x, y, false,
                               0, 0,
-                              null, "", List.copyOf(files));
+                              null, "", List.copyOf(files), List.copyOf(folders));
     }
 
 
@@ -268,13 +271,15 @@ public final class InputEvent {
 
     private final @Nullable TextComposition composition;
     private final @NotNull String text;
-    private final @NotNull List<@NotNull Path> files;
+    private final @NotNull List<@NotNull LocalFile> files;
+    private final @NotNull List<@NotNull LocalFolder> folders;
 
     private InputEvent(@NotNull Type type,
                        @NotNull Key key, int keyCharacter, int modifiers, int codePoint,
                        @Nullable PointerButton button, float x, float y, boolean doublePress,
                        double horizontalOffset, double verticalOffset,
-                       @Nullable TextComposition composition, @NotNull String text, @NotNull List<@NotNull Path> files) {
+                       @Nullable TextComposition composition, @NotNull String text,
+                       @NotNull List<@NotNull LocalFile> files, @NotNull List<@NotNull LocalFolder> folders) {
         this.type = type;
 
         this.key          = key;
@@ -293,6 +298,7 @@ public final class InputEvent {
         this.composition = composition;
         this.text        = text;
         this.files       = files;
+        this.folders     = folders;
     }
 
     /**
@@ -390,10 +396,17 @@ public final class InputEvent {
     }
 
     /**
-     * @return the dropped files of a {@link Type#FILES_DROPPED} event in the platform's order, unmodifiable, otherwise an empty list
+     * @return the dropped files in the platform's order, which the mod may read for the rest of the run
      */
-    public @NotNull List<@NotNull Path> getFiles() {
+    public @NotNull List<@NotNull LocalFile> getFiles() {
         return this.files;
+    }
+
+    /**
+     * @return the dropped folders in the platform's order, which the mod may read for the rest of the run
+     */
+    public @NotNull List<@NotNull LocalFolder> getFolders() {
+        return this.folders;
     }
 
 
@@ -454,6 +467,6 @@ public final class InputEvent {
                               this.key, this.keyCharacter, this.modifiers, this.codePoint,
                               this.button, x, y, this.doublePress,
                               this.horizontalOffset, this.verticalOffset,
-                              this.composition, this.text, this.files);
+                              this.composition, this.text, this.files, this.folders);
     }
 }

@@ -288,7 +288,7 @@ final class StandardGameSceneTest {
             GameFileListScene saves = Assertions.assertInstanceOf(GameFileListScene.class, scenario.getScene());
 
             Assertions.assertEquals(List.of(saved.substring(SAVED_MESSAGE.length())),
-                                    saves.getEntries().stream().map(entry -> entry.getPath().getFileName().toString()).toList());
+                                    saves.getEntries().stream().map(entry -> entry.getFile().getName()).toList());
 
             scenario.press(Key.ENTER);
             time += GameSceneScenario.TICK_MILLISECONDS;

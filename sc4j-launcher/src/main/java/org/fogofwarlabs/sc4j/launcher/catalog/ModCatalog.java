@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.catalog;
 
 import org.fogofwarlabs.sc4j.install.InstallLayout;
-import org.fogofwarlabs.sc4j.install.ModFiles;
+import org.fogofwarlabs.sc4j.install.ModLayout;
 import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.manifest.*;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
@@ -108,7 +108,7 @@ public final class ModCatalog {
     }
 
     /**
-     * Creates the store of a mod's settings values in an install: the mod's settings value file ({@link ModFiles#getSettingsFile()}) and the
+     * Creates the store of a mod's settings values in an install: the mod's settings value file ({@link ModLayout#getSettingsFile()}) and the
      * install's shared settings value file ({@link InstallLayout#getSharedSettingsFile()}).
      *
      * @param install  the install
@@ -116,9 +116,9 @@ public final class ModCatalog {
      * @return the created {@link SettingValueStore} instance
      */
     public static @NotNull SettingValueStore createSettingValueStore(@NotNull InstallLayout install, @NotNull ModManifest manifest) {
-        ModFiles files = install.getModFiles(manifest.getId());
+        ModLayout layout = install.getModLayout(manifest.getId());
 
-        return new SettingValueStore(manifest.getRunSettings(), new SettingValuesFile(files.getSettingsFile()),
+        return new SettingValueStore(manifest.getRunSettings(), new SettingValuesFile(layout.getSettingsFile()),
                                      new SettingValuesFile(install.getSharedSettingsFile()));
     }
 
@@ -231,7 +231,7 @@ public final class ModCatalog {
     private static void addSettingsIssues(@NotNull InstallLayout install, @NotNull InstallationRecords records, @NotNull Locale locale,
                                           @NotNull ModManifest manifest, @NotNull List<@NotNull ModIssue> issues) {
         SettingValueStore store = createSettingValueStore(install, manifest);
-        SettingsSchema schema = manifest.getLauncherSettings().withLocale(locale);
+        SettingsSchema schema = manifest.getLauncherSettings().withLocale(locale).withPlaceChecks();
         Map<String, Object> savedValues;
 
         try {
@@ -305,16 +305,18 @@ public final class ModCatalog {
 
     /**
      * Checks a jar that is to join {@code mods/} like {@link #scan} checks the listed jars: an unreadable jar, a broken or invalid manifest, a
-     * missing image, an unsupported engine version and an id declared by a listed jar other than the replaced one are errors. Saved settings are
+     * missing image, an unsupported engine version, an id declared by a listed jar other than the replaced one and code that is not open to mods
+     * are errors. Saved settings are
      * not checked.
      * <p>
      * An {@link ModStatus#ERROR} entry must not join {@code mods/}.
      *
      * @param jar             the jar to check
      * @param replacedJarName the file name of the listed jar the checked jar replaces, or {@code null} if it is added
+     * @param checker         the checker of the install
      * @return the entry of the checked jar with the issues found
      */
-    public @NotNull ModEntry checkNewJar(@NotNull Path jar, @Nullable String replacedJarName) {
+    public @NotNull ModEntry checkNewJar(@NotNull Path jar, @Nullable String replacedJarName, @NotNull ModCodeChecker checker) {
         JarScan scan = readJar(jar);
 
         if (scan.archive != null) {
@@ -332,9 +334,72 @@ public final class ModCatalog {
             if (!otherJarNames.isEmpty()) {
                 scan.issues.add(new IdConflictIssue(id, scan.getJarName(), otherJarNames));
             }
+
+            if (scan.issues.isEmpty()) {
+                this.addCodeIssue(checker, jar, scan.archive.getManifest(), scan.issues);
+            }
         }
 
         return new ModEntry(scan.jar, scan.archive, scan.issues);
+    }
+
+    /**
+     * Checks the code of the listed mods whose jars and requirements have no issue. It reads every class of a new jar, so the launcher window
+     * calls it on a background thread.
+     *
+     * @param checker the checker of the install
+     * @return the catalog with a {@link CodeIssue} for each mod that did not pass
+     */
+    public @NotNull ModCatalog checkCode(@NotNull ModCodeChecker checker) {
+        List<ModEntry> checked = new ArrayList<>(this.entries.size());
+
+        for (ModEntry entry : this.entries) {
+            if (entry.getManifest() == null || entry.getStatus() == ModStatus.ERROR) {
+                checked.add(entry);
+
+                continue;
+            }
+
+            List<ModIssue> issues = new ArrayList<>(entry.getIssues());
+
+            this.addCodeIssue(checker, entry.getJar(), entry.getManifest(), issues);
+            checked.add(new ModEntry(entry.getJar(), entry.getArchive(), issues));
+        }
+
+        return new ModCatalog(this.modsDirectory, checked);
+    }
+
+    private void addCodeIssue(@NotNull ModCodeChecker checker, @NotNull Path jar, @NotNull ModManifest manifest, @NotNull List<@NotNull ModIssue> issues) {
+        Set<Path> required = new LinkedHashSet<>();
+        ValidationResult result;
+
+        this.addRequired(manifest, required, new HashSet<>(Set.of(manifest.getId())));
+
+        try {
+            result = checker.check(jar, List.copyOf(required));
+        } catch (IOException exception) {
+            result = new ValidationResult.Builder().add(ProblemCode.ARCHIVE_UNREADABLE, jar.toString(), "{0}", exception.getMessage()).build();
+        }
+
+        if (!result.isValid()) {
+            issues.add(new CodeIssue(result));
+        }
+    }
+
+    /**
+     * Collects the jars of the mods a manifest requires as the runtime searches them: the requirements of a mod before the mod.
+     */
+    private void addRequired(@NotNull ModManifest manifest, @NotNull Set<@NotNull Path> required, @NotNull Set<@NotNull String> visited) {
+        for (ModRequirement requirement : manifest.getRequirements()) {
+            for (ModEntry entry : this.entries) {
+                ModManifest installed = entry.getManifest();
+
+                if (installed != null && installed.getId().equals(requirement.getId()) && visited.add(installed.getId())) {
+                    this.addRequired(installed, required, visited);
+                    required.add(entry.getJar());
+                }
+            }
+        }
     }
 
     /**

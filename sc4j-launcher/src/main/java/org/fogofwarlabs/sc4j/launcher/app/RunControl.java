@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.install.ModInstaller;
 import org.fogofwarlabs.sc4j.launcher.install.ModReleaseState;
+import org.fogofwarlabs.sc4j.launcher.install.ModSource;
 import org.fogofwarlabs.sc4j.launcher.launch.RuntimeCommandLine;
 import org.fogofwarlabs.sc4j.launcher.launch.RuntimeRun;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
@@ -256,7 +257,8 @@ public final class RunControl {
             failure = texts.format("accounts.failed", exception.getMessage());
         }
 
-        RuntimeRun started = new RuntimeRun(texts.localize(manifest.getName()), manifest.getId(), manifest.getVersion().toString(), commandLine,
+        RuntimeRun started = new RuntimeRun(texts.localize(manifest.getName()), manifest.getId(), manifest.getVersion().toString(), this.describeOrigin(entry),
+                                            commandLine,
                                             settingsText, Instant.now());
 
         this.run = started;
@@ -308,6 +310,18 @@ public final class RunControl {
         }
     }
 
+    private @NotNull String describeOrigin(@NotNull ModEntry entry) {
+        ModSource source;
+
+        try {
+            source = this.services.getModInstaller().findSource(entry.getJarName());
+        } catch (IOException exception) {
+            source = null;
+        }
+
+        return source == null ? entry.getJarName() : source.getRepository().toString();
+    }
+
     private void showOutput(@NotNull RuntimeRun target, @NotNull String line) {
         target.addOutput(line);
         this.controller.getListener().onRunOutput(target, line);
@@ -319,6 +333,7 @@ public final class RunControl {
         target.finish(status, Instant.now());
         this.running = false;
 
+        this.controller.getPrompts().closeAll();
         listener.onRunningChanged();
         listener.onRunFinished(target);
     }

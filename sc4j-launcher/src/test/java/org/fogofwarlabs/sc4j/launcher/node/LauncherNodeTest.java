@@ -29,11 +29,13 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.message.NodeEndpoint;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.test.ManualProtocolClock;
 import org.fogofwarlabs.sc4j.beaconlink.test.client.ClientScenario;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
 import org.fogofwarlabs.sc4j.net.nat.mapping.MappingProtocol;
 import org.fogofwarlabs.sc4j.net.nat.test.GatewayScenario;
 import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
+import org.fogofwarlabs.sc4j.net.udp.EndpointSettings;
 import org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.*;
@@ -53,6 +55,7 @@ import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
@@ -206,8 +209,8 @@ final class LauncherNodeTest {
 
             this.nodes = new ArrayList<>();
 
-            this.markEndpoint = UdpDatagramEndpoint.open(new InetSocketAddress(LOOPBACK, 0));
-            this.markAddress  = this.markEndpoint.getLocalAddress();
+            this.markEndpoint = UdpDatagramEndpoint.open(new EndpointSettings.Builder(NetworkAddress.of(new InetSocketAddress(LOOPBACK, 0))).build());
+            this.markAddress  = Optional.ofNullable(this.markEndpoint.getLocalAddress()).map(org.fogofwarlabs.sc4j.net.NetworkAddress::toSocketAddress).orElse(null);
             this.markBuffer   = ByteBuffer.allocate(Long.BYTES);
             this.markNumber   = 0L;
         }
@@ -273,7 +276,7 @@ final class LauncherNodeTest {
             long sentNanos = System.nanoTime();
 
             while (true) {
-                InetSocketAddress source = this.markEndpoint.receive(this.markBuffer.clear());
+                InetSocketAddress source = Optional.ofNullable(this.markEndpoint.receive(this.markBuffer.clear())).map(org.fogofwarlabs.sc4j.net.NetworkAddress::toSocketAddress).orElse(null);
 
                 // An earlier mark sent again arrives late; only the current one counts.
                 if (source != null && this.markBuffer.flip().getLong() == this.markNumber) {
@@ -290,7 +293,7 @@ final class LauncherNodeTest {
         }
 
         private void sendMark() throws IOException {
-            this.markEndpoint.send(this.markBuffer.clear().putLong(this.markNumber).flip(), this.markAddress);
+            this.markEndpoint.send(this.markBuffer.clear().putLong(this.markNumber).flip(), NetworkAddress.of(this.markAddress));
         }
 
         /**

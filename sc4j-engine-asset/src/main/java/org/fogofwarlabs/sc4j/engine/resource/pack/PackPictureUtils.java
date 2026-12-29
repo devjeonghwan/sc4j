@@ -8,7 +8,6 @@ import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.jetbrains.annotations.NotNull;
 
-import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.Locale;
 
@@ -66,9 +65,9 @@ public final class PackPictureUtils {
         String name = path.toLowerCase(Locale.ROOT);
 
         if (name.endsWith(PNG_ENDING)) {
-            BufferedImage image = PackSpriteSheetUtils.readImage(source, path, path);
+            PixelStorage image = PackSpriteSheetUtils.readImage(source, path, path);
 
-            return new Picture(PixelStorage.ofRgba(image.getWidth(), image.getHeight(), PackSpriteSheetUtils.readArgbPixels(image)));
+            return new Picture(image);
         }
 
         if (!name.endsWith(DEFINITION_ENDING)) {
@@ -76,7 +75,7 @@ public final class PackPictureUtils {
         }
 
         JsonObjectReader definition = JsonObjectReader.parse(source.read(path), path);
-        BufferedImage image = PackSpriteSheetUtils.readImage(source, path,
+        PixelStorage image = PackSpriteSheetUtils.readImage(source, path,
                                                              PackSource.resolveSibling(path, definition.getText(PackSpriteSheetUtils.IMAGE_FIELD)));
         String teamMaskName = definition.findText(PackSpriteSheetUtils.TEAM_MASK_FIELD);
         PixelStorage teamMask = teamMaskName != null ? readTeamMask(source, path, PackSource.resolveSibling(path, teamMaskName), image) : null;
@@ -104,7 +103,7 @@ public final class PackPictureUtils {
             borderBottom = borders.getInt(BORDER_BOTTOM_FIELD, 0);
         }
 
-        PixelStorage color = PixelStorage.ofRgba(image.getWidth(), image.getHeight(), PackSpriteSheetUtils.readArgbPixels(image));
+        PixelStorage color = image;
 
         try {
             return new Picture(color, teamMask,
@@ -116,8 +115,8 @@ public final class PackPictureUtils {
     }
 
     private static @NotNull PixelStorage readTeamMask(@NotNull ResourceFiles source, @NotNull String definitionPath,
-                                                      @NotNull String path, @NotNull BufferedImage color) throws IOException {
-        BufferedImage mask = PackSpriteSheetUtils.readImage(source, definitionPath, path);
+                                                      @NotNull String path, @NotNull PixelStorage color) throws IOException {
+        PixelStorage mask = PackSpriteSheetUtils.readImage(source, definitionPath, path);
 
         if (mask.getWidth() != color.getWidth() || mask.getHeight() != color.getHeight()) {
             throw Exceptions.newIOException("{0}: the team mask {1} is {2}x{3}, the picture {4}x{5}.",

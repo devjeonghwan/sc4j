@@ -118,7 +118,7 @@ final class ToolCommandTest {
     @Test
     void create_command_should_start_the_runtime_with_the_files_of_the_mod_and_the_tool(@TempDir @NotNull Path directory) throws IOException {
         Path root = directory.resolve("SC4J Install");
-        InstallLayout install = InstallLayout.of(root);
+        InstallLayout install = InstallLayout.of(root); Files.copy(Path.of(System.getProperty("runtime.jar")), Files.createDirectories(install.getRuntimeDirectory().resolve("lib")).resolve("sc4j-base.jar"));
         Path runtime = root.resolve("runtime");
         Path userData = root.resolve("userdata");
         Path jar = root.resolve("mods").resolve("my-mod.jar");
@@ -126,7 +126,7 @@ final class ToolCommandTest {
 
         writeRuntime(install);
 
-        RuntimeCommand command = ToolCommand.createCommand(install, "my-mod", jar, new ModToolEntry("script", null), List.of("check", "my folder"),
+        RuntimeCommand command = ToolCommand.createCommand(install, "my-mod", jar, new ModToolEntry("script", null), List.of(), List.of("check", "my folder"),
                                                            root.resolve("java"), true);
 
         Assertions.assertEquals(List.of(java.toString(),
@@ -144,7 +144,7 @@ final class ToolCommandTest {
 
     @Test
     void run_should_list_the_tools_of_every_mod_or_of_one(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = InstallLayout.of(directory);
+        InstallLayout install = InstallLayout.of(directory); Files.copy(Path.of(System.getProperty("runtime.jar")), Files.createDirectories(install.getRuntimeDirectory().resolve("lib")).resolve("sc4j-base.jar"));
         Output all = new Output();
         Output one = new Output();
         Output none = new Output();
@@ -163,7 +163,7 @@ final class ToolCommandTest {
 
     @Test
     void run_should_refuse_an_unknown_mod_or_tool_and_a_mod_with_an_error(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = InstallLayout.of(directory);
+        InstallLayout install = InstallLayout.of(directory); Files.copy(Path.of(System.getProperty("runtime.jar")), Files.createDirectories(install.getRuntimeDirectory().resolve("lib")).resolve("sc4j-base.jar"));
         Output unknownMod = new Output();
         Output unknownTool = new Output();
         Output broken = new Output();
@@ -182,7 +182,7 @@ final class ToolCommandTest {
 
     @Test
     void run_should_pass_the_tool_arguments_and_return_the_tool_status(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = InstallLayout.of(directory);
+        InstallLayout install = InstallLayout.of(directory); Files.copy(Path.of(System.getProperty("runtime.jar")), Files.createDirectories(install.getRuntimeDirectory().resolve("lib")).resolve("sc4j-base.jar"));
         Output missingRuntime = new Output();
         Output ran = new Output();
         List<RuntimeCommand> started = new ArrayList<>();
@@ -210,7 +210,7 @@ final class ToolCommandTest {
 
     @Test
     void start_process_should_run_the_runtime_of_the_tool_and_forward_its_status(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = InstallLayout.of(directory.resolve("install"));
+        InstallLayout install = InstallLayout.of(directory.resolve("install")); Files.copy(Path.of(System.getProperty("runtime.jar")), Files.createDirectories(install.getRuntimeDirectory().resolve("lib")).resolve("sc4j-base.jar"));
         Path result = directory.resolve("result.txt");
         Output ran = new Output();
 

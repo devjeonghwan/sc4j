@@ -274,6 +274,7 @@ public final class LauncherWindow {
         this.session  = null;
 
         this.controller.setListener(new ControllerEvents());
+        this.controller.getPrompts().setView(new PromptPresenter(controller));
         this.stage.setScene(this.scene);
         this.stage.setOnCloseRequest(event -> {
             event.consume();

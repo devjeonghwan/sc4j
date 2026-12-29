@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.client.hud.OrderButton;
 import org.fogofwarlabs.sc4j.engine.client.hud.OrderTexts;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrder;
 import org.fogofwarlabs.sc4j.engine.rules.StandardOrders;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -66,8 +67,8 @@ final class CommandCardUtilsTest {
         OrderButton load = buttons.get(buttons.size() - 2);
         OrderButton unload = buttons.getLast();
 
-        Assertions.assertSame(orders.getLoad(), load.getOrderType());
-        Assertions.assertSame(orders.getUnload(), unload.getOrderType());
+        Assertions.assertSame(orders.getType(StandardOrder.LOAD), load.getOrderType());
+        Assertions.assertSame(orders.getType(StandardOrder.UNLOAD), unload.getOrderType());
 
         for (OrderButton button : List.of(load, unload)) {
             Assertions.assertTrue(button.getFilter().accepts(scout));
@@ -76,7 +77,7 @@ final class CommandCardUtilsTest {
 
         OrderTexts orderTexts = CommandCardUtils.createOrderTexts(orders, texts);
 
-        Assertions.assertNotNull(orderTexts.findText(orders.getLoad()));
-        Assertions.assertNotNull(orderTexts.findText(orders.getUnload()));
+        Assertions.assertNotNull(orderTexts.findText(orders.getType(StandardOrder.LOAD)));
+        Assertions.assertNotNull(orderTexts.findText(orders.getType(StandardOrder.UNLOAD)));
     }
 }

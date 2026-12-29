@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.engine.pack.PackContentReader;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.resource.pack.PackAssets;
 import org.fogofwarlabs.sc4j.engine.rules.StandardCommands;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrder;
 import org.fogofwarlabs.sc4j.engine.rules.StandardOrders;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRuleset;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
@@ -130,7 +131,7 @@ public final class ExampleClientMod implements Mod {
 
     private static void defineGames(GameDefinition.@NotNull Builder builder, @NotNull PackContent content, @NotNull StandardOrders orders,
                                     @NotNull StandardCommands commands, @NotNull ResourceKind ore, @NotNull ExampleMaps maps) {
-        ComputerSettings computer = new ComputerSettings.Builder(orders.getGather(), orders.getAttackMove())
+        ComputerSettings computer = new ComputerSettings.Builder(orders.getType(StandardOrder.GATHER), orders.getType(StandardOrder.ATTACK_MOVE))
                 .setWorkerTarget(WORKER_TARGET)
                 .setProductionBuildingTarget(PRODUCTION_BUILDING_TARGET)
                 .setFirstWaveSize(FIRST_WAVE_SIZE)

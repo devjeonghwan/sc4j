@@ -21,6 +21,23 @@ public final class FolderOpener {
 
     private static final @NotNull String TASK_LABEL = "sc4j-launcher-open-folder";
 
+    /**
+     * Creates a missing folder and tests that the path is one: the system runs a file it is asked to open.
+     *
+     * @param folder the folder
+     * @return {@code true} if the path is a folder, {@code false} otherwise
+     */
+    static boolean prepare(@NotNull Path folder) {
+        try {
+            Files.createDirectories(folder);
+        } catch (IOException exception) {
+            LOGGER.warning("The folder {0} cannot be created: {1}", folder, exception.getMessage());
+        }
+
+        return Files.isDirectory(folder);
+    }
+
+
     private final @NotNull Consumer<@NotNull String> showDocument;
     private final @NotNull WorkLane lane;
 
@@ -46,10 +63,10 @@ public final class FolderOpener {
     }
 
     private void openNow(@NotNull Path folder) {
-        try {
-            Files.createDirectories(folder);
-        } catch (IOException exception) {
-            // Opens the folder anyway; the file manager reports a missing folder.
+        if (!prepare(folder)) {
+            LOGGER.warning("Not a folder, not opened: {0}", folder);
+
+            return;
         }
 
         if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {

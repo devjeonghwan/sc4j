@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.net.lobby;
 
 import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
+import org.fogofwarlabs.sc4j.net.LatencyEstimate;
 import org.fogofwarlabs.sc4j.net.PeerReachability;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -57,7 +58,7 @@ public interface GameLobby<A> extends GameStartSource<A> {
     /**
      * @return the room's chat lines this machine received, the oldest first, at most {@value #MAXIMUM_CHAT_LINES}
      */
-    @NotNull List<@NotNull LobbyChatLine> getChat();
+    @NotNull List<@NotNull RoomChatLine> getChat();
 
     /**
      * @return why the lobby ended for this guest before the start, or {@code null} while it did not
@@ -71,13 +72,13 @@ public interface GameLobby<A> extends GameStartSource<A> {
     @Nullable NetworkGameStart<A> getStart();
 
     /**
-     * Returns the round trip time to a member's machine: the one the network last measured ({@link PeerReachability#getRoundTripMillis}), or
+     * Returns the round trip time to a member's machine: the one the network last measured ({@link PeerReachability#getLatencyEstimate}), or
      * between the host and a guest on a network that measures none, the one their lobby connection measured.
      *
      * @param peer the member's participant
-     * @return the round trip time in milliseconds, or {@link PeerReachability#UNKNOWN_ROUND_TRIP} for this machine's member, a member this machine does not reach and before a measurement
+     * @return the round trip time, or {@link LatencyEstimate#UNKNOWN} for this machine's member, a member this machine does not reach and before a measurement
      */
-    long getRoundTripMillis(@NotNull LockstepPeer peer);
+    @NotNull LatencyEstimate getLatencyEstimate(@NotNull LockstepPeer peer);
 
     /**
      * Adds a listener of the lobby. Listeners are called in the order they were added; a listener added during a notification hears the next one.
@@ -107,7 +108,7 @@ public interface GameLobby<A> extends GameStartSource<A> {
     /**
      * Sends a chat line to every member of the room; the host relays a guest's line.
      *
-     * @param text the text, at most {@value LobbyChatLine#MAXIMUM_TEXT_LENGTH} characters (longer text is cut)
+     * @param text the text, at most {@value RoomChatLine#MAXIMUM_TEXT_LENGTH} characters (longer text is cut)
      * @throws IOException           if a message cannot be written
      * @throws IllegalStateException if this machine is not in an open room
      */

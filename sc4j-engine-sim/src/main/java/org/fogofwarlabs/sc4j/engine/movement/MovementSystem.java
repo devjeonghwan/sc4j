@@ -67,7 +67,8 @@ public interface MovementSystem extends GameSystem {
 
     /**
      * Puts a unit at a position without a motion step: its position, its place in the spatial index and its exact position in the motion state
-     * change together. The destination, the speed and the heading stay.
+     * change together. The destination, the speed and the heading stay: a unit that heads somewhere goes on from the new position. A caller that
+     * wants the unit to stay there stops it afterwards ({@link #stop}).
      *
      * @param unit the unit in the game
      * @param x    the x coordinate in world units

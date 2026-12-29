@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.mod.task;
 
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.mod.room.RoomGameScenario;
 import org.fogofwarlabs.sc4j.engine.mod.test.NetworkGameTaskScenario;
@@ -15,7 +16,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
@@ -62,7 +62,7 @@ final class NetworkGameTaskTest {
         return new NetworkGameTaskScenario((folder, arguments) -> {
             ModManifest manifest = ModManifestReader.parse(MANIFEST.getBytes(StandardCharsets.UTF_8));
 
-            return TestModHost.open(manifest, new SkirmishMod(new RoomGameScenario()), folder, arguments);
+            return TestModHost.open(manifest, new SkirmishMod(new RoomGameScenario()), folder.resolve("sc4j"), arguments);
         });
     }
 
@@ -107,7 +107,7 @@ final class NetworkGameTaskTest {
     @Test
     void the_task_refuses_a_run_that_hosts_or_joins_no_game_or_lacks_beacon_link(@TempDir @NotNull Path directory) {
         NetworkGameTaskScenario scenario = createScenario();
-        JoinTarget join = JoinTarget.ofAddress(new InetSocketAddress(InetAddress.getLoopbackAddress(), 1));
+        JoinTarget join = JoinTarget.ofAddress(NetworkAddress.ofLoopback(1));
 
         Assertions.assertThrows(ModException.class, () -> scenario.runTask(directory.resolve("none"), NetworkGameTask.NAME, null));
         Assertions.assertThrows(ModException.class, () -> scenario.runTask(directory.resolve("link"), NetworkGameTask.NAME, null,

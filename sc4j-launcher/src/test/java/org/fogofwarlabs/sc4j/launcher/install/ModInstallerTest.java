@@ -7,9 +7,11 @@ import org.fogofwarlabs.sc4j.catalog.github.ReleaseRepository;
 import org.fogofwarlabs.sc4j.catalog.mods.ModRelease;
 import org.fogofwarlabs.sc4j.catalog.test.ReleaseServerScenario;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.PermissionsFile;
 import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.launcher.catalog.IdConflictIssue;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModCatalog;
+import org.fogofwarlabs.sc4j.launcher.catalog.ModCodeChecker;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
 import org.fogofwarlabs.sc4j.launcher.update.PackageSwap;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
@@ -54,10 +56,10 @@ final class ModInstallerTest {
 
     @Test
     void install_should_add_a_checked_jar_and_record_its_source(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = InstallLayout.of(directory.resolve("install"));
+        InstallLayout install = InstallLayout.of(directory.resolve("install")); Files.copy(Path.of(System.getProperty("runtime.jar")), Files.createDirectories(install.getRuntimeDirectory().resolve("lib")).resolve("sc4j-base.jar"));
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ModInstaller installer = new ModInstaller(install, server.createClient());
+            ModInstaller installer = new ModInstaller(install, server.createClient(), new ModCodeChecker(install), new PermissionsFile(install.getUserDataDirectory().resolve("permissions.json")));
             ModInstallResult result;
 
             server.addCheckedRelease(REPOSITORY, FIRST_TAG, Map.of(JAR, createJar(directory, MOD_ID, EngineVersion.CURRENT.toString())));
@@ -72,10 +74,10 @@ final class ModInstallerTest {
 
     @Test
     void install_should_refuse_a_jar_for_an_unsupported_engine(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = InstallLayout.of(directory.resolve("install"));
+        InstallLayout install = InstallLayout.of(directory.resolve("install")); Files.copy(Path.of(System.getProperty("runtime.jar")), Files.createDirectories(install.getRuntimeDirectory().resolve("lib")).resolve("sc4j-base.jar"));
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ModInstaller installer = new ModInstaller(install, server.createClient());
+            ModInstaller installer = new ModInstaller(install, server.createClient(), new ModCodeChecker(install), new PermissionsFile(install.getUserDataDirectory().resolve("permissions.json")));
             ModRelease release;
             Path downloaded;
             ModInstallResult result;
@@ -84,7 +86,7 @@ final class ModInstallerTest {
             release    = ModRelease.find(installer.getClient(), requireRepository(), null);
             downloaded = installer.download(release, share -> {
             });
-            result     = installer.install(release, downloaded, ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), null);
+            result     = installer.install(release, downloaded, ModCatalog.scan(install, Locale.ENGLISH), null);
 
             Assertions.assertNull(result.getJarName());
             Assertions.assertFalse(result.getIssues().isEmpty());
@@ -96,7 +98,7 @@ final class ModInstallerTest {
 
     @Test
     void install_should_refuse_a_jar_whose_id_two_installed_jars_declare(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = InstallLayout.of(directory.resolve("install"));
+        InstallLayout install = InstallLayout.of(directory.resolve("install")); Files.copy(Path.of(System.getProperty("runtime.jar")), Files.createDirectories(install.getRuntimeDirectory().resolve("lib")).resolve("sc4j-base.jar"));
         String engine = EngineVersion.CURRENT.toString();
 
         Files.createDirectories(install.getModsDirectory());
@@ -104,7 +106,7 @@ final class ModInstallerTest {
         Files.write(install.getModsDirectory().resolve("other-copy.jar"), createJar(directory, MOD_ID, engine));
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ModInstaller installer = new ModInstaller(install, server.createClient());
+            ModInstaller installer = new ModInstaller(install, server.createClient(), new ModCodeChecker(install), new PermissionsFile(install.getUserDataDirectory().resolve("permissions.json")));
             ModInstallResult result;
 
             server.addCheckedRelease(REPOSITORY, FIRST_TAG, Map.of(JAR, createJar(directory, MOD_ID, engine)));
@@ -118,7 +120,7 @@ final class ModInstallerTest {
 
     @Test
     void install_should_replace_the_installed_jar_of_the_id_with_any_release(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = InstallLayout.of(directory.resolve("install"));
+        InstallLayout install = InstallLayout.of(directory.resolve("install")); Files.copy(Path.of(System.getProperty("runtime.jar")), Files.createDirectories(install.getRuntimeDirectory().resolve("lib")).resolve("sc4j-base.jar"));
         String engine = EngineVersion.CURRENT.toString();
         Path copy = install.getModsDirectory().resolve("copy.jar");
 
@@ -126,7 +128,7 @@ final class ModInstallerTest {
         Files.write(copy, createJar(directory, MOD_ID, "2.0.0", engine));
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ModInstaller installer = new ModInstaller(install, server.createClient());
+            ModInstaller installer = new ModInstaller(install, server.createClient(), new ModCodeChecker(install), new PermissionsFile(install.getUserDataDirectory().resolve("permissions.json")));
             List<ModRelease> releases;
 
             server.addCheckedRelease(REPOSITORY, FIRST_TAG, Map.of(JAR, createJar(directory, MOD_ID, "1.0.0", engine)));
@@ -150,7 +152,7 @@ final class ModInstallerTest {
 
     @Test
     void find_release_state_should_tell_a_latest_an_older_and_an_unreleased_jar(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = InstallLayout.of(directory.resolve("install"));
+        InstallLayout install = InstallLayout.of(directory.resolve("install")); Files.copy(Path.of(System.getProperty("runtime.jar")), Files.createDirectories(install.getRuntimeDirectory().resolve("lib")).resolve("sc4j-base.jar"));
         String engine = EngineVersion.CURRENT.toString();
         Path jar = install.getModsDirectory().resolve(JAR);
         Path shipped = install.getModsDirectory().resolve("shipped.jar");
@@ -161,7 +163,7 @@ final class ModInstallerTest {
         Files.writeString(install.getRoot().resolve(PackageSwap.PACKAGE_MODS_FILE), "shipped.jar\n");
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ModInstaller installer = new ModInstaller(install, server.createClient());
+            ModInstaller installer = new ModInstaller(install, server.createClient(), new ModCodeChecker(install), new PermissionsFile(install.getUserDataDirectory().resolve("permissions.json")));
 
             server.addCheckedRelease(REPOSITORY, FIRST_TAG, Map.of(JAR, createJar(directory, MOD_ID, "1.0.0", engine)));
             installRelease(installer, install, null);
@@ -184,11 +186,11 @@ final class ModInstallerTest {
 
     @Test
     void find_updates_should_offer_a_newer_release_that_installs_in_place(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = InstallLayout.of(directory.resolve("install"));
+        InstallLayout install = InstallLayout.of(directory.resolve("install")); Files.copy(Path.of(System.getProperty("runtime.jar")), Files.createDirectories(install.getRuntimeDirectory().resolve("lib")).resolve("sc4j-base.jar"));
         String engine = EngineVersion.CURRENT.toString();
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ModInstaller installer = new ModInstaller(install, server.createClient());
+            ModInstaller installer = new ModInstaller(install, server.createClient(), new ModCodeChecker(install), new PermissionsFile(install.getUserDataDirectory().resolve("permissions.json")));
             ModCatalog catalog;
             Map<String, ModRelease> updates;
             ModEntry installed;
@@ -196,7 +198,7 @@ final class ModInstallerTest {
             server.addCheckedRelease(REPOSITORY, FIRST_TAG, Map.of(JAR, createJar(directory, MOD_ID, engine)));
             installRelease(installer, install, null);
 
-            catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
+            catalog = ModCatalog.scan(install, Locale.ENGLISH);
 
             Assertions.assertEquals(Map.of(), installer.findUpdates(catalog));
 
@@ -211,21 +213,21 @@ final class ModInstallerTest {
             Assertions.assertNotNull(installed);
             Assertions.assertEquals(JAR, installRelease(installer, install, installed).getJarName());
             assertRecord(installer, SECOND_TAG);
-            Assertions.assertEquals(Map.of(), installer.findUpdates(ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH)));
+            Assertions.assertEquals(Map.of(), installer.findUpdates(ModCatalog.scan(install, Locale.ENGLISH)));
         }
     }
 
     @Test
     void remove_should_delete_the_jar_and_its_record(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = InstallLayout.of(directory.resolve("install"));
+        InstallLayout install = InstallLayout.of(directory.resolve("install")); Files.copy(Path.of(System.getProperty("runtime.jar")), Files.createDirectories(install.getRuntimeDirectory().resolve("lib")).resolve("sc4j-base.jar"));
 
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ModInstaller installer = new ModInstaller(install, server.createClient());
+            ModInstaller installer = new ModInstaller(install, server.createClient(), new ModCodeChecker(install), new PermissionsFile(install.getUserDataDirectory().resolve("permissions.json")));
             ModEntry installed;
 
             server.addCheckedRelease(REPOSITORY, FIRST_TAG, Map.of(JAR, createJar(directory, MOD_ID, EngineVersion.CURRENT.toString())));
             installRelease(installer, install, null);
-            installed = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH).findByJarName(JAR);
+            installed = ModCatalog.scan(install, Locale.ENGLISH).findByJarName(JAR);
 
             Assertions.assertNotNull(installed);
 
@@ -239,7 +241,7 @@ final class ModInstallerTest {
     @Test
     void find_release_should_tell_a_release_without_a_checked_jar(@TempDir @NotNull Path directory) throws IOException {
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ModInstaller installer = new ModInstaller(InstallLayout.of(directory), server.createClient());
+            ModInstaller installer = new ModInstaller(InstallLayout.of(directory), server.createClient(), new ModCodeChecker(InstallLayout.of(directory)), new PermissionsFile(InstallLayout.of(directory).getUserDataDirectory().resolve("permissions.json")));
             ReleaseException exception;
 
             server.addRelease(REPOSITORY, FIRST_TAG, Map.of(JAR, createJar(directory, MOD_ID, EngineVersion.CURRENT.toString())));
@@ -255,7 +257,7 @@ final class ModInstallerTest {
         Path downloaded = installer.download(release, share -> {
         });
 
-        return installer.install(release, downloaded, ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), replaced);
+        return installer.install(release, downloaded, ModCatalog.scan(install, Locale.ENGLISH), replaced);
     }
 
     private static @NotNull ModInstallResult installChosenRelease(@NotNull ModInstaller installer, @NotNull InstallLayout install,
@@ -263,11 +265,11 @@ final class ModInstallerTest {
         Path downloaded = installer.download(release, share -> {
         });
 
-        return installer.install(release, downloaded, ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), null);
+        return installer.install(release, downloaded, ModCatalog.scan(install, Locale.ENGLISH), null);
     }
 
     private static @NotNull ModEntry requireEntry(@NotNull InstallLayout install, @NotNull String jarName) throws IOException {
-        ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH).findByJarName(jarName);
+        ModEntry entry = ModCatalog.scan(install, Locale.ENGLISH).findByJarName(jarName);
 
         Assertions.assertNotNull(entry, jarName);
 

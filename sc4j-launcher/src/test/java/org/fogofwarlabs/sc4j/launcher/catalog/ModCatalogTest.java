@@ -71,9 +71,9 @@ final class ModCatalogTest {
         InstallLayout install = InstallLayout.of(directory);
 
         writeMod(install, "example.jar", MANIFEST.formatted("example", EngineVersion.CURRENT), true);
-        new SettingValuesFile(install.getModFiles("example").getSettingsFile()).write(Map.of("folder", directory.toString()));
+        new SettingValuesFile(install.getModLayout("example").getSettingsFile()).write(Map.of("folder", directory.toString()));
 
-        ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH).getEntries().getFirst();
+        ModEntry entry = ModCatalog.scan(install, Locale.ENGLISH).getEntries().getFirst();
 
         Assertions.assertEquals(ModStatus.READY, entry.getStatus());
         Assertions.assertEquals(List.of(), entry.getIssues());
@@ -87,7 +87,7 @@ final class ModCatalogTest {
 
         writeMod(install, "example.jar", MANIFEST.formatted("example", EngineVersion.CURRENT), true);
 
-        ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH).getEntries().getFirst();
+        ModEntry entry = ModCatalog.scan(install, Locale.ENGLISH).getEntries().getFirst();
 
         Assertions.assertEquals(ModStatus.WARNING, entry.getStatus());
         Assertions.assertTrue(entry.getStatus().isStartable());
@@ -103,10 +103,10 @@ final class ModCatalogTest {
 
         writeMod(install, "hiding.jar", MANIFEST.formatted("hiding", EngineVersion.CURRENT), true);
         writeMod(install, "showing.jar", showing, true);
-        new SettingValuesFile(install.getModFiles("hiding").getSettingsFile()).write(savedValues);
-        new SettingValuesFile(install.getModFiles("showing").getSettingsFile()).write(savedValues);
+        new SettingValuesFile(install.getModLayout("hiding").getSettingsFile()).write(savedValues);
+        new SettingValuesFile(install.getModLayout("showing").getSettingsFile()).write(savedValues);
 
-        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
+        ModCatalog catalog = ModCatalog.scan(install, Locale.ENGLISH);
         ModEntry hidingEntry = catalog.findByJarName("hiding.jar");
         ModEntry showingEntry = catalog.findByJarName("showing.jar");
 
@@ -124,8 +124,8 @@ final class ModCatalogTest {
 
         writeMod(install, "texts.jar", LOCALE_MANIFEST, false);
 
-        ModEntry korean = ModCatalog.scan(install, InstallationRecords.NONE, Locale.KOREA).getEntries().getFirst();
-        ModEntry japanese = ModCatalog.scan(install, InstallationRecords.NONE, Locale.JAPAN).getEntries().getFirst();
+        ModEntry korean = ModCatalog.scan(install, Locale.KOREA).getEntries().getFirst();
+        ModEntry japanese = ModCatalog.scan(install, Locale.JAPAN).getEntries().getFirst();
 
         Assertions.assertEquals(ModStatus.READY, korean.getStatus(), "the option of the display language is the default");
         Assertions.assertEquals(ModStatus.WARNING, japanese.getStatus(), "no option names the display language and none is declared");
@@ -138,7 +138,7 @@ final class ModCatalogTest {
 
         writeMod(install, "broken.jar", "{\"format\": 1, \"id\": ", true);
 
-        ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH).getEntries().getFirst();
+        ModEntry entry = ModCatalog.scan(install, Locale.ENGLISH).getEntries().getFirst();
 
         Assertions.assertEquals(ModStatus.ERROR, entry.getStatus());
         Assertions.assertFalse(entry.getStatus().isStartable());
@@ -152,7 +152,7 @@ final class ModCatalogTest {
 
         writeMod(install, "future.jar", MANIFEST.formatted("future", "1.0"), true);
 
-        ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH).getEntries().getFirst();
+        ModEntry entry = ModCatalog.scan(install, Locale.ENGLISH).getEntries().getFirst();
 
         Assertions.assertEquals(ModStatus.ERROR, entry.getStatus());
         Assertions.assertNotNull(entry.getManifest());
@@ -165,7 +165,7 @@ final class ModCatalogTest {
 
         writeMod(install, "no-icon.jar", MANIFEST.formatted("no-icon", EngineVersion.CURRENT), false);
 
-        ModEntry entry = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH).getEntries().getFirst();
+        ModEntry entry = ModCatalog.scan(install, Locale.ENGLISH).getEntries().getFirst();
 
         Assertions.assertEquals(ModStatus.ERROR, entry.getStatus());
         Assertions.assertEquals(ProblemCode.IMAGE_MISSING, ((ManifestIssue) entry.getIssues().getFirst()).getProblem().getCode());
@@ -179,7 +179,7 @@ final class ModCatalogTest {
         writeMod(install, "second.jar", MANIFEST.formatted("same", EngineVersion.CURRENT), true);
         writeMod(install, "other.jar", MANIFEST.formatted("other", EngineVersion.CURRENT), true);
 
-        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
+        ModCatalog catalog = ModCatalog.scan(install, Locale.ENGLISH);
         ModEntry first = catalog.findByJarName("first.jar");
         ModEntry second = catalog.findByJarName("second.jar");
         ModEntry other = catalog.findByJarName("other.jar");
@@ -211,7 +211,7 @@ final class ModCatalogTest {
         writeMod(install, "newer.jar",
                  REQUIRING_MANIFEST.formatted("newer", "1.0.0", EngineVersion.CURRENT, "{\"id\": \"base\", \"version\": \"2.0.0\"}"), false);
 
-        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
+        ModCatalog catalog = ModCatalog.scan(install, Locale.ENGLISH);
         ModEntry fitting = catalog.findByJarName("fitting.jar");
         RequirementIssue missing = findRequirementIssue(catalog, "missing.jar");
         RequirementIssue duplicate = findRequirementIssue(catalog, "duplicate.jar");
@@ -230,7 +230,7 @@ final class ModCatalogTest {
 
     @Test
     void scan_should_return_an_empty_list_without_a_mods_folder(@TempDir @NotNull Path directory) throws IOException {
-        Assertions.assertEquals(List.of(), ModCatalog.scan(InstallLayout.of(directory), InstallationRecords.NONE, Locale.ENGLISH).getEntries());
+        Assertions.assertEquals(List.of(), ModCatalog.scan(InstallLayout.of(directory), Locale.ENGLISH).getEntries());
     }
 
     /**

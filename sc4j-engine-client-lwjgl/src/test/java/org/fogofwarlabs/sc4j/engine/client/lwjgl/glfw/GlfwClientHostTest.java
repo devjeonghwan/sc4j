@@ -138,7 +138,7 @@ final class GlfwClientHostTest {
 
             Assertions.assertEquals(FRAME_LIMIT, application.frames);
             Assertions.assertEquals(FRAME_LIMIT, application.begunFrames);
-            Assertions.assertNull(window.getDisplayMode());
+            Assertions.assertNull(window.findDisplayMode());
         }
     }
 

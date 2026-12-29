@@ -26,7 +26,7 @@ final class LauncherMainTest {
 
     @Test
     void print_catalog_should_list_each_jar_with_its_status_and_reasons(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = InstallLayout.of(directory);
+        InstallLayout install = InstallLayout.of(directory); Files.copy(Path.of(System.getProperty("runtime.jar")), Files.createDirectories(install.getRuntimeDirectory().resolve("lib")).resolve("sc4j-base.jar"));
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 
         Files.createDirectories(install.getModsDirectory());

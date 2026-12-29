@@ -38,7 +38,7 @@ public final class LayeredMod implements Mod {
         String layers = LayeredMod.class.getClassLoader().getName() + "\n" + BaseLibrary.describeLoader() + "\n";
 
         try {
-            Files.writeString(context.getFiles().resolve(LAYERS_FILE), layers, StandardCharsets.UTF_8);
+            context.getFiles().getFile(LAYERS_FILE).writeText(layers);
         } catch (IOException exception) {
             throw ModException.create(exception, "The layers file cannot be written: {0}", exception.getMessage());
         }

@@ -23,6 +23,15 @@ public interface HostApplication {
     @NotNull FrameResult runFrame() throws IOException;
 
     /**
+     * Called when the window was asked to close, before the next frame. The default lets it close.
+     *
+     * @return {@code true} to keep the window open, for example to ask the player first, {@code false} to end the loop
+     */
+    default boolean handleCloseRequest() {
+        return false;
+    }
+
+    /**
      * Returns the frame rate limit of the frame just run; the host reads it after a presented frame.
      *
      * @return the frames per second the host paces to, or {@code 0} to present without waiting

@@ -83,7 +83,7 @@ public final class TestModHost {
     public static @NotNull ModHost open(@NotNull ModManifest manifest, @NotNull Mod mod, @NotNull Path folder, @NotNull String @NotNull ... arguments) throws ModException,
                                                                                                                                                               IOException,
                                                                                                                                                               SettingValuesException {
-        return ModHost.open(InstanceModSource.of(manifest, mod), createOptions(folder).setArguments(List.of(arguments)).build());
+        return ModHost.open(InstanceModSource.of(manifest, mod), createOptions(folder).setArguments(List.of(arguments)).setArgumentsTyped(true).build());
     }
 
 

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
@@ -20,7 +21,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -76,10 +76,10 @@ final class NetworkGameSceneTest {
      * Holds the rooms of a host and a joiner whose game the host started.
      */
     private static final class StartedRooms {
-        private final @NotNull RoomSession<InetSocketAddress> host;
-        private final @NotNull RoomSession<InetSocketAddress> joiner;
+        private final @NotNull RoomSession<NetworkAddress> host;
+        private final @NotNull RoomSession<NetworkAddress> joiner;
 
-        private StartedRooms(@NotNull RoomSession<InetSocketAddress> host, @NotNull RoomSession<InetSocketAddress> joiner) {
+        private StartedRooms(@NotNull RoomSession<NetworkAddress> host, @NotNull RoomSession<NetworkAddress> joiner) {
             this.host   = host;
             this.joiner = joiner;
         }
@@ -91,8 +91,8 @@ final class NetworkGameSceneTest {
     private static @NotNull StartedRooms startRooms(@NotNull GameSceneScenario first, @NotNull GameSceneScenario second) throws IOException {
         InMemoryDatagramNetwork memory = new InMemoryDatagramNetwork();
         LanNetwork hostNetwork = new LanNetwork(memory.open());
-        RoomSession<InetSocketAddress> host = first.hostRoom(hostNetwork, HOST_NAME);
-        RoomSession<InetSocketAddress> joiner = second.joinRoom(new LanNetwork(memory.open()),
+        RoomSession<NetworkAddress> host = first.hostRoom(hostNetwork, HOST_NAME);
+        RoomSession<NetworkAddress> joiner = second.joinRoom(new LanNetwork(memory.open()),
                                                                 RoomJoin.direct(hostNetwork.getLocalAddress(), NO_PASSWORD), JOINER_NAME);
         Runnable poll = () -> pollRooms(host, joiner);
 
@@ -169,8 +169,8 @@ final class NetworkGameSceneTest {
         try (GameSceneScenario first = new GameSceneScenario(storage.resolve(HOST_NAME));
              GameSceneScenario second = new GameSceneScenario(storage.resolve(JOINER_NAME))) {
             StartedRooms rooms = startRooms(first, second);
-            RoomSession<InetSocketAddress> host = rooms.host;
-            RoomSession<InetSocketAddress> joiner = rooms.joiner;
+            RoomSession<NetworkAddress> host = rooms.host;
+            RoomSession<NetworkAddress> joiner = rooms.joiner;
             Frames frames = new Frames(first, second);
             NetworkGameScene hostScene = first.startNetworkGame(host);
             Game hostGame = hostScene.getSession().getGame();

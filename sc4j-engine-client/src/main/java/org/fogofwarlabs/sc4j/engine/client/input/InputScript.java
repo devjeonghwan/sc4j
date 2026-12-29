@@ -128,9 +128,9 @@ public final class InputScript {
         /**
          * Saves the next drawn frame to the requested PNG file.
          *
-         * @param file the PNG the next drawn frame is saved to
+         * @param file the name of the PNG file as the script gives it
          */
-        void captureNext(@NotNull Path file);
+        void captureNext(@NotNull String file);
 
         /**
          * Returns whether the frame a {@link #captureNext} call asked for is not saved yet. The default is a sink that saves no later than the
@@ -401,7 +401,7 @@ public final class InputScript {
                 }
                 case SCROLL_STEP -> sink.onWheelScrolled(Double.parseDouble(argument));
                 case SHOT_STEP -> {
-                    sink.captureNext(Path.of(argument));
+                    sink.captureNext(argument);
 
                     return;
                 }

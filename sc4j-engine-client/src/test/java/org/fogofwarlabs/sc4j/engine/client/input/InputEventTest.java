@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.input;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -105,8 +106,8 @@ final class InputEventTest {
 
     @Test
     void file_drop_events_hold_a_copy_of_the_files_at_the_pointer() {
-        List<Path> files = List.of(Path.of("first.rep"), Path.of("second.rep"));
-        InputEvent dropped = InputEvent.createFilesDropped(files, POINTER_X, POINTER_Y);
+        List<org.fogofwarlabs.sc4j.base.file.LocalFile> files = List.of(LocalFile.of(Path.of("first.rep")), LocalFile.of(Path.of("second.rep")));
+        InputEvent dropped = InputEvent.createFilesDropped(files, List.of(), POINTER_X, POINTER_Y);
         InputEvent moved = dropped.createAt(POINTER_Y, POINTER_X);
 
         Assertions.assertEquals(InputEvent.Type.FILES_DROPPED, dropped.getType());
@@ -117,7 +118,7 @@ final class InputEventTest {
         Assertions.assertEquals(files, moved.getFiles());
         Assertions.assertEquals(POINTER_Y, moved.getX());
         Assertions.assertThrows(UnsupportedOperationException.class, () -> dropped.getFiles().clear());
-        Assertions.assertThrows(IllegalArgumentException.class, () -> InputEvent.createFilesDropped(List.of(), POINTER_X, POINTER_Y));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> InputEvent.createFilesDropped(List.of(), List.of(), POINTER_X, POINTER_Y));
         Assertions.assertTrue(InputEvent.createPointerMoved(POINTER_X, POINTER_Y).getFiles().isEmpty());
     }
 

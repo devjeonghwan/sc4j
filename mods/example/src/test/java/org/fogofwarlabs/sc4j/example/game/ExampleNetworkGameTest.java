@@ -19,6 +19,7 @@ import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrder;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
@@ -156,7 +157,7 @@ final class ExampleNetworkGameTest {
 
                 Assertions.assertNotNull(worker, "the guest plays the north and has a worker");
 
-                sink.submit(person, command, command.create(this.game, worker, orders.getStandardOrders().getMove(),
+                sink.submit(person, command, command.create(this.game, worker, orders.getStandardOrders().getType(StandardOrder.MOVE),
                                                             OrderTarget.ofPoint(hostStart.getX(), hostStart.getY()), false));
             }
 

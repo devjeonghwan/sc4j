@@ -4,6 +4,7 @@ import org.bytedeco.ffmpeg.avcodec.AVCodec;
 import org.bytedeco.ffmpeg.avcodec.AVCodecContext;
 import org.bytedeco.ffmpeg.avcodec.AVPacket;
 import org.bytedeco.ffmpeg.avformat.*;
+import org.bytedeco.ffmpeg.avutil.AVDictionary;
 import org.bytedeco.ffmpeg.avutil.AVFrame;
 import org.bytedeco.ffmpeg.avutil.AVRational;
 import org.bytedeco.ffmpeg.swscale.SwsContext;
@@ -82,6 +83,22 @@ final class FfmpegVideoStream implements VideoStream {
 
     private static final int ERROR_TEXT_SIZE = 256;
 
+    private static final @NotNull String FORMAT_LIST_OPTION = "format_whitelist";
+    private static final @NotNull String PROTOCOL_LIST_OPTION = "protocol_whitelist";
+    private static final @NotNull String CODEC_LIST_OPTION = "codec_whitelist";
+    /**
+     * The containers a clip may have. The list formats of FFmpeg (DASH, HLS, SDP, concat) open other addresses and files.
+     */
+    private static final @NotNull String FORMATS = "matroska,webm";
+    /**
+     * The protocols a clip may open: none, its bytes come from memory.
+     */
+    private static final @NotNull String PROTOCOLS = "none";
+    /**
+     * The codecs a clip may have: those of WebM, and FLAC.
+     */
+    private static final @NotNull String CODECS = "libvpx,libvpx-vp9,vp8,vp9,libdav1d,libaom-av1,av1,vorbis,libvorbis,opus,libopus,flac";
+
     /**
      * The open streams by the ID their {@code opaque} pointer holds.
      */
@@ -146,6 +163,25 @@ final class FfmpegVideoStream implements VideoStream {
         }
 
         return error + " (" + new String(text, 0, length, StandardCharsets.UTF_8) + ")";
+    }
+
+    /**
+     * Opens a decoder of {@link #CODECS}.
+     *
+     * @param context the context of the decoder
+     * @param decoder the decoder
+     * @return {@code 0} on success, a negative FFmpeg error otherwise, also for a decoder outside the list
+     */
+    private static int openCodec(@NotNull AVCodecContext context, @NotNull AVCodec decoder) {
+        AVDictionary options = new AVDictionary(null);
+
+        av_dict_set(options, CODEC_LIST_OPTION, CODECS, 0);
+
+        int opening = avcodec_open2(context, decoder, options);
+
+        av_dict_free(options);
+
+        return opening;
     }
 
     /**
@@ -252,7 +288,15 @@ final class FfmpegVideoStream implements VideoStream {
         opened.pb(this.input);
         opened.flags(opened.flags() | CUSTOM_INPUT_FLAG);
 
-        int opening = avformat_open_input(opened, (String) null, null, null);
+        AVDictionary inputOptions = new AVDictionary(null);
+
+        av_dict_set(inputOptions, FORMAT_LIST_OPTION, FORMATS, 0);
+        av_dict_set(inputOptions, PROTOCOL_LIST_OPTION, PROTOCOLS, 0);
+        av_dict_set(inputOptions, CODEC_LIST_OPTION, CODECS, 0);
+
+        int opening = avformat_open_input(opened, (String) null, null, inputOptions);
+
+        av_dict_free(inputOptions);
 
         if (opening < 0) {
             this.close();
@@ -304,7 +348,7 @@ final class FfmpegVideoStream implements VideoStream {
 
         avcodec_parameters_to_context(decoderContext, stream.codecpar());
 
-        if (avcodec_open2(decoderContext, decoder, (PointerPointer<?>) null) < 0) {
+        if (openCodec(decoderContext, decoder) < 0) {
             this.close();
 
             throw Exceptions.newIOException("FFmpeg cannot open the video decoder.");
@@ -353,7 +397,7 @@ final class FfmpegVideoStream implements VideoStream {
             if (audioContext != null) {
                 avcodec_parameters_to_context(audioContext, audioStream.codecpar());
 
-                if (avcodec_open2(audioContext, audioDecoder, (PointerPointer<?>) null) >= 0) {
+                if (openCodec(audioContext, audioDecoder) >= 0) {
                     this.audioCodec = audioContext;
                 } else {
                     avcodec_free_context(audioContext);

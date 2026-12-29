@@ -1,9 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher;
 
-import javafx.application.Application;
-import javafx.application.Platform;
-import javafx.stage.Stage;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.text.WebAddressUtils;
 import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.fogofwarlabs.sc4j.base.work.WorkService;
 import org.fogofwarlabs.sc4j.base.work.WorkSettings;
@@ -22,6 +20,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Path;
 import java.util.function.Consumer;
+import javafx.application.Application;
+import javafx.application.Platform;
+import javafx.stage.Stage;
 
 /**
  * Runs the launcher window as a JavaFX application. {@link LauncherMain} starts it with the install folder as the named parameter
@@ -66,10 +67,11 @@ public final class LauncherApplication extends Application {
 
         InstallLayout install = InstallLayout.of(Path.of(installParameter));
         Consumer<String> showDocument = document -> this.getHostServices().showDocument(document);
+        Consumer<String> openWebsite = address -> showDocument.accept(WebAddressUtils.parse(address).toASCIIString());
         WorkService work = WorkService.create(WorkSettings.createDefault());
         WorkLane lane = work.getRoot().getBlocking();
         FolderOpener folderOpener = new FolderOpener(showDocument, lane);
-        LauncherServices opened = LauncherServices.open(install, version == null ? DEVELOPMENT_VERSION : version, showDocument, folderOpener::open,
+        LauncherServices opened = LauncherServices.open(install, version == null ? DEVELOPMENT_VERSION : version, openWebsite, folderOpener::open,
                                                         new ChatTone(lane)::play, Platform::runLater, work);
         LauncherController controller;
         LauncherWindow window;

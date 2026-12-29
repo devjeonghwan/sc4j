@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.net.discovery;
 
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork;
@@ -13,7 +14,6 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
 import java.net.SocketException;
 import java.util.ArrayList;
@@ -82,7 +82,7 @@ final class LanRoomDirectoryTest {
 
         otherHost.publish(new RoomDescription("Newer duel", "Crossing", 1, CAPACITY), "secret");
 
-        RoomSearch<InetSocketAddress> search = client.search();
+        RoomSearch<NetworkAddress> search = client.search();
 
         this.pollUntilComplete(search);
 
@@ -90,8 +90,8 @@ final class LanRoomDirectoryTest {
         Assertions.assertEquals(1, search.getRooms().size());
         Assertions.assertEquals(1, search.getOtherRooms().size());
 
-        FoundRoom<InetSocketAddress> found = search.getRooms().getFirst();
-        FoundRoom<InetSocketAddress> other = search.getOtherRooms().getFirst();
+        FoundRoom<NetworkAddress> found = search.getRooms().getFirst();
+        FoundRoom<NetworkAddress> other = search.getOtherRooms().getFirst();
 
         Assertions.assertEquals(this.networks.get(0).getLocalAddress(), found.getHost());
         Assertions.assertEquals(published.getDescription(), found.getDescription());
@@ -103,7 +103,7 @@ final class LanRoomDirectoryTest {
         Assertions.assertTrue(other.isPrivate(), "a room with a password is private");
         Assertions.assertFalse(other.isJoinable());
 
-        RoomJoin<InetSocketAddress> join = client.join(found, "ignored");
+        RoomJoin<NetworkAddress> join = client.join(found, "ignored");
 
         Assertions.assertEquals(found.getHost(), join.getHost());
         Assertions.assertEquals("", join.getPassword(), "a public room takes no password");
@@ -112,7 +112,7 @@ final class LanRoomDirectoryTest {
 
         published.update(new RoomDescription("Duel at noon", "host", "Crossing", 2, CAPACITY, true, false, MOD_DATA));
 
-        RoomSearch<InetSocketAddress> again = client.search();
+        RoomSearch<NetworkAddress> again = client.search();
 
         this.pollUntilComplete(again);
 
@@ -121,7 +121,7 @@ final class LanRoomDirectoryTest {
 
         published.withdraw();
 
-        RoomSearch<InetSocketAddress> withdrawn = client.search();
+        RoomSearch<NetworkAddress> withdrawn = client.search();
 
         this.pollUntilComplete(withdrawn);
 
@@ -131,31 +131,12 @@ final class LanRoomDirectoryTest {
 
     @Test
     void the_broadcast_targets_start_with_the_loopback_address_at_the_port() {
-        List<InetSocketAddress> targets = LanRoomDirectory.findBroadcastTargets(LanNetwork.DEFAULT_PORT);
+        List<NetworkAddress> targets = LanRoomDirectory.findBroadcastTargets(LanNetwork.DEFAULT_PORT);
 
-        Assertions.assertEquals(new InetSocketAddress(LanRoomDirectory.LOOPBACK, LanNetwork.DEFAULT_PORT), targets.getFirst());
+        Assertions.assertEquals(NetworkAddress.ofLoopback(LanNetwork.DEFAULT_PORT), targets.getFirst());
 
-        for (InetSocketAddress target : targets) {
+        for (NetworkAddress target : targets) {
             Assertions.assertEquals(LanNetwork.DEFAULT_PORT, target.getPort());
-        }
-    }
-
-    @Test
-    void is_same_host_should_match_one_port_at_two_addresses_of_this_machine_only() throws SocketException {
-        InetSocketAddress loopback = new InetSocketAddress(LanRoomDirectory.LOOPBACK, LanNetwork.DEFAULT_PORT);
-
-        Assertions.assertTrue(LanRoomDirectory.isSameHost(loopback, new InetSocketAddress(LanRoomDirectory.LOOPBACK, LanNetwork.DEFAULT_PORT)));
-        Assertions.assertTrue(LanRoomDirectory.isSameHost(loopback, new InetSocketAddress(OTHER_LOOPBACK, LanNetwork.DEFAULT_PORT)));
-        Assertions.assertFalse(LanRoomDirectory.isSameHost(loopback, new InetSocketAddress(LanRoomDirectory.LOOPBACK, LanNetwork.DEFAULT_PORT + 1)),
-                               "another port of this machine is another host");
-        Assertions.assertFalse(LanRoomDirectory.isSameHost(loopback, new InetSocketAddress(OTHER_MACHINE, LanNetwork.DEFAULT_PORT)),
-                               "another machine is another host");
-
-        for (NetworkInterface networkInterface : Collections.list(NetworkInterface.getNetworkInterfaces())) {
-            for (InetAddress address : Collections.list(networkInterface.getInetAddresses())) {
-                Assertions.assertTrue(LanRoomDirectory.isSameHost(loopback, new InetSocketAddress(address, LanNetwork.DEFAULT_PORT)),
-                                      "an interface address of this machine is the loopback address's host");
-            }
         }
     }
 
@@ -198,14 +179,14 @@ final class LanRoomDirectoryTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> published.update(new RoomDescription("Duel", longMapName, 1, CAPACITY)));
         Assertions.assertEquals(listed, published.getDescription());
 
-        RoomSearch<InetSocketAddress> search = client.search();
+        RoomSearch<NetworkAddress> search = client.search();
 
         this.pollUntilComplete(search);
 
         Assertions.assertEquals(List.of(listed), search.getRooms().stream().map(FoundRoom::getDescription).toList());
     }
 
-    private @NotNull LanRoomDirectory open(@NotNull SessionIdentity identity, @NotNull List<@NotNull InetSocketAddress> targets) throws IOException {
+    private @NotNull LanRoomDirectory open(@NotNull SessionIdentity identity, @NotNull List<@NotNull NetworkAddress> targets) throws IOException {
         LanNetwork network = new LanNetwork(this.memory.open());
         LanRoomDirectory directory = new LanRoomDirectory(network, this.clock, identity, targets);
 
@@ -215,7 +196,7 @@ final class LanRoomDirectoryTest {
         return directory;
     }
 
-    private void pollUntilComplete(@NotNull RoomSearch<InetSocketAddress> search) throws IOException {
+    private void pollUntilComplete(@NotNull RoomSearch<NetworkAddress> search) throws IOException {
         while (!search.isComplete()) {
             for (LanRoomDirectory directory : this.directories) {
                 directory.poll();

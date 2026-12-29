@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.beaconlink.client;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.beaconlink.api.*;
 import org.fogofwarlabs.sc4j.beaconlink.peer.account.Account;
@@ -11,8 +12,10 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.ProtocolClock;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.file.ConfiguredNode;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.IdentityKeyPair;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.identity.PlayerStamp;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.nat.firewall.InboundFirewall;
 import org.fogofwarlabs.sc4j.net.nat.mapping.PortMappingConfiguration;
+import org.fogofwarlabs.sc4j.net.udp.EndpointSettings;
 import org.fogofwarlabs.sc4j.net.udp.UdpDatagramEndpoint;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -166,7 +169,8 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
         KnownNodes knownNodes = this.setup.openKnownNodes();
         IdentityKeyPair keyPair = this.setup.readKey(random);
         PlayerStamp stamp = this.setup.readStamp(keyPair, this.configuration.getStampDifficulty());
-        UdpDatagramEndpoint endpoint = UdpDatagramEndpoint.open(this.findBindAddress(knownNodes));
+        NetworkAddress address = NetworkAddress.of(this.findBindAddress(knownNodes));
+        UdpDatagramEndpoint endpoint = UdpDatagramEndpoint.open(new EndpointSettings.Builder(address).build());
         BeaconLinkClient session;
 
         try {
@@ -230,6 +234,7 @@ public final class ClientBeaconLink implements BeaconLink, Closeable {
     /**
      * Closes the sessions the mod left open, in the order they were opened; the use of the account belongs to the caller.
      */
+    @OpenToMods("Ends only the sessions of this run.")
     @Override
     public void close() {
         for (BeaconLinkClient session : this.sessions) {

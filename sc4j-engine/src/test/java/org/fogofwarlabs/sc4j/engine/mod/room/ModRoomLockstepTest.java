@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.mod.room;
 
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkNetwork;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
@@ -15,7 +16,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.economy.EconomySystem;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.file.GameRecording;
-import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
+import org.fogofwarlabs.sc4j.engine.file.GameFileStart;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
@@ -46,7 +47,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -308,7 +308,7 @@ final class ModRoomLockstepTest {
                                                            SessionRoster.of(peers, peerPlayers, peer), schedule, null, null);
             GameSession session = SessionFactory.createNetwork(new DirectWorkService().getRoot(), lockstep, scenario.getCommands(),
                                                                peerPlayers.get(peer.getNumber()));
-            GameRecording recording = scenario.getReplayFormat().createRecording(RecordingStart.of(game), CHECKPOINT_INTERVAL);
+            GameRecording recording = scenario.getReplayFormat().createRecording(GameFileStart.of(game), CHECKPOINT_INTERVAL);
 
             session.getSimulation().setRecorder(recording);
             machines.add(new Machine(game, session, recording));
@@ -550,9 +550,9 @@ final class ModRoomLockstepTest {
 
         scenario.getRoomRules().setMemberKind(ControllerKind.COMPUTER);
 
-        try (RoomSession<InetSocketAddress> host = scenario.host(LanNetwork.open(new InetSocketAddress(LOOPBACK, ANY_PORT)), null,
+        try (RoomSession<NetworkAddress> host = scenario.host(LanNetwork.open(NetworkAddress.parse(LOOPBACK, ANY_PORT)), null,
                                                                  RoomGameScenario.PLAYER_COUNT, "host", scenario.getSettings(), NetworkClock.SYSTEM);
-             RoomSession<InetSocketAddress> joiner = scenario.join(LanNetwork.open(new InetSocketAddress(LOOPBACK, ANY_PORT)),
+             RoomSession<NetworkAddress> joiner = scenario.join(LanNetwork.open(NetworkAddress.parse(LOOPBACK, ANY_PORT)),
                                                                    RoomJoin.direct(host.getNetwork().getLocalAddress(), RoomGameScenario.NO_PASSWORD),
                                                                    "joiner", scenario.getSettings(), NetworkClock.SYSTEM)) {
             Runnable poll = () -> {
@@ -572,11 +572,11 @@ final class ModRoomLockstepTest {
             host.getLobby().request(RoomChange.ready(true));
             RoomGameScenario.waitUntil(host::isReadyToStart, poll);
 
-            NetworkGameStart<InetSocketAddress> hostStart = host.start(SEED);
+            NetworkGameStart<NetworkAddress> hostStart = host.start(SEED);
 
             RoomGameScenario.waitUntil(() -> joiner.getLobby().getLobbyState() == LobbyState.STARTED, poll);
 
-            NetworkGameStart<InetSocketAddress> joinerStart = joiner.getLobby().getStart();
+            NetworkGameStart<NetworkAddress> joinerStart = joiner.getLobby().getStart();
 
             Assertions.assertNotNull(joinerStart);
             Assertions.assertSame(content.getWardens(), joinerStart.getSetup().getPlayers().get(RoomGameScenario.SECOND_SLOT).getFaction(),

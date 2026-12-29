@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.ui;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.client.host.TextComposition;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
@@ -11,7 +13,6 @@ import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.nio.file.Path;
 import java.util.List;
 
 /**
@@ -644,12 +645,13 @@ public abstract class Widget {
     }
 
     /**
-     * Takes files dropped onto the widget.
+     * Takes files and folders dropped onto the widget; at least one of the lists holds something.
      *
-     * @param files the dropped files in the platform's order; never empty
+     * @param files   the dropped files in the platform's order
+     * @param folders the dropped folders in the platform's order
      * @return {@code true} if the widget took the files, {@code false} to let the layer handle them
      */
-    public boolean handleFilesDropped(@NotNull List<@NotNull Path> files) {
+    public boolean handleFilesDropped(@NotNull List<@NotNull LocalFile> files, @NotNull List<@NotNull LocalFolder> folders) {
         return false;
     }
 

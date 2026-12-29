@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.client.camera.Camera;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
@@ -92,7 +93,7 @@ final class StandardReplaySceneTest {
 
         try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
             StandardClient standard = scenario.getStandard();
-            StandardReplayScene scene = new StandardReplayScene(standard, replay);
+            StandardReplayScene scene = new StandardReplayScene(standard, LocalFile.of(replay));
             StandardLoadingScene loading = new StandardLoadingScene(standard, "Replay", List.of(), scene);
             LoadingService service = loading.getLoading();
 

@@ -166,6 +166,14 @@ public final class RecordingBeaconLink implements BeaconLink {
         }
 
         /**
+         * @return {@code true} if a node is registered, {@code false} otherwise
+         */
+        @Override
+        public boolean isRegistered() {
+            return this.observedAddress != null;
+        }
+
+        /**
          * @return what the session knows of its network's direct connections: {@link LinkConnectivity#UNKNOWN}, since one node observes it
          */
         @Override

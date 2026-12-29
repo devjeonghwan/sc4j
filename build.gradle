@@ -235,28 +235,31 @@ configure((apiModules + publishedTestFixtureModules).unique().collect { name -> 
     }
 }
 
-// The mod API packages: the root packages (org.fogofwarlabs.sc4j.<root>) of the API modules above, which mods compile against. The mod
-// class loader of sc4j-engine (engine.mod.host.ModClassLoader) takes them from the resource mod-api-packages.txt and loads them only
-// from the runtime, so a mod jar that ships a class of one of them cannot shadow it.
-def modApiPackages = apiModules.collectMany { name ->
-    def packageRoot = file(name + '/src/main/java/org/fogofwarlabs/sc4j')
-    (packageRoot.listFiles() ?: []).findAll { folder -> folder.isDirectory() }.collect { folder -> 'org.fogofwarlabs.sc4j.' + folder.name + '.' }
-}.unique().sort()
-project(':sc4j-engine') { module ->
-    def modApiResources = module.layout.buildDirectory.dir('generated/mod-api-packages')
-    def writeModApiPackages = module.tasks.register('writeModApiPackages') {
-        description = 'Writes the mod API packages into the resources of the engine module (mod-api-packages.txt of ModClassLoader).'
-        inputs.property('modApiPackages', modApiPackages)
-        outputs.dir(modApiResources)
+// The packages that mods see: those of these modules, without the closed ones. A module that is not listed is closed to mods. The mod check and
+// the mod class loader read them from the resource engine-packages.txt of sc4j-mod-check.
+def modVisibleModules = ['sc4j-base', 'sc4j-mod-manifest', 'sc4j-engine-core', 'sc4j-engine-asset', 'sc4j-engine-sim', 'sc4j-engine-net',
+                         'sc4j-engine-client', 'sc4j-engine-script', 'sc4j-engine', 'sc4j-net', 'sc4j-beaconlink-api', 'sc4j-beaconlink-chat',
+                         'sc4j-translate']
+def modClosedPackages = ['org.fogofwarlabs.sc4j.engine.mod.host', 'org.fogofwarlabs.sc4j.engine.script.wasmtime']
+def modVisiblePackages = modVisibleModules.collectMany { name ->
+    def root = file(name + '/src/main/java')
+    fileTree(root) { include '**/*.java' }.files.collect { file -> root.toPath().relativize(file.parentFile.toPath()).join('.') }
+}.unique().findAll { name -> !(name in modClosedPackages) }.plus('org.jetbrains.annotations').sort()
+project(':sc4j-mod-check') { module ->
+    def modVisibleResources = module.layout.buildDirectory.dir('generated/engine-packages')
+    def writeEnginePackages = module.tasks.register('writeEnginePackages') {
+        description = 'Writes the packages that mods see into the resources of the mod check (engine-packages.txt).'
+        inputs.property('modVisiblePackages', modVisiblePackages)
+        outputs.dir(modVisibleResources)
         doLast {
-            def folder = modApiResources.get().dir('org/fogofwarlabs/sc4j/engine/mod/host').asFile
-            modApiResources.get().asFile.deleteDir()
+            def folder = modVisibleResources.get().dir('org/fogofwarlabs/sc4j/check').asFile
+            modVisibleResources.get().asFile.deleteDir()
             folder.mkdirs()
-            new File(folder, 'mod-api-packages.txt').setText(modApiPackages.collect { prefix -> prefix + '\n' }.join(''), 'UTF-8')
+            new File(folder, 'engine-packages.txt').setText(modVisiblePackages.collect { name -> name + '\n' }.join(''), 'UTF-8')
         }
     }
     module.plugins.withId('java-library') {
-        module.sourceSets.main.resources.srcDir(writeModApiPackages)
+        module.sourceSets.main.resources.srcDir(writeEnginePackages)
     }
 }
 
@@ -854,6 +857,7 @@ def publishedModules = [
     'sc4j-install'             : 'SC4J install layout: the programs, the mods, the user data, the files of each owner, the installation ' +
                                  'records of the computer, the package platforms and the start of runtime processes.',
     'sc4j-mod-manifest'        : 'SC4J mod manifest (sc4j-mod.json), its settings schema and the settings value files.',
+    'sc4j-mod-check'           : 'SC4J mod check: what mods may use of the JDK and the engine, and the check of a mod jar against it.',
     'sc4j-engine-core'         : 'SC4J engine core: fixed-point math, players and player sets.',
     'sc4j-engine-asset'        : 'SC4J engine assets: resource models of pictures, sounds and text, the typed resource provider and the ' +
                                  'standard data pack.',

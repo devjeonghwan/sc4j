@@ -105,6 +105,7 @@ public final class GlfwGammaControl implements GammaControl {
 
     private final @NotNull GlfwHostWindow window;
 
+    private short @Nullable [] requestedRamp;
     private long gammaMonitor;
     private short @Nullable [] appliedGammaRamp;
     private short @Nullable [] originalGammaRamp;
@@ -117,6 +118,7 @@ public final class GlfwGammaControl implements GammaControl {
     GlfwGammaControl(@NotNull GlfwHostWindow window) {
         this.window = window;
 
+        this.requestedRamp     = null;
         this.gammaMonitor      = MemoryUtil.NULL;
         this.appliedGammaRamp  = null;
         this.originalGammaRamp = null;
@@ -136,8 +138,20 @@ public final class GlfwGammaControl implements GammaControl {
             throw Exceptions.newIllegalArgumentException("A gamma ramp holds {0} values, not {1}.", RAMP_SIZE * RAMP_CHANNEL_COUNT, ramp.length);
         }
 
+        this.requestedRamp = ramp == null ? null : ramp.clone();
+
+        this.applyRequested(this.window.isFocused());
+    }
+
+    /**
+     * Applies the ramp last asked for, or gives the monitor its original ramp back while the window is not focused.
+     *
+     * @param focused {@code true} if the window has the focus, {@code false} otherwise
+     */
+    void applyRequested(boolean focused) {
+        short[] ramp = this.requestedRamp;
         long monitor = GLFW.glfwGetWindowMonitor(this.window.getHandle());
-        long target = ramp != null && monitor != MemoryUtil.NULL && this.window.isFocused() ? monitor : MemoryUtil.NULL;
+        long target = ramp != null && monitor != MemoryUtil.NULL && focused ? monitor : MemoryUtil.NULL;
 
         if (target == this.gammaMonitor && (target == MemoryUtil.NULL || Arrays.equals(ramp, this.appliedGammaRamp))) {
             return;
@@ -161,7 +175,7 @@ public final class GlfwGammaControl implements GammaControl {
         }
 
         this.gammaMonitor     = target;
-        this.appliedGammaRamp = ramp == null ? null : ramp.clone();
+        this.appliedGammaRamp = ramp;
     }
 
     /**

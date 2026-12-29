@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.manifest.settings;
 
+import org.fogofwarlabs.sc4j.base.io.LocalPathUtils;
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
 import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
 import org.fogofwarlabs.sc4j.manifest.validation.ValidationResult;
@@ -13,10 +15,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Defines a {@code file} setting: the value must name an existing regular file whose extension, when
- * {@code extensions} lists any, is one of them (compared without case).
+ * Defines a {@code file} setting: the value is the path of a file as text, whose extension, when {@code extensions} lists any, is one of them (compared without
+ * case). It permits nothing: a mod that opens the file still asks for it. The launcher checks that the file exists ({@link SettingsSchema#withPlaceChecks}).
  */
-public final class FileSetting extends SettingDefinition<Path> {
+public final class FileSetting extends SettingDefinition<String> {
     private static final char EXTENSION_SEPARATOR = '.';
 
     /**
@@ -34,6 +36,8 @@ public final class FileSetting extends SettingDefinition<Path> {
 
     private final @NotNull List<@NotNull String> extensions;
 
+    private final boolean checkingPlace;
+
     /**
      * Creates a {@link FileSetting} instance.
      *
@@ -46,9 +50,15 @@ public final class FileSetting extends SettingDefinition<Path> {
      * @param extensions   the allowed extensions, with or without the leading dot; empty allows any file
      */
     public FileSetting(@NotNull String key, @NotNull LocalizedText label, @Nullable LocalizedText description,
-                       boolean required, @Nullable Path defaultValue, @Nullable LocalizedText message,
+                       boolean required, @Nullable String defaultValue, @Nullable LocalizedText message,
                        @NotNull List<@NotNull String> extensions) {
-        super(SettingKey.of(key, Path.class), label, description, required, defaultValue, message);
+        this(key, label, description, required, defaultValue, message, extensions, false);
+    }
+
+    private FileSetting(@NotNull String key, @NotNull LocalizedText label, @Nullable LocalizedText description,
+                        boolean required, @Nullable String defaultValue, @Nullable LocalizedText message,
+                        @NotNull List<@NotNull String> extensions, boolean checkingPlace) {
+        super(SettingKey.of(key, String.class), label, description, required, defaultValue, message);
 
         List<String> normalized = new ArrayList<>(extensions.size());
 
@@ -57,6 +67,8 @@ public final class FileSetting extends SettingDefinition<Path> {
         }
 
         this.extensions = List.copyOf(normalized);
+
+        this.checkingPlace = checkingPlace;
     }
 
     /**
@@ -81,9 +93,19 @@ public final class FileSetting extends SettingDefinition<Path> {
      * @return the created setting
      */
     @Override
-    @NotNull FileSetting withDefaultValue(@Nullable Path defaultValue) {
+    @NotNull FileSetting withDefaultValue(@Nullable String defaultValue) {
         return new FileSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), defaultValue, this.getMessage(),
-                               this.extensions);
+                               this.extensions, this.checkingPlace);
+    }
+
+    /**
+     * Creates the same setting that also looks at the disk when it checks a value ({@link SettingsSchema#withPlaceChecks}).
+     *
+     * @return the created setting
+     */
+    @NotNull FileSetting withPlaceChecks() {
+        return new FileSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), this.getDefaultValue(), this.getMessage(),
+                               this.extensions, true);
     }
 
     /**
@@ -102,10 +124,10 @@ public final class FileSetting extends SettingDefinition<Path> {
      * Converts a parsed JSON value to the Java value of this setting's type. A value of the wrong JSON type is not valid.
      *
      * @param json the parsed JSON value
-     * @return the path, or {@code null} if the JSON value is not a valid path string
+     * @return the text of the path, or {@code null} if the JSON value is not a valid path string
      */
     @Override
-    public @Nullable Path convert(@NotNull Object json) {
+    public @Nullable String convert(@NotNull Object json) {
         return convertPath(json);
     }
 
@@ -116,25 +138,28 @@ public final class FileSetting extends SettingDefinition<Path> {
      * @return the JSON value: the path as a string
      */
     @Override
-    public @NotNull Object toJson(@NotNull Path value) {
-        return value.toString();
+    public @NotNull Object toJson(@NotNull String value) {
+        return value;
     }
 
     /**
-     * Runs the type's declarative checks on a value.
+     * Runs the type's declarative checks on a value. In the launcher they look at the disk, but not at a network share: that would connect to its computer.
      *
      * @param file     the value
      * @param problems receives a problem for each failed check, with this setting's {@link #getMessage() message}
      */
+    @OpenToMods("Looks at the disk only in the launcher (SettingsSchema.withPlaceChecks).")
     @Override
-    public void check(@NotNull Path file, @NotNull ValidationResult.Builder problems) {
-        if (!Files.isRegularFile(file)) {
+    public void check(@NotNull String file, @NotNull ValidationResult.Builder problems) {
+        Path place = Path.of(file);
+
+        if (this.checkingPlace && !LocalPathUtils.isNetworkShare(place) && !Files.isRegularFile(place)) {
             problems.addCheckFailure(ProblemCode.VALUE_FILE, this.getName(), this.getMessage(), "Not a file: {0}", file);
 
             return;
         }
 
-        Path fileName = file.getFileName();
+        Path fileName = place.getFileName();
         String name = fileName == null ? "" : fileName.toString();
         int separator = name.lastIndexOf(EXTENSION_SEPARATOR);
         String extension = separator < 0 ? "" : name.substring(separator + 1).toLowerCase(Locale.ROOT);

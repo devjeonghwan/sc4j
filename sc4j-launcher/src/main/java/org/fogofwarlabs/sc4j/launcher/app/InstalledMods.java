@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.catalog.mods.ModRelease;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModCatalog;
+import org.fogofwarlabs.sc4j.launcher.catalog.ModCodeChecker;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
 import org.fogofwarlabs.sc4j.launcher.install.ModInstaller;
 import org.fogofwarlabs.sc4j.launcher.install.ModSource;
@@ -144,12 +145,35 @@ public final class InstalledMods {
     }
 
     /**
-     * Scans the mods folder again and tells the listener.
+     * Scans the mods folder again, tells the listener and checks the code of the mods in the background.
      */
     public void refresh() {
         this.catalog = this.scan();
 
         this.controller.getListener().onCatalogChanged();
+        this.checkCode();
+    }
+
+    /**
+     * Checks the code of the mods in the background and tells the listener. A mod may be started before it is done: the runtime checks it too.
+     */
+    public void checkCode() {
+        ModCatalog scanned = this.catalog;
+        ModCodeChecker checker = this.services.getModCodeChecker();
+
+        this.services.getBackgroundLane().execute(() -> {
+            ModCatalog checked = scanned.checkCode(checker);
+
+            this.uiExecutor.execute(() -> {
+                if (this.catalog != scanned) {
+                    return;
+                }
+
+                this.catalog = checked;
+
+                this.controller.getListener().onCatalogChanged();
+            });
+        });
     }
 
     /**

@@ -104,8 +104,8 @@ final class InputScriptTest {
          * @param file the PNG the next drawn frame is saved to
          */
         @Override
-        public void captureNext(@NotNull Path file) {
-            this.events.add("shot " + file.getFileName());
+        public void captureNext(@NotNull String file) {
+            this.events.add("shot " + Path.of(file).getFileName());
         }
 
         /**

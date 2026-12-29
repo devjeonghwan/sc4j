@@ -52,7 +52,7 @@ final class SettingsFormPanelTest {
 
         return SettingsSchema.of(List.of(
                 new DirectorySetting("folder", label("Folder"), null, false, null, null, List.of(), List.of(), List.of(), List.of(), null),
-                new FileSetting("replay", label("Replay"), null, false, null, null, List.of("sc4r")),
+                new StringSetting("replay", label("Replay"), null, false, null, null, null),
                 new ChoiceSetting("locale", label("Language"), null, false, "en-US", null, List.of("en-US", "ko-KR"), false),
                 new BooleanSetting("sound", label("Sound"), null, false, true, null),
                 new IntegerSetting("frames", label("Frames"), null, false, 60, null, 30, 240),

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.net.transfer;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.io.DigestUtils;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -100,8 +101,8 @@ final class TransferServiceTest {
 
         try (TransferService<String> holder = network.open(HOLDER, DATAGRAM_LENGTH);
              TransferService<String> requester = network.open(REQUESTER, DATAGRAM_LENGTH);
-             FileTransferSource input = FileTransferSource.open(source);
-             FileTransferSink output = FileTransferSink.open(target)) {
+             FileTransferSource input = FileTransferSource.open(LocalFile.of(source));
+             FileTransferSink output = FileTransferSink.open(LocalFile.of(target))) {
             TransferOffer offer = holder.offer(KEY, input);
             TransferDownload<String> download = requester.request(HOLDER, KEY, output);
 
@@ -131,10 +132,10 @@ final class TransferServiceTest {
 
         try (TransferService<String> holder = network.open(HOLDER, DATAGRAM_LENGTH);
              TransferService<String> requester = network.open(REQUESTER, DATAGRAM_LENGTH);
-             FileTransferSource input = FileTransferSource.open(source)) {
+             FileTransferSource input = FileTransferSource.open(LocalFile.of(source))) {
             holder.offer(KEY, input);
 
-            try (FileTransferSink output = FileTransferSink.open(resumed)) {
+            try (FileTransferSink output = FileTransferSink.open(LocalFile.of(resumed))) {
                 TransferDownload<String> download = requester.request(HOLDER, KEY, output);
 
                 run(network, download::isDone, holder, requester);
@@ -148,7 +149,7 @@ final class TransferServiceTest {
                                   "only the missing bytes are sent: " + network.getSentCount(HOLDER) + " of " + chunks);
             Assertions.assertArrayEquals(contents, Files.readAllBytes(resumed));
 
-            try (FileTransferSink output = FileTransferSink.open(corrupt)) {
+            try (FileTransferSink output = FileTransferSink.open(LocalFile.of(corrupt))) {
                 TransferDownload<String> download = requester.request(HOLDER, KEY, output);
 
                 run(network, download::isDone, holder, requester);
@@ -170,9 +171,9 @@ final class TransferServiceTest {
 
         try (TransferService<String> holder = network.open(HOLDER, DATAGRAM_LENGTH);
              TransferService<String> requester = network.open(REQUESTER, DATAGRAM_LENGTH);
-             FileTransferSource input = FileTransferSource.open(source);
-             FileTransferSink unknownOutput = FileTransferSink.open(folder.resolve("unknown"));
-             FileTransferSink output = FileTransferSink.open(folder.resolve("target"))) {
+             FileTransferSource input = FileTransferSource.open(LocalFile.of(source));
+             FileTransferSink unknownOutput = FileTransferSink.open(LocalFile.of(folder.resolve("unknown")));
+             FileTransferSink output = FileTransferSink.open(LocalFile.of(folder.resolve("target")))) {
             TransferOffer offer = holder.offer(KEY, input);
             TransferDownload<String> unknown = requester.request(HOLDER, TransferKey.of("replay"), unknownOutput);
             TransferDownload<String> download = requester.request(HOLDER, KEY, output);
@@ -200,11 +201,11 @@ final class TransferServiceTest {
         try (TransferService<String> holder = network.open(HOLDER, DATAGRAM_LENGTH);
              TransferService<String> requester = network.open(REQUESTER, DATAGRAM_LENGTH);
              TransferSource input = new ByteArrayTransferSource(contents);
-             FileTransferSink output = FileTransferSink.open(target, SMALL_SINK_LENGTH)) {
+             FileTransferSink output = FileTransferSink.open(LocalFile.of(target), SMALL_SINK_LENGTH)) {
             TransferOffer offer = holder.offer(KEY, TransferPayload.of(contents.length, DigestUtils.sha256(contents)), input);
             TransferDownload<String> download = requester.request(HOLDER, KEY, output);
 
-            Assertions.assertThrows(IOException.class, () -> FileTransferSink.open(target), "the file takes one sink at a time");
+            Assertions.assertThrows(IOException.class, () -> FileTransferSink.open(LocalFile.of(target)), "the file takes one sink at a time");
             Assertions.assertThrows(IllegalArgumentException.class,
                                     () -> holder.offer(KEY, TransferPayload.of(SMALL_SINK_LENGTH, offer.getPayload().getDigest()), input));
 
@@ -216,7 +217,7 @@ final class TransferServiceTest {
             Assertions.assertEquals(0, output.getLength());
         }
 
-        try (FileTransferSink reopened = FileTransferSink.open(target)) {
+        try (FileTransferSink reopened = FileTransferSink.open(LocalFile.of(target))) {
             Assertions.assertEquals(Long.MAX_VALUE, reopened.getMaximumLength(), "a closed sink releases its file");
         }
     }
@@ -230,8 +231,8 @@ final class TransferServiceTest {
 
         try (TransferService<String> holder = network.open(HOLDER, DATAGRAM_LENGTH);
              TransferService<String> requester = network.open(REQUESTER, DATAGRAM_LENGTH);
-             FileTransferSource input = FileTransferSource.open(source);
-             FileTransferSink output = FileTransferSink.open(folder.resolve("target"))) {
+             FileTransferSource input = FileTransferSource.open(LocalFile.of(source));
+             FileTransferSink output = FileTransferSink.open(LocalFile.of(folder.resolve("target")))) {
             holder.offer(KEY, input);
 
             TransferDownload<String> canceled = requester.request(HOLDER, KEY, output);
@@ -270,8 +271,8 @@ final class TransferServiceTest {
 
         try (TransferService<String> holder = network.open(HOLDER, DATAGRAM_LENGTH);
              TransferService<String> requester = network.open(REQUESTER, DATAGRAM_LENGTH);
-             FileTransferSource input = FileTransferSource.open(source);
-             FileTransferSink output = FileTransferSink.open(target)) {
+             FileTransferSource input = FileTransferSource.open(LocalFile.of(source));
+             FileTransferSink output = FileTransferSink.open(LocalFile.of(target))) {
             holder.offer(KEY, input);
 
             TransferDownload<String> download = requester.request(HOLDER, KEY, output);

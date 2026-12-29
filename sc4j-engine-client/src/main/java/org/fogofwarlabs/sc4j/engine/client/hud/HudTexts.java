@@ -1,7 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.text.TextCatalog;
+import org.fogofwarlabs.sc4j.base.text.TextTable;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.view.ContentNames;
 import org.fogofwarlabs.sc4j.engine.content.type.CapacityKind;
@@ -21,20 +21,9 @@ public final class HudTexts {
     private static final @NotNull TextCatalog CATALOG = new TextCatalog("org.fogofwarlabs.sc4j.engine.client.hud.hud",
                                                                         HudTexts.class.getClassLoader());
 
-    private static @NotNull String @NotNull [] readTexts(@NotNull Locale locale) {
-        HudText[] keys = HudText.values();
-        String[] texts = new String[keys.length];
-
-        for (HudText key : keys) {
-            texts[key.ordinal()] = CATALOG.get(key, locale);
-        }
-
-        return texts;
-    }
-
-
     private @NotNull Locale locale;
-    private @NotNull String @NotNull [] texts;
+
+    private final @NotNull TextTable<HudText> table;
 
     /**
      * Creates a {@link HudTexts} instance with the texts of a locale.
@@ -44,7 +33,8 @@ public final class HudTexts {
      */
     public HudTexts(@NotNull Locale locale) {
         this.locale = locale;
-        this.texts  = readTexts(locale);
+
+        this.table = new TextTable<>(CATALOG, HudText.class, () -> this.locale);
     }
 
     /**
@@ -55,17 +45,12 @@ public final class HudTexts {
     }
 
     /**
-     * Sets the locale of the texts and reads its texts from the catalog. A locale equal to the current one changes nothing.
+     * Sets the locale of the texts; the next read reads its texts from the catalog.
      *
      * @param locale the locale of the texts
      * @throws MissingResourceException if the catalog lacks a text
      */
     public void setLocale(@NotNull Locale locale) {
-        if (locale.equals(this.locale)) {
-            return;
-        }
-
-        this.texts  = readTexts(locale);
         this.locale = locale;
     }
 
@@ -77,7 +62,7 @@ public final class HudTexts {
      * @return the text of the locale's language, the English text for a language the catalog does not have
      */
     public @NotNull String get(@NotNull HudText text) {
-        return this.texts[text.ordinal()];
+        return this.table.get(text);
     }
 
     /**
@@ -88,7 +73,7 @@ public final class HudTexts {
      * @return the formatted text
      */
     public @NotNull String format(@NotNull HudText text, @NotNull Object @NotNull ... values) {
-        return Exceptions.format(this.get(text), values);
+        return this.table.format(text, values);
     }
 
     /**

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.map;
 
+import org.fogofwarlabs.sc4j.engine.content.type.DataKey;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.ResourceKind;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
@@ -13,8 +14,8 @@ import org.junit.jupiter.api.Test;
  * Tests the engine map model and its preplaced units.
  */
 final class MapModelTest {
-    private static final @NotNull MapDataKey<String> TRIGGERS = MapDataKey.of("test:triggers", String.class);
-    private static final @NotNull MapDataKey<Integer> MISSING = MapDataKey.of("test:missing", Integer.class);
+    private static final @NotNull DataKey<String> TRIGGERS = DataKey.of("test:triggers", String.class);
+    private static final @NotNull DataKey<Integer> MISSING = DataKey.of("test:missing", Integer.class);
 
     @Test
     void map_model_keeps_copies_and_the_map_data() {

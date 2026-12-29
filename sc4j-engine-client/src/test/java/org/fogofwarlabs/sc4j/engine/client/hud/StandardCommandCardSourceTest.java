@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.action.ActionVerdict;
 import org.fogofwarlabs.sc4j.engine.client.SkirmishSessionScenario;
 import org.fogofwarlabs.sc4j.engine.client.command.*;
@@ -96,8 +97,9 @@ final class StandardCommandCardSourceTest {
 
     private static @NotNull StandardCommandCardSource.Builder createBuilder(@NotNull Game game) {
         StandardCommandCardSource.Builder builder = new StandardCommandCardSource.Builder(game, new IssueOrderCommandType(ORDER_ID),
-                                                                                          new CancelProductionCommandType(CANCEL_ID),
                                                                                           type -> type.getId().getName());
+
+        builder.setCancellation(new CancelProductionCommandType(CANCEL_ID));
 
         return builder.setProduction(new TrainUnitCommandType(TRAIN_ID), new ConstructBuildingCommandType(CONSTRUCT_ID));
     }
@@ -231,9 +233,9 @@ final class StandardCommandCardSourceTest {
 
         Assertions.assertEquals(CANCEL_LABEL, training.getLast().getLabel());
         Assertions.assertNull(training.getLast().getHotkey());
-        Assertions.assertSame(source.getCancelAction(), training.getLast().getAction());
+        Assertions.assertSame(source.findCancelAction(), training.getLast().getAction());
 
-        issuer.run(source.getCancelAction(), false);
+        issuer.run(source.findCancelAction(), false);
         session.runTick();
 
         Assertions.assertEquals(1, production.getQueueLength(keep), "the last entry is cancelled");
@@ -248,7 +250,7 @@ final class StandardCommandCardSourceTest {
         Assertions.assertInstanceOf(CancelAction.class, source.createButtons(player, List.of(building), CARD_CELLS).getFirst().getAction());
 
         selection.select(building);
-        issuer.run(source.getCancelAction(), false);
+        issuer.run(source.findCancelAction(), false);
         session.runTick();
 
         Assertions.assertFalse(game.getPool(Unit.KIND).isAllocated(building.getIndex()), "the construction is cancelled");
@@ -330,7 +332,7 @@ final class StandardCommandCardSourceTest {
 
         ImageCanvas canvas = new ImageCanvas(1, 1);
 
-        try (PackAssets pack = PackAssets.open(folder);
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder));
              CanvasPoolScenario residency = new CanvasPoolScenario(canvas.getDevice());
              PictureRenderer renderer = new PictureRenderer(canvas, pack, residency.getPool(), TextureSampling.PICTURE)) {
             IconCatalog icons = new IconCatalog(renderer);

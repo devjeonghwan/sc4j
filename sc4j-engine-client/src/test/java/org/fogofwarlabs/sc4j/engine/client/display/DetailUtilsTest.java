@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.display;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceKey;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceNotFoundException;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
@@ -128,7 +129,7 @@ final class DetailUtilsTest {
         Files.writeString(folder.resolve("moved-2x.json"), "{\"image\": \"cursor-2x.png\", \"anchor\": {\"x\": 1, \"y\": 2}}", StandardCharsets.UTF_8);
         Files.writeString(folder.resolve("pack.json"), MANIFEST, StandardCharsets.UTF_8);
 
-        return PackAssets.open(folder);
+        return PackAssets.open(LocalFolder.of(folder));
     }
 
     @Test

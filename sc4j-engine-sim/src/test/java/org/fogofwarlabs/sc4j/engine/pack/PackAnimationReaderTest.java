@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.pack;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.animation.*;
 import org.fogofwarlabs.sc4j.engine.animation.instruction.*;
 import org.fogofwarlabs.sc4j.engine.content.definition.VisualProperties;
@@ -93,7 +94,7 @@ final class PackAnimationReaderTest {
 
         writePack(folder, CONTENT, KNIGHT_ANIMATIONS);
 
-        try (PackAssets pack = PackAssets.open(folder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
             content = PackContentReader.read(pack, registry);
         }
 
@@ -140,7 +141,7 @@ final class PackAnimationReaderTest {
         writePack(folder, "{\"format\": 1, \"animationKinds\": [\"idle\", \"collapse\"], \"animationSets\": [\"knight\"]}",
                   "\"idle\": [{\"frame\": 0}, {\"end\": true}], \"walk\": [{\"frame\": 1}, {\"end\": true}], \"collapse\": [{\"end\": true}]");
 
-        try (PackAssets pack = PackAssets.open(folder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
             content = PackContentReader.read(pack, new ContentRegistry());
         }
 
@@ -166,7 +167,7 @@ final class PackAnimationReaderTest {
         writePack(folder, "{\"format\": 1, \"animationKinds\": [\"idle\"], \"animationSets\": {\"guard\": {\"spriteSheet\": \"knight\"}}}",
                   "\"idle\": [{\"frame\": 0}, {\"end\": true}]");
 
-        try (PackAssets pack = PackAssets.open(folder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
             content = PackContentReader.read(pack, new ContentRegistry());
         }
 
@@ -185,7 +186,7 @@ final class PackAnimationReaderTest {
                           "{\"guard\": {\"spriteSheets\": [\"knight\", \"smoke\"]}}}", "\"idle\": [{\"frame\": 0}, {\"end\": true}]");
         Files.writeString(folder.resolve("fx/smoke.json"), SMOKE_CLIP_DEFINITION, StandardCharsets.UTF_8);
 
-        try (PackAssets pack = PackAssets.open(folder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
             content = PackContentReader.read(pack, new ContentRegistry());
         }
 
@@ -241,7 +242,7 @@ final class PackAnimationReaderTest {
     void read_should_add_mod_instruction_types_and_reject_used_keywords(@TempDir @NotNull Path folder) throws IOException {
         writePack(folder, CONTENT, "\"idle\": [{\"frame\": 0}, {\"vanish\": true}]");
 
-        try (PackAssets pack = PackAssets.open(folder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
             AnimationLibrary library = PackContentReader.read(pack, new ContentRegistry(), List.of(new VanishType("vanish"))).getAnimations();
 
             Assertions.assertNotNull(library);
@@ -259,7 +260,7 @@ final class PackAnimationReaderTest {
     private void assertBroken(@NotNull Path folder, @NotNull String content, @NotNull String knightAnimations, @NotNull String name) throws IOException {
         writePack(folder, content, knightAnimations);
 
-        try (PackAssets pack = PackAssets.open(folder)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(folder))) {
             Assertions.assertThrows(IOException.class, () -> PackContentReader.read(pack, new ContentRegistry()), name);
         }
     }

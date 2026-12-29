@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.lockstep;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.engine.session.PeerTiming;
 import org.fogofwarlabs.sc4j.engine.session.TickInputTransport;
 import org.jetbrains.annotations.NotNull;
@@ -274,6 +275,7 @@ public final class InMemoryLockstepNetwork {
          * @param dropped  the index of the dropped participant
          * @param report   the report, valid only during the call
          */
+        @OpenToMods("Stays inside this process.")
         @Override
         public void sendDropReport(int receiver, int dropped, @NotNull DropReport report) {
             Transport target = InMemoryLockstepNetwork.this.transports.get(receiver);
@@ -296,6 +298,7 @@ public final class InMemoryLockstepNetwork {
          * @param sequence the sequence number of the turn
          * @param turn     the turn bytes, valid only during the call
          */
+        @OpenToMods("Stays inside this process.")
         @Override
         public void relayTurn(int receiver, int owner, int sequence, byte @NotNull [] turn) {
             Transport target = InMemoryLockstepNetwork.this.transports.get(receiver);

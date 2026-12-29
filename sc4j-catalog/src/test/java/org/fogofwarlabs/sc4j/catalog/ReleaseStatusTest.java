@@ -1,4 +1,4 @@
-package org.fogofwarlabs.sc4j.catalog;
+package org.fogofwarlabs.sc4j.catalog; import org.fogofwarlabs.sc4j.manifest.version.ReleaseState; import org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus;
 
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
@@ -54,7 +54,7 @@ final class ReleaseStatusTest {
     @Test
     void a_checked_status_reads_the_latest_release_when_first_asked() throws IOException, InterruptedException {
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ReleaseStatus status = ReleaseStatus.ofRepository(RUNNING, server.getApi(), requireRepository(), this.work.getBlocking());
+            ReleaseStatus status = ReleaseStatus.ofReader(RUNNING, ReleaseCheck.createReader(server.getApi(), requireRepository(), this.work.getBlocking()), this.work.getBlocking());
 
             server.addRelease(REPOSITORY, "v" + LATEST, Map.of());
 
@@ -67,7 +67,7 @@ final class ReleaseStatusTest {
     @Test
     void a_failed_read_leaves_the_state_unknown() throws IOException, InterruptedException {
         try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
-            ReleaseStatus status = ReleaseStatus.ofRepository(RUNNING, server.getApi(), requireRepository(), this.work.getBlocking());
+            ReleaseStatus status = ReleaseStatus.ofReader(RUNNING, ReleaseCheck.createReader(server.getApi(), requireRepository(), this.work.getBlocking()), this.work.getBlocking());
 
             Assertions.assertEquals(ReleaseState.UNKNOWN, awaitState(status), "a repository without release");
             Assertions.assertNull(status.getLatestVersion());

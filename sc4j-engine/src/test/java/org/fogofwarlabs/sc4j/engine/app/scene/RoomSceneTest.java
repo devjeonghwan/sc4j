@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
@@ -27,7 +28,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.List;
@@ -50,14 +50,14 @@ final class RoomSceneTest {
     /**
      * Holds a local network whose sends fail while it is told to fail.
      */
-    private static final class FailingNetwork implements GameNetwork<InetSocketAddress> {
+    private static final class FailingNetwork implements GameNetwork<NetworkAddress> {
         /**
          * Carries the datagrams of one port of the network.
          */
-        private final class FailingLink implements DatagramLink<InetSocketAddress> {
-            private final @NotNull DatagramLink<InetSocketAddress> link;
+        private final class FailingLink implements DatagramLink<NetworkAddress> {
+            private final @NotNull DatagramLink<NetworkAddress> link;
 
-            private FailingLink(@NotNull DatagramLink<InetSocketAddress> link) {
+            private FailingLink(@NotNull DatagramLink<NetworkAddress> link) {
                 this.link = link;
             }
 
@@ -68,7 +68,7 @@ final class RoomSceneTest {
 
 
             @Override
-            public void send(@NotNull ByteBuffer datagram, @NotNull InetSocketAddress target) throws IOException {
+            public void send(@NotNull ByteBuffer datagram, @NotNull NetworkAddress target) throws IOException {
                 if (FailingNetwork.this.failing) {
                     throw Exceptions.newIOException(SEND_FAILURE);
                 }
@@ -77,7 +77,7 @@ final class RoomSceneTest {
             }
 
             @Override
-            public @Nullable InetSocketAddress receive(@NotNull ByteBuffer buffer) throws IOException {
+            public @Nullable NetworkAddress receive(@NotNull ByteBuffer buffer) throws IOException {
                 return this.link.receive(buffer);
             }
 
@@ -98,17 +98,17 @@ final class RoomSceneTest {
         }
 
         @Override
-        public @NotNull InetSocketAddress getLocalAddress() {
+        public @NotNull NetworkAddress getLocalAddress() {
             return this.network.getLocalAddress();
         }
 
         @Override
-        public @NotNull AddressCodec<InetSocketAddress> getAddressCodec() {
+        public @NotNull AddressCodec<NetworkAddress> getAddressCodec() {
             return this.network.getAddressCodec();
         }
 
         @Override
-        public @NotNull PeerReachability<InetSocketAddress> getReachability() {
+        public @NotNull PeerReachability<NetworkAddress> getReachability() {
             return this.network.getReachability();
         }
 
@@ -128,7 +128,7 @@ final class RoomSceneTest {
 
 
         @Override
-        public @NotNull DatagramLink<InetSocketAddress> openPort(int port) {
+        public @NotNull DatagramLink<NetworkAddress> openPort(int port) {
             return new FailingLink(this.network.openPort(port));
         }
 
@@ -170,11 +170,11 @@ final class RoomSceneTest {
         host.runFrame();
 
         RoomScene hostRoom = host.requireScene(RoomScene.class);
-        InetSocketAddress address = Assertions.assertInstanceOf(InetSocketAddress.class, hostRoom.getSession().getNetwork().getLocalAddress());
+        NetworkAddress address = Assertions.assertInstanceOf(NetworkAddress.class, hostRoom.getSession().getNetwork().getLocalAddress());
         StandardClient standard = joiner.getStandard();
         NetworkGameSettings settings = new NetworkGameSettings(joiner.getClient().getRun().getGameDefinition().getTickRate());
-        FailingNetwork network = new FailingNetwork(LanNetwork.open(new InetSocketAddress(LanClientScenario.LOOPBACK, ANY_PORT)));
-        RoomSession<InetSocketAddress> session = standard.createRoomSessionFactory(settings).join(network, RoomJoin.direct(address, ""),
+        FailingNetwork network = new FailingNetwork(LanNetwork.open(NetworkAddress.parse(LanClientScenario.LOOPBACK, ANY_PORT)));
+        RoomSession<NetworkAddress> session = standard.createRoomSessionFactory(settings).join(network, RoomJoin.direct(address, ""),
                                                                                                   standard.getMemberName());
 
         joiner.start(new RoomScene(standard, session, joiner.createLanScene(ANY_PORT)));

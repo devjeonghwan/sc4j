@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.computer;
 
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrder;
 import org.fogofwarlabs.sc4j.engine.rules.StandardOrders;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
@@ -26,8 +27,8 @@ final class ComputerContextTest {
     void a_computer_player_knows_what_its_player_sees_unless_omniscient() {
         Game game = this.createGame();
         StandardOrders orders = StandardOrders.find(game.getContent().getDefinition(), "test");
-        ComputerSettings settings = new ComputerSettings.Builder(orders.getGather(), orders.getAttackMove()).build();
-        ComputerSettings omniscient = new ComputerSettings.Builder(orders.getGather(), orders.getAttackMove()).setOmniscient(true).build();
+        ComputerSettings settings = new ComputerSettings.Builder(orders.getType(StandardOrder.GATHER), orders.getType(StandardOrder.ATTACK_MOVE)).build();
+        ComputerSettings omniscient = new ComputerSettings.Builder(orders.getType(StandardOrder.GATHER), orders.getType(StandardOrder.ATTACK_MOVE)).setOmniscient(true).build();
         Unit own = SkirmishScenario.spawnUnit(game, game.getPlayer(0), this.scenario.getScout(), NEAR, NEAR);
         Unit enemy = SkirmishScenario.spawnUnit(game, game.getPlayer(1), this.scenario.getScout(), FAR, FAR);
 

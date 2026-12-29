@@ -200,14 +200,14 @@ final class ModsPresenter {
                 ModManifest manifest = entry.getManifest();
 
                 if (manifest != null) {
-                    Path storage = ModsPresenter.this.services.getInstall().getModFiles(manifest.getId()).resolveFolder(folder.getPath());
+                    Path storage = ModsPresenter.this.services.getInstall().getModLayout(manifest.getId()).resolveFolder(folder.getPath());
 
                     ModsPresenter.this.services.getOpenFolder().accept(storage);
                 }
             }
         };
-        ModsScreen created = new ModsScreen(this.services.getInstall(), catalog, this.window.getTexts(), this.window.getImageScale(),
-                                            this.window.getRunning(), actions);
+        ModsScreen created = new ModsScreen(this.services.getInstall(), this.services.getPermissionsFile(), catalog, this.window.getTexts(),
+                                            this.window.getImageScale(), this.window.getRunning(), actions);
 
         created.setUpdates(mods.getUpdateTags());
 

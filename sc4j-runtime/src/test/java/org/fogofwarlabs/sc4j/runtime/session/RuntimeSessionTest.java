@@ -94,7 +94,7 @@ final class RuntimeSessionTest {
     private static final int RUN_CONNECTION_FIELD = 3;
 
     private static @NotNull String readLog(@NotNull InstallLayout install, @NotNull String modId) throws IOException {
-        return Files.readString(install.getModFiles(modId).getLogDirectory().resolve(RollingLogFile.FILE_NAME));
+        return Files.readString(install.getModLayout(modId).getLogDirectory().resolve(RollingLogFile.FILE_NAME));
     }
 
     @Test
@@ -103,7 +103,7 @@ final class RuntimeSessionTest {
         Path replay = Files.write(directory.resolve("game." + EngineReplayFormat.FILE_EXTENSION), ENGINE_REPLAY_START);
         RuntimeExitCode exitCode = run(install, "--task", TestTask.NAME, "--language", "ko", "--replay", replay.toString(),
                                        "--join", "localhost:6121", "--", "--skirmish", "maps/x.json");
-        Path storage = install.getModFiles(MOD_ID).getStorageDirectory();
+        Path storage = install.getModLayout(MOD_ID).getStorageDirectory();
 
         Assertions.assertEquals(RuntimeExitCode.SUCCESS, exitCode);
         Assertions.assertEquals(List.of("headless=true", "replay=" + replay.toAbsolutePath(), "join=localhost:6121",
@@ -112,7 +112,7 @@ final class RuntimeSessionTest {
                                 Files.readAllLines(storage.resolve(RecordingTask.LAUNCH_FILE)));
         Assertions.assertTrue(Files.isRegularFile(storage.resolve(RecordingMod.CLOSED_FILE)));
 
-        Path logFile = install.getModFiles(MOD_ID).getLogDirectory().resolve(RollingLogFile.FILE_NAME);
+        Path logFile = install.getModLayout(MOD_ID).getLogDirectory().resolve(RollingLogFile.FILE_NAME);
 
         Logger.of(RuntimeSessionTest.class).info(AFTER_RUN_MESSAGE);
 
@@ -123,7 +123,7 @@ final class RuntimeSessionTest {
     @Test
     void run_process_should_run_a_tool_of_the_mod_with_its_arguments_and_status(@TempDir @NotNull Path directory) throws IOException {
         InstallLayout install = createInstall(directory, MANIFEST.formatted(EngineVersion.CURRENT, RecordingMod.class.getName()), true, true);
-        Path storage = install.getModFiles(MOD_ID).getStorageDirectory();
+        Path storage = install.getModLayout(MOD_ID).getStorageDirectory();
         List<String> arguments = List.of("--install", install.getRoot().toString(),
                                          "--mod", install.getModsDirectory().resolve(MOD_ID + ".jar").toString(),
                                          "--tool", RecordingMod.ECHO_TOOL, "--", "a", "b", "c");
@@ -146,7 +146,7 @@ final class RuntimeSessionTest {
         Assertions.assertEquals(RuntimeExitCode.CONFIGURATION_ERROR, run(install, "--replay", foreign.toString()));
         Assertions.assertTrue(readLog(install, MOD_ID).contains("is no replay of the mod"));
         Assertions.assertEquals(RuntimeExitCode.CONFIGURATION_ERROR, run(install, "--replay", directory.resolve("missing.sc4r").toString()));
-        Assertions.assertFalse(Files.exists(install.getModFiles(MOD_ID).getStorageDirectory().resolve(RecordingTask.LAUNCH_FILE)));
+        Assertions.assertFalse(Files.exists(install.getModLayout(MOD_ID).getStorageDirectory().resolve(RecordingTask.LAUNCH_FILE)));
     }
 
     @Test
@@ -163,7 +163,7 @@ final class RuntimeSessionTest {
         InstallLayout install = createInstall(directory, MANIFEST.formatted(EngineVersion.CURRENT, RecordingMod.class.getName()), false, true);
 
         Assertions.assertEquals(RuntimeExitCode.CONFIGURATION_ERROR, run(install));
-        Assertions.assertFalse(Files.exists(install.getModFiles(MOD_ID).getStorageDirectory()));
+        Assertions.assertFalse(Files.exists(install.getModLayout(MOD_ID).getStorageDirectory()));
     }
 
     @Test
@@ -187,8 +187,8 @@ final class RuntimeSessionTest {
         InstallLayout install = createInstall(directory, MANIFEST.formatted(EngineVersion.CURRENT, RecordingMod.class.getName()), true, false);
 
         Assertions.assertEquals(RuntimeExitCode.MOD_FAILURE, run(install, "--task", TestTask.NAME));
-        Assertions.assertFalse(Files.exists(install.getModFiles(MOD_ID).getStorageDirectory().resolve(RecordingTask.LAUNCH_FILE)));
-        Assertions.assertTrue(Files.isRegularFile(install.getModFiles(MOD_ID).getStorageDirectory().resolve(RecordingMod.CLOSED_FILE)));
+        Assertions.assertFalse(Files.exists(install.getModLayout(MOD_ID).getStorageDirectory().resolve(RecordingTask.LAUNCH_FILE)));
+        Assertions.assertTrue(Files.isRegularFile(install.getModLayout(MOD_ID).getStorageDirectory().resolve(RecordingMod.CLOSED_FILE)));
     }
 
     @Test
@@ -200,13 +200,13 @@ final class RuntimeSessionTest {
 
         Assertions.assertEquals(RuntimeExitCode.SUCCESS, run(runner, "--task", TestTask.NAME));
         Assertions.assertEquals("headless=true identity=recording beaconLink=false game=null",
-                                Files.readString(runner.getModFiles(MOD_ID).getStorageDirectory().resolve(HeadlessMod.RUN_FILE)));
+                                Files.readString(runner.getModLayout(MOD_ID).getStorageDirectory().resolve(HeadlessMod.RUN_FILE)));
         Assertions.assertFalse(Files.exists(runner.getBeaconLinkFiles().getDirectory()));
 
-        Files.delete(runner.getModFiles(MOD_ID).getStorageDirectory().resolve(HeadlessMod.RUN_FILE));
+        Files.delete(runner.getModLayout(MOD_ID).getStorageDirectory().resolve(HeadlessMod.RUN_FILE));
         Assertions.assertEquals(RuntimeExitCode.MOD_FAILURE, run(runner));
         Assertions.assertTrue(readLog(runner, MOD_ID).contains("has no client"));
-        Assertions.assertFalse(Files.exists(runner.getModFiles(MOD_ID).getStorageDirectory().resolve(HeadlessMod.RUN_FILE)));
+        Assertions.assertFalse(Files.exists(runner.getModLayout(MOD_ID).getStorageDirectory().resolve(HeadlessMod.RUN_FILE)));
 
         Assertions.assertEquals(RuntimeExitCode.MOD_FAILURE, run(nothing, "--task", TestTask.NAME));
         Assertions.assertTrue(readLog(nothing, MOD_ID).contains("has no task run"));
@@ -220,15 +220,15 @@ final class RuntimeSessionTest {
 
         Assertions.assertEquals(RuntimeExitCode.SUCCESS, run(install, "--task", TestTask.NAME, "--launcher-link", socket.toString()));
         Assertions.assertTrue(readLog(install, MOD_ID).contains("LAUNCHER LINK: none"));
-        Assertions.assertTrue(Files.isRegularFile(install.getModFiles(MOD_ID).getStorageDirectory().resolve(HeadlessMod.RUN_FILE)));
+        Assertions.assertTrue(Files.isRegularFile(install.getModLayout(MOD_ID).getStorageDirectory().resolve(HeadlessMod.RUN_FILE)));
     }
 
     @Test
     void run_should_give_the_mod_an_unavailable_translator_without_an_installed_preset(@TempDir @NotNull Path directory) throws IOException {
         InstallLayout install = createInstall(directory.resolve("install"), MANIFEST.formatted(EngineVersion.CURRENT, HeadlessMod.class.getName()),
                                               true, true);
-        Path translationFile = install.getModFiles(MOD_ID).getStorageDirectory().resolve(HeadlessMod.TRANSLATION_FILE);
-        Path logFile = install.getModFiles(MOD_ID).getLogDirectory().resolve(RollingLogFile.FILE_NAME);
+        Path translationFile = install.getModLayout(MOD_ID).getStorageDirectory().resolve(HeadlessMod.TRANSLATION_FILE);
+        Path logFile = install.getModLayout(MOD_ID).getLogDirectory().resolve(RollingLogFile.FILE_NAME);
 
         Assertions.assertEquals(RuntimeExitCode.SUCCESS, run(install, "--task", TestTask.NAME));
         Assertions.assertEquals("UNAVAILABLE", Files.readString(translationFile));
@@ -255,7 +255,7 @@ final class RuntimeSessionTest {
         InstallLayout install = createInstall(directory, MANIFEST.formatted(EngineVersion.CURRENT, RecordingMod.class.getName()), true, true);
 
         Assertions.assertEquals(RuntimeExitCode.RUN_FAILURE, run(install, "--task", TestTask.NAME, "--join", RecordingTask.FAILING_JOIN));
-        Assertions.assertTrue(Files.isRegularFile(install.getModFiles(MOD_ID).getStorageDirectory().resolve(RecordingMod.CLOSED_FILE)));
+        Assertions.assertTrue(Files.isRegularFile(install.getModLayout(MOD_ID).getStorageDirectory().resolve(RecordingMod.CLOSED_FILE)));
     }
 
     @Test
@@ -280,7 +280,7 @@ final class RuntimeSessionTest {
         for (String modId : GAME_MOD_IDS) {
             Assertions.assertEquals(RuntimeExitCode.SUCCESS, runMod(install, modId, "--task", TestTask.NAME));
             Assertions.assertEquals("headless=true identity=" + modId + " beaconLink=false game=" + game,
-                                    Files.readString(install.getModFiles(modId).getStorageDirectory().resolve(HeadlessMod.RUN_FILE)));
+                                    Files.readString(install.getModLayout(modId).getStorageDirectory().resolve(HeadlessMod.RUN_FILE)));
         }
     }
 
@@ -288,7 +288,7 @@ final class RuntimeSessionTest {
     void run_should_offer_beacon_link_only_with_a_seed_source(@TempDir @NotNull Path directory) throws IOException {
         InstallLayout install = createInstall(directory.resolve("install"), MANIFEST.formatted(EngineVersion.CURRENT, HeadlessMod.class.getName()),
                                               true, true);
-        Path runFile = install.getModFiles(MOD_ID).getStorageDirectory().resolve(HeadlessMod.RUN_FILE);
+        Path runFile = install.getModLayout(MOD_ID).getStorageDirectory().resolve(HeadlessMod.RUN_FILE);
         Path seedsFile = Files.writeString(directory.resolve("seeds.json"), "{\"format\": 1, \"nodes\": [\"127.0.0.1:7455\"]}");
         Path peersFile = directory.resolve("peers.json");
 
@@ -426,7 +426,7 @@ final class RuntimeSessionTest {
                                                       TestTask.class, TestTask.Body.class));
 
         if (withSettings) {
-            new SettingValuesFile(install.getModFiles(MOD_ID).getSettingsFile()).write(Map.of("dataDirectory", data.toString(),
+            new SettingValuesFile(install.getModLayout(MOD_ID).getSettingsFile()).write(Map.of("dataDirectory", data.toString(),
                                                                                               RecordingMod.HEADLESS_SETTING, headlessCapable));
         }
 

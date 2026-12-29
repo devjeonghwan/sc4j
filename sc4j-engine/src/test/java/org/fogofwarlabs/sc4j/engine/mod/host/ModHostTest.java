@@ -4,8 +4,8 @@ import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.LogSink;
 import org.fogofwarlabs.sc4j.base.log.Logging;
 import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
-import org.fogofwarlabs.sc4j.catalog.ReleaseState;
-import org.fogofwarlabs.sc4j.catalog.ReleaseStatus;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseState;
+import org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus;
 import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.mod.test.TestModHost;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
@@ -81,8 +81,8 @@ final class ModHostTest {
 
         @Override
         public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
-            this.events.add("load " + context.getLocale() + " " + context.getArguments() + " " +
-                            Files.isDirectory(context.getFiles().getStorageDirectory()));
+            this.events.add("load " + context.getLocale() + " " + context.getArguments().getTexts() + " " +
+                            context.getFiles().getStorageFolder().exists());
 
             registration.registerHeadlessTask(new HeadlessTask() {
                 @Override
@@ -95,7 +95,7 @@ final class ModHostTest {
                     RecordingMod.this.events.add("task " + run.getIdentity().getModId() + " " + request.getJoin());
                 }
             });
-            registration.registerTool("count", (run, arguments) -> arguments.size());
+            registration.registerTool("count", (run, arguments) -> arguments.getTexts().size());
         }
 
         @Override
@@ -103,6 +103,8 @@ final class ModHostTest {
             this.events.add("close");
         }
     }
+
+    private static @NotNull SettingValues readOptions(@NotNull Mod mod, @NotNull Path directory, @NotNull String @NotNull ... arguments) throws ManifestException, ModException, IOException, SettingValuesException { try (ModHost host = TestModHost.open(parseManifest(MANIFEST), mod, directory, arguments)) { return host.readLaunchOptions(); } }
 
     private static @NotNull ModManifest parseManifest(@NotNull String manifest) throws ManifestException {
         return ModManifestReader.parse(manifest.getBytes(StandardCharsets.UTF_8));
@@ -124,8 +126,8 @@ final class ModHostTest {
             Assertions.assertEquals("recording", run.getIdentity().getModId());
             Assertions.assertNull(run.getServices().findBeaconLink());
             Assertions.assertNull(run.getServices().findReleaseStatus(), "a test run reads no release");
-            Assertions.assertEquals(InstallLayout.of(directory).getModFiles("recording").getStorageDirectory(),
-                                    run.getContext().getFiles().getStorageDirectory());
+            Assertions.assertEquals(InstallLayout.of(directory).getModLayout("recording").getStorageDirectory(),
+                                    Path.of(run.getContext().getFiles().getStorageFolder().getLocation()));
 
             host.launch(request);
 
@@ -174,7 +176,7 @@ final class ModHostTest {
             ModRun run = host.getRun();
 
             Assertions.assertEquals("koKR", run.getContext().getSettings().get(locale), "the option of the run's player locale");
-            Assertions.assertEquals("koKR", host.readLaunchOptions(List.of()).get(TEXT_LOCALE.getKey()), "a launch option follows the locale too");
+            Assertions.assertEquals("koKR", host.readLaunchOptions().get(TEXT_LOCALE.getKey()), "a launch option follows the locale too");
 
             run.getContext().getSettings().set(locale, "enUS");
             run.getContext().getSettings().set(locale, "koKR");
@@ -183,7 +185,7 @@ final class ModHostTest {
 
         try (ModHost host = ModHost.open(InstanceModSource.of(parseManifest(LOCALE_MANIFEST), declaring), english)) {
             Assertions.assertEquals("enUS", host.getRun().getContext().getSettings().get(locale), "the default was not saved as a choice");
-            Assertions.assertEquals("enUS", host.readLaunchOptions(List.of()).get(TEXT_LOCALE.getKey()));
+            Assertions.assertEquals("enUS", host.readLaunchOptions().get(TEXT_LOCALE.getKey()));
         }
     }
 
@@ -192,11 +194,11 @@ final class ModHostTest {
                                                                                                           ModException,
                                                                                                           IOException,
                                                                                                           SettingValuesException {
-        try (ModHost host = TestModHost.open(parseManifest(MANIFEST), new RecordingMod(new ArrayList<>()), directory)) {
-            Assertions.assertEquals(2, host.runTool("count", List.of("a", "b")));
+        try (ModHost host = TestModHost.open(parseManifest(MANIFEST), new RecordingMod(new ArrayList<>()), directory, "a", "b")) {
+            Assertions.assertEquals(2, host.runTool("count"));
 
-            ModException unknown = Assertions.assertThrows(ModException.class, () -> host.runTool("export", List.of()));
-            ModException unregistered = Assertions.assertThrows(ModException.class, () -> host.runTool("missing", List.of()));
+            ModException unknown = Assertions.assertThrows(ModException.class, () -> host.runTool("export"));
+            ModException unregistered = Assertions.assertThrows(ModException.class, () -> host.runTool("missing"));
 
             Assertions.assertTrue(unknown.getMessage().contains("has no tool export"), unknown.getMessage());
             Assertions.assertTrue(unregistered.getMessage().contains("registered no code"), unregistered.getMessage());
@@ -215,8 +217,8 @@ final class ModHostTest {
         Logging.setLevel(LogLevel.INFO);
         Logging.addSink(sink);
 
-        try (ModHost host = TestModHost.open(parseManifest(MANIFEST), new RecordingMod(new ArrayList<>()), directory)) {
-            Assertions.assertEquals(1, host.runTool("count", List.of("a")));
+        try (ModHost host = TestModHost.open(parseManifest(MANIFEST), new RecordingMod(new ArrayList<>()), directory, "a")) {
+            Assertions.assertEquals(1, host.runTool("count"));
         } finally {
             Logging.removeSink(sink);
             Logging.setLevel(previousLevel);
@@ -243,7 +245,7 @@ final class ModHostTest {
             public void close() {
             }
         };
-        SettingValuesFile optionsFile = new SettingValuesFile(InstallLayout.of(directory).getModFiles("recording").getOptionsFile());
+        SettingValuesFile optionsFile = new SettingValuesFile(InstallLayout.of(directory).getModLayout("recording").getOptionsFile());
 
         optionsFile.write(Map.of("speed", 9L, "hidden", true));
 
@@ -275,22 +277,22 @@ final class ModHostTest {
         };
 
         try (ModHost host = TestModHost.open(parseManifest(MANIFEST), declaring, directory)) {
-            SettingValues options = host.readLaunchOptions(List.of("--frames", "120", "--hidden", "--screenshot", "shot.png"));
+            SettingValues options = readOptions(declaring, directory, "--frames", "120", "--hidden", "--screenshot", "shot.png");
             LaunchRequest request = new LaunchRequest.Builder().setOptions(options).build();
 
             Assertions.assertEquals(120, request.getOptions().get(FRAMES.getKey()));
             Assertions.assertTrue(request.getOptions().get(HIDDEN.getKey()));
             Assertions.assertEquals("shot.png", request.getOptions().get(SCREENSHOT.getKey()));
-            Assertions.assertFalse(host.readLaunchOptions(List.of()).get(HIDDEN.getKey()), "an option not given keeps its default");
-            Assertions.assertEquals(60, host.readLaunchOptions(List.of("-f", "60", "-h")).get(FRAMES.getKey()), "an alias stands for its option");
-            Assertions.assertThrows(ModException.class, () -> host.readLaunchOptions(List.of("--frames", "0")), "a value fails its check");
-            Assertions.assertThrows(ModException.class, () -> host.readLaunchOptions(List.of("--speed", "2")), "no such option");
-            Assertions.assertThrows(ModException.class, () -> host.readLaunchOptions(List.of("--frames")), "an option without its value");
+            Assertions.assertFalse(host.readLaunchOptions().get(HIDDEN.getKey()), "an option not given keeps its default");
+            Assertions.assertEquals(60, readOptions(declaring, directory, "-f", "60", "-h").get(FRAMES.getKey()), "an alias stands for its option");
+            Assertions.assertThrows(ModException.class, () -> readOptions(declaring, directory, "--frames", "0"), "a value fails its check");
+            Assertions.assertThrows(ModException.class, () -> readOptions(declaring, directory, "--speed", "2"), "no such option");
+            Assertions.assertThrows(ModException.class, () -> readOptions(declaring, directory, "--frames"), "an option without its value");
             Assertions.assertTrue(LaunchRequest.CLIENT.getOptions().getSchema().getDefinitions().isEmpty());
         }
 
         try (ModHost host = TestModHost.open(parseManifest(MANIFEST), new RecordingMod(new ArrayList<>()), directory, "--fast")) {
-            Assertions.assertTrue(host.readLaunchOptions(List.of("--fast")).getSchema().getDefinitions().isEmpty(),
+            Assertions.assertTrue(host.readLaunchOptions().getSchema().getDefinitions().isEmpty(),
                                   "a mod without launch options reads its arguments itself");
         }
     }
@@ -334,7 +336,7 @@ final class ModHostTest {
                                                       LayeredMod.class));
 
         try (ModHost host = ModHost.open(JarModSource.read(layeredJar), TestModHost.createOptions(directory).build())) {
-            Path layers = host.getRun().getContext().getFiles().resolve(LayeredMod.LAYERS_FILE);
+            Path layers = Path.of(host.getRun().getContext().getFiles().getFile(LayeredMod.LAYERS_FILE).getLocation());
 
             Assertions.assertEquals(List.of("mod:layered", "mod:base"), Files.readAllLines(layers, StandardCharsets.UTF_8));
         }

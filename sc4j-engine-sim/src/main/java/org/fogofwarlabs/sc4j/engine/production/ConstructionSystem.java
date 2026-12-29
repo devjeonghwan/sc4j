@@ -48,7 +48,7 @@ public interface ConstructionSystem extends GameSystem {
     /**
      * The key of the construction system.
      */
-    @NotNull SystemKey<ConstructionSystem> KEY = SystemKey.of("construction", ConstructionSystem.class);
+    @NotNull SystemKey<ConstructionSystem> KEY = SystemKey.of("construction", ConstructionSystem.class, NoConstruction::new);
 
     /**
      * @return the rules of where buildings may stand

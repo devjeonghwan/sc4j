@@ -53,7 +53,7 @@ final class InstallLayoutTest {
 
     @Test
     void mod_files_place_every_file_of_the_mod_below_the_user_data(@TempDir @NotNull Path directory) {
-        ModFiles files = InstallLayout.of(directory).getModFiles("my-mod");
+        ModLayout files = InstallLayout.of(directory).getModLayout("my-mod");
         Path userData = directory.resolve("userdata");
         Path storage = userData.resolve("mods").resolve("my-mod");
 
@@ -66,13 +66,13 @@ final class InstallLayoutTest {
         Assertions.assertEquals(storage.resolve("saves"), files.getSavesDirectory());
         Assertions.assertEquals(storage.resolve("cache"), files.getCacheDirectory());
 
-        Assertions.assertThrows(IllegalArgumentException.class, () -> InstallLayout.of(directory).getModFiles("../other"));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> InstallLayout.of(directory).getModFiles(""));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> InstallLayout.of(directory).getModLayout("../other"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> InstallLayout.of(directory).getModLayout(""));
     }
 
     @Test
     void mod_files_resolve_paths_and_declared_folders_inside_the_storage_folder(@TempDir @NotNull Path directory) {
-        ModFiles files = InstallLayout.of(directory).getModFiles("my-mod");
+        ModLayout files = InstallLayout.of(directory).getModLayout("my-mod");
         Path storage = files.getStorageDirectory();
 
         Assertions.assertEquals(storage.resolve("replays").resolve("last.sc4r"), files.resolve("replays/last.sc4r"));

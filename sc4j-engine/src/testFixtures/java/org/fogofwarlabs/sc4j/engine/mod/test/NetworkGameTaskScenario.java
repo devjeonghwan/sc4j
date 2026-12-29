@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.mod.test;
 
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.work.ServiceThread;
 import org.fogofwarlabs.sc4j.base.work.ThreadSpec;
@@ -17,7 +18,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -174,7 +174,7 @@ public final class NetworkGameTaskScenario {
         taskArguments.addAll(List.of(NetworkGameTask.TICK_HASHES_OPTION, tickHashes.toString(), NetworkGameTask.OUTCOME_OPTION, outcome.toString()));
 
         try (ModHost host = this.opener.open(folder, taskArguments.toArray(String[]::new))) {
-            Path replays = host.getRun().getContext().getFiles().getReplaysDirectory();
+            Path replays = Path.of(host.getRun().getContext().getFiles().getReplaysFolder().getLocation());
 
             host.launch(new LaunchRequest.Builder().setTask(task).setJoin(join).build());
 
@@ -208,7 +208,7 @@ public final class NetworkGameTaskScenario {
                 }
             });
             int port = readPort(portFile, hostFailure);
-            JoinTarget join = JoinTarget.ofAddress(new InetSocketAddress(InetAddress.getLoopbackAddress(), port));
+            JoinTarget join = JoinTarget.ofAddress(NetworkAddress.ofLoopback(port));
             TaskOutput guest = this.runTask(directory.resolve(GUEST_FOLDER), NetworkGameTask.NAME, join, arguments);
 
             if (!hostThread.join(Duration.ofSeconds(WAIT_SECONDS))) {

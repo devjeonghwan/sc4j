@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.beaconlink.api;
 
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
+import org.fogofwarlabs.sc4j.net.LatencyEstimate;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -21,10 +23,6 @@ public interface ParticipantChannel extends Closeable {
      * The largest datagram a channel carries, in bytes.
      */
     int MAXIMUM_PAYLOAD_LENGTH = 1024;
-    /**
-     * The delay of a channel on which nothing was measured yet.
-     */
-    long UNKNOWN_DELAY = -1L;
     /**
      * The result of a {@link #receive} when no datagram is waiting.
      */
@@ -51,9 +49,9 @@ public interface ParticipantChannel extends Closeable {
     @Nullable JoinRefusal getJoinRefusal();
 
     /**
-     * @return the round trip time last measured on the channel's path in milliseconds, or {@link #UNKNOWN_DELAY} before the first measurement
+     * @return the round trip time last measured on the channel's path, or {@link LatencyEstimate#UNKNOWN} before the first measurement
      */
-    long getDelayMillis();
+    @NotNull LatencyEstimate getLatencyEstimate();
 
     /**
      * @return {@code true} if the channel's datagrams go through a third participant, {@code false} if they go directly or the channel has no path
@@ -68,6 +66,7 @@ public interface ParticipantChannel extends Closeable {
      * @return {@code true} if the datagram was sent, {@code false} otherwise (the channel is not open)
      * @throws IllegalArgumentException if the datagram is longer than {@value #MAXIMUM_PAYLOAD_LENGTH} bytes
      */
+    @OpenToMods("Reaches only players of the link.")
     boolean send(@NotNull ByteBuffer payload);
 
     /**
@@ -86,11 +85,13 @@ public interface ParticipantChannel extends Closeable {
      *
      * @param refusal why the join is refused
      */
+    @OpenToMods("Reaches only players of the link.")
     void refuse(@NotNull JoinRefusal refusal);
 
     /**
      * Closes the channel: an open channel tells the other participant. Calling it again does nothing.
      */
+    @OpenToMods("Reaches only players of the link.")
     @Override
     void close();
 }

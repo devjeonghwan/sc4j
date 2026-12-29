@@ -76,6 +76,7 @@ public final class TickRunner {
         int tick = clock.getTick();
         boolean completed = false;
 
+        clock.passBoundary();
         random.setActive(true);
 
         try {
@@ -94,6 +95,7 @@ public final class TickRunner {
             completed = true;
         } finally {
             random.setActive(false);
+            clock.passBoundary();
 
             if (!completed) {
                 this.failedTick = tick;
@@ -111,8 +113,10 @@ public final class TickRunner {
         this.requireUsable();
 
         DeterministicRandom random = this.game.getRandom();
+        GameClock clock = this.game.getClock();
         boolean completed = false;
 
+        clock.passBoundary();
         random.setActive(true);
 
         try {
@@ -121,6 +125,7 @@ public final class TickRunner {
             completed = true;
         } finally {
             random.setActive(false);
+            clock.passBoundary();
 
             if (!completed) {
                 this.failedTick = FAILED_SETUP_TICK;

@@ -29,7 +29,7 @@ import org.fogofwarlabs.sc4j.engine.rules.combat.TargetFilter;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.RequirementSystem;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.CompletedUnitCondition;
-import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirementSystem;
+import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.StandardRequirementSystem;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.DeclarativeRequirements;
 import org.fogofwarlabs.sc4j.engine.rules.requirement.declarative.Requirement;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
@@ -716,7 +716,7 @@ final class StandardProductionSystemTest {
                 .useSystem(SpatialIndex.KEY, context -> new StandardSpatialIndex())
                 .useSystem(MovementSystem.KEY, context -> new StandardMovementSystem(SkirmishScenario.MOTION_MODEL))
                 .useSystem(EconomySystem.KEY, context -> new StandardEconomySystem())
-                .useSystem(RequirementSystem.KEY, context -> new DeclarativeRequirementSystem(requirements))
+                .useSystem(RequirementSystem.KEY, context -> new StandardRequirementSystem(requirements))
                 .useSystem(CombatSystem.KEY, context -> new StandardCombatSystem())
                 .useSystem(RallyPoints.KEY, context -> new StandardRallyPoints(this.move))
                 .useSystem(ProductionSystem.KEY, context -> settings.apply(new StandardProductionSystem.Builder(queueCapacity)).build())

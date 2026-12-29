@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.script;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.script.wasmtime.WasmtimeEngine;
 import org.fogofwarlabs.sc4j.engine.script.wasmtime.WasmtimeLibrary;
@@ -59,6 +60,7 @@ public final class ScriptRuntime implements AutoCloseable {
      * @return the created {@link ScriptRuntime} instance
      * @throws IOException if the property names no folder, or the folder holds no library or no build the library can run
      */
+    @OpenToMods("Loads the engine's own library.")
     public static @NotNull ScriptRuntime open(@NotNull WorkScope work) throws IOException {
         String folder = System.getProperty(LIBRARY_PATH_PROPERTY);
 
@@ -80,6 +82,7 @@ public final class ScriptRuntime implements AutoCloseable {
      * @throws IOException if the folder holds no library, the library cannot be loaded or cannot run the script host, or the artifact does not
      *                     fit the library
      */
+    @OpenToMods("Loads the engine's own library.")
     public static @NotNull ScriptRuntime open(@NotNull Path folder, @NotNull WorkScope work) throws IOException {
         Path libraryFile = folder.resolve(System.mapLibraryName(LIBRARY_NAME));
 

@@ -556,7 +556,7 @@ final class LauncherWindowTest {
                 LauncherFxScenario.findButton(root, "Open replays folder").fire();
                 LauncherFxScenario.findButton(root, "Open maps folder").fire();
 
-                Path storage = install.getModFiles(MOD_ID).getStorageDirectory();
+                Path storage = install.getModLayout(MOD_ID).getStorageDirectory();
 
                 Assertions.assertEquals(List.of(install.getModsDirectory(), storage.resolve("replays").resolve("auto"), storage.resolve("maps")),
                                         folders);

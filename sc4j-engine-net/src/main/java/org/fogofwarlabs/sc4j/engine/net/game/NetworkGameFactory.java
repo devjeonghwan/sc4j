@@ -3,7 +3,7 @@ package org.fogofwarlabs.sc4j.engine.net.game;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
-import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
+import org.fogofwarlabs.sc4j.engine.file.GameFileStart;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSource;
 import org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener;
@@ -122,7 +122,8 @@ public interface NetworkGameFactory<A> {
     /**
      * Creates this machine's game of a start. The network game asks at the start and at every poll until a game is returned; then it creates
      * the simulation, the session and the recorder. The transport, the messages and the start stages ({@link NetworkGame#getStartBarrier()})
-     * run from the start on. A game that loads later returns {@code null} until it is ready.
+     * run from the start on. A game that loads later returns {@code null} until it is ready. The network game closes the returned game
+     * ({@link Game#close()}).
      *
      * @param start the started game
      * @param games the source of the game of the start's setup
@@ -250,12 +251,12 @@ public interface NetworkGameFactory<A> {
     /**
      * Creates the recorder of this machine's game, which hears every tick and command from the first tick on, for example a replay recorder
      * ({@link GameFileFormat#createRecording}). The start holds the members of the room in peer number order with their names and players, and
-     * the session's rules ({@link NetworkGameStart#createRecordingStart}).
+     * the session's rules ({@link NetworkGameStart#createFileStart}).
      *
      * @param start the start of this machine's game, created from the start's setup, before its first tick
      * @return the created recorder, or {@code null} (the default) to record nothing
      */
-    default @Nullable TickRecorder createRecorder(@NotNull RecordingStart start) {
+    default @Nullable TickRecorder createRecorder(@NotNull GameFileStart start) {
         return null;
     }
 }

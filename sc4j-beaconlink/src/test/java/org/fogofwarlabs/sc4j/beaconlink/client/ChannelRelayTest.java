@@ -122,7 +122,7 @@ final class ChannelRelayTest {
         Assertions.assertTrue(relay.getRelayedCount() > 0);
         Assertions.assertTrue(channels[0].isRelayed() && channels[1].isRelayed());
         Assertions.assertFalse(direct[0].isRelayed());
-        Assertions.assertNotEquals(ParticipantChannel.UNKNOWN_DELAY, channels[0].getDelayMillis());
+        Assertions.assertTrue(channels[0].getLatencyEstimate().isKnown());
     }
 
     @Test

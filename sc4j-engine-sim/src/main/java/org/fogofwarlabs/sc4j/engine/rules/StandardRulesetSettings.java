@@ -459,7 +459,8 @@ public final class StandardRulesetSettings {
         StandardOrders ownOrders = builder.orders;
         ComputerSettings computer = builder.computerSettings;
         ComputerSettings ownComputer = computer != null ? computer
-                                                        : new ComputerSettings.Builder(ownOrders.getGather(), ownOrders.getAttackMove()).build();
+                                                        : new ComputerSettings.Builder(ownOrders.getType(StandardOrder.GATHER),
+                                                                                       ownOrders.getType(StandardOrder.ATTACK_MOVE)).build();
 
         this.orders    = builder.orders;
         this.commands  = builder.commands;

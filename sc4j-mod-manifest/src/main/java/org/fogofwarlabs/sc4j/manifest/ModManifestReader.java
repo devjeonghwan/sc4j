@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.manifest;
 
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
+import org.fogofwarlabs.sc4j.base.text.WebAddressUtils;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingDefinition;
@@ -19,8 +20,6 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.regex.Pattern;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 
 /**
  * Reads a mod jar as a zip file: its manifest {@value #FILE_NAME} at the jar root and the images the manifest names. It never loads or runs a
@@ -111,14 +110,28 @@ public final class ModManifestReader {
      * @throws ManifestException if the jar cannot be read as a zip file, has no manifest, the manifest is invalid or a named image is missing, too large or not a PNG file
      */
     public static @NotNull ModArchive read(@NotNull Path jar) throws ManifestException {
-        try (ZipFile zip = new ZipFile(jar.toFile())) {
-            ZipEntry manifestEntry = zip.getEntry(FILE_NAME);
+        try (ModJar opened = ModJar.open(jar)) {
+            return read(opened);
+        } catch (IOException exception) {
+            throw createException(ProblemCode.ARCHIVE_UNREADABLE, jar.toString(),
+                                  "The mod jar cannot be read as a zip file: {0}", exception.getMessage());
+        }
+    }
 
-            if (manifestEntry == null || manifestEntry.isDirectory()) {
+    /**
+     * Reads and validates the manifest and images of an opened mod jar, which stays open.
+     *
+     * @param jar the opened mod jar
+     * @return the archive with the validated manifest and the image contents
+     * @throws ManifestException if the jar has no manifest, the manifest is invalid or a named image is missing, too large or not a PNG file
+     */
+    public static @NotNull ModArchive read(@NotNull ModJar jar) throws ManifestException {
+        try {
+            if (!jar.getEntryNames().contains(FILE_NAME)) {
                 throw createException(ProblemCode.MANIFEST_MISSING, FILE_NAME, "The jar has no {0} at its root.", FILE_NAME);
             }
 
-            byte[] contents = readEntry(zip, manifestEntry, MAXIMUM_MANIFEST_SIZE);
+            byte[] contents = readEntry(jar, FILE_NAME, MAXIMUM_MANIFEST_SIZE);
 
             if (contents == null) {
                 throw createException(ProblemCode.MANIFEST_SYNTAX, FILE_NAME, "The manifest is larger than {0} bytes.", MAXIMUM_MANIFEST_SIZE);
@@ -129,7 +142,7 @@ public final class ModManifestReader {
             Map<String, byte[]> images = new LinkedHashMap<>();
 
             for (String imageEntry : manifest.getImages().getEntries()) {
-                byte[] image = readImage(zip, imageEntry, problems);
+                byte[] image = readImage(jar, imageEntry, problems);
 
                 if (image != null) {
                     images.put(imageEntry, image);
@@ -140,9 +153,9 @@ public final class ModManifestReader {
                 throw new ManifestException(problems.build());
             }
 
-            return new ModArchive(jar, manifest, images);
+            return new ModArchive(jar.getPath(), manifest, images);
         } catch (IOException exception) {
-            throw createException(ProblemCode.ARCHIVE_UNREADABLE, jar.toString(),
+            throw createException(ProblemCode.ARCHIVE_UNREADABLE, jar.getPath().toString(),
                                   "The mod jar cannot be read as a zip file: {0}", exception.getMessage());
         }
     }
@@ -200,6 +213,10 @@ public final class ModManifestReader {
         List<LocalizedText> notices = root.readOptionalLocalizedTextList(NOTICES_FIELD);
         String website = root.readOptionalString(WEBSITE_FIELD);
         ModImages images = readImages(root.readOptionalObject(IMAGES_FIELD));
+
+        if (website != null) {
+            checkWebsite(website, problems);
+        }
 
         SettingsSchema settings = SettingsSchema.read(root.readOptionalList(SETTINGS_FIELD), SETTINGS_FIELD, problems);
         SettingsSchema engineSettings = EngineSettings.SCHEMA.readDefaults(root.readOptionalObject(ENGINE_DEFAULTS_FIELD));
@@ -474,6 +491,14 @@ public final class ModManifestReader {
         }
     }
 
+    private static void checkWebsite(@NotNull String website, @NotNull ValidationResult.Builder problems) {
+        try {
+            WebAddressUtils.parse(website);
+        } catch (IllegalArgumentException exception) {
+            problems.add(ProblemCode.FIELD_VALUE, WEBSITE_FIELD, "Invalid website {0}: expected an https or http address.", website);
+        }
+    }
+
     private static @NotNull ModImages readImages(@Nullable JsonFieldReader images) {
         if (images == null) {
             return ModImages.NONE;
@@ -511,16 +536,14 @@ public final class ModManifestReader {
         return entry;
     }
 
-    private static byte @Nullable [] readImage(@NotNull ZipFile zip, @NotNull String imageEntry, @NotNull ValidationResult.Builder problems) throws IOException {
-        ZipEntry entry = zip.getEntry(imageEntry);
-
-        if (entry == null || entry.isDirectory()) {
+    private static byte @Nullable [] readImage(@NotNull ModJar jar, @NotNull String imageEntry, @NotNull ValidationResult.Builder problems) throws IOException {
+        if (!jar.getEntryNames().contains(imageEntry)) {
             problems.add(ProblemCode.IMAGE_MISSING, imageEntry, "The image is not in the jar.");
 
             return null;
         }
 
-        byte[] contents = readEntry(zip, entry, MAXIMUM_IMAGE_SIZE);
+        byte[] contents = readEntry(jar, imageEntry, MAXIMUM_IMAGE_SIZE);
 
         if (contents == null) {
             problems.add(ProblemCode.IMAGE_MISSING, imageEntry, "The image is larger than {0} bytes.", MAXIMUM_IMAGE_SIZE);
@@ -537,8 +560,8 @@ public final class ModManifestReader {
         return contents;
     }
 
-    private static byte @Nullable [] readEntry(@NotNull ZipFile zip, @NotNull ZipEntry entry, int maximumSize) throws IOException {
-        try (InputStream input = zip.getInputStream(entry)) {
+    private static byte @Nullable [] readEntry(@NotNull ModJar jar, @NotNull String entryName, int maximumSize) throws IOException {
+        try (InputStream input = jar.openEntry(entryName)) {
             byte[] contents = input.readNBytes(maximumSize + 1);
 
             return contents.length > maximumSize ? null : contents;

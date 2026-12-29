@@ -171,6 +171,13 @@ public final class LaunchRequest {
     }
 
     /**
+     * @return {@code true} if an input script of the command line feeds the client's input, {@code false} otherwise
+     */
+    public boolean isInputScripted() {
+        return this.inputScript != null;
+    }
+
+    /**
      * @return the input script file that feeds the client's input, or {@code null} when none was requested
      */
     public @Nullable Path getInputScript() {

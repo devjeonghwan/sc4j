@@ -22,6 +22,7 @@ public final class RuntimeRun {
     private final @NotNull String modName;
     private final @NotNull String modId;
     private final @NotNull String modVersion;
+    private final @NotNull String modOrigin;
 
     private final @NotNull RuntimeCommandLine commandLine;
     private final @NotNull String settingsText;
@@ -41,15 +42,18 @@ public final class RuntimeRun {
      * @param modName      the mod's display name
      * @param modId        the mod id
      * @param modVersion   the mod version
+     * @param modOrigin    the repository the mod was installed from, or the jar name of a mod put in by hand
      * @param commandLine  the command line of the run
      * @param settingsText the contents of the settings value file the run reads
      * @param startTime    the start time of the run
      */
-    public RuntimeRun(@NotNull String modName, @NotNull String modId, @NotNull String modVersion, @NotNull RuntimeCommandLine commandLine,
+    public RuntimeRun(@NotNull String modName, @NotNull String modId, @NotNull String modVersion, @NotNull String modOrigin,
+                      @NotNull RuntimeCommandLine commandLine,
                       @NotNull String settingsText, @NotNull Instant startTime) {
         this.modName    = modName;
         this.modId      = modId;
         this.modVersion = modVersion;
+        this.modOrigin  = modOrigin;
 
         this.commandLine  = commandLine;
         this.settingsText = settingsText;
@@ -83,6 +87,13 @@ public final class RuntimeRun {
      */
     public @NotNull String getModVersion() {
         return this.modVersion;
+    }
+
+    /**
+     * @return the repository the mod was installed from, or the jar name of a mod put in by hand
+     */
+    public @NotNull String getModOrigin() {
+        return this.modOrigin;
     }
 
     /**

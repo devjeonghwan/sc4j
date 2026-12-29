@@ -28,16 +28,16 @@ final class JoinTargetTest {
 
 
     @Test
-    void parse_should_read_addresses_and_beacon_link_rooms() {
+    void parse_should_read_addresses_and_beacon_link_rooms() throws Exception {
         JoinTarget address = JoinTarget.parse("localhost:6112");
         JoinTarget port = JoinTarget.parse("6112");
         JoinTarget room = JoinTarget.parse("beaconlink:room-7");
 
-        Assertions.assertNotNull(address.findAddress());
-        Assertions.assertEquals("localhost", address.findAddress().getHostString());
+        address = address.lookUp();
+        Assertions.assertTrue(address.findAddress().isLoopback());
         Assertions.assertEquals(6112, address.findAddress().getPort());
-        Assertions.assertNotNull(port.findAddress());
-        Assertions.assertEquals(JoinTarget.LOOPBACK_HOST, port.findAddress().getHostString());
+        
+        Assertions.assertEquals("127.0.0.1", port.lookUp().findAddress().toString().split(":")[0]);
         Assertions.assertNull(room.findAddress());
         Assertions.assertEquals("room-7", room.findBeaconLinkRoom());
         Assertions.assertEquals("beaconlink:room-7", room.toString());

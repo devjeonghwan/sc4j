@@ -13,6 +13,8 @@ plugins {
 // the run's release status and the translation contract of the mod context.
 dependencies {
     api project(':sc4j-mod-manifest')
+    // The mod host checks a mod before it loads it.
+    implementation project(':sc4j-mod-check')
     // The files of a mod that its context gives (ModContext.getFiles(), createMapFolders()).
     api project(':sc4j-install')
     api project(':sc4j-engine-core')

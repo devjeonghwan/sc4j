@@ -238,7 +238,7 @@ final class PeerChannelTest {
 
         MessageEncoder sender = new MessageEncoder(IdentityKeyPair.generate(new SecureRandom()), this.scenario.getClock(),
                                                    new SplittableRandom(ClientScenario.RANDOM_SEED));
-        byte[] offer = new ChannelOffer(1L, 1L, EphemeralKeyPair.generate(new SecureRandom()).getPublicKey(), List.of(endpoint.getLocalAddress()))
+        byte[] offer = new ChannelOffer(1L, 1L, EphemeralKeyPair.generate(new SecureRandom()).getPublicKey(), List.of(endpoint.getLocalAddress().toSocketAddress()))
                 .write();
         int dropped = client.getDroppedCount();
 
@@ -247,8 +247,8 @@ final class PeerChannelTest {
 
             SignalMessage signal = new SignalMessage(client.getKey(), client.getParticipant().getConnection(), offer);
 
-            channel.send(ByteBuffer.wrap(sender.encodeRequest(signal, 1L)), endpoint.getLocalAddress());
-            channel.send(ByteBuffer.wrap(new byte[]{'B', 'L', 'C', 'H', 0, 0, 0, 0, 0, 0, 0, 1, 1}), endpoint.getLocalAddress());
+            channel.send(ByteBuffer.wrap(sender.encodeRequest(signal, 1L)), endpoint.getLocalAddress().toSocketAddress());
+            channel.send(ByteBuffer.wrap(new byte[]{'B', 'L', 'C', 'H', 0, 0, 0, 0, 0, 0, 0, 1, 1}), endpoint.getLocalAddress().toSocketAddress());
         }
 
         this.scenario.await(() -> client.getDroppedCount() == dropped + 2, "the signal and the channel datagram are dropped");
@@ -271,7 +271,7 @@ final class PeerChannelTest {
         Assertions.assertEquals("first", receiveText(channels[1]));
         Assertions.assertEquals(largest, receiveText(channels[1]));
         Assertions.assertEquals("", receiveText(channels[1]));
-        Assertions.assertNotEquals(ParticipantChannel.UNKNOWN_DELAY, channels[0].getDelayMillis());
+        Assertions.assertTrue(channels[0].getLatencyEstimate().isKnown());
     }
 
     @Test

@@ -34,6 +34,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.production.QueueEntry;
 import org.fogofwarlabs.sc4j.engine.production.UnitProducedEvent;
+import org.fogofwarlabs.sc4j.engine.rules.StandardOrder;
 import org.fogofwarlabs.sc4j.engine.rules.StandardOrders;
 import org.fogofwarlabs.sc4j.engine.rules.StandardRulesetSettings;
 import org.fogofwarlabs.sc4j.engine.rules.combat.WeaponMount;
@@ -507,8 +508,8 @@ final class SystemReplacementTest {
                                                         .addTriggers(StandardTriggerUtils.createAnnihilation())
                                                         .setMapTriggers(mapModel -> List.of())
                                                         .addBehaviors((game, behaviors) -> {
-                                                            behaviors.register(orders.getGather(), new StopBehavior());
-                                                            behaviors.register(orders.getReturnResources(), new StopBehavior());
+                                                            behaviors.register(orders.getType(StandardOrder.GATHER), new StopBehavior());
+                                                            behaviors.register(orders.getType(StandardOrder.RETURN_RESOURCES), new StopBehavior());
                                                         })
                                                         .build();
         GameDefinition definition = this.scenario.createDefinition(map, settings)

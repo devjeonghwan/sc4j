@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputListener;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.gl.GlGraphicsDevice;
 import org.fogofwarlabs.sc4j.engine.client.lwjgl.windows.WindowsCursorClip;
+import org.fogofwarlabs.sc4j.engine.client.lwjgl.windows.WindowsForeground;
 import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
 import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.jetbrains.annotations.ApiStatus;
@@ -104,6 +105,7 @@ public final class GlfwHostWindow implements HostWindow {
     private @Nullable TextInputMethod textInputMethod;
 
     private @NotNull PointerMode pointerMode;
+    private boolean yielding;
     private @Nullable PointerClip pointerClip;
     /**
      * The applied clip in window coordinates ({@link PointerClip#toWindowBounds}), or {@code null} while no clip applies.
@@ -158,6 +160,7 @@ public final class GlfwHostWindow implements HostWindow {
         this.textInputMethod = null;
 
         this.pointerMode       = PointerMode.NORMAL;
+        this.yielding          = false;
         this.pointerClip       = null;
         this.pointerClipBounds = null;
 
@@ -167,6 +170,8 @@ public final class GlfwHostWindow implements HostWindow {
         this.cursorClipPending = false;
 
         this.closed = false;
+
+        GLFW.glfwSetWindowFocusCallback(handle, (targetWindow, focused) -> this.onFocusChanged(focused));
     }
 
     /**
@@ -210,7 +215,7 @@ public final class GlfwHostWindow implements HostWindow {
      * @return the display mode last applied with {@link #setDisplayMode}, or {@code null} before the first
      */
     @Override
-    public @Nullable DisplayMode getDisplayMode() {
+    public @Nullable DisplayMode findDisplayMode() {
         return this.displayMode;
     }
 
@@ -507,7 +512,7 @@ public final class GlfwHostWindow implements HostWindow {
      * @return the text of the system clipboard, or {@code null} if it holds no text
      */
     @Override
-    public @Nullable String getClipboardText() {
+    public @Nullable String findClipboardText() {
         return GLFW.glfwGetClipboardString(this.handle);
     }
 
@@ -530,7 +535,7 @@ public final class GlfwHostWindow implements HostWindow {
     public void setPointerMode(@NotNull PointerMode mode) {
         this.pointerMode = mode;
 
-        GLFW.glfwSetInputMode(this.handle, GLFW.GLFW_CURSOR, switch (mode) {
+        GLFW.glfwSetInputMode(this.handle, GLFW.GLFW_CURSOR, switch (this.yielding ? PointerMode.NORMAL : mode) {
             case NORMAL -> GLFW.GLFW_CURSOR_NORMAL;
             case HIDDEN -> GLFW.GLFW_CURSOR_HIDDEN;
             case CAPTURED -> GLFW.GLFW_CURSOR_CAPTURED;
@@ -543,7 +548,7 @@ public final class GlfwHostWindow implements HostWindow {
      * @return the pointer clip last set, applied or not, or {@code null} for none
      */
     @Override
-    public @Nullable PointerClip getPointerClip() {
+    public @Nullable PointerClip findPointerClip() {
         return this.pointerClip;
     }
 
@@ -566,13 +571,34 @@ public final class GlfwHostWindow implements HostWindow {
         if (clip != null && !this.cursorClipBound) {
             this.cursorClip      = WindowsCursorClip.create();
             this.cursorClipBound = true;
-
-            if (this.cursorClip != null) {
-                GLFW.glfwSetWindowFocusCallback(this.handle, (targetWindow, focused) -> this.onFocusChanged(focused));
-            }
         }
 
         this.applyPointerClip();
+    }
+
+    /**
+     * Lets a window of the launcher come in front of this one, or ends that. A yielding window stays visible without the focus, also in full screen,
+     * leaves the pointer to the user and lets the launcher take the focus.
+     *
+     * @param yielding whether the window yields
+     */
+    @Override
+    public void setYielding(boolean yielding) {
+        if (this.yielding == yielding) {
+            return;
+        }
+
+        this.yielding = yielding;
+
+        // GLFW minimizes a full screen window that loses the focus unless it is told not to.
+        GLFW.glfwSetWindowAttrib(this.handle, GLFW.GLFW_AUTO_ICONIFY, yielding ? GLFW.GLFW_FALSE : GLFW.GLFW_TRUE);
+        this.setPointerMode(this.pointerMode);
+
+        WindowsForeground foreground = yielding && this.isFocused() ? WindowsForeground.create() : null;
+
+        if (foreground != null) {
+            foreground.allowParent();
+        }
     }
 
     /**
@@ -583,6 +609,18 @@ public final class GlfwHostWindow implements HostWindow {
      * @param focused whether the window has the input focus
      */
     private void onFocusChanged(boolean focused) {
+        GlfwGammaControl control = this.gammaControl;
+
+        this.host.onFocusChanged(focused);
+
+        if (control != null) {
+            control.applyRequested(focused);
+        }
+
+        if (this.cursorClip == null) {
+            return;
+        }
+
         if (!focused || this.isPointerInside()) {
             this.applyPointerClip(focused);
 
@@ -686,7 +724,7 @@ public final class GlfwHostWindow implements HostWindow {
     private int @Nullable [] toPointerClipBounds(boolean focused) {
         PointerClip clip = this.pointerClip;
 
-        return clip != null && PointerClip.isApplied(clip, focused, this.isMinimized(), this.closed)
+        return clip != null && !this.yielding && PointerClip.isApplied(clip, focused, this.isMinimized(), this.closed)
                ? clip.toWindowBounds(this.getWidth(), this.getHeight(), this.getFramebufferWidth(), this.getFramebufferHeight())
                : null;
     }
@@ -762,6 +800,17 @@ public final class GlfwHostWindow implements HostWindow {
     @Override
     public void requestClose() {
         GLFW.glfwSetWindowShouldClose(this.handle, true);
+    }
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void cancelCloseRequest() {
+        GLFW.glfwSetWindowShouldClose(this.handle, false);
+
+        if (this.isMinimized()) {
+            GLFW.glfwRestoreWindow(this.handle);
+        }
     }
 
     /**

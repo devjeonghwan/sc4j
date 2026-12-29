@@ -9,7 +9,6 @@ import org.fogofwarlabs.sc4j.engine.resource.graphics.TileShape;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.TilesetLegend;
 import org.jetbrains.annotations.NotNull;
 
-import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -62,7 +61,7 @@ final class PackTilesetUtils {
         }
 
         String path = PackSource.resolveSibling(definitionPath, definition.getText(IMAGE_FIELD));
-        BufferedImage image = PackSpriteSheetUtils.readImage(source, definitionPath, path);
+        PixelStorage image = PackSpriteSheetUtils.readImage(source, definitionPath, path);
 
         if (image.getWidth() % tileWidth != 0 || image.getHeight() % tileHeight != 0) {
             throw Exceptions.newIOException("{0}: the picture {1} is {2}x{3}, no whole number of {4}x{5} tiles.",
@@ -73,7 +72,7 @@ final class PackTilesetUtils {
         int tileCount = columns * (image.getHeight() / tileHeight);
         int tilePixels = tileWidth * tileHeight;
         int[] colors = new int[tileCount * tilePixels];
-        int[] pixels = PackSpriteSheetUtils.readArgbPixels(image);
+        int[] pixels = PackSpriteSheetUtils.readColors(image);
         int imageWidth = image.getWidth();
 
         for (int tileIndex = 0; tileIndex < tileCount; tileIndex++) {

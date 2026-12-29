@@ -7,7 +7,9 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.permission.Permission;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.install.PermissionsFile;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModCatalog;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
 import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
@@ -25,6 +27,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -67,6 +70,7 @@ public final class ModsScreen {
 
 
     private final @NotNull InstallLayout install;
+    private final @NotNull PermissionsFile permissionsFile;
     private final @NotNull LauncherTexts texts;
     private final @NotNull ObservableBooleanValue running;
     private final @NotNull Actions actions;
@@ -86,21 +90,23 @@ public final class ModsScreen {
     /**
      * Creates a {@link ModsScreen} instance.
      *
-     * @param install    the install, for the settings value files
-     * @param catalog    the scanned mods
-     * @param texts      the launcher texts of the display language
-     * @param imageScale the screen pixels per logical unit the images are decoded for
-     * @param running    {@code true} while a run is in progress, which keeps Run disabled
-     * @param actions    receives the actions
+     * @param install         the install, for the settings value files
+     * @param permissionsFile what the user allowed the mods for always
+     * @param catalog         the scanned mods
+     * @param texts           the launcher texts of the display language
+     * @param imageScale      the screen pixels per logical unit the images are decoded for
+     * @param running         {@code true} while a run is in progress, which keeps Run disabled
+     * @param actions         receives the actions
      */
-    public ModsScreen(@NotNull InstallLayout install, @NotNull ModCatalog catalog, @NotNull LauncherTexts texts, double imageScale,
-                      @NotNull ObservableBooleanValue running, @NotNull Actions actions) {
+    public ModsScreen(@NotNull InstallLayout install, @NotNull PermissionsFile permissionsFile, @NotNull ModCatalog catalog,
+                      @NotNull LauncherTexts texts, double imageScale, @NotNull ObservableBooleanValue running, @NotNull Actions actions) {
         VBox prompt = PanelUtils.createPanel(PanelUtils.createPanelBody(LabelUtils.createParagraph(texts.get("mods.select"), "text-caption")));
 
-        this.install = install;
-        this.texts   = texts;
-        this.running = running;
-        this.actions = actions;
+        this.install         = install;
+        this.permissionsFile = permissionsFile;
+        this.texts           = texts;
+        this.running         = running;
+        this.actions         = actions;
 
         this.art          = new ModArt(imageScale);
         this.forms        = new HashMap<>();
@@ -167,7 +173,7 @@ public final class ModsScreen {
         }
 
         return this.forms.computeIfAbsent(entry.getJarName(),
-                                          jarName -> SettingsForm.create(manifest.getLauncherSettings().withLocale(this.texts.getLocale()),
+                                          jarName -> SettingsForm.create(manifest.getLauncherSettings().withLocale(this.texts.getLocale()).withPlaceChecks(),
                                                                          this.readSavedValues(manifest), this.sharedFields));
     }
 
@@ -198,10 +204,43 @@ public final class ModsScreen {
         }
     }
 
+    private @NotNull List<@NotNull Permission> readPermissions(@NotNull ModEntry entry) {
+        ModManifest manifest = entry.getManifest();
+
+        if (manifest == null) {
+            return List.of();
+        }
+
+        try {
+            return this.permissionsFile.read(manifest.getId());
+        } catch (IOException exception) {
+            LOGGER.warning("The permissions of {0} cannot be read: {1}", manifest.getId(), exception.getMessage());
+
+            return List.of();
+        }
+    }
+
+    private void removePermission(@NotNull ModEntry entry, @NotNull Permission permission) {
+        ModManifest manifest = entry.getManifest();
+
+        if (manifest == null) {
+            return;
+        }
+
+        try {
+            this.permissionsFile.remove(manifest.getId(), permission);
+        } catch (IOException exception) {
+            LOGGER.warning("A permission of {0} cannot be removed: {1}", manifest.getId(), exception.getMessage());
+        }
+
+        this.showDetail(entry);
+    }
+
     private void showDetail(@NotNull ModEntry entry) {
         SettingsForm form = this.getForm(entry);
-        ModDetailView view = new ModDetailView(entry, this.updates.get(entry.getJarName()), form, this.texts, this.art, this.running,
-                                               () -> this.saveForm(entry), this.actions);
+        ModDetailView view = new ModDetailView(entry, this.updates.get(entry.getJarName()), this.readPermissions(entry), form, this.texts, this.art,
+                                               this.running, () -> this.saveForm(entry), permission -> this.removePermission(entry, permission),
+                                               this.actions);
 
         this.shown = entry;
 

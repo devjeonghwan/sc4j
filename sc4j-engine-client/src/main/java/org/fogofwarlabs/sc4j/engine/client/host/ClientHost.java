@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.host;
 
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
+import org.fogofwarlabs.sc4j.base.work.NoWaitSection;
 import org.fogofwarlabs.sc4j.engine.profile.Profile;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileSection;
 import org.jetbrains.annotations.NotNull;
@@ -12,6 +14,7 @@ import java.io.IOException;
  * <p>
  * One host exists per process and is used from the thread that created it.
  */
+@OpenToMods("The window of the game itself.")
 public interface ClientHost extends AutoCloseable {
     /**
      * The name of the profile section of the window events a frame polls.
@@ -50,7 +53,9 @@ public interface ClientHost extends AutoCloseable {
     void waitEvents(double timeoutSeconds);
 
     /**
-     * Runs the frame loop of an application until the window is asked to close or a frame returns {@link FrameResult#LAST}.
+     * Runs the frame loop of an application until the window is asked to close and the application lets it
+     * ({@link HostApplication#handleCloseRequest}), or a frame returns {@link FrameResult#LAST}. The calling thread must not wait for the user
+     * inside the loop ({@link NoWaitSection}).
      * <p>
      * Each frame calls {@link HostApplication#beginFrame}, polls the events and calls {@link HostApplication#runFrame}; a presented frame then
      * waits under {@link HostApplication#getFrameRateLimit} ({@link FramePacer}).
@@ -71,35 +76,51 @@ public interface ClientHost extends AutoCloseable {
         ProfileSection pace = frames.getPaceSection();
         Runnable poll = this::pollEvents;
 
-        while (!window.isCloseRequested()) {
-            profile.beginFrame();
-            application.beginFrame();
-            events.measure(poll);
+        try (var ignored = NoWaitSection.enter()) {
+            while (this.isOpen(window, application)) {
+                profile.beginFrame();
+                application.beginFrame();
+                events.measure(poll);
 
-            FrameResult result = application.runFrame();
+                FrameResult result = application.runFrame();
 
-            if (!result.isPresented()) {
-                continue;
-            }
+                if (!result.isPresented()) {
+                    continue;
+                }
 
-            int limit = application.getFrameRateLimit();
+                int limit = application.getFrameRateLimit();
 
-            if (limit > 0) {
-                pace.begin();
+                if (limit > 0) {
+                    pace.begin();
 
-                try {
-                    pacer.waitForNextFrame(limit);
-                } finally {
-                    pace.end();
+                    try {
+                        pacer.waitForNextFrame(limit);
+                    } finally {
+                        pace.end();
+                    }
+                }
+
+                profile.endFrame();
+
+                if (result == FrameResult.LAST) {
+                    break;
                 }
             }
-
-            profile.endFrame();
-
-            if (result == FrameResult.LAST) {
-                break;
-            }
         }
+    }
+
+    private boolean isOpen(@NotNull HostWindow window, @NotNull HostApplication application) {
+        if (!window.isCloseRequested()) {
+            return true;
+        }
+
+        if (!application.handleCloseRequest()) {
+            return false;
+        }
+
+        window.cancelCloseRequest();
+
+        return true;
     }
 
 

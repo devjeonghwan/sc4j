@@ -39,7 +39,7 @@ public final class HiddenWindowScenario {
      * @return the created {@link GlfwClientHost} instance, closed by the caller
      */
     public static @NotNull GlfwClientHost initializeHost() {
-        return GlfwClientHost.initialize(LwjglPlatform.DEFAULT_CONTEXT_MAJOR_VERSION, LwjglPlatform.DEFAULT_CONTEXT_MINOR_VERSION);
+        return GlfwClientHost.initialize(LwjglPlatform.DEFAULT_CONTEXT_MAJOR_VERSION, LwjglPlatform.DEFAULT_CONTEXT_MINOR_VERSION, null);
     }
 
     /**

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.app.ClientLaunchScenario;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
@@ -26,7 +27,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -151,7 +151,7 @@ final class StandardClientFactoryTest {
             host.start(host.createLanScene(ANY_PORT).host(host.getMap()));
 
             RoomScene hostRoom = host.requireScene(RoomScene.class);
-            InetSocketAddress address = Assertions.assertInstanceOf(InetSocketAddress.class, hostRoom.getSession().getNetwork().getLocalAddress());
+            NetworkAddress address = Assertions.assertInstanceOf(NetworkAddress.class, hostRoom.getSession().getNetwork().getLocalAddress());
             LaunchRequest request = new LaunchRequest.Builder().setJoin(JoinTarget.ofAddress(address)).build();
 
             try (LanClientScenario joiner = new LanClientScenario(storage.resolve("joiner"), false, request)) {

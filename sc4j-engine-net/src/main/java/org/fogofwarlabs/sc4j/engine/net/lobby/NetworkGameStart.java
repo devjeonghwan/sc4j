@@ -3,8 +3,8 @@ package org.fogofwarlabs.sc4j.engine.net.lobby;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.file.GameFileStart;
 import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
-import org.fogofwarlabs.sc4j.engine.file.RecordingStart;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
@@ -260,11 +260,11 @@ public final class NetworkGameStart<A> {
      * the game's player of its slot, an observer none, the session's rules and the start time as the recording time.
      *
      * @param game this machine's game, created from the setup, before its first tick
-     * @return the created {@link RecordingStart} instance
+     * @return the created {@link GameFileStart} instance
      * @throws IllegalStateException if a participant is no member of the room
      */
-    public @NotNull RecordingStart createRecordingStart(@NotNull Game game) {
-        RecordingStart.Builder builder = new RecordingStart.Builder(game).setRules(this.rules).setRecordingMillis(this.startMillis);
+    public @NotNull GameFileStart createFileStart(@NotNull Game game) {
+        GameFileStart.Builder builder = new GameFileStart.Builder(game).setRules(this.rules).setRecordingMillis(this.startMillis);
 
         for (PeerRoute<A> route : this.routes) {
             LockstepPeer peer = route.getPeer();

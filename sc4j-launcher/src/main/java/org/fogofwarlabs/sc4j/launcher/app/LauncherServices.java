@@ -11,7 +11,11 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.file.NodeListFile;
 import org.fogofwarlabs.sc4j.catalog.ReleaseCodecUtils;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseClient;
 import org.fogofwarlabs.sc4j.catalog.mods.ModIndex;
+import org.fogofwarlabs.sc4j.base.prompt.UserPrompt;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
+import org.fogofwarlabs.sc4j.launcher.catalog.ModCodeChecker;
+import org.fogofwarlabs.sc4j.install.PermissionsFile;
+import org.fogofwarlabs.sc4j.runtime.link.prompt.UserPromptLinkService;
 import org.fogofwarlabs.sc4j.launcher.install.ModInstaller;
 import org.fogofwarlabs.sc4j.launcher.launch.GraphicsPreference;
 import org.fogofwarlabs.sc4j.launcher.launch.LauncherLinkHost;
@@ -95,6 +99,8 @@ public final class LauncherServices implements Closeable {
     private final @NotNull LauncherUpdater launcherUpdater;
     private final @NotNull LauncherReleaseService releaseService;
 
+    private final @NotNull ModCodeChecker modCodeChecker;
+    private final @NotNull PermissionsFile permissionsFile;
     private final @NotNull ModInstaller modInstaller;
     private final @NotNull ModIndex modIndex;
 
@@ -147,8 +153,10 @@ public final class LauncherServices implements Closeable {
         this.launcherUpdater = new LauncherUpdater(install, releaseClient);
         this.releaseService  = new LauncherReleaseService();
 
-        this.modInstaller = new ModInstaller(install, releaseClient);
-        this.modIndex     = new ModIndex(releaseClient, ModIndex.DEFAULT_ADDRESS);
+        this.permissionsFile = new PermissionsFile(install.getLauncherFiles().getPermissionsFile());
+        this.modCodeChecker  = new ModCodeChecker(install);
+        this.modInstaller    = new ModInstaller(install, releaseClient, this.modCodeChecker, this.permissionsFile);
+        this.modIndex        = new ModIndex(releaseClient, ModIndex.DEFAULT_ADDRESS);
 
         this.graphicsPreference = GraphicsPreference.createDefault();
 
@@ -276,6 +284,31 @@ public final class LauncherServices implements Closeable {
      */
     public @NotNull LauncherReleaseService getReleaseService() {
         return this.releaseService;
+    }
+
+    /**
+     * @return the checker of the mods' code
+     */
+    public @NotNull ModCodeChecker getModCodeChecker() {
+        return this.modCodeChecker;
+    }
+
+    /**
+     * @return what the user allowed the mods for always
+     */
+    public @NotNull PermissionsFile getPermissionsFile() {
+        return this.permissionsFile;
+    }
+
+    /**
+     * Registers the launcher's windows on its link, so that the runs can ask the user. Without a link no run asks.
+     *
+     * @param prompt the windows
+     */
+    void registerUserPrompt(@NotNull UserPrompt prompt) {
+        if (this.launcherLink != null) {
+            this.launcherLink.register(UserPromptLinkService.SERVICE_NAME, new UserPromptLinkService(prompt));
+        }
     }
 
     /**

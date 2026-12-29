@@ -10,7 +10,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.game.PlayerRelation;
 import org.fogofwarlabs.sc4j.engine.game.SkirmishScenario;
 import org.fogofwarlabs.sc4j.engine.game.Team;
-import org.fogofwarlabs.sc4j.engine.map.MapDataKey;
+import org.fogofwarlabs.sc4j.engine.content.type.DataKey;
 import org.fogofwarlabs.sc4j.engine.map.MapDataView;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.RectangleRegion;
@@ -40,7 +40,7 @@ final class JsonTriggerTypesTest {
     /**
      * The data of a game's own map extension: the switch of a map without one.
      */
-    private static final @NotNull MapDataKey<Integer> SWITCH_KEY = MapDataKey.of("test:switch", Integer.class);
+    private static final @NotNull DataKey<Integer> SWITCH_KEY = DataKey.of("test:switch", Integer.class);
 
     /**
      * A game's own selector: the players of a parity of slot.
@@ -260,7 +260,7 @@ final class JsonTriggerTypesTest {
     void trigger_types_read_the_data_of_the_map_extensions() throws IOException {
         JsonTriggerFields fields = this.createFields("{}");
         JsonTriggerFieldWriter writer = new JsonTriggerFieldWriter("test", JsonTriggerTypes.STANDARD, this.map);
-        MapDataKey<Integer> missing = MapDataKey.of("test:missing", Integer.class);
+        DataKey<Integer> missing = DataKey.of("test:missing", Integer.class);
 
         Assertions.assertEquals(SWITCH, fields.requireMapData(SWITCH_KEY));
         Assertions.assertEquals(SWITCH, writer.requireMapData(SWITCH_KEY));

@@ -16,22 +16,26 @@ import org.fogofwarlabs.sc4j.launcher.launch.RuntimeCommandLine;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.ModToolEntry;
 import org.fogofwarlabs.sc4j.manifest.text.LocalizedText;
+import org.fogofwarlabs.sc4j.runtime.link.RuntimeArguments;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
- * Runs the launcher command {@code tool [<mod id> [<tool id> [<arguments>...]]]}: the mod tools that installed mods declare in their manifests
+ * Runs the launcher command {@code tool [<options>] [<mod id> [<tool id> [<arguments>...]]]}: the mod tools that installed mods declare in their manifests
  * ({@code tools}).
  * <p>
  * Without a mod id it lists the tools of every installed mod with their descriptions; with a mod id only the tools of that mod. With a tool
  * id it runs the tool inside the mod's run in a runtime process of its own ({@link #createCommand}) that shares the standard input, output
- * and error of the launcher and works in the caller's current folder, and returns the tool's exit status. A mod that is not installed, a mod
+ * and error of the launcher and works in the caller's current folder, and returns the tool's exit status. The options say what the tool may do
+ * without a question ({@link RuntimeArguments#ALLOW_OPTION}) and open the debugger of its scripts ({@link RuntimeArguments#SCRIPT_INSPECTOR_OPTION}). A mod that is not installed, a mod
  * with an error and an unknown tool are refused with a short message.
  */
 final class ToolCommand {
@@ -43,7 +47,9 @@ final class ToolCommand {
     /**
      * The usage of the command.
      */
-    static final @NotNull String USAGE = "tool [<mod id> [<tool id> [<arguments>...]]]";
+    static final @NotNull String USAGE = "tool [--allow <permission>]... [--script-inspector <port>] [<mod id> [<tool id> [<arguments>...]]]";
+
+    private static final @NotNull Set<@NotNull String> RUN_OPTIONS = Set.of(RuntimeArguments.ALLOW_OPTION, RuntimeArguments.SCRIPT_INSPECTOR_OPTION);
 
     private static final int MOD_ID_ARGUMENT = 0;
     private static final int TOOL_ID_ARGUMENT = 1;
@@ -77,23 +83,27 @@ final class ToolCommand {
      * interrupted, and {@code 2} for an unknown mod or tool.
      *
      * @param install   the install
-     * @param arguments the arguments after {@value #COMMAND}
+     * @param words     the arguments after {@value #COMMAND}
      * @param output    the stream that receives the lists
      * @param errors    the stream that receives the messages of a refused command
      * @param starter   the starter that runs a tool, normally {@link #startProcess}
      * @return the tool's exit status if a tool ran, {@code 0} after a list, else {@code 1} or {@code 2}
      */
-    static int run(@NotNull InstallLayout install, @NotNull List<@NotNull String> arguments, @NotNull PrintStream output,
+    static int run(@NotNull InstallLayout install, @NotNull List<@NotNull String> words, @NotNull PrintStream output,
                    @NotNull PrintStream errors, @NotNull ToolStarter starter) {
         ModCatalog catalog;
 
         try {
-            catalog = ModCatalog.scan(install, InstallationRecords.NONE, LauncherMain.findDisplayLocale(install));
+            catalog = LauncherMain.readCatalog(install, InstallationRecords.NONE);
         } catch (IOException exception) {
             errors.println(Exceptions.format("The mods folder cannot be listed: {0}", exception.getMessage()));
 
             return FAILURE_STATUS;
         }
+
+        int optionWords = countOptionWords(words);
+        List<String> options = words.subList(0, optionWords);
+        List<String> arguments = words.subList(optionWords, words.size());
 
         if (arguments.isEmpty()) {
             printTools(catalog, null, output);
@@ -137,8 +147,17 @@ final class ToolCommand {
             return FAILURE_STATUS;
         }
 
-        RuntimeCommand command = createCommand(install, modId, entry.getJar(), tool, arguments.subList(FIRST_TOOL_ARGUMENT, arguments.size()),
-                                               RuntimeProgram.getCurrentJavaHome(), OperatingSystemUtils.isCurrentSystemWindows());
+        RuntimeCommand command;
+
+        try {
+            command = createCommand(install, modId, entry.getJar(), tool, options, arguments.subList(FIRST_TOOL_ARGUMENT, arguments.size()),
+                                    RuntimeProgram.getCurrentJavaHome(), OperatingSystemUtils.isCurrentSystemWindows());
+        } catch (IllegalArgumentException exception) {
+            errors.println(exception.getMessage());
+
+            return USAGE_STATUS;
+        }
+
         Path missingProgram = command.getProgram().findMissingFile();
 
         if (missingProgram != null) {
@@ -168,28 +187,48 @@ final class ToolCommand {
      * <java home>/bin/java <the lines of <install>/runtime/bin/sc4j-runtime.launch, ${APP_HOME} being <install>/runtime>
      *     --install <install> --mod <mod jar>
      *     --settings <install>/userdata/mods/<modId>/settings.json --storage <install>/userdata/mods/<modId> --log <install>/userdata/logs/<modId>
-     *     --tool <tool id> -- <tool arguments>
+     *     <options> --tool <tool id> -- <tool arguments>
      *}
      *
      * @param install       the install
      * @param modId         the id of the mod that declares the tool, which names its settings file, storage and log folders
      * @param modJar        the jar of the mod
      * @param tool          the tool
+     * @param options       the options of the command, each with its value
      * @param toolArguments the arguments passed to the tool
      * @param javaHome      the Java runtime that runs the runtime
      * @param windows       whether the runtime runs on Windows (Java program {@code java.exe})
      * @return the created {@link RuntimeCommand} instance, without a working folder
+     * @throws IllegalArgumentException if an option has no value or a wrong one
      */
     static @NotNull RuntimeCommand createCommand(@NotNull InstallLayout install, @NotNull String modId, @NotNull Path modJar,
-                                                 @NotNull ModToolEntry tool, @NotNull List<@NotNull String> toolArguments,
+                                                 @NotNull ModToolEntry tool, @NotNull List<@NotNull String> options, @NotNull List<@NotNull String> toolArguments,
                                                  @NotNull Path javaHome, boolean windows) {
-        List<String> runtimeArguments = RuntimeCommandLine.createModArguments(install, install.getModFiles(modId), modJar)
-                                                          .setTool(tool.getId())
-                                                          .addModArguments(toolArguments)
-                                                          .build()
-                                                          .toArguments();
+        List<String> runtimeArguments = new ArrayList<>(options);
 
-        return new RuntimeCommand.Builder(InstalledRuntimeProgram.create(install, javaHome, windows)).addArguments(runtimeArguments).build();
+        runtimeArguments.addAll(RuntimeCommandLine.createModArguments(install, install.getModLayout(modId), modJar)
+                                                  .setTool(tool.getId())
+                                                  .addModArguments(toolArguments)
+                                                  .build()
+                                                  .toArguments());
+
+        // The runtime's own parser checks the options and writes the paths in them in full.
+        RuntimeArguments checked = RuntimeArguments.parse(runtimeArguments.toArray(String[]::new));
+
+        return new RuntimeCommand.Builder(InstalledRuntimeProgram.create(install, javaHome, windows)).addArguments(checked.toArguments()).build();
+    }
+
+    /**
+     * Counts the words of the options before the mod id, each option with its value.
+     */
+    private static int countOptionWords(@NotNull List<@NotNull String> words) {
+        int count = 0;
+
+        while (count < words.size() && RUN_OPTIONS.contains(words.get(count))) {
+            count += 2;
+        }
+
+        return Math.min(count, words.size());
     }
 
     /**

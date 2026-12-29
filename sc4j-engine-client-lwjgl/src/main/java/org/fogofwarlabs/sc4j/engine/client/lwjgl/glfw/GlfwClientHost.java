@@ -31,10 +31,11 @@ public final class GlfwClientHost implements ClientHost {
      *
      * @param contextMajorVersion the OpenGL major version of the windows' core profile contexts
      * @param contextMinorVersion the OpenGL minor version of the windows' core profile contexts
+     * @param pointerSpeed        the pointer speed that follows the focus of the windows, or {@code null} for none
      * @return the created {@link GlfwClientHost} instance
      * @throws IllegalStateException if GLFW cannot be initialized
      */
-    public static @NotNull GlfwClientHost initialize(int contextMajorVersion, int contextMinorVersion) {
+    public static @NotNull GlfwClientHost initialize(int contextMajorVersion, int contextMinorVersion, @Nullable GlfwPointerSpeed pointerSpeed) {
         GLFWErrorCallback errorCallback = GLFWErrorCallback.createPrint(System.err);
 
         errorCallback.set();
@@ -46,7 +47,7 @@ public final class GlfwClientHost implements ClientHost {
             throw Exceptions.newIllegalStateException("GLFW initialization failed.");
         }
 
-        return new GlfwClientHost(contextMajorVersion, contextMinorVersion, errorCallback);
+        return new GlfwClientHost(contextMajorVersion, contextMinorVersion, pointerSpeed, errorCallback);
     }
 
     private static int toSizeLimit(int limit, float scale) {
@@ -57,6 +58,7 @@ public final class GlfwClientHost implements ClientHost {
     private final int contextMajorVersion;
     private final int contextMinorVersion;
 
+    private final @Nullable GlfwPointerSpeed pointerSpeed;
     private final @NotNull GLFWErrorCallback errorCallback;
 
     private final @NotNull List<GlfwHostWindow> windows;
@@ -64,10 +66,12 @@ public final class GlfwClientHost implements ClientHost {
 
     private boolean closed;
 
-    private GlfwClientHost(int contextMajorVersion, int contextMinorVersion, @NotNull GLFWErrorCallback errorCallback) {
+    private GlfwClientHost(int contextMajorVersion, int contextMinorVersion, @Nullable GlfwPointerSpeed pointerSpeed,
+                           @NotNull GLFWErrorCallback errorCallback) {
         this.contextMajorVersion = contextMajorVersion;
         this.contextMinorVersion = contextMinorVersion;
 
+        this.pointerSpeed  = pointerSpeed;
         this.errorCallback = errorCallback;
 
         this.windows        = new ArrayList<>();
@@ -157,6 +161,17 @@ public final class GlfwClientHost implements ClientHost {
     }
 
     /**
+     * Follows the focus of a window of this host.
+     *
+     * @param focused {@code true} if the window got the focus, {@code false} if it lost it
+     */
+    void onFocusChanged(boolean focused) {
+        if (this.pointerSpeed != null) {
+            this.pointerSpeed.onFocusChanged(focused);
+        }
+    }
+
+    /**
      * Polls the pending window events and runs their callbacks on the calling thread.
      */
     @Override
@@ -188,6 +203,12 @@ public final class GlfwClientHost implements ClientHost {
         }
 
         this.closed = true;
+
+        if (this.pointerSpeed != null) {
+            IgnoreException.execute(
+                    this.pointerSpeed::restore
+            );
+        }
 
         for (int index = this.sharedContexts.size() - 1; index >= 0; index--) {
             IgnoreException.execute(

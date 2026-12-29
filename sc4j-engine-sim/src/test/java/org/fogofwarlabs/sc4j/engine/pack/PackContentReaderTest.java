@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.pack;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.engine.content.definition.*;
 import org.fogofwarlabs.sc4j.engine.content.property.IntProperty;
 import org.fogofwarlabs.sc4j.engine.content.property.ReferenceProperty;
@@ -148,7 +149,7 @@ final class PackContentReaderTest {
         Files.writeString(directory.resolve("content.json"), "{\"format\": 1, \"portraits\": {\"captain\": {\"frames\": 12}}," +
                                                              " \"units\": {\"soldier\": {\"hitPoints\": 40, \"portrait\": \"captain\"}}}");
 
-        try (PackAssets pack = PackAssets.open(directory)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(directory))) {
             content = PackContentReader.read(pack, registry);
         }
 
@@ -171,7 +172,7 @@ final class PackContentReaderTest {
         Files.writeString(directory.resolve(PackManifest.FILE_NAME), CONTENT_MANIFEST);
         Files.writeString(directory.resolve("content.json"), "{\"format\": 1, \"units\": {\"guard\": {\"idleOrder\": \"patrol\"}}}");
 
-        try (PackAssets pack = PackAssets.open(directory)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(directory))) {
             content = PackContentReader.read(pack, registry);
         }
 
@@ -205,7 +206,7 @@ final class PackContentReaderTest {
                                        "{\"format\": 1, \"namespace\": \"Test\", \"content\": \"content.json\"}")) {
             Files.writeString(directory.resolve(PackManifest.FILE_NAME), manifest);
 
-            try (PackAssets pack = PackAssets.open(directory)) {
+            try (PackAssets pack = PackAssets.open(LocalFolder.of(directory))) {
                 Assertions.assertThrows(IOException.class, () -> PackContentReader.read(pack, new ContentRegistry()), manifest);
             }
         }
@@ -218,7 +219,7 @@ final class PackContentReaderTest {
         Files.writeString(directory.resolve(PackManifest.FILE_NAME), CONTENT_MANIFEST);
         Files.writeString(directory.resolve("content.json"), contents);
 
-        try (PackAssets pack = PackAssets.open(directory)) {
+        try (PackAssets pack = PackAssets.open(LocalFolder.of(directory))) {
             IOException exception = Assertions.assertThrows(IOException.class, () -> PackContentReader.read(pack, new ContentRegistry()));
 
             Assertions.assertTrue(exception.getMessage().contains(expected), exception.getMessage());

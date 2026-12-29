@@ -1,5 +1,8 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
+import org.fogofwarlabs.sc4j.base.file.LocalFile;
+import org.fogofwarlabs.sc4j.base.file.RecentItems;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkNetwork;
 import org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant;
 import org.fogofwarlabs.sc4j.beaconlink.peer.PeerSocket;
@@ -23,13 +26,13 @@ import org.fogofwarlabs.sc4j.engine.net.room.NetworkGameSettings;
 import org.fogofwarlabs.sc4j.engine.net.room.RoomSession;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
+import org.fogofwarlabs.sc4j.net.discovery.RoomNetworkState;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.List;
@@ -54,18 +57,18 @@ final class LinkSceneTest {
 
     private static @NotNull PeerSocket openNode() throws IOException {
         return PeerSocket.open(ClientScenario.createNodeConfiguration(), IdentityKeyPair.generate(new SecureRandom()),
-                               new InetSocketAddress(LanClientScenario.LOOPBACK, 0), ProtocolClock.SYSTEM, new SplittableRandom(NODE_SEED));
+                               NetworkAddress.parse(LanClientScenario.LOOPBACK, 0).toSocketAddress(), ProtocolClock.SYSTEM, new SplittableRandom(NODE_SEED));
     }
 
     private static @NotNull LanClientScenario open(@NotNull Path storage, @NotNull PeerSocket node, @NotNull String accountName,
                                                    @NotNull LaunchRequest request) throws IOException, ModException {
-        return new LanClientScenario(storage, true, request, node.getLocalAddress(), accountName);
+        return new LanClientScenario(storage, true, request, NetworkAddress.of(node.getLocalAddress()), accountName);
     }
 
     private static boolean isRegistered(@NotNull LinkScene list) {
-        LinkNetwork network = list.getNetwork();
+        var network = list.findRoomNetwork();
 
-        return network != null && network.getSession().getObservedAddress() != null;
+        return network != null && network.getState() == RoomNetworkState.READY;
     }
 
     private static int countMembers(@NotNull RoomScene scene) {
@@ -185,9 +188,9 @@ final class LinkSceneTest {
             Assertions.assertEquals(texts.format(AppText.LINK_CONNECTED, 1, 1), readText(hostList.getLayer(), LinkScene.NODES_ID));
 
             RoomScene hostRoom = host(host, hostList, turnRate, "");
-            Path recentMaps = host.getClient().getRun().getContext().getFiles().resolve(LinkScene.RECENT_MAPS_FILE);
+            Path recentMaps = Path.of(host.getClient().getRun().getContext().getFiles().getFile(LinkScene.RECENT_MAPS_FILE).getLocation());
 
-            Assertions.assertEquals(List.of(host.getMap().getName()), RecentMaps.read(recentMaps).getMaps(), "the hosted map is a recent map");
+            Assertions.assertEquals(List.of(host.getMap().getName()), RecentItems.read(LocalFile.of(recentMaps)).getItems(), "the hosted map is a recent map");
 
             lister.startDefaultClient();
 

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.map.storage;
 
+import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -70,7 +71,7 @@ final class MapFoldersTest {
     @Test
     void find_file_should_take_any_file_name_whose_contents_match(@TempDir @NotNull Path folder) throws IOException {
         byte[] contents = createMap(MAP_SEED);
-        MapFolders folders = MapFolders.of(List.of(folder), SAVE_FOLDER);
+        MapFolders folders = MapFolders.of(List.of(LocalFolder.of(folder)), SAVE_FOLDER);
 
         writeMap(folder.resolve("a same size.map"), createMap(OTHER_MAP_SEED));
 
@@ -83,7 +84,7 @@ final class MapFoldersTest {
     @Test
     void find_file_should_take_the_files_of_a_folder_before_its_subfolders(@TempDir @NotNull Path folder) throws IOException {
         byte[] contents = createMap(MAP_SEED);
-        MapFolders folders = MapFolders.of(List.of(folder), SAVE_FOLDER);
+        MapFolders folders = MapFolders.of(List.of(LocalFolder.of(folder)), SAVE_FOLDER);
 
         writeMap(folder.resolve("a").resolve("b").resolve("deepest.map"), contents);
 
@@ -151,7 +152,7 @@ final class MapFoldersTest {
     @Test
     void move_file_should_save_a_received_partial_file_that_find_file_skips(@TempDir @NotNull Path folder) throws IOException {
         byte[] contents = createMap(MAP_SEED);
-        MapFolders folders = MapFolders.of(List.of(folder), SAVE_FOLDER);
+        MapFolders folders = MapFolders.of(List.of(LocalFolder.of(folder)), SAVE_FOLDER);
         Path save = folder.resolve(SAVE_FOLDER).toAbsolutePath().normalize();
         Path partial = Files.write(folders.getPartialFile("duel"), contents);
 
@@ -173,7 +174,7 @@ final class MapFoldersTest {
     @Test
     void delete_stale_partial_files_should_delete_old_partial_files_that_no_run_holds(@TempDir @NotNull Path folder) throws IOException {
         byte[] contents = createMap(MAP_SEED);
-        MapFolders folders = MapFolders.of(List.of(folder), SAVE_FOLDER);
+        MapFolders folders = MapFolders.of(List.of(LocalFolder.of(folder)), SAVE_FOLDER);
 
         long nowMillis = System.currentTimeMillis();
 

@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.simulation;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.work.NoWaitSection;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
@@ -36,6 +37,9 @@ import java.util.function.LongSupplier;
  * The hash of tick {@code n} ({@link #computeTickHash()}) is the game's state hash before tick {@code n}'s commands, with the clock at tick
  * {@code n}. {@link #computeSharedTickHash()} takes the shared hash at the same point; a prepared tick takes it once and keeps it until its
  * commands run.
+ * <p>
+ * A tick, its preparation and a setup tick run in a {@link NoWaitSection}: code in them that would wait for the user's answer, such as the first
+ * use of a file outside the mod folder, is refused at once.
  * <p>
  * Determinism contract: the commands of a tick come only from the inputs and run at the command point in submission order. The simulation is
  * not thread-safe.
@@ -348,8 +352,10 @@ public final class Simulation {
             this.frontierTick = tick + 1;
         }
 
-        current.getMachineInputs().prepare(tick, frontier);
-        current.getLocalActions().prepare(tick);
+        try (var ignored = NoWaitSection.enter()) {
+            current.getMachineInputs().prepare(tick, frontier);
+            current.getLocalActions().prepare(tick);
+        }
     }
 
     /**
@@ -387,7 +393,7 @@ public final class Simulation {
         this.closeTickHash();
         actions.setRunning(true);
 
-        try {
+        try (var ignored = NoWaitSection.enter()) {
             current.getTickRunner().runSetupTick();
 
             for (int index = 0; index < this.listeners.size(); index++) {
@@ -520,7 +526,7 @@ public final class Simulation {
 
         this.prepareTick();
 
-        try {
+        try (var ignored = NoWaitSection.enter()) {
             this.inputs.prepare(current, tick);
 
             if (listener != null && this.hashSchedule.isHashTick(tick)) {

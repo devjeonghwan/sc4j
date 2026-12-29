@@ -9,8 +9,11 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.RoomRules;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
 import org.fogofwarlabs.sc4j.net.GameNetwork;
 import org.fogofwarlabs.sc4j.net.NetworkClock;
+import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
+import org.fogofwarlabs.sc4j.net.discovery.RoomConnection;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDirectory;
 import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
+import org.fogofwarlabs.sc4j.net.discovery.RoomNetwork;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -53,6 +56,75 @@ public final class RoomSessionFactory {
 
         this.settings = settings;
         this.format   = format;
+    }
+
+    /**
+     * Hosts a room on a new connection of a room network and publishes it there. The host is the room's first member.
+     *
+     * @param <A>      the type of the network's addresses
+     * @param rooms    the room network, which stays open
+     * @param rules    the rules of the room
+     * @param room     the room without members, on a map of this machine
+     * @param hostName the host's name
+     * @param password the password a guest must give, empty for a public room
+     * @param roomName the room's name in the room list
+     * @return the created {@link RoomSession} instance, which owns the connection
+     * @throws IOException              if the connection cannot be opened or the room's map cannot be read
+     * @throws IllegalArgumentException if the room has members, this machine does not have its map, or the room does not fit the room list
+     * @throws IllegalStateException    if the room network is not ready or cannot publish the room
+     */
+    public <A> @NotNull RoomSession<A> host(@NotNull RoomNetwork<A> rooms, @NotNull RoomRules rules, @NotNull RoomState room,
+                                            @NotNull String hostName, @NotNull String password, @NotNull String roomName) throws IOException {
+        RoomConnection<A> connection = rooms.openHost();
+
+        try {
+            return this.host(connection.getNetwork(), rules, room, hostName, password, connection.getDirectory(), roomName);
+        } catch (IOException | RuntimeException exception) {
+            connection.close();
+
+            throw exception;
+        }
+    }
+
+    /**
+     * Joins a room of a room network's list on a new connection.
+     *
+     * @param <A>      the type of the network's addresses
+     * @param rooms    the room network, which stays open
+     * @param found    the room, one of {@link RoomNetwork#getRooms()}
+     * @param password the password of a private room, ignored for a public room
+     * @param name     this member's name
+     * @return the created {@link RoomSession} instance, which owns the connection
+     * @throws IOException              if the connection cannot be opened
+     * @throws IllegalArgumentException if the room is this machine's own
+     * @throws IllegalStateException    if the room network is not ready or cannot reach the host
+     */
+    public <A> @NotNull RoomSession<A> join(@NotNull RoomNetwork<A> rooms, @NotNull FoundRoom<A> found, @NotNull String password,
+                                            @NotNull String name) throws IOException {
+        RoomConnection<A> connection = rooms.openGuest(found.getHost());
+
+        try {
+            return this.join(connection.getNetwork(), connection.getDirectory().join(found, password), name);
+        } catch (RuntimeException exception) {
+            connection.close();
+
+            throw exception;
+        }
+    }
+
+    /**
+     * Joins a room no search found on a new connection of a room network.
+     *
+     * @param <A>   the type of the network's addresses
+     * @param rooms the room network, which stays open
+     * @param join  the join of the room, {@link RoomJoin#direct} at a typed address
+     * @param name  this member's name
+     * @return the created {@link RoomSession} instance, which owns the connection
+     * @throws IOException           if the connection cannot be opened
+     * @throws IllegalStateException if the room network is not ready or cannot reach the host
+     */
+    public <A> @NotNull RoomSession<A> join(@NotNull RoomNetwork<A> rooms, @NotNull RoomJoin<A> join, @NotNull String name) throws IOException {
+        return this.join(rooms.openGuest(join.getHost()).getNetwork(), join, name);
     }
 
     /**

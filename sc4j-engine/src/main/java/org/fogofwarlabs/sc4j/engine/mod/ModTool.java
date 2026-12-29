@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.engine.mod;
 
 import org.jetbrains.annotations.NotNull;
 
-import java.util.List;
 
 /**
  * Runs a command line tool of a mod, such as a data check or an export, inside the mod's run: the mod registers it under an id of the
@@ -19,5 +18,5 @@ public interface ModTool {
      * @return the tool's exit status, {@code 0} for success
      * @throws ModException if the tool refuses its arguments or fails
      */
-    int run(@NotNull ModRun run, @NotNull List<@NotNull String> arguments) throws ModException;
+    int run(@NotNull ModRun run, @NotNull ProgramArguments arguments) throws ModException;
 }

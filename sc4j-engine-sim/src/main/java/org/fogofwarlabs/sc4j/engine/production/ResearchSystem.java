@@ -39,7 +39,7 @@ public interface ResearchSystem extends GameSystem {
     /**
      * The key of the research system.
      */
-    @NotNull SystemKey<ResearchSystem> KEY = SystemKey.of("research", ResearchSystem.class);
+    @NotNull SystemKey<ResearchSystem> KEY = SystemKey.of("research", ResearchSystem.class, NoResearch::new);
 
     /**
      * Checks whether a producer researches a tech or an upgrade.

@@ -8,7 +8,6 @@ import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.jetbrains.annotations.NotNull;
 
-import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -84,7 +83,7 @@ final class PackFontUtils {
         }
 
         String path = PackSource.resolveSibling(definitionPath, definition.getText(IMAGE_FIELD));
-        BufferedImage image = PackSpriteSheetUtils.readImage(source, definitionPath, path);
+        PixelStorage image = PackSpriteSheetUtils.readImage(source, definitionPath, path);
 
         int columns = image.getWidth() / cellWidth;
 
@@ -94,7 +93,7 @@ final class PackFontUtils {
                                             definitionPath, path, image.getWidth(), image.getHeight(), cellWidth, cellHeight, characters.length);
         }
 
-        int[] colors = PackSpriteSheetUtils.readArgbPixels(image);
+        int[] colors = PackSpriteSheetUtils.readColors(image);
         byte[] coverage = new byte[colors.length];
         List<FontGlyph> glyphs = new ArrayList<>(characters.length);
 

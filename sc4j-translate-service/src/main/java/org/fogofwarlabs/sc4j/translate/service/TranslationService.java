@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.base.work.ServiceThread;
 import org.fogofwarlabs.sc4j.base.work.ThreadSpec;
 import org.fogofwarlabs.sc4j.base.work.WorkPriority;
@@ -706,6 +707,7 @@ public final class TranslationService implements Translator, AutoCloseable {
      * Stops the worker thread after the batch it is translating, closes the models and answers the queued requests with
      * {@link TranslationStatus#UNAVAILABLE}. Waits up to 10 seconds for the worker thread to end.
      */
+    @OpenToMods("Only the launcher has one.")
     @Override
     public void close() {
         if (this.closed) {

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.net.game;
 
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
@@ -36,7 +37,6 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -148,14 +148,14 @@ final class NetworkGameTest {
     /**
      * Starts a game of its own without a lobby: the start it holds is there from its first poll on.
      */
-    private static final class FixedStartSource implements GameStartSource<InetSocketAddress> {
-        private final @NotNull GameNetwork<InetSocketAddress> network;
-        private final @NotNull NetworkGameStart<InetSocketAddress> start;
+    private static final class FixedStartSource implements GameStartSource<NetworkAddress> {
+        private final @NotNull GameNetwork<NetworkAddress> network;
+        private final @NotNull NetworkGameStart<NetworkAddress> start;
 
         private boolean polled;
         private boolean closed;
 
-        private FixedStartSource(@NotNull GameNetwork<InetSocketAddress> network, @NotNull NetworkGameStart<InetSocketAddress> start) {
+        private FixedStartSource(@NotNull GameNetwork<NetworkAddress> network, @NotNull NetworkGameStart<NetworkAddress> start) {
             this.network = network;
             this.start   = start;
 
@@ -164,12 +164,12 @@ final class NetworkGameTest {
         }
 
         @Override
-        public @NotNull GameNetwork<InetSocketAddress> getNetwork() {
+        public @NotNull GameNetwork<NetworkAddress> getNetwork() {
             return this.network;
         }
 
         @Override
-        public @Nullable NetworkGameStart<InetSocketAddress> getStart() {
+        public @Nullable NetworkGameStart<NetworkAddress> getStart() {
             return this.polled ? this.start : null;
         }
 
@@ -305,7 +305,7 @@ final class NetworkGameTest {
      * Replaces the transport by a wrapping one, creates the simulation, wraps the session's inputs and creates a lockstep session through its
      * own hooks, and keeps what it created.
      */
-    private static final class ReplacingFactory implements NetworkGameFactory<InetSocketAddress> {
+    private static final class ReplacingFactory implements NetworkGameFactory<NetworkAddress> {
         private @Nullable WrappingTransport transport;
         private @Nullable Simulation simulation;
         private @Nullable CountingInputs inputs;
@@ -321,8 +321,8 @@ final class NetworkGameTest {
         }
 
         @Override
-        public @NotNull NetworkTransport createTransport(@NotNull NetworkGameStart<InetSocketAddress> start,
-                                                         @NotNull GameNetwork<InetSocketAddress> network, @NotNull NetworkClock clock) {
+        public @NotNull NetworkTransport createTransport(@NotNull NetworkGameStart<NetworkAddress> start,
+                                                         @NotNull GameNetwork<NetworkAddress> network, @NotNull NetworkClock clock) {
             WrappingTransport created = new WrappingTransport(NetworkGameFactory.super.createTransport(start, network, clock));
 
             this.transport = created;
@@ -351,7 +351,7 @@ final class NetworkGameTest {
         }
 
         @Override
-        public @NotNull NetworkSession createSession(@NotNull Simulation simulation, @NotNull NetworkGameStart<InetSocketAddress> start,
+        public @NotNull NetworkSession createSession(@NotNull Simulation simulation, @NotNull NetworkGameStart<NetworkAddress> start,
                                                      @NotNull NetworkTransport transport, @NotNull CommandRegistry<? extends CommandType<?>> commands,
                                                      @NotNull DesyncListener desyncListener, @NotNull PeerDepartureListener departureListener) {
             NetworkSession created = start.createSession(simulation, this.getInputsWrapper(), transport, commands, desyncListener, departureListener);
@@ -367,8 +367,8 @@ final class NetworkGameTest {
      * Gives its network game's game only once the ready stage of its start barrier passed, creates the game's simulation with a tick listener
      * and runs a setup tick on it before the session exists, wraps the session's inputs, and keeps what it created.
      */
-    private static final class LateGameFactory implements NetworkGameFactory<InetSocketAddress> {
-        private @Nullable NetworkGame<InetSocketAddress> owner;
+    private static final class LateGameFactory implements NetworkGameFactory<NetworkAddress> {
+        private @Nullable NetworkGame<NetworkAddress> owner;
         private int askedCount;
 
         private @Nullable Simulation simulation;
@@ -385,8 +385,8 @@ final class NetworkGameTest {
         }
 
         @Override
-        public @Nullable Game createGame(@NotNull NetworkGameStart<InetSocketAddress> start, @NotNull GameSource games) {
-            NetworkGame<InetSocketAddress> current = this.owner;
+        public @Nullable Game createGame(@NotNull NetworkGameStart<NetworkAddress> start, @NotNull GameSource games) {
+            NetworkGame<NetworkAddress> current = this.owner;
             StartBarrier barrier = current == null ? null : current.getStartBarrier();
 
             this.askedCount++;
@@ -455,12 +455,12 @@ final class NetworkGameTest {
      * Creates one machine's start of a room of one member per address in which the room host (peer number {@code 0}) plays the scout's slot and the
      * guests observe, with the machine's own participants.
      */
-    private static @NotNull NetworkGameStart<InetSocketAddress> createStart(@NotNull GameSetup setup, @NotNull SessionRules rules,
+    private static @NotNull NetworkGameStart<NetworkAddress> createStart(@NotNull GameSetup setup, @NotNull SessionRules rules,
                                                                             byte @NotNull [] roomKey,
-                                                                            @NotNull List<@NotNull InetSocketAddress> addresses, int localNumber) {
+                                                                            @NotNull List<@NotNull NetworkAddress> addresses, int localNumber) {
         List<LockstepPeer> peers = new ArrayList<>(addresses.size());
         List<RoomMember> members = new ArrayList<>(addresses.size());
-        List<PeerRoute<InetSocketAddress>> routes = new ArrayList<>(addresses.size());
+        List<PeerRoute<NetworkAddress>> routes = new ArrayList<>(addresses.size());
 
         for (int number = 0; number < addresses.size(); number++) {
             LockstepPeer peer = new LockstepPeer(number);
@@ -482,15 +482,15 @@ final class NetworkGameTest {
                        SessionRules.turnBased(new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS)));
     }
 
-    private static int countDepartures(@NotNull NetworkGame<InetSocketAddress> game) {
+    private static int countDepartures(@NotNull NetworkGame<NetworkAddress> game) {
         return Objects.requireNonNull(game.getNetworkSession()).getDepartures().size();
     }
 
-    private static int getTick(@NotNull NetworkGame<InetSocketAddress> game) {
+    private static int getTick(@NotNull NetworkGame<NetworkAddress> game) {
         return Objects.requireNonNull(game.getNetworkSession()).getSimulation().getTick();
     }
 
-    private static int getHeldTicks(@NotNull NetworkGame<InetSocketAddress> game) {
+    private static int getHeldTicks(@NotNull NetworkGame<NetworkAddress> game) {
         return Objects.requireNonNull(game.getNetworkSession()).getStatistics().getHeldTicks();
     }
 
@@ -501,11 +501,11 @@ final class NetworkGameTest {
      * @param games the paced games
      * @param ticks the paced ticks whose time the frames take
      */
-    private static void runPacedFrames(@NotNull ManualNetworkClock clock, @NotNull List<@NotNull NetworkGame<InetSocketAddress>> games, int ticks) {
+    private static void runPacedFrames(@NotNull ManualNetworkClock clock, @NotNull List<@NotNull NetworkGame<NetworkAddress>> games, int ticks) {
         for (int frame = 0; frame < ticks * FRAMES_PER_TICK; frame++) {
             clock.advance(FRAME_MILLIS);
 
-            for (NetworkGame<InetSocketAddress> game : games) {
+            for (NetworkGame<NetworkAddress> game : games) {
                 game.runDueTicks(FRAME_MILLIS);
             }
         }
@@ -518,7 +518,7 @@ final class NetworkGameTest {
      * @param games the paced games
      * @return the new ticks each game ran, in the games' order
      */
-    private static int @NotNull [] runPacedRound(@NotNull ManualNetworkClock clock, @NotNull List<@NotNull NetworkGame<InetSocketAddress>> games) {
+    private static int @NotNull [] runPacedRound(@NotNull ManualNetworkClock clock, @NotNull List<@NotNull NetworkGame<NetworkAddress>> games) {
         int[] ran = new int[games.size()];
 
         clock.advance(PACED_TICK_MILLIS);
@@ -530,8 +530,8 @@ final class NetworkGameTest {
         return ran;
     }
 
-    private static void closeAll(@NotNull List<@NotNull NetworkGame<InetSocketAddress>> games) {
-        for (NetworkGame<InetSocketAddress> game : games) {
+    private static void closeAll(@NotNull List<@NotNull NetworkGame<NetworkAddress>> games) {
+        for (NetworkGame<NetworkAddress> game : games) {
             game.close();
         }
     }
@@ -561,13 +561,13 @@ final class NetworkGameTest {
 
         RoomState room = RoomState.create(map, List.of(RoomSlot.open(SCOUT_SLOT, Team.of(0), SCOUT_SLOT)), 2, GameOptions.DEFAULTS,
                                           SessionRules.turnBased(new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS)));
-        LobbyHost<InetSocketAddress> hostLobby = new LobbyHost<>(hostNetwork, clock, identity, codec, hostMaps, new ScenarioRules(),
+        LobbyHost<NetworkAddress> hostLobby = new LobbyHost<>(hostNetwork, clock, identity, codec, hostMaps, new ScenarioRules(),
                                                                  room, "host", "");
         PublishedRoom published = hostLobby.publish(new LanRoomDirectory(hostNetwork, clock, identity, List.of()), "Duel");
 
-        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(new DirectWorkService().getRoot(), hostLobby, clock, new ScenarioGames());
+        try (NetworkGame<NetworkAddress> host = new NetworkGame<>(new DirectWorkService().getRoot(), hostLobby, clock, new ScenarioGames());
              LanRoomDirectory directory = new LanRoomDirectory(guestNetwork, clock, identity, List.of(hostNetwork.getLocalAddress()))) {
-            RoomSearch<InetSocketAddress> search = directory.search();
+            RoomSearch<NetworkAddress> search = directory.search();
 
             for (int round = 0; round < ROUND_LIMIT && !search.isComplete(); round++) {
                 host.poll();
@@ -578,10 +578,10 @@ final class NetworkGameTest {
             Assertions.assertEquals("Duel", search.getRooms().getFirst().getDescription().getRoomName());
             Assertions.assertEquals("host", search.getRooms().getFirst().getDescription().getHostName());
 
-            RoomJoin<InetSocketAddress> join = directory.join(search.getRooms().getFirst(), "");
-            LobbyGuest<InetSocketAddress> guestLobby = new LobbyGuest<>(guestNetwork, join, clock, identity, codec, new MemoryMaps(), "guest");
+            RoomJoin<NetworkAddress> join = directory.join(search.getRooms().getFirst(), "");
+            LobbyGuest<NetworkAddress> guestLobby = new LobbyGuest<>(guestNetwork, join, clock, identity, codec, new MemoryMaps(), "guest");
 
-            try (NetworkGame<InetSocketAddress> guest = new NetworkGame<>(new DirectWorkService().getRoot(), guestLobby, clock,
+            try (NetworkGame<NetworkAddress> guest = new NetworkGame<>(new DirectWorkService().getRoot(), guestLobby, clock,
                                                                           new ScenarioGames())) {
                 for (int round = 0; round < ROUND_LIMIT && !hostLobby.isReadyToStart(); round++) {
                     RoomMember local = guestLobby.getLocalMember();
@@ -622,8 +622,8 @@ final class NetworkGameTest {
                     clock.advance(ROUND_MILLIS);
                 }
 
-                PeerMessages<InetSocketAddress> hostMessages = Objects.requireNonNull(host.getMessages());
-                PeerMessages<InetSocketAddress> guestMessages = Objects.requireNonNull(guest.getMessages());
+                PeerMessages<NetworkAddress> hostMessages = Objects.requireNonNull(host.getMessages());
+                PeerMessages<NetworkAddress> guestMessages = Objects.requireNonNull(guest.getMessages());
                 LockstepPeer guestPeer = findPeer(hostMessages, guestMessages.getLocalPeer().getNumber());
 
                 Assertions.assertTrue(hostBarrier.isPassed(READY_STAGE));
@@ -685,15 +685,15 @@ final class NetworkGameTest {
         GameSetup setup = this.scenario.createSetup(LockstepGameScenario.SEED);
         SessionRules rules = SessionRules.turnBased(new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS));
         byte[] roomKey = AuthenticatedDatagramLink.createKey();
-        List<InetSocketAddress> addresses = List.of(hostNetwork.getLocalAddress(), guestNetwork.getLocalAddress());
+        List<NetworkAddress> addresses = List.of(hostNetwork.getLocalAddress(), guestNetwork.getLocalAddress());
         FixedStartSource hostSource = new FixedStartSource(hostNetwork, createStart(setup, rules, roomKey, addresses, 0));
         FixedStartSource guestSource = new FixedStartSource(guestNetwork, createStart(setup, rules, roomKey, addresses, GUEST_NUMBER));
         ReplacingFactory hostFactory = new ReplacingFactory();
         ReplacingFactory guestFactory = new ReplacingFactory();
 
-        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(new DirectWorkService().getRoot(), hostSource, clock, new ScenarioGames(),
+        try (NetworkGame<NetworkAddress> host = new NetworkGame<>(new DirectWorkService().getRoot(), hostSource, clock, new ScenarioGames(),
                                                                      hostFactory);
-             NetworkGame<InetSocketAddress> guest = new NetworkGame<>(new DirectWorkService().getRoot(), guestSource, clock, new ScenarioGames(),
+             NetworkGame<NetworkAddress> guest = new NetworkGame<>(new DirectWorkService().getRoot(), guestSource, clock, new ScenarioGames(),
                                                                       guestFactory)) {
             Assertions.assertSame(hostSource, host.getStartSource());
             Assertions.assertFalse(host.isStarted(), "a source without a start starts nothing");
@@ -703,7 +703,7 @@ final class NetworkGameTest {
 
             Assertions.assertTrue(host.isStarted() && guest.isStarted(), "the first poll takes the source's start");
 
-            for (NetworkGame<InetSocketAddress> game : List.of(host, guest)) {
+            for (NetworkGame<NetworkAddress> game : List.of(host, guest)) {
                 ReplacingFactory factory = game == host ? hostFactory : guestFactory;
                 NetworkSession session = Objects.requireNonNull(factory.session);
 
@@ -725,8 +725,8 @@ final class NetworkGameTest {
                 clock.advance(ROUND_MILLIS);
             }
 
-            PeerMessages<InetSocketAddress> hostMessages = Objects.requireNonNull(host.getMessages());
-            PeerMessages<InetSocketAddress> guestMessages = Objects.requireNonNull(guest.getMessages());
+            PeerMessages<NetworkAddress> hostMessages = Objects.requireNonNull(host.getMessages());
+            PeerMessages<NetworkAddress> guestMessages = Objects.requireNonNull(guest.getMessages());
 
             Assertions.assertTrue(hostBarrier.isPassed(READY_STAGE) && guestBarrier.isPassed(READY_STAGE));
 
@@ -788,13 +788,13 @@ final class NetworkGameTest {
         GameSetup setup = this.scenario.createSetup(LockstepGameScenario.SEED);
         SessionRules rules = SessionRules.turnBased(new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS));
         byte[] roomKey = AuthenticatedDatagramLink.createKey();
-        List<InetSocketAddress> addresses = List.of(hostNetwork.getLocalAddress(), guestNetwork.getLocalAddress());
+        List<NetworkAddress> addresses = List.of(hostNetwork.getLocalAddress(), guestNetwork.getLocalAddress());
         FixedStartSource hostSource = new FixedStartSource(hostNetwork, createStart(setup, rules, roomKey, addresses, 0));
         ReplacingFactory hostFactory = new ReplacingFactory();
         List<String> heard = new ArrayList<>();
         DesyncListener removed = (mismatch, tick, count) -> heard.add("removed");
 
-        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(new DirectWorkService().getRoot(), hostSource, clock, new ScenarioGames(),
+        try (NetworkGame<NetworkAddress> host = new NetworkGame<>(new DirectWorkService().getRoot(), hostSource, clock, new ScenarioGames(),
                                                                      hostFactory)) {
             host.addDesyncListener((mismatch, tick, count) -> heard.add("first " + mismatch.getTick() + " " + tick + " " + count));
             host.addDesyncListener(removed);
@@ -819,15 +819,15 @@ final class NetworkGameTest {
         GameSetup setup = this.scenario.createSetup(LockstepGameScenario.SEED);
         SessionRules rules = SessionRules.turnBased(new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS));
         byte[] roomKey = AuthenticatedDatagramLink.createKey();
-        List<InetSocketAddress> addresses = List.of(hostNetwork.getLocalAddress(), guestNetwork.getLocalAddress());
+        List<NetworkAddress> addresses = List.of(hostNetwork.getLocalAddress(), guestNetwork.getLocalAddress());
         FixedStartSource hostSource = new FixedStartSource(hostNetwork, createStart(setup, rules, roomKey, addresses, 0));
         FixedStartSource guestSource = new FixedStartSource(guestNetwork, createStart(setup, rules, roomKey, addresses, GUEST_NUMBER));
         LateGameFactory hostFactory = new LateGameFactory();
         LateGameFactory guestFactory = new LateGameFactory();
 
-        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(new DirectWorkService().getRoot(), hostSource, clock, new ScenarioGames(),
+        try (NetworkGame<NetworkAddress> host = new NetworkGame<>(new DirectWorkService().getRoot(), hostSource, clock, new ScenarioGames(),
                                                                      hostFactory);
-             NetworkGame<InetSocketAddress> guest = new NetworkGame<>(new DirectWorkService().getRoot(), guestSource, clock, new ScenarioGames(),
+             NetworkGame<NetworkAddress> guest = new NetworkGame<>(new DirectWorkService().getRoot(), guestSource, clock, new ScenarioGames(),
                                                                       guestFactory)) {
             hostFactory.owner  = host;
             guestFactory.owner = guest;
@@ -835,7 +835,7 @@ final class NetworkGameTest {
             host.poll();
             guest.poll();
 
-            for (NetworkGame<InetSocketAddress> game : List.of(host, guest)) {
+            for (NetworkGame<NetworkAddress> game : List.of(host, guest)) {
                 Assertions.assertNotNull(game.getStart());
                 Assertions.assertNotNull(game.getTransport(), "the transport runs from the start");
                 Assertions.assertNotNull(game.getMessages(), "the messages run from the start");
@@ -856,7 +856,7 @@ final class NetworkGameTest {
 
             Assertions.assertTrue(host.isStarted() && guest.isStarted(), "the poll after the ready stage creates the game");
 
-            for (NetworkGame<InetSocketAddress> game : List.of(host, guest)) {
+            for (NetworkGame<NetworkAddress> game : List.of(host, guest)) {
                 LateGameFactory factory = game == host ? hostFactory : guestFactory;
                 Simulation simulation = Objects.requireNonNull(factory.simulation);
 
@@ -916,13 +916,13 @@ final class NetworkGameTest {
         GameSetup setup = this.scenario.createSetup(LockstepGameScenario.SEED);
         SessionRules rules = SessionRules.turnBased(new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS));
         byte[] roomKey = AuthenticatedDatagramLink.createKey();
-        List<InetSocketAddress> addresses = List.of(hostNetwork.getLocalAddress(), guestNetwork.getLocalAddress());
+        List<NetworkAddress> addresses = List.of(hostNetwork.getLocalAddress(), guestNetwork.getLocalAddress());
         FixedStartSource hostSource = new FixedStartSource(hostNetwork, createStart(setup, rules, roomKey, addresses, 0));
         FixedStartSource guestSource = new FixedStartSource(guestNetwork, createStart(setup, rules, roomKey, addresses, GUEST_NUMBER));
         LateGameFactory guestFactory = new LateGameFactory();
 
-        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(new DirectWorkService().getRoot(), hostSource, clock, new ScenarioGames());
-             NetworkGame<InetSocketAddress> guest = new NetworkGame<>(new DirectWorkService().getRoot(), guestSource, clock, new ScenarioGames(),
+        try (NetworkGame<NetworkAddress> host = new NetworkGame<>(new DirectWorkService().getRoot(), hostSource, clock, new ScenarioGames());
+             NetworkGame<NetworkAddress> guest = new NetworkGame<>(new DirectWorkService().getRoot(), guestSource, clock, new ScenarioGames(),
                                                                       guestFactory)) {
             guestFactory.owner = guest;
 
@@ -937,7 +937,7 @@ final class NetworkGameTest {
             Assertions.assertTrue(guest.isLeft());
 
             NetworkSession hostSession = Objects.requireNonNull(host.getNetworkSession());
-            PeerMessages<InetSocketAddress> hostMessages = Objects.requireNonNull(host.getMessages());
+            PeerMessages<NetworkAddress> hostMessages = Objects.requireNonNull(host.getMessages());
             LockstepPeer guestPeer = findPeer(hostMessages, GUEST_NUMBER);
             int hostTicks = 0;
 
@@ -992,7 +992,7 @@ final class NetworkGameTest {
         GameSetup setup = this.scenario.createSetup(LockstepGameScenario.SEED);
         byte[] roomKey = AuthenticatedDatagramLink.createKey();
         List<LanNetwork> networks = new ArrayList<>(MACHINE_COUNT);
-        List<NetworkGame<InetSocketAddress>> games = new ArrayList<>(MACHINE_COUNT);
+        List<NetworkGame<NetworkAddress>> games = new ArrayList<>(MACHINE_COUNT);
         List<List<PeerDeparture>> firstHeard = new ArrayList<>(MACHINE_COUNT);
         List<List<PeerDeparture>> secondHeard = new ArrayList<>(MACHINE_COUNT);
 
@@ -1000,7 +1000,7 @@ final class NetworkGameTest {
             networks.add(new LanNetwork(memory.open()));
         }
 
-        List<InetSocketAddress> addresses = networks.stream().map(LanNetwork::getLocalAddress).toList();
+        List<NetworkAddress> addresses = networks.stream().map(LanNetwork::getLocalAddress).toList();
 
         try {
             for (int number = 0; number < MACHINE_COUNT; number++) {
@@ -1017,7 +1017,7 @@ final class NetworkGameTest {
                 secondHeard.add(second);
             }
 
-            List<NetworkGame<InetSocketAddress>> players = games.subList(leaverCount, MACHINE_COUNT);
+            List<NetworkGame<NetworkAddress>> players = games.subList(leaverCount, MACHINE_COUNT);
             int[] ticks = new int[MACHINE_COUNT];
             long[] leftMillis = new long[leaverCount];
             long[] finishedMillis = new long[leaverCount];
@@ -1028,7 +1028,7 @@ final class NetworkGameTest {
             for (int round = 0; round < ROUND_LIMIT && (Arrays.stream(finishedMillis).anyMatch(millis -> millis < 0L) ||
                                                         players.stream().anyMatch(player -> countDepartures(player) < leaverCount)); round++) {
                 for (int number = 0; number < MACHINE_COUNT; number++) {
-                    NetworkGame<InetSocketAddress> game = games.get(number);
+                    NetworkGame<NetworkAddress> game = games.get(number);
 
                     if (number >= leaverCount) {
                         game.runTick();
@@ -1060,8 +1060,8 @@ final class NetworkGameTest {
             }
 
             for (int number = leaverCount; number < MACHINE_COUNT; number++) {
-                NetworkGame<InetSocketAddress> player = games.get(number);
-                PeerMessages<InetSocketAddress> messages = Objects.requireNonNull(player.getMessages());
+                NetworkGame<NetworkAddress> player = games.get(number);
+                PeerMessages<NetworkAddress> messages = Objects.requireNonNull(player.getMessages());
                 List<PeerDeparture> departures = Objects.requireNonNull(player.getNetworkSession()).getDepartures();
 
                 Assertions.assertEquals(leaverCount, departures.size(), "a machine that plays on takes every departure");
@@ -1074,7 +1074,7 @@ final class NetworkGameTest {
                 }
             }
         } finally {
-            for (NetworkGame<InetSocketAddress> game : games) {
+            for (NetworkGame<NetworkAddress> game : games) {
                 game.close();
             }
         }
@@ -1089,12 +1089,12 @@ final class NetworkGameTest {
         GameSetup setup = this.scenario.createSetup(LockstepGameScenario.SEED);
         SessionRules rules = SessionRules.turnBased(new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS));
         byte[] roomKey = AuthenticatedDatagramLink.createKey();
-        List<InetSocketAddress> addresses = List.of(hostNetwork.getLocalAddress(), guestNetwork.getLocalAddress());
+        List<NetworkAddress> addresses = List.of(hostNetwork.getLocalAddress(), guestNetwork.getLocalAddress());
         FixedStartSource hostSource = new FixedStartSource(hostNetwork, createStart(setup, rules, roomKey, addresses, 0));
         FixedStartSource guestSource = new FixedStartSource(guestNetwork, createStart(setup, rules, roomKey, addresses, GUEST_NUMBER));
 
-        try (NetworkGame<InetSocketAddress> host = new NetworkGame<>(new DirectWorkService().getRoot(), hostSource, clock, new ScenarioGames());
-             NetworkGame<InetSocketAddress> guest = new NetworkGame<>(new DirectWorkService().getRoot(), guestSource, clock,
+        try (NetworkGame<NetworkAddress> host = new NetworkGame<>(new DirectWorkService().getRoot(), hostSource, clock, new ScenarioGames());
+             NetworkGame<NetworkAddress> guest = new NetworkGame<>(new DirectWorkService().getRoot(), guestSource, clock,
                                                                       new ScenarioGames())) {
             host.poll();
             guest.poll();
@@ -1141,8 +1141,8 @@ final class NetworkGameTest {
     void a_network_game_runs_the_new_ticks_its_tick_rate_allows_and_follows_a_change_of_the_rate() throws IOException {
         ManualNetworkClock clock = new ManualNetworkClock();
         SessionRules rules = SessionRules.turnBased(new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS));
-        List<NetworkGame<InetSocketAddress>> games = this.openPacedGames(1, rules, clock);
-        NetworkGame<InetSocketAddress> game = games.getFirst();
+        List<NetworkGame<NetworkAddress>> games = this.openPacedGames(1, rules, clock);
+        NetworkGame<NetworkAddress> game = games.getFirst();
         GameClock gameClock = Objects.requireNonNull(game.getGame()).getClock();
         long halfTick = PACED_TICK_MILLIS / 2;
 
@@ -1181,9 +1181,9 @@ final class NetworkGameTest {
     void a_network_game_keeps_the_time_of_ticks_that_wait_for_a_turn_and_catches_up() throws IOException {
         ManualNetworkClock clock = new ManualNetworkClock();
         SessionRules rules = SessionRules.turnBased(new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS));
-        List<NetworkGame<InetSocketAddress>> games = this.openPacedGames(2, rules, clock);
-        NetworkGame<InetSocketAddress> host = games.getFirst();
-        NetworkGame<InetSocketAddress> guest = games.getLast();
+        List<NetworkGame<NetworkAddress>> games = this.openPacedGames(2, rules, clock);
+        NetworkGame<NetworkAddress> host = games.getFirst();
+        NetworkGame<NetworkAddress> guest = games.getLast();
 
         try {
             int hostTicks = 0;
@@ -1231,9 +1231,9 @@ final class NetworkGameTest {
     @Test
     void the_ticks_a_rollback_runs_again_are_not_paced() throws IOException {
         ManualNetworkClock clock = new ManualNetworkClock();
-        List<NetworkGame<InetSocketAddress>> games = this.openPacedGames(2, RollbackGameScenario.RULES, clock);
-        NetworkGame<InetSocketAddress> host = games.getFirst();
-        NetworkGame<InetSocketAddress> guest = games.getLast();
+        List<NetworkGame<NetworkAddress>> games = this.openPacedGames(2, RollbackGameScenario.RULES, clock);
+        NetworkGame<NetworkAddress> host = games.getFirst();
+        NetworkGame<NetworkAddress> guest = games.getLast();
 
         try {
             int guestTicks = 0;
@@ -1274,9 +1274,9 @@ final class NetworkGameTest {
     @Test
     void machines_that_fell_out_of_step_in_a_stall_hold_until_they_run_in_step_again() throws IOException {
         ManualNetworkClock clock = new ManualNetworkClock();
-        List<NetworkGame<InetSocketAddress>> games = this.openPacedGames(2, RollbackGameScenario.RULES, clock);
-        NetworkGame<InetSocketAddress> host = games.getFirst();
-        NetworkGame<InetSocketAddress> guest = games.getLast();
+        List<NetworkGame<NetworkAddress>> games = this.openPacedGames(2, RollbackGameScenario.RULES, clock);
+        NetworkGame<NetworkAddress> host = games.getFirst();
+        NetworkGame<NetworkAddress> guest = games.getLast();
 
         try {
             runPacedFrames(clock, games, PACED_ROUNDS);
@@ -1316,14 +1316,14 @@ final class NetworkGameTest {
      * @return the opened network games, in machine order
      * @throws IOException if a machine's network cannot be opened
      */
-    private @NotNull List<@NotNull NetworkGame<InetSocketAddress>> openPacedGames(int machineCount, @NotNull SessionRules rules,
+    private @NotNull List<@NotNull NetworkGame<NetworkAddress>> openPacedGames(int machineCount, @NotNull SessionRules rules,
                                                                                   @NotNull ManualNetworkClock clock) throws IOException {
         InMemoryDatagramNetwork memory = new InMemoryDatagramNetwork();
         GameSetup setup = this.scenario.createSetup(LockstepGameScenario.SEED);
         byte[] roomKey = AuthenticatedDatagramLink.createKey();
         List<LanNetwork> networks = new ArrayList<>(machineCount);
-        List<InetSocketAddress> addresses = new ArrayList<>(machineCount);
-        List<NetworkGame<InetSocketAddress>> games = new ArrayList<>(machineCount);
+        List<NetworkAddress> addresses = new ArrayList<>(machineCount);
+        List<NetworkGame<NetworkAddress>> games = new ArrayList<>(machineCount);
 
         for (int index = 0; index < machineCount; index++) {
             LanNetwork network = new LanNetwork(memory.open());
@@ -1338,7 +1338,7 @@ final class NetworkGameTest {
             games.add(new NetworkGame<>(new DirectWorkService().getRoot(), source, clock, new ScenarioGames()));
         }
 
-        for (NetworkGame<InetSocketAddress> game : games) {
+        for (NetworkGame<NetworkAddress> game : games) {
             Assertions.assertNull(game.getPacer(), "no pacer before the game is created");
             Assertions.assertEquals(0, game.runDueTicks(PACED_TICK_MILLIS), "the call that creates the game runs no tick");
             Assertions.assertNotNull(game.getPacer());

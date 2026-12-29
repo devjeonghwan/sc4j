@@ -25,6 +25,7 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.room.ModFingerprint;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.topic.TopicKey;
 import org.fogofwarlabs.sc4j.beaconlink.protocol.topic.TopicKind;
 import org.fogofwarlabs.sc4j.net.LatencyEstimate;
+import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.discovery.FoundRoom;
 import org.fogofwarlabs.sc4j.net.discovery.JoinRefusal;
 import org.fogofwarlabs.sc4j.net.discovery.RoomDescription;
@@ -255,6 +256,14 @@ public final class BeaconLinkClient implements BeaconLinkSession {
     @Override
     public @NotNull List<@NotNull LinkNode> getNodes() {
         return List.copyOf(this.nodes.getAll());
+    }
+
+    /**
+     * @return {@code true} while a node is registered, so rooms are listed, hosted and joined, {@code false} otherwise
+     */
+    @Override
+    public boolean isRegistered() {
+        return this.nodes.getObservedAddress() != null;
     }
 
     /**
@@ -507,7 +516,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
      */
     @Nullable InetSocketAddress getLocalAddress() {
         try {
-            return this.endpoint.getLocalAddress();
+            return this.endpoint.getLocalAddress().toSocketAddress();
         } catch (IOException exception) {
             return null;
         }
@@ -555,11 +564,13 @@ public final class BeaconLinkClient implements BeaconLinkSession {
         for (int count = 0; count < DATAGRAMS_PER_POLL; count++) {
             this.receiveBuffer.clear();
 
-            InetSocketAddress source = this.endpoint.receive(this.receiveBuffer);
+            NetworkAddress sender = this.endpoint.receive(this.receiveBuffer);
 
-            if (source == null) {
+            if (sender == null) {
                 break;
             }
+
+            InetSocketAddress source = sender.toSocketAddress();
 
             try {
                 this.handleDatagram(this.receiveBuffer.position(), source, nowMillis);
@@ -801,7 +812,7 @@ public final class BeaconLinkClient implements BeaconLinkSession {
         }
 
         try {
-            this.endpoint.send(ByteBuffer.wrap(datagram), target);
+            this.endpoint.send(ByteBuffer.wrap(datagram), NetworkAddress.of(target));
         } catch (IOException exception) {
             LOGGER.debug("BEACON.LINK: cannot send to {0}: {1}", target, exception.getMessage());
         }

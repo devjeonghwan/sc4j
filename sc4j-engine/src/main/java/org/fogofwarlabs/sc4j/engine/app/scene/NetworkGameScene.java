@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
 import org.fogofwarlabs.sc4j.engine.net.game.NetworkGame;
+import org.fogofwarlabs.sc4j.engine.net.lobby.RoomChatLine;
 import org.fogofwarlabs.sc4j.engine.net.room.GameChat;
 import org.fogofwarlabs.sc4j.engine.net.room.RoomSession;
 import org.fogofwarlabs.sc4j.engine.player.Player;
@@ -190,10 +191,7 @@ public final class NetworkGameScene extends SessionScene {
      */
     @Override
     protected void onLineSubmitted(@NotNull String line) {
-        GameChat current = this.requireChat();
-
-        current.send(line);
-        this.addMessage(current.createLocalLine(line));
+        this.addMessage(this.requireChat().send(line).toString());
     }
 
     /**
@@ -221,8 +219,8 @@ public final class NetworkGameScene extends SessionScene {
             return;
         }
 
-        for (String line = shownChat.receive(); line != null; line = shownChat.receive()) {
-            this.addMessage(line);
+        for (RoomChatLine line = shownChat.receive(); line != null; line = shownChat.receive()) {
+            this.addMessage(line.toString());
         }
 
         if (decided) {
@@ -293,13 +291,13 @@ public final class NetworkGameScene extends SessionScene {
         }
 
         String name = arguments[0];
-        String text = String.join(WORD_SEPARATOR, Arrays.copyOfRange(arguments, 1, arguments.length));
+        RoomChatLine sent = this.requireChat().sendTo(name, String.join(WORD_SEPARATOR, Arrays.copyOfRange(arguments, 1, arguments.length)));
 
-        if (!this.requireChat().sendTo(name, text)) {
+        if (sent == null) {
             return "No player is named " + name + ".";
         }
 
-        return "To " + name + ": " + text;
+        return "To " + name + ": " + sent.getText();
     }
 
     private @NotNull GameChat requireChat() {

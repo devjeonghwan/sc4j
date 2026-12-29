@@ -102,7 +102,7 @@ final class EngineReplayFormatTest {
         GameFileFormat<?> fileFormat = this.format;
         Game recordedGame = this.scenario.createGame(this.scenario.createSetup(ReplayGameScenario.SEED));
         Simulation recording = new Simulation(recordedGame);
-        GameRecording recorder = fileFormat.createRecording(RecordingStart.of(recordedGame), ReplayGameScenario.CHECKPOINT_INTERVAL);
+        GameRecording recorder = fileFormat.createRecording(GameFileStart.of(recordedGame), ReplayGameScenario.CHECKPOINT_INTERVAL);
 
         Assertions.assertNotNull(recorder);
 
@@ -136,7 +136,7 @@ final class EngineReplayFormatTest {
     void the_summary_holds_the_members_and_the_recording_time_of_the_recording_start() throws IOException {
         Game recordedGame = this.scenario.createGame(this.scenario.createSetup(ReplayGameScenario.SEED));
         PlayerSlot firstSlot = GameFileSummary.findPlayingSlots(recordedGame.getSetup().getPlayers()).getFirst();
-        RecordingStart start = new RecordingStart.Builder(recordedGame).addMember("first", recordedGame.getPlayer(firstSlot.getSlotIndex()))
+        GameFileStart start = new GameFileStart.Builder(recordedGame).addMember("first", recordedGame.getPlayer(firstSlot.getSlotIndex()))
                                                                        .addMember("watcher", null)
                                                                        .setRecordingMillis(RECORDING_MILLIS)
                                                                        .build();

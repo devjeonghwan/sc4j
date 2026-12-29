@@ -152,6 +152,7 @@ public final class LauncherController {
     private final @NotNull InstalledMods mods;
     private final @NotNull LauncherUpdates updates;
     private final @NotNull RunControl runs;
+    private final @NotNull RunPrompts prompts;
 
     private @Nullable Account account;
     private @Nullable LauncherSessionView session;
@@ -189,6 +190,10 @@ public final class LauncherController {
         this.mods    = new InstalledMods(this, services, uiExecutor, this.settings.getLastMod());
         this.updates = new LauncherUpdates(this, services, uiExecutor);
         this.runs    = new RunControl(this, services, uiExecutor);
+        this.prompts = new RunPrompts(services.getInstall(), services.getPermissionsFile(), () -> PromptRequester.of(this.runs.getRun()),
+                                      services.getShowDocument(), uiExecutor);
+
+        services.registerUserPrompt(this.prompts);
 
         this.account = null;
         this.session = null;
@@ -276,6 +281,13 @@ public final class LauncherController {
      */
     public @NotNull LauncherUpdates getUpdates() {
         return this.updates;
+    }
+
+    /**
+     * @return the questions of the running mod
+     */
+    public @NotNull RunPrompts getPrompts() {
+        return this.prompts;
     }
 
     /**
@@ -430,7 +442,7 @@ public final class LauncherController {
 
     /**
      * Runs the start checks of the launcher: reads the last update failure, removes leftover downloads and update files, and checks in the
-     * background for a newer launcher version ({@link LauncherUpdater#isAutomaticCheckAllowed}) and newer mod releases. Called once after the
+     * background the code of the mods ({@link InstalledMods#checkCode}) and for a newer launcher version ({@link LauncherUpdater#isAutomaticCheckAllowed}) and newer mod releases. Called once after the
      * launcher starts.
      * <p>
      * The update checks fail quietly and repeat every {@link #UPDATE_CHECK_PERIOD} until {@link #stopChecks}.
@@ -440,6 +452,7 @@ public final class LauncherController {
 
         this.updates.cleanUp();
         this.listener.onNoticesChanged();
+        this.mods.checkCode();
         this.runAutomaticChecks();
 
         this.updateCheckTimer = lane.scheduleRepeating(UPDATE_CHECK_LABEL, UPDATE_CHECK_TICK, UPDATE_CHECK_TICK,

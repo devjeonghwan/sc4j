@@ -194,6 +194,12 @@ final class LauncherShellTest {
         LauncherFxScenario.startToolkit();
     }
 
+    private static @NotNull ModsScreen createModsScreen(@NotNull InstallLayout install, @NotNull ModCatalog catalog, @NotNull LauncherTexts texts,
+                                                        double scale) {
+        return new ModsScreen(install, new PermissionsFile(install.getLauncherFiles().getPermissionsFile()), catalog, texts, scale,
+                              new SimpleBooleanProperty(false), new NoActions());
+    }
+
     /**
      * Checks that the account button is the app bar's last item and ends at the bar's right padding.
      */
@@ -326,7 +332,7 @@ final class LauncherShellTest {
         Files.createDirectories(install.getModsDirectory());
         TestJarUtils.write(install.getModsDirectory().resolve(JAR_NAME), entries);
 
-        ModCatalog catalog = ModCatalog.scan(install, Locale.ENGLISH);
+        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
         CompletableFuture<Void> result = new CompletableFuture<>();
 
         Platform.runLater(() -> {
@@ -336,7 +342,7 @@ final class LauncherShellTest {
                 }, () -> {
                 }, () -> {
                 });
-                ModsScreen screen = new ModsScreen(install, new PermissionsFile(install.getUserDataDirectory().resolve("permissions.json")), catalog, texts, scale, new SimpleBooleanProperty(false), new NoActions());
+                ModsScreen screen = createModsScreen(install, catalog, texts, scale);
                 Scene scene = new Scene(shell.getRoot(), SCENE_WIDTH, SCENE_HEIGHT);
                 ModEntry entry = catalog.findByJarName(JAR_NAME);
 
@@ -420,7 +426,7 @@ final class LauncherShellTest {
         TestJarUtils.write(install.getModsDirectory().resolve(SECOND_JAR_NAME),
                            Map.of(TestJarUtils.MANIFEST_ENTRY, SECOND_MANIFEST.getBytes(StandardCharsets.UTF_8)));
 
-        ModCatalog catalog = ModCatalog.scan(install, Locale.ENGLISH);
+        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
 
         LauncherFxScenario.run(() -> {
             LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
@@ -428,7 +434,7 @@ final class LauncherShellTest {
             }, () -> {
             }, () -> {
             });
-            ModsScreen screen = new ModsScreen(install, new PermissionsFile(install.getUserDataDirectory().resolve("permissions.json")), catalog, texts, 1, new SimpleBooleanProperty(false), new NoActions());
+            ModsScreen screen = createModsScreen(install, catalog, texts, 1);
             Scene scene = new Scene(shell.getRoot(), SCENE_WIDTH, SCENE_HEIGHT);
             ModEntry entry = catalog.findByJarName(JAR_NAME);
 
@@ -457,7 +463,7 @@ final class LauncherShellTest {
 
         Files.createDirectories(install.getModsDirectory());
 
-        ModCatalog catalog = ModCatalog.scan(install, Locale.ENGLISH);
+        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
 
         LauncherFxScenario.run(() -> {
             LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
@@ -465,7 +471,7 @@ final class LauncherShellTest {
             }, () -> {
             }, () -> {
             });
-            ModsScreen screen = new ModsScreen(install, new PermissionsFile(install.getUserDataDirectory().resolve("permissions.json")), catalog, texts, 1, new SimpleBooleanProperty(false), new NoActions());
+            ModsScreen screen = createModsScreen(install, catalog, texts, 1);
             Scene scene = new Scene(shell.getRoot(), SCENE_WIDTH, SCENE_HEIGHT);
 
             shell.show(LauncherShell.Section.MODS, screen.getRoot());

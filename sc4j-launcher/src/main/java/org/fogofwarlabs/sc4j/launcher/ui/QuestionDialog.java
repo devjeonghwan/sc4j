@@ -3,7 +3,6 @@ package org.fogofwarlabs.sc4j.launcher.ui;
 import javafx.animation.PauseTransition;
 import javafx.geometry.Orientation;
 import javafx.scene.Node;
-import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.input.KeyCode;
@@ -19,19 +18,19 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Builds the window of a question a mod asks: who asks, what it is about and the two buttons. The refusing button is the default one and answers Enter and
- * Escape. What the mod wrote lies in a scroll area of limited height, so that the buttons are always on the screen.
+ * Builds the window of a question a mod asks: who asks, what it is about and the two buttons. The refusing button is the default one and
+ * answers Enter and Escape. What the mod wrote lies in a scroll area of limited height, so that the buttons are always on the screen.
  * <p>
- * No button and no key does anything before {@link #start} and for {@value #DELAY_MILLISECONDS} milliseconds after it, since a click or key meant for the
- * game may still come. A key held down since then stays without effect until it is released.
+ * No button and no key does anything before {@link #start} and for {@value #DELAY_MILLISECONDS} milliseconds after it, since a click or key
+ * meant for the game may still come. A key held down since then stays without effect until it is released.
  */
 public final class QuestionDialog {
     private static final long DELAY_MILLISECONDS = 700;
     private static final double MAXIMUM_QUESTION_HEIGHT = 280;
 
     /**
-     * Scrolls the question once it is taller than {@value #MAXIMUM_QUESTION_HEIGHT} pixels. A lower one is shown whole: its lines wrap at the width of the
-     * dialog, which a plain scroll pane does not ask for.
+     * Scrolls the question once it is taller than {@value #MAXIMUM_QUESTION_HEIGHT} pixels. A lower one is shown whole: its lines wrap at the
+     * width of the dialog, which a plain scroll pane does not ask for.
      */
     private static final class QuestionArea extends ScrollPane {
         /**
@@ -41,6 +40,7 @@ public final class QuestionDialog {
          */
         QuestionArea(@NotNull Region question) {
             super(question);
+
             this.setFitToWidth(true);
             this.setHbarPolicy(ScrollBarPolicy.NEVER);
             this.setMaxHeight(MAXIMUM_QUESTION_HEIGHT);
@@ -54,6 +54,12 @@ public final class QuestionDialog {
             return Orientation.HORIZONTAL;
         }
 
+        /**
+         * Computes the height of the whole question at a width.
+         *
+         * @param width the width in pixels
+         * @return the preferred height in pixels
+         */
         @Override
         protected double computePrefHeight(double width) {
             return this.snapSizeY(((Region) this.getContent()).prefHeight(width)) + this.snappedTopInset() + this.snappedBottomInset();
@@ -96,7 +102,12 @@ public final class QuestionDialog {
         accept.setDisable(true);
 
         // The filters of the scene see every key and click before the controls do.
-        this.dialog.getRoot().sceneProperty().addListener((property, before, scene) -> this.watch(scene));
+        this.dialog.getRoot().sceneProperty().addListener((property, before, scene) -> {
+            if (scene != null) {
+                scene.addEventFilter(KeyEvent.ANY, this::filterKey);
+                scene.addEventFilter(MouseEvent.ANY, this::filterClick);
+            }
+        });
     }
 
     /**
@@ -126,11 +137,6 @@ public final class QuestionDialog {
             this.refuse.requestFocus();
         });
         delay.play();
-    }
-
-    private void watch(@NotNull Scene scene) {
-        scene.addEventFilter(KeyEvent.ANY, this::filterKey);
-        scene.addEventFilter(MouseEvent.ANY, this::filterClick);
     }
 
     private void filterKey(@NotNull KeyEvent event) {

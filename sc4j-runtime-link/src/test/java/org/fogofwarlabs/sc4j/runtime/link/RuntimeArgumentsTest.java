@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.runtime.link;
 
+import org.fogofwarlabs.sc4j.base.permission.Permission;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -8,8 +9,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Tests the runtime command line: every option, the repeatable {@code --seed}, the mod arguments after {@code --}, the input script, writing and
- * reading back, the rejected forms and the exit codes.
+ * Tests the runtime command line: every option, the repeatable {@code --seed} and {@code --allow}, the mod arguments after {@code --}, the input
+ * script, writing and reading back, the rejected forms and the exit codes.
  */
 final class RuntimeArgumentsTest {
     @Test
@@ -63,6 +64,10 @@ final class RuntimeArgumentsTest {
         Assertions.assertNull(arguments.getTranslationPreset());
         Assertions.assertNull(arguments.getTranslationDevice());
         Assertions.assertNull(arguments.getLanguage());
+        Assertions.assertEquals(List.of(), arguments.getAllowed());
+        Assertions.assertFalse(arguments.isEverythingAllowed());
+        Assertions.assertEquals(-1, arguments.getScriptInspectorPort());
+        Assertions.assertFalse(arguments.isStartedByMod());
         Assertions.assertNull(arguments.getTask());
         Assertions.assertEquals(List.of(), arguments.getModArguments());
         Assertions.assertEquals("check", RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--tool", "check"}).getTool());
@@ -95,6 +100,50 @@ final class RuntimeArgumentsTest {
         Assertions.assertEquals(Path.of("steps.txt").toAbsolutePath(), arguments.getInputScript());
         Assertions.assertEquals(arguments.toArguments(), RuntimeArguments.parse(arguments.toArguments().toArray(String[]::new)).toArguments());
         Assertions.assertNull(RuntimeArguments.parse(new String[]{"--mod", "a.jar"}).getInputScript());
+    }
+
+    @Test
+    void parse_should_read_the_permissions_and_options_of_a_run_started_by_a_mod_and_write_them_back() {
+        Path folder = Path.of("maps").toAbsolutePath();
+        RuntimeArguments arguments = RuntimeArguments.parse(new String[]{
+                "--mod", "a.jar", "--allow", "network", "--allow", "read-folder=maps", "--allow", "write-folder=" + folder.resolve("a=b"),
+                "--allow", "read-file=x.dat", "--allow", "write-file=saves/../y.dat", "--allow", "all", "--script-inspector", "9229",
+                "--started-by-mod", "--tool", "check", "--", "--allow", "network"
+        });
+
+        Assertions.assertEquals(List.of(Permission.ofNetwork(),
+                                        Permission.ofReadFolder(folder.toString()),
+                                        Permission.ofWriteFolder(folder.resolve("a=b").toString()),
+                                        Permission.ofReadFile(Path.of("x.dat").toAbsolutePath().toString()),
+                                        Permission.ofWriteFile(Path.of("y.dat").toAbsolutePath().toString())), arguments.getAllowed());
+        Assertions.assertTrue(arguments.isEverythingAllowed());
+        Assertions.assertEquals(9229, arguments.getScriptInspectorPort());
+        Assertions.assertTrue(arguments.isStartedByMod());
+        Assertions.assertEquals(List.of("--allow", "network"), arguments.getModArguments());
+
+        RuntimeArguments read = RuntimeArguments.parse(arguments.toArguments().toArray(String[]::new));
+
+        Assertions.assertEquals(arguments.toArguments(), read.toArguments());
+        Assertions.assertEquals(arguments.getAllowed(), read.getAllowed());
+        Assertions.assertTrue(read.isEverythingAllowed());
+        Assertions.assertEquals(9229, read.getScriptInspectorPort());
+        Assertions.assertTrue(read.isStartedByMod());
+    }
+
+    @Test
+    void parse_should_reject_permissions_and_ports_of_another_form() {
+        for (String permission : List.of("", "network=x", "read-file", "read-folder=", "READ_FILE=x", "files", "All")) {
+            Assertions.assertThrows(IllegalArgumentException.class,
+                                    () -> RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--allow", permission}), permission);
+        }
+
+        for (String port : List.of("", "-1", "65536", "a")) {
+            Assertions.assertThrows(IllegalArgumentException.class,
+                                    () -> RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--script-inspector", port}), port);
+        }
+
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--started-by-mod", "--started-by-mod"}));
     }
 
     @Test

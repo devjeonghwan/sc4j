@@ -1,12 +1,12 @@
 package org.fogofwarlabs.sc4j.launcher.app;
 
-import java.util.List;
-import java.util.concurrent.CompletableFuture;
-
 import org.fogofwarlabs.sc4j.base.permission.Permission;
 import org.fogofwarlabs.sc4j.base.prompt.FileChoice;
 import org.fogofwarlabs.sc4j.base.prompt.FileChoiceKind;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Holds one question of a running mod: who asks and, in its subclasses, what. One question is one window.

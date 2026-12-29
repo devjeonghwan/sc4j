@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.launcher.app;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.prompt.UserPrompt;
 import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
 import org.fogofwarlabs.sc4j.base.work.WorkLane;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
@@ -11,11 +12,9 @@ import org.fogofwarlabs.sc4j.beaconlink.protocol.file.NodeListFile;
 import org.fogofwarlabs.sc4j.catalog.ReleaseCodecUtils;
 import org.fogofwarlabs.sc4j.catalog.github.ReleaseClient;
 import org.fogofwarlabs.sc4j.catalog.mods.ModIndex;
-import org.fogofwarlabs.sc4j.base.prompt.UserPrompt;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
-import org.fogofwarlabs.sc4j.launcher.catalog.ModCodeChecker;
 import org.fogofwarlabs.sc4j.install.PermissionsFile;
-import org.fogofwarlabs.sc4j.runtime.link.prompt.UserPromptLinkService;
+import org.fogofwarlabs.sc4j.launcher.catalog.ModCodeChecker;
 import org.fogofwarlabs.sc4j.launcher.install.ModInstaller;
 import org.fogofwarlabs.sc4j.launcher.launch.GraphicsPreference;
 import org.fogofwarlabs.sc4j.launcher.launch.LauncherLinkHost;
@@ -27,6 +26,7 @@ import org.fogofwarlabs.sc4j.launcher.translation.LauncherTranslation;
 import org.fogofwarlabs.sc4j.launcher.update.LauncherReleaseService;
 import org.fogofwarlabs.sc4j.launcher.update.LauncherUpdater;
 import org.fogofwarlabs.sc4j.runtime.link.LauncherLinkAddress;
+import org.fogofwarlabs.sc4j.runtime.link.prompt.UserPromptLinkService;
 import org.fogofwarlabs.sc4j.translate.link.TranslationLinkService;
 import org.fogofwarlabs.sc4j.translate.service.TranslationPresetUtils;
 import org.jetbrains.annotations.NotNull;
@@ -99,8 +99,8 @@ public final class LauncherServices implements Closeable {
     private final @NotNull LauncherUpdater launcherUpdater;
     private final @NotNull LauncherReleaseService releaseService;
 
-    private final @NotNull ModCodeChecker modCodeChecker;
     private final @NotNull PermissionsFile permissionsFile;
+    private final @NotNull ModCodeChecker modCodeChecker;
     private final @NotNull ModInstaller modInstaller;
     private final @NotNull ModIndex modIndex;
 
@@ -287,13 +287,6 @@ public final class LauncherServices implements Closeable {
     }
 
     /**
-     * @return the checker of the mods' code
-     */
-    public @NotNull ModCodeChecker getModCodeChecker() {
-        return this.modCodeChecker;
-    }
-
-    /**
      * @return what the user allowed the mods for always
      */
     public @NotNull PermissionsFile getPermissionsFile() {
@@ -301,14 +294,10 @@ public final class LauncherServices implements Closeable {
     }
 
     /**
-     * Registers the launcher's windows on its link, so that the runs can ask the user. Without a link no run asks.
-     *
-     * @param prompt the windows
+     * @return the checker of the mods' code
      */
-    void registerUserPrompt(@NotNull UserPrompt prompt) {
-        if (this.launcherLink != null) {
-            this.launcherLink.register(UserPromptLinkService.SERVICE_NAME, new UserPromptLinkService(prompt));
-        }
+    public @NotNull ModCodeChecker getModCodeChecker() {
+        return this.modCodeChecker;
     }
 
     /**
@@ -349,6 +338,17 @@ public final class LauncherServices implements Closeable {
         return this.backgroundLane;
     }
 
+
+    /**
+     * Registers the launcher's windows on its link, so that the runs can ask the user. Without a link no run asks.
+     *
+     * @param prompt the windows
+     */
+    void registerUserPrompt(@NotNull UserPrompt prompt) {
+        if (this.launcherLink != null) {
+            this.launcherLink.register(UserPromptLinkService.SERVICE_NAME, new UserPromptLinkService(prompt));
+        }
+    }
 
     /**
      * Closes the services in reverse order: the Beacon.Link node, the translation, the launcher's link, the background scope and the work

@@ -1,22 +1,16 @@
 package org.fogofwarlabs.sc4j.launcher.ui.mods;
 
-import java.util.List;
-import java.util.function.Consumer;
-
-import org.fogofwarlabs.sc4j.base.permission.Permission;
-import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
-import org.fogofwarlabs.sc4j.launcher.ui.ButtonRole;
-import org.fogofwarlabs.sc4j.launcher.ui.ButtonUtils;
-import org.fogofwarlabs.sc4j.launcher.ui.LabelUtils;
-import org.fogofwarlabs.sc4j.launcher.ui.LayoutUtils;
-import org.fogofwarlabs.sc4j.launcher.ui.PromptViewUtils;
-import org.fogofwarlabs.sc4j.launcher.ui.Spacing;
-import org.jetbrains.annotations.NotNull;
-
 import javafx.scene.control.Button;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import org.fogofwarlabs.sc4j.base.permission.Permission;
+import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
+import org.fogofwarlabs.sc4j.launcher.ui.*;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Lists what the user allowed a mod for always, with a button to remove each, in the mod's details ({@link ModDetailView}).

@@ -11,8 +11,8 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Answers yes to every question for permissions and logs each one: the prompt of a run with {@code --allow all}. The permission store still refuses SC4J's
- * own files. File windows and websites go to the prompt the run would have without the option.
+ * Answers yes to every question for permissions and logs each one: the prompt of a run with {@code --allow all}. The permission store still
+ * refuses SC4J's own files. File windows and websites go to the prompt the run would have without the option.
  */
 final class AllowingUserPrompt implements UserPrompt {
     private static final @NotNull Logger LOGGER = Logger.of(AllowingUserPrompt.class);

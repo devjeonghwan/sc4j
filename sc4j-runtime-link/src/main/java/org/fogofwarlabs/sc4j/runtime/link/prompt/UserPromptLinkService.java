@@ -1,10 +1,5 @@
 package org.fogofwarlabs.sc4j.runtime.link.prompt;
 
-import java.io.DataInputStream;
-import java.io.IOException;
-import java.util.List;
-import java.util.concurrent.CompletableFuture;
-
 import org.fogofwarlabs.sc4j.base.permission.Permission;
 import org.fogofwarlabs.sc4j.base.prompt.FileChoice;
 import org.fogofwarlabs.sc4j.base.prompt.FileChoiceKind;
@@ -12,9 +7,15 @@ import org.fogofwarlabs.sc4j.base.prompt.UserPrompt;
 import org.fogofwarlabs.sc4j.runtime.link.LinkRequestHandler;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.DataInputStream;
+import java.io.IOException;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
 /**
  * Answers the questions that the runtime sends over the launcher link with the launcher's {@link UserPrompt}: the handler of the service
- * {@value #SERVICE_NAME}. A payload that is not a question answers with a failure. A question names no mod; the launcher knows which run asks.
+ * {@value #SERVICE_NAME}. A payload that is not a question answers with a failure. A question names no mod; the prompt belongs to the
+ * launcher's run.
  */
 public final class UserPromptLinkService implements LinkRequestHandler {
     /**

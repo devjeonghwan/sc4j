@@ -8,9 +8,6 @@ import org.fogofwarlabs.sc4j.translate.TranslationRequest;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -67,8 +64,8 @@ public final class HeadlessMod implements Mod {
     private static void writeRun(@NotNull ModRun run, @NotNull LaunchRequest request) throws ModException {
         ModContext context = run.getContext();
         SettingValues settings = context.getSettings();
-        SettingKey<Path> gameFolder = SettingKey.of(GAME_FOLDER_SETTING, Path.class);
-        Path game = settings.getSchema().findDefinition(gameFolder) == null ? null : settings.find(gameFolder);
+        SettingKey<String> gameFolder = SettingKey.of(GAME_FOLDER_SETTING, String.class);
+        String game = settings.getSchema().findDefinition(gameFolder) == null ? null : settings.find(gameFolder);
         String text = "headless=" + request.isHeadless() + " identity=" + run.getIdentity().getModId() +
                       " beaconLink=" + (run.getServices().findBeaconLink() != null) + " game=" + game;
 
@@ -83,8 +80,8 @@ public final class HeadlessMod implements Mod {
         }
 
         try {
-            Files.writeString(context.getFiles().resolve(RUN_FILE), text, StandardCharsets.UTF_8);
-            Files.writeString(context.getFiles().resolve(TRANSLATION_FILE), translation.getStatus().name(), StandardCharsets.UTF_8);
+            context.getFiles().getFile(RUN_FILE).writeText(text);
+            context.getFiles().getFile(TRANSLATION_FILE).writeText(translation.getStatus().name());
         } catch (IOException exception) {
             throw ModException.create(exception, "The test run cannot be written: {0}", exception.getMessage());
         }

@@ -1,10 +1,10 @@
 package org.fogofwarlabs.sc4j.runtime.session;
 
-import java.time.Duration;
-
 import org.fogofwarlabs.sc4j.engine.mod.StartedRuntime;
 import org.fogofwarlabs.sc4j.install.runtime.RuntimeProcess;
 import org.jetbrains.annotations.NotNull;
+
+import java.time.Duration;
 
 /**
  * Follows the process of a run that a tool started.

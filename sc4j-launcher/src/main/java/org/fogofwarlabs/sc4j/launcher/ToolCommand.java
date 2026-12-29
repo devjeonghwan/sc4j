@@ -29,14 +29,15 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Runs the launcher command {@code tool [<options>] [<mod id> [<tool id> [<arguments>...]]]}: the mod tools that installed mods declare in their manifests
- * ({@code tools}).
+ * Runs the launcher command {@code tool [<options>] [<mod id> [<tool id> [<arguments>...]]]}: the mod tools that installed mods declare in
+ * their manifests ({@code tools}).
  * <p>
  * Without a mod id it lists the tools of every installed mod with their descriptions; with a mod id only the tools of that mod. With a tool
  * id it runs the tool inside the mod's run in a runtime process of its own ({@link #createCommand}) that shares the standard input, output
- * and error of the launcher and works in the caller's current folder, and returns the tool's exit status. The options say what the tool may do
- * without a question ({@link RuntimeArguments#ALLOW_OPTION}) and open the debugger of its scripts ({@link RuntimeArguments#SCRIPT_INSPECTOR_OPTION}). A mod that is not installed, a mod
- * with an error and an unknown tool are refused with a short message.
+ * and error of the launcher and works in the caller's current folder, and returns the tool's exit status. The options say what the tool may
+ * do besides using what its arguments name ({@link RuntimeArguments#ALLOW_OPTION}) and open the debugger of its scripts
+ * ({@link RuntimeArguments#SCRIPT_INSPECTOR_OPTION}). A mod that is not installed, a mod with an error and an unknown tool are refused with a
+ * short message.
  */
 final class ToolCommand {
     /**
@@ -51,6 +52,7 @@ final class ToolCommand {
 
     private static final @NotNull Set<@NotNull String> RUN_OPTIONS = Set.of(RuntimeArguments.ALLOW_OPTION, RuntimeArguments.SCRIPT_INSPECTOR_OPTION);
 
+    private static final int OPTION_WORDS = 2;
     private static final int MOD_ID_ARGUMENT = 0;
     private static final int TOOL_ID_ARGUMENT = 1;
     private static final int FIRST_TOOL_ARGUMENT = 2;
@@ -80,13 +82,13 @@ final class ToolCommand {
 
     /**
      * Lists or runs mod tools. The status is {@code 1} if the mods cannot be listed, the mod has an error, or the tool cannot be started or is
-     * interrupted, and {@code 2} for an unknown mod or tool.
+     * interrupted, and {@code 2} for an unknown mod or tool or a wrong option.
      *
-     * @param install   the install
-     * @param words     the arguments after {@value #COMMAND}
-     * @param output    the stream that receives the lists
-     * @param errors    the stream that receives the messages of a refused command
-     * @param starter   the starter that runs a tool, normally {@link #startProcess}
+     * @param install the install
+     * @param words   the words after {@value #COMMAND}: the options, then the arguments
+     * @param output  the stream that receives the lists
+     * @param errors  the stream that receives the messages of a refused command
+     * @param starter the starter that runs a tool, normally {@link #startProcess}
      * @return the tool's exit status if a tool ran, {@code 0} after a list, else {@code 1} or {@code 2}
      */
     static int run(@NotNull InstallLayout install, @NotNull List<@NotNull String> words, @NotNull PrintStream output,
@@ -202,7 +204,8 @@ final class ToolCommand {
      * @throws IllegalArgumentException if an option has no value or a wrong one
      */
     static @NotNull RuntimeCommand createCommand(@NotNull InstallLayout install, @NotNull String modId, @NotNull Path modJar,
-                                                 @NotNull ModToolEntry tool, @NotNull List<@NotNull String> options, @NotNull List<@NotNull String> toolArguments,
+                                                 @NotNull ModToolEntry tool, @NotNull List<@NotNull String> options,
+                                                 @NotNull List<@NotNull String> toolArguments,
                                                  @NotNull Path javaHome, boolean windows) {
         List<String> runtimeArguments = new ArrayList<>(options);
 
@@ -225,7 +228,7 @@ final class ToolCommand {
         int count = 0;
 
         while (count < words.size() && RUN_OPTIONS.contains(words.get(count))) {
-            count += 2;
+            count += OPTION_WORDS;
         }
 
         return Math.min(count, words.size());

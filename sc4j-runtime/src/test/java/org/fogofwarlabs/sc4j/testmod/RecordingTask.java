@@ -9,7 +9,6 @@ import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.nio.file.Files;
 
 /**
  * The code of a test task that writes its launch request, the run's arguments, mod id, unit pool capacity, number of save formats and
@@ -48,14 +47,14 @@ public final class RecordingTask implements TestTask.Body {
         }
 
         ReplayRequest replay = request.getReplay();
-        String text = "headless=" + request.isHeadless() + "\nreplay=" + (replay == null ? null : replay.getFile()) + "\njoin=" + join +
+        String text = "headless=" + request.isHeadless() + "\nreplay=" + (replay == null ? null : replay.getFile().getLocation()) + "\njoin=" + join +
                       "\narguments=" + run.getContext().getArguments() + "\nidentity=" + run.getIdentity().getModId() +
                       "\nunits=" + run.getGameDefinition().getPoolCapacities().get(Unit.KIND.getPoolCapacityKey()) +
                       "\nreplayFormat=" + (replay == null ? null : replay.getFormat().getName()) +
-                      "\nsaveFormats=" + run.getSaveFormats().size() + "\nlocale=" + run.getContext().getLocale() + "\n";
+                      "\nsaveFormats=" + run.getSaves().getFormats().size() + "\nlocale=" + run.getContext().getLocale() + "\n";
 
         try {
-            Files.writeString(run.getContext().getFiles().resolve(LAUNCH_FILE), text);
+            run.getContext().getFiles().getFile(LAUNCH_FILE).writeText(text);
         } catch (IOException exception) {
             throw Exceptions.newUncheckedIOException(exception);
         }

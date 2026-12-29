@@ -172,9 +172,10 @@ public final class ModsScreen {
             return null;
         }
 
+        SettingsSchema schema = manifest.getLauncherSettings().withLocale(this.texts.getLocale()).withPlaceChecks();
+
         return this.forms.computeIfAbsent(entry.getJarName(),
-                                          jarName -> SettingsForm.create(manifest.getLauncherSettings().withLocale(this.texts.getLocale()).withPlaceChecks(),
-                                                                         this.readSavedValues(manifest), this.sharedFields));
+                                          jarName -> SettingsForm.create(schema, this.readSavedValues(manifest), this.sharedFields));
     }
 
     private @NotNull Map<@NotNull String, ?> readSavedValues(@NotNull ModManifest manifest) {

@@ -1,17 +1,5 @@
 package org.fogofwarlabs.sc4j.launcher.app;
 
-import java.io.IOException;
-import java.nio.file.Path;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Deque;
-import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executor;
-import java.util.function.Consumer;
-import java.util.function.Function;
-import java.util.function.Supplier;
-
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.permission.Permission;
@@ -25,11 +13,23 @@ import org.fogofwarlabs.sc4j.install.PermissionsFile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
 /**
  * Asks the user the questions of the running mod, one window at a time in the order they came, and keeps what he allows for always.
  * <p>
- * The questions come on any thread; everything else happens on the user interface thread. A question without a running run fails. When the run ends or the
- * launcher closes, the open and the waiting questions are refused ({@link #closeAll}).
+ * The questions come on any thread; everything else happens on the user interface thread. A question without a running run fails. When the
+ * run ends or the launcher closes, the open and the waiting questions are refused ({@link #closeAll}).
  */
 public final class RunPrompts implements UserPrompt {
     private static final @NotNull Logger LOGGER = Logger.of(RunPrompts.class);
@@ -53,6 +53,7 @@ public final class RunPrompts implements UserPrompt {
         void onPromptClosed(@NotNull RunPrompt<?> prompt);
     }
 
+
     private final @NotNull ProtectedPlaces protectedPlaces;
     private final @NotNull PermissionsFile permissionsFile;
     private final @NotNull Supplier<@Nullable PromptRequester> requester;
@@ -72,8 +73,9 @@ public final class RunPrompts implements UserPrompt {
      * @param openWebsite     opens a web address in the user's browser
      * @param uiExecutor      the user interface thread
      */
-    public RunPrompts(@NotNull InstallLayout install, @NotNull PermissionsFile permissionsFile, @NotNull Supplier<@Nullable PromptRequester> requester,
-                      @NotNull Consumer<@NotNull String> openWebsite, @NotNull Executor uiExecutor) {
+    public RunPrompts(@NotNull InstallLayout install, @NotNull PermissionsFile permissionsFile,
+                      @NotNull Supplier<@Nullable PromptRequester> requester, @NotNull Consumer<@NotNull String> openWebsite,
+                      @NotNull Executor uiExecutor) {
         this.protectedPlaces = install.createProtectedPlaces();
         this.permissionsFile = permissionsFile;
         this.requester       = requester;
@@ -94,7 +96,6 @@ public final class RunPrompts implements UserPrompt {
         this.view = view;
     }
 
-
     /**
      * Asks for permissions in one window. A place that would open SC4J's own files is refused without a window: the run would not
      * grant it anyway ({@link ProtectedPlaces}).
@@ -111,8 +112,8 @@ public final class RunPrompts implements UserPrompt {
     }
 
     /**
-     * Opens the file window of the system. What the user picks is the permission to use it for the run. A second file window is not kept waiting; it counts
-     * as cancelled.
+     * Opens the file window of the system. What the user picks is the permission to use it for the run. A second file window is not kept
+     * waiting; it counts as cancelled.
      *
      * @param kind   what is picked
      * @param choice what the window offers
@@ -169,10 +170,9 @@ public final class RunPrompts implements UserPrompt {
         return type.isInstance(this.shown) || this.waiting.stream().anyMatch(type::isInstance);
     }
 
-
     /**
-     * Answers the shown question for permissions and keeps the allowed ones if the user allows them for always. A file that cannot be written leaves them
-     * allowed for the run.
+     * Answers the shown question for permissions and keeps the allowed ones if the user allows them for always. A file that cannot be written
+     * leaves them allowed for the run. An answer to a question that is not shown any more has no effect.
      *
      * @param prompt  the question
      * @param allowed the allowed permissions, empty for a refusal
@@ -195,21 +195,22 @@ public final class RunPrompts implements UserPrompt {
     }
 
     /**
-     * Answers the shown question for files.
+     * Answers the shown question for files. An answer to a question that is not shown any more has no effect.
      *
      * @param prompt the question
      * @param places the picked places, empty if the user cancelled
      */
     public void answerFiles(@NotNull RunPrompt.Files prompt, @NotNull List<@NotNull Path> places) {
-        List<Permission> picked = places.stream().map(place -> Permission.of(prompt.getKind().getPermissionKind(), place.toString())).toList();
-
-        if (prompt == this.shown) {
-            this.finish(prompt, picked);
+        if (prompt != this.shown) {
+            return;
         }
+
+        this.finish(prompt, places.stream().map(place -> Permission.of(prompt.getKind().getPermissionKind(), place.toString())).toList());
     }
 
     /**
-     * Answers the shown question for a website and opens it if the user confirmed.
+     * Answers the shown question for a website and opens it if the user confirmed. An answer to a question that is not shown any more has no
+     * effect.
      *
      * @param prompt    the question
      * @param confirmed whether the user confirmed
@@ -249,19 +250,23 @@ public final class RunPrompts implements UserPrompt {
     }
 
     private void close(@NotNull RunPrompt<?> prompt) {
+        View closing = this.view;
+
         this.shown = null;
 
-        if (this.view != null) {
-            this.view.onPromptClosed(prompt);
+        if (closing != null) {
+            closing.onPromptClosed(prompt);
         }
     }
 
     private void showNext() {
-        RunPrompt<?> next = this.shown == null ? this.waiting.poll() : null;
+        View showing = this.view;
+        RunPrompt<?> next = this.shown == null && showing != null ? this.waiting.poll() : null;
 
-        if (next != null && this.view != null) {
+        if (next != null) {
             this.shown = next;
-            this.view.onPromptOpened(next);
+
+            showing.onPromptOpened(next);
         }
     }
 
@@ -269,7 +274,9 @@ public final class RunPrompts implements UserPrompt {
         List<Permission> open = new ArrayList<>(permissions.size());
 
         for (Permission permission : permissions) {
-            if (permission.findPath() != null && this.protectedPlaces.isProtected(permission.findPath())) {
+            Path place = permission.findPath();
+
+            if (place != null && this.protectedPlaces.isProtected(place)) {
                 LOGGER.warning("PERMISSION: refused, SC4J keeps its own files there: {0}", permission);
             } else {
                 open.add(permission);

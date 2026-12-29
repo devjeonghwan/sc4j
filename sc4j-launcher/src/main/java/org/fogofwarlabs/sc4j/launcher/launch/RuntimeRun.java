@@ -48,8 +48,7 @@ public final class RuntimeRun {
      * @param startTime    the start time of the run
      */
     public RuntimeRun(@NotNull String modName, @NotNull String modId, @NotNull String modVersion, @NotNull String modOrigin,
-                      @NotNull RuntimeCommandLine commandLine,
-                      @NotNull String settingsText, @NotNull Instant startTime) {
+                      @NotNull RuntimeCommandLine commandLine, @NotNull String settingsText, @NotNull Instant startTime) {
         this.modName    = modName;
         this.modId      = modId;
         this.modVersion = modVersion;

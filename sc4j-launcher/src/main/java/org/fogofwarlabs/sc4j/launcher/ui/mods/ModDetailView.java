@@ -116,16 +116,16 @@ public final class ModDetailView {
     /**
      * Creates a {@link ModDetailView} instance.
      *
-     * @param entry             the mod
-     * @param updateRelease     the tag of the mod's newer release, or {@code null} when none is known
-     * @param permissions       what the user allowed the mod for always
-     * @param form              the mod's settings form, or {@code null} for a mod with an error
-     * @param texts             the launcher texts of the display language
-     * @param art               the decoded mod images
-     * @param running           {@code true} while a run is in progress, which keeps Run disabled
-     * @param onSettingsChanged called after the user changed a field of the settings form or reset it to the defaults
+     * @param entry               the mod
+     * @param updateRelease       the tag of the mod's newer release, or {@code null} when none is known
+     * @param permissions         what the user allowed the mod for always
+     * @param form                the mod's settings form, or {@code null} for a mod with an error
+     * @param texts               the launcher texts of the display language
+     * @param art                 the decoded mod images
+     * @param running             {@code true} while a run is in progress, which keeps Run disabled
+     * @param onSettingsChanged   called after the user changed a field of the settings form or reset it to the defaults
      * @param onPermissionRemoved called when the user removes one of the permissions
-     * @param actions           receives the actions
+     * @param actions             receives the actions
      */
     public ModDetailView(@NotNull ModEntry entry, @Nullable String updateRelease, @NotNull List<@NotNull Permission> permissions,
                          @Nullable SettingsForm form, @NotNull LauncherTexts texts, @NotNull ModArt art, @NotNull ObservableBooleanValue running,

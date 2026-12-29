@@ -88,7 +88,7 @@ final class ModInstallerTest {
 
             server.addCheckedRelease(REPOSITORY, FIRST_TAG, Map.of(JAR, createJar(directory, MOD_ID, UNSUPPORTED_ENGINE)));
             release    = ModRelease.find(installer.getClient(), requireRepository(), null);
-            downloaded = installer.download(release, share -> {
+            downloaded = installer.download(release, ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), null, share -> {
             });
             result     = installer.install(release, downloaded, ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), null);
 
@@ -348,18 +348,20 @@ final class ModInstallerTest {
     private static @NotNull ModInstallResult installRelease(@NotNull ModInstaller installer, @NotNull InstallLayout install,
                                                             @Nullable ModEntry replaced) throws IOException {
         ModRelease release = ModRelease.find(installer.getClient(), requireRepository(), replaced == null ? null : replaced.getJarName());
-        Path downloaded = installer.download(release, share -> {
+        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
+        Path downloaded = installer.download(release, catalog, replaced, share -> {
         });
 
-        return installer.install(release, downloaded, ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), replaced);
+        return installer.install(release, downloaded, catalog, replaced);
     }
 
     private static @NotNull ModInstallResult installChosenRelease(@NotNull ModInstaller installer, @NotNull InstallLayout install,
                                                                   @NotNull ModRelease release) throws IOException {
-        Path downloaded = installer.download(release, share -> {
+        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
+        Path downloaded = installer.download(release, catalog, null, share -> {
         });
 
-        return installer.install(release, downloaded, ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH), null);
+        return installer.install(release, downloaded, catalog, null);
     }
 
     private static @NotNull ModEntry requireEntry(@NotNull InstallLayout install, @NotNull String jarName) throws IOException {

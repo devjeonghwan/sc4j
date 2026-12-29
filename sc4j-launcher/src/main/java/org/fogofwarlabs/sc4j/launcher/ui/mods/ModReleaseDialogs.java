@@ -263,10 +263,12 @@ public final class ModReleaseDialogs {
         });
         action.setOnAction(event -> {
             ModRelease release = releasesByTag.getOrDefault(version.getValue(), latest);
+            ModCatalog installed = this.catalog.get();
 
             action.setDisable(true);
             version.setDisable(true);
-            shown.runWork(this.lane, this.texts.get("mods.install.downloading"), cancelled, progress -> this.installer.download(release, progress), jar -> {
+            shown.runWork(this.lane, this.texts.get("mods.install.downloading"), cancelled,
+                          progress -> this.installer.download(release, installed, replaced, progress), jar -> {
                 ModInstallResult result = this.installer.install(release, jar, this.catalog.get(), replaced);
                 String jarName = result.findJarName();
 

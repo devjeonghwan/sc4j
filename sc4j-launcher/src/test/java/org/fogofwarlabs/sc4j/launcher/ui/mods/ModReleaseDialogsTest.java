@@ -209,7 +209,7 @@ final class ModReleaseDialogsTest {
 
             ModRelease latest = ModRelease.find(installer.getClient(), ReleaseRepository.of("owner", "my-mod"), JAR);
 
-            installer.install(latest, installer.download(latest, share -> {
+            installer.install(latest, installer.download(latest, scanCatalog(install), null, share -> {
             }), scanCatalog(install), null);
 
             ModEntry entry = scanCatalog(install).findByJarName(JAR);

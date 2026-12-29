@@ -412,7 +412,7 @@ public final class LanScene implements ClientScene {
 
         try {
             this.standard.getClient().getScenes().replace(this.join(address));
-        } catch (IOException | IllegalStateException exception) {
+        } catch (IOException | UncheckedIOException | IllegalArgumentException | IllegalStateException exception) {
             this.showFailure(AppText.LAN_JOIN_FAILED, exception);
         }
     }

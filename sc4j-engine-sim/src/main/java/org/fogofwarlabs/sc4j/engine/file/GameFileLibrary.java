@@ -208,7 +208,15 @@ public final class GameFileLibrary {
             throw Exceptions.newIOException("The name {0} is taken.", target.getName());
         }
 
-        file.moveTo(target);
+        if (target.equals(file) && !target.getName().equals(name)) {
+            // A file system that ignores case takes the new spelling only over another name.
+            LocalFile between = this.folder.getFreeFile(target.getName());
+
+            file.moveTo(between);
+            between.moveTo(target);
+        } else {
+            file.moveTo(target);
+        }
 
         return new GameFileEntry(target, entry.getFormatName(), entry.getModifiedTime(), entry.getSummary());
     }

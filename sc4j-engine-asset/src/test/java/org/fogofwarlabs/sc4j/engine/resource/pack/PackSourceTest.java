@@ -142,6 +142,7 @@ final class PackSourceTest {
             Assertions.assertArrayEquals(contents, pack.read(STORED_PATH));
             Assertions.assertThrows(PermissionDeniedException.class, () -> pack.read("link/" + STORED_PATH));
             Assertions.assertThrows(PermissionDeniedException.class, () -> foreign.read(STORED_PATH));
+            Assertions.assertThrows(PermissionDeniedException.class, () -> foreign.open(STORED_PATH));
         } finally {
             // The removal of the test folder leaves a junction whose folder is gone.
             Files.delete(link);

@@ -6,6 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.UnknownHostException;
@@ -109,8 +110,8 @@ public final class NetworkAddress {
      *
      * @param host the host name or IP address
      * @param port the port
-     * @return the addresses of the host at the port, at least one
-     * @throws IOException              if the host is unknown
+     * @return the IPv4 addresses of the host at the port, at least one
+     * @throws IOException              if the host is unknown or has no IPv4 address
      * @throws IllegalArgumentException if the port is out of range
      */
     @ClosedToMods("Use NetworkAccess.findAddresses.")
@@ -118,7 +119,13 @@ public final class NetworkAddress {
         List<NetworkAddress> found = new ArrayList<>();
 
         for (InetAddress address : InetAddress.getAllByName(host)) {
-            found.add(new NetworkAddress(new InetSocketAddress(address, port)));
+            if (address instanceof Inet4Address) {
+                found.add(new NetworkAddress(new InetSocketAddress(address, port)));
+            }
+        }
+
+        if (found.isEmpty()) {
+            throw Exceptions.newIOException("The host {0} has no IPv4 address.", host);
         }
 
         return List.copyOf(found);

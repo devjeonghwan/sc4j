@@ -389,8 +389,8 @@ public final class GameDefinition {
         /**
          * Registers the factory of a system: appends the key, or replaces the factory of a registered key at its position.
          * <p>
-         * A system that holds resources outside the game implements {@link AutoCloseable}; {@link Game#create} closes it only if the creation
-         * fails after the attach began. A created game closes none of its systems.
+         * A system that holds resources outside the game implements {@link AutoCloseable}: {@link Game#close()} closes it after the last
+         * tick, and {@link Game#create} closes it if the creation fails after the attach began.
          *
          * @param <S>     the system type
          * @param key     the key

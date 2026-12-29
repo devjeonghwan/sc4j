@@ -155,7 +155,7 @@ public final class InstalledMods {
     }
 
     /**
-     * Checks the code of the mods in the background and tells the listener. A mod may be started before it is done: the runtime checks it too.
+     * Checks the code of the mods in the background and tells the listener if one did not pass. A mod may be started before it is done: the runtime checks it too.
      */
     public void checkCode() {
         ModCatalog scanned = this.catalog;
@@ -163,6 +163,10 @@ public final class InstalledMods {
 
         this.services.getBackgroundLane().execute(() -> {
             ModCatalog checked = scanned.checkCode(checker);
+
+            if (checked == scanned) {
+                return;
+            }
 
             this.uiExecutor.execute(() -> {
                 if (this.catalog != scanned) {

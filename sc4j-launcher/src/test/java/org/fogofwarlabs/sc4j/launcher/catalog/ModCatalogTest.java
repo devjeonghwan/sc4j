@@ -257,6 +257,18 @@ final class ModCatalogTest {
     }
 
     @Test
+    void check_code_should_return_the_same_catalog_if_every_mod_passed(@TempDir @NotNull Path directory) throws IOException {
+        InstallLayout install = InstallLayout.of(directory);
+
+        CodeModUtils.writeRuntime(install);
+        CodeModUtils.writeMod(install, "open", OpenMod.class);
+
+        ModCatalog scanned = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
+
+        Assertions.assertSame(scanned, scanned.checkCode(new ModCodeChecker(install)));
+    }
+
+    @Test
     void check_code_should_report_a_mod_of_another_engine_version_as_an_error(@TempDir @NotNull Path directory) throws IOException {
         InstallLayout install = InstallLayout.of(directory);
         LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);

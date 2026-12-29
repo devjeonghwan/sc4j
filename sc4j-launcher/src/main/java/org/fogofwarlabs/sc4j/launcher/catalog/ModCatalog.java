@@ -348,10 +348,11 @@ public final class ModCatalog {
      * calls it on a background thread.
      *
      * @param checker the checker of the install
-     * @return the catalog with a {@link CodeIssue} for each mod that did not pass
+     * @return the catalog with a {@link CodeIssue} for each mod that did not pass, or this catalog if every mod passed
      */
     public @NotNull ModCatalog checkCode(@NotNull ModCodeChecker checker) {
         List<ModEntry> checked = new ArrayList<>(this.entries.size());
+        boolean passed = true;
 
         for (ModEntry entry : this.entries) {
             if (entry.findManifest() == null || entry.getStatus() == ModStatus.ERROR) {
@@ -363,10 +364,19 @@ public final class ModCatalog {
             List<ModIssue> issues = new ArrayList<>(entry.getIssues());
 
             this.addCodeIssue(checker, entry.getJar(), entry.findManifest(), issues);
+
+            if (issues.size() == entry.getIssues().size()) {
+                checked.add(entry);
+
+                continue;
+            }
+
             checked.add(new ModEntry(entry.getJar(), entry.findArchive(), issues));
+
+            passed = false;
         }
 
-        return new ModCatalog(this.modsDirectory, checked);
+        return passed ? this : new ModCatalog(this.modsDirectory, checked);
     }
 
     private void addCodeIssue(@NotNull ModCodeChecker checker, @NotNull Path jar, @NotNull ModManifest manifest,

@@ -74,6 +74,13 @@ final class UdpDatagramEndpointTest {
     }
 
     @Test
+    void send_should_refuse_an_ipv6_address() throws IOException {
+        try (UdpDatagramEndpoint endpoint = open(LOOPBACK)) {
+            Assertions.assertThrows(IOException.class, () -> endpoint.send(ByteBuffer.allocate(1), NetworkAddress.parse("::1", 6112)));
+        }
+    }
+
+    @Test
     void wait_for_datagram_should_end_when_the_time_passed() throws IOException {
         try (UdpDatagramEndpoint endpoint = open(LOOPBACK)) {
             Assertions.assertFalse(endpoint.waitForDatagram(Duration.ZERO));

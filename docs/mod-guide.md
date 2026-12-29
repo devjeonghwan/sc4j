@@ -3071,6 +3071,8 @@ An install holds `launcher/`, `runtime/`, `mods/` and, once used, `userdata/`.
 
 A mod built for 0.4.0 is built again for 0.5.0: set `sc4jVersion`, fix what the compiler and `checkMod` report, and rebuild the mods it requires first.
 
+A method that may return `null` is now named `find…`, and one that never does `get…`: where the compiler misses a `get…` that is not in the tables, the same method is there as `find…`.
+
 Files, network and the run:
 
 | 0.4.0 | 0.5.0 |
@@ -3121,8 +3123,8 @@ Network games and the client:
 | `GameChat.createLocalLine(text)`, `receive()` as `String`, `sendTo` as `boolean` | the `RoomChatLine` that `send`, `sendTo` and `receive` return |
 | `getRoundTripMillis(peer)`, `UNKNOWN_ROUND_TRIP`, `ParticipantChannel.getDelayMillis()`, `UNKNOWN_DELAY` | `getLatencyEstimate(peer)`, `getLatencyEstimate()` |
 | `HostWindow.getDisplayMode()`, `getPointerClip()`, `getClipboardText()` | `findDisplayMode()`, `findPointerClip()`, `findClipboardText()` |
-| `StandardCommandCardSource.findCancelAction()` | `findCancelAction()` |
+| `StandardCommandCardSource.getCancelAction()` | `findCancelAction()` |
 | `StandardCommandCardSource.Builder` with a cancel command | `setCancellation(command)` |
-| `GameFileListScene.getSelectedEntry()`, `findBackdrop()` | `findSelectedEntry()`, `findBackdrop()` |
+| `GameFileListScene.getSelectedEntry()`, `getBackdrop()` | `findSelectedEntry()`, `findBackdrop()` |
 | `MapFolders.getSaveFolder()` | `findSaveFolder()` |
 | `LinkScene.getNetwork()` | `findRoomNetwork()` |

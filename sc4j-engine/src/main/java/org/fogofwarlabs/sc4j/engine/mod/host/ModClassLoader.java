@@ -47,6 +47,8 @@ final class ModClassLoader extends ClassLoader {
          */
         @Override
         protected @NotNull URLConnection openConnection(@NotNull URL url) {
+            String entryName = URI.create(url.toString()).getPath().substring(1);
+
             return new URLConnection(url) {
                 @Override
                 public void connect() {
@@ -54,8 +56,17 @@ final class ModClassLoader extends ClassLoader {
                 }
 
                 @Override
+                public long getContentLengthLong() {
+                    try {
+                        return ModClassLoader.this.jar.readEntrySize(entryName);
+                    } catch (IOException exception) {
+                        return -1L;
+                    }
+                }
+
+                @Override
                 public @NotNull InputStream getInputStream() throws IOException {
-                    return ModClassLoader.this.jar.openEntry(URI.create(url.toString()).getPath().substring(1));
+                    return ModClassLoader.this.jar.openEntry(entryName);
                 }
             };
         }

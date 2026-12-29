@@ -4,10 +4,12 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -51,6 +53,13 @@ public final class GameFileLibrary {
      */
     public static @NotNull String createName(@NotNull Instant recordingTime) {
         return NAME_PREFIX + NAME_TIME.format(recordingTime.atZone(ZoneId.systemDefault()));
+    }
+
+    /**
+     * Checks whether two names lead to the same existing file, such as two spellings of a name on a file system that ignores case.
+     */
+    private static boolean isSameFile(@NotNull LocalFile first, @NotNull LocalFile second) throws IOException {
+        return first.exists() && second.exists() && Files.isSameFile(first.resolvePath(false), second.resolvePath(false));
     }
 
     /**
@@ -198,17 +207,19 @@ public final class GameFileLibrary {
      * @throws IOException              if another file has the name or the file cannot be moved
      * @throws IllegalArgumentException if the name is not the name of a file directly in the folder
      */
+    @OpenToMods("Uses LocalFile of the run.")
     public @NotNull GameFileEntry rename(@NotNull GameFileEntry entry, @NotNull String baseName) throws IOException {
         LocalFile file = entry.getFile();
         String name = file.getName();
         int extension = name.lastIndexOf(EXTENSION_SEPARATOR);
         LocalFile target = this.getNamedFile(baseName, extension > 0 ? name.substring(extension) : "");
+        boolean sameFile = target.equals(file) || isSameFile(target, file);
 
-        if (!target.equals(file) && target.exists()) {
+        if (!sameFile && target.exists()) {
             throw Exceptions.newIOException("The name {0} is taken.", target.getName());
         }
 
-        if (target.equals(file) && !target.getName().equals(name)) {
+        if (sameFile && !target.getName().equals(name)) {
             // A file system that ignores case takes the new spelling only over another name.
             LocalFile between = this.folder.getFreeFile(target.getName());
 

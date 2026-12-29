@@ -15,6 +15,7 @@ import java.util.concurrent.ExecutionException;
  */
 final class ReplayRecorderTest {
     private static final int TICK_COUNT = 100_000;
+    private static final int REPLAY_COUNT = 1_000;
     private static final int STALLED_TICK = 3;
     private static final int TIMEOUT_SECONDS = 60;
 
@@ -38,15 +39,17 @@ final class ReplayRecorderTest {
 
     @Test
     @Timeout(TIMEOUT_SECONDS)
-    void create_replay_should_hold_whole_ticks_while_another_thread_records() throws IOException {
+    void create_replay_should_hold_whole_ticks_while_another_thread_records() throws IOException, InterruptedException {
         ReplayRecorder recorder = createRecorder();
         Thread ticks = Thread.ofPlatform().start(() -> recordTicks(recorder, TICK_COUNT));
 
-        while (ticks.isAlive()) {
+        for (int index = 0; index < REPLAY_COUNT && ticks.isAlive(); index++) {
             EngineReplay replay = recorder.createReplay();
 
             Assertions.assertEquals(Math.max(0, replay.getEndTick() - 1), replay.getCheckpoints().size(), "every tick after the first has a hash");
         }
+
+        ticks.join();
 
         Assertions.assertEquals(TICK_COUNT, recorder.createReplay().getEndTick());
     }

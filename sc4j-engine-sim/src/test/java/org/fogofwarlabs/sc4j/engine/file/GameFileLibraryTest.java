@@ -21,9 +21,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.ArrayDeque;
 import java.util.Arrays;
-import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -146,10 +144,9 @@ final class GameFileLibraryTest {
 
     @Test
     void list_should_leave_out_a_file_that_is_removed_meanwhile() throws IOException {
-        byte[] contents = this.recordGame(RECORDING_MILLIS);
-        LocalFile first = this.library.store(contents, "first");
-        LocalFile second = this.library.store(contents, "second");
-        GameFileLibrary removing = new GameFileLibrary(LocalFolder.of(this.folder), List.of(new RemovingFormat(this.replayFormat, first, second)));
+        LocalFile earlier = this.library.store(this.recordGame(RECORDING_MILLIS), "earlier");
+        LocalFile later = this.library.store(this.recordGame(LATER_RECORDING_MILLIS), "later");
+        GameFileLibrary removing = new GameFileLibrary(LocalFolder.of(this.folder), List.of(new RemovingFormat(this.replayFormat, earlier, later)));
 
         Assertions.assertEquals(1, removing.list().size());
     }
@@ -260,15 +257,17 @@ final class GameFileLibraryTest {
 
 
     /**
-     * Removes the second file while the first one is read.
+     * Removes one of two files while the other one is read, whichever is listed first.
      */
     private static final class RemovingFormat implements GameFileFormat<GameFileSummary> {
         private final @NotNull EngineReplayFormat format;
-        private final @NotNull Deque<@NotNull LocalFile> files;
+        private final @NotNull LocalFile earlier;
+        private final @NotNull LocalFile later;
 
-        private RemovingFormat(@NotNull EngineReplayFormat format, @NotNull LocalFile first, @NotNull LocalFile second) {
-            this.format = format;
-            this.files  = new ArrayDeque<>(List.of(first, second));
+        private RemovingFormat(@NotNull EngineReplayFormat format, @NotNull LocalFile earlier, @NotNull LocalFile later) {
+            this.format  = format;
+            this.earlier = earlier;
+            this.later   = later;
         }
 
         @Override
@@ -289,8 +288,9 @@ final class GameFileLibraryTest {
         @Override
         public @NotNull GameFileSummary readSummary(byte @NotNull [] contents) throws IOException {
             GameFileSummary summary = this.format.readSummary(contents);
+            LocalFile other = summary.getRecordingMillis() == RECORDING_MILLIS ? this.later : this.earlier;
 
-            this.files.removeLast().delete();
+            other.delete();
 
             return summary;
         }

@@ -10,7 +10,7 @@ import java.lang.annotation.*;
  * <p>
  * It marks what reaches outside the mod folder without asking the {@link Permissions} of the run. A member whose descriptor names a refused
  * JDK type, such as {@link java.nio.file.Path}, is closed without a mark. A mark on a class holds for its members and nested classes, a mark
- * on a package for its classes, a mark on an interface member for its implementations; the nearest mark counts.
+ * on a package for its classes; the nearest mark counts.
  *
  * @see OpenToMods
  */

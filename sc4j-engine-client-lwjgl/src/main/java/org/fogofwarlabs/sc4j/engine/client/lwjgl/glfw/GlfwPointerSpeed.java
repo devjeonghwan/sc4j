@@ -1,41 +1,60 @@
 package org.fogofwarlabs.sc4j.engine.client.lwjgl.glfw;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.base.work.ThreadSpec;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.client.host.SystemPointerSpeed;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.concurrent.CountDownLatch;
 
 /**
- * Sets the speed of the system pointer while a window of the host has the focus. The speed the system had is given back when the focus leaves,
- * when the host closes and when the JVM shuts down.
+ * Sets the speed of the system pointer only while a window of the host has the focus ({@link #onFocusChanged}). The system gets its own speed
+ * back when the window loses the focus or closes, and for good when the work scope closes. The first change starts a thread of the scope that
+ * waits for that.
+ * <p>
+ * The system's own speed is read before the first change since the window has the focus, so a speed the user sets in between is kept. The methods
+ * may be called on any thread.
  */
 @ApiStatus.Internal
 public final class GlfwPointerSpeed implements SystemPointerSpeed {
-    private static final @NotNull String SHUTDOWN_THREAD_NAME = "sc4j-pointer-speed";
+    private static final @NotNull String THREAD_NAME = "sc4j-pointer-speed";
     /**
-     * The speed that stands for no speed, also of a system whose speed cannot be read.
+     * The value of a speed that is not set.
      */
     private static final int NONE = -1;
 
     private final @NotNull SystemPointerSpeed system;
+    private final @Nullable WorkScope work;
 
-    private boolean focused;
     private int wantedSpeed;
     private int originalSpeed;
-    private boolean hookInstalled;
+
+    private boolean focused;
+
+    private boolean threadStarted;
+    private boolean ended;
 
     /**
-     * Creates a {@link GlfwPointerSpeed} instance; no window has the focus yet.
+     * Creates a {@link GlfwPointerSpeed} instance that has changed nothing; no window has the focus yet.
      *
-     * @param system the speed of the operating system
+     * @param system the pointer speed of the operating system
+     * @param work   the work scope whose close gives the system its own speed back, or {@code null} if only the focus does
      */
-    public GlfwPointerSpeed(@NotNull SystemPointerSpeed system) {
+    public GlfwPointerSpeed(@NotNull SystemPointerSpeed system, @Nullable WorkScope work) {
         this.system = system;
+        this.work   = work;
 
-        this.focused       = false;
         this.wantedSpeed   = NONE;
         this.originalSpeed = NONE;
-        this.hookInstalled = false;
+
+        this.focused = false;
+
+        this.threadStarted = false;
+        this.ended         = false;
     }
 
     /**
@@ -52,7 +71,7 @@ public final class GlfwPointerSpeed implements SystemPointerSpeed {
     /**
      * Sets the system pointer speed for the session (not saved).
      * <p>
-     * The speed holds while a window of the host has the focus; without the focus it is set once a window gets it.
+     * Without the focus the speed is set once a window gets the focus.
      *
      * @param speed the speed from {@link #MINIMUM_SPEED} to {@link #MAXIMUM_SPEED}
      * @throws IllegalStateException if the platform refuses the speed or the call fails
@@ -72,44 +91,61 @@ public final class GlfwPointerSpeed implements SystemPointerSpeed {
 
 
     /**
-     * Follows the focus of the host's windows.
+     * Applies the speed last set when a window gets the focus and gives the system its own speed back when the window loses it. A failure is
+     * logged.
      *
-     * @param focused {@code true} if a window of the host got the focus, {@code false} if it lost it
+     * @param focused {@code true} if a window of the host has the focus, {@code false} otherwise
      */
-    public synchronized void onFocusChanged(boolean focused) {
+    synchronized void onFocusChanged(boolean focused) {
         this.focused = focused;
 
-        if (focused) {
-            this.apply();
-        } else {
-            this.restore();
-        }
+        IgnoreException.execute(
+                focused ? this::apply : this::restore
+        );
     }
 
     private void apply() {
-        if (this.wantedSpeed == NONE) {
+        if (this.wantedSpeed == NONE || this.ended || this.work != null && this.work.isClosed()) {
             return;
         }
 
-        if (this.originalSpeed == NONE) {
-            this.originalSpeed = this.system.readSpeed();
+        if (this.work != null && !this.threadStarted) {
+            this.work.startThread(ThreadSpec.named(THREAD_NAME), this::endWithScope);
+            this.threadStarted = true;
         }
 
-        if (!this.hookInstalled) {
-            Runtime.getRuntime().addShutdownHook(Thread.ofPlatform().name(SHUTDOWN_THREAD_NAME).unstarted(this::restore));
-            this.hookInstalled = true;
+        if (this.originalSpeed == NONE) {
+            int speed = this.system.readSpeed();
+
+            this.originalSpeed = speed == NONE ? DEFAULT_SPEED : speed;
         }
 
         this.system.writeSpeed(this.wantedSpeed);
     }
 
+    private void restore() {
+        if (this.originalSpeed == NONE) {
+            return;
+        }
+
+        this.system.writeSpeed(this.originalSpeed);
+        this.originalSpeed = NONE;
+    }
+
     /**
-     * Gives the system the speed back that it had before the first write since the focus came.
+     * Waits until the close of the work scope interrupts the thread, then gives the system its own speed back for good.
      */
-    public synchronized void restore() {
-        if (this.originalSpeed != NONE) {
-            this.system.writeSpeed(this.originalSpeed);
-            this.originalSpeed = NONE;
+    private void endWithScope() {
+        try {
+            new CountDownLatch(1).await();
+        } catch (InterruptedException exception) {
+            // The scope closes.
+        }
+
+        synchronized (this) {
+            this.ended = true;
+
+            this.restore();
         }
     }
 }

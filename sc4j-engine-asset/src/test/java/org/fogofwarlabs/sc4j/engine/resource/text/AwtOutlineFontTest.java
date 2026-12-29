@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.engine.resource.text;
 import org.fogofwarlabs.sc4j.engine.resource.test.TestFontUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.awt.*;
 import java.io.IOException;
@@ -15,6 +17,10 @@ final class AwtOutlineFontTest {
      * The pixels per font unit of the rendered glyphs: {@code 31.25} pixels per em, so no glyph edge falls on a whole pixel.
      */
     private static final float SCALE = 1f / 32;
+    /**
+     * The pixels per font unit that make the tallest glyph image one pixel higher than the limit.
+     */
+    private static final float TOO_LARGE_SCALE = (OutlineFont.MAXIMUM_IMAGE_EXTENT + 1f) / (TestFontUtils.B_TOP - TestFontUtils.B_BOTTOM);
 
     private static int floor(int units) {
         return (int) Math.floor(units * SCALE);
@@ -104,6 +110,16 @@ final class AwtOutlineFontTest {
             Assertions.assertTrue(field.getTexel(0, middle) < edge);
             Assertions.assertTrue(field.getTexel(field.getWidth() / 2, middle) > edge);
             Assertions.assertTrue(field.getTexel(0, middle) < field.getTexel(1, middle));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(floats = {TOO_LARGE_SCALE, 1.0e6f, Float.MAX_VALUE, Float.POSITIVE_INFINITY, Float.NaN})
+    void render_should_refuse_an_image_larger_than_the_limit(float scale) throws IOException {
+        try (AwtOutlineFont font = AwtOutlineFont.read(TestFontUtils.createFont())) {
+            Assertions.assertThrows(IllegalArgumentException.class, () -> font.renderCoverage(TestFontUtils.LETTER_B, scale));
+            Assertions.assertThrows(IllegalArgumentException.class,
+                                    () -> font.renderDistanceField(TestFontUtils.LETTER_B, scale, 3, 128, 32));
         }
     }
 

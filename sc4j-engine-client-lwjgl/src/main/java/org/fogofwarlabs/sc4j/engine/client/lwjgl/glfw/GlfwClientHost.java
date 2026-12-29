@@ -161,9 +161,9 @@ public final class GlfwClientHost implements ClientHost {
     }
 
     /**
-     * Follows the focus of a window of this host.
+     * Called when a window of this host gets or loses the focus, also when a focused window closes.
      *
-     * @param focused {@code true} if the window got the focus, {@code false} if it lost it
+     * @param focused {@code true} if the window has the focus, {@code false} otherwise
      */
     void onFocusChanged(boolean focused) {
         if (this.pointerSpeed != null) {
@@ -203,12 +203,6 @@ public final class GlfwClientHost implements ClientHost {
         }
 
         this.closed = true;
-
-        if (this.pointerSpeed != null) {
-            IgnoreException.execute(
-                    this.pointerSpeed::restore
-            );
-        }
 
         for (int index = this.sharedContexts.size() - 1; index >= 0; index--) {
             IgnoreException.execute(

@@ -379,7 +379,7 @@ public final class RuntimeSession {
                                                                      : identity -> this.createBeaconLink(beaconLinkSetup, identity, work))
                                                .setReleaseStatus(toolId == null ? this.createReleaseStatus(work) : null)
                                                .setScriptInspectorPort(this.commandLine.getScriptInspectorPort())
-                                               .setClientPlatform(new LwjglPlatform(new FfmpegVideoDecoder()))
+                                               .setClientPlatform(new LwjglPlatform(new FfmpegVideoDecoder(), work))
                                                .build();
         ModHost host = openHost(source, options);
 
@@ -419,8 +419,8 @@ public final class RuntimeSession {
         SettingValues options;
 
         try {
-            join = joinText == null ? null : JoinTarget.parse(joinText);
-        } catch (IllegalArgumentException exception) {
+            join = joinText == null ? null : JoinTarget.parse(joinText).lookUp();
+        } catch (IllegalArgumentException | IOException exception) {
             throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null, "{0}", exception.getMessage());
         }
 

@@ -2935,7 +2935,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | `engine` | 모드 플러그인이 씀 | 플러그인의 SC4J 버전의 엔진 API 버전 `MAJOR.MINOR`. 메이저가 같고, 메이저 0에서는 마이너도 같을 때, 1.0부터는 모드의 마이너가 더 높지 않을 때 돕니다([API 정책 3.1](api-policy.ko.md#31-sc4j-버전과-엔진-api-버전)) |
 | `entry` | 예 | 진입 클래스의 전체 이름 |
 | `requires` | 아니요 | 이 모드가 기반으로 하는 모드: `[{"id": "base-game", "version": "0.3.0"}]`. 각각 메이저가 같고, 메이저 0에서는 마이너도 같으며, 더 낮지 않은 버전으로 한 번 설치되어야 합니다. 런타임은 필요한 jar를 각각 모드의 클래스 로더 아래 자체 클래스 로더에서 읽으므로 모드는 그 클래스를 묶지 않고 씁니다(필요한 모드의 진입 클래스는 만들지 않음). 필요한 jar는 실행의 정체성에 속합니다 |
-| `description`, `authors`, `website`, `license` | 아니요 | 런처의 모드 정보. `license`는 에셋 라이선스가 요구하는 표기를 담습니다 |
+| `description`, `authors`, `website`, `license` | 아니요 | 런처의 모드 정보. `website`는 `http` 또는 `https` 주소이고, `license`는 에셋 라이선스가 요구하는 표기를 담습니다 |
 | `notices` | 아니요 | `name`처럼 언어별인 짧은 법적 고지: `[{"en": "Example Game is a trademark of Example Company.", "ko": "..."}]`. 정보 상자가 모드 이름 아래에 표시 언어나 영어로 나열합니다 |
 | `images` | 아니요 | `icon`, `banner`, `screenshots`: jar 안의 PNG 경로. 아이콘은 정사각형(512 x 512), 배너는 약 7:1(1740 x 256: 런처는 높이 128로 카드를 덮게 키우거나 줄여 잘라 보여 줌), 스크린숏은 16:9([브랜딩](branding/README.ko.md#모드-그림)) |
 | `settings` | 아니요 | 실행 전 설정([2.11.1절](#2111-실행-전-설정)) |

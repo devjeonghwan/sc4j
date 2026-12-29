@@ -16,22 +16,22 @@ import org.jetbrains.annotations.Nullable;
 @OpenToMods("Draws text into memory.")
 public interface OutlineFont extends AutoCloseable {
     /**
-     * The largest width and height of a glyph image in pixels.
+     * The longest side of a glyph image in pixels.
      */
     int MAXIMUM_IMAGE_EXTENT = 4096;
 
     /**
-     * Checks the size of a glyph image before it is allocated.
+     * Checks the size of a glyph image before its memory is allocated.
      *
      * @param width  the width in pixels
      * @param height the height in pixels
-     * @throws IllegalArgumentException if a side is longer than {@link #MAXIMUM_IMAGE_EXTENT}
+     * @throws IllegalArgumentException if a side is negative, longer than {@link #MAXIMUM_IMAGE_EXTENT} or not a number
      */
     static void checkImageSize(double width, double height) {
-        // A size that is no number fails too.
-        if (!(width <= MAXIMUM_IMAGE_EXTENT && height <= MAXIMUM_IMAGE_EXTENT)) {
-            throw Exceptions.newIllegalArgumentException("A glyph image of {0} by {1} pixels is larger than {2}.", width, height,
-                                                        MAXIMUM_IMAGE_EXTENT);
+        // Every comparison with a value that is not a number is false.
+        if (!(width >= 0 && width <= MAXIMUM_IMAGE_EXTENT && height >= 0 && height <= MAXIMUM_IMAGE_EXTENT)) {
+            throw Exceptions.newIllegalArgumentException("A glyph image of {0} by {1} pixels is not within {2} by {2} pixels.", width, height,
+                                                         MAXIMUM_IMAGE_EXTENT);
         }
     }
 
@@ -90,7 +90,7 @@ public interface OutlineFont extends AutoCloseable {
      * @param codePoint the Unicode code point
      * @param scale     the pixels per font unit, greater than {@code 0}
      * @return the coverage image, {@link GlyphImage#EMPTY} if the glyph has no outline
-     * @throws IllegalArgumentException if a side of the image would be longer than {@link #MAXIMUM_IMAGE_EXTENT}
+     * @throws IllegalArgumentException if a side of the image would be longer than {@link #MAXIMUM_IMAGE_EXTENT} pixels
      */
     @NotNull GlyphImage renderCoverage(int codePoint, float scale);
 
@@ -105,7 +105,7 @@ public interface OutlineFont extends AutoCloseable {
      * @param edgeValue     the value on the outline, {@code 0} to {@code 255}
      * @param distanceScale the value added per pixel of distance
      * @return the distance field image, {@link GlyphImage#EMPTY} if the glyph has no outline
-     * @throws IllegalArgumentException if a side of the image would be longer than {@link #MAXIMUM_IMAGE_EXTENT}
+     * @throws IllegalArgumentException if a side of the image would be longer than {@link #MAXIMUM_IMAGE_EXTENT} pixels
      */
     @NotNull GlyphImage renderDistanceField(int codePoint, float scale, int padding, int edgeValue, float distanceScale);
 

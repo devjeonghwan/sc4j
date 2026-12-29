@@ -905,6 +905,32 @@ final class SceneClientTest {
     }
 
     @Test
+    void a_frame_without_a_framebuffer_updates_the_scene_and_draws_nothing(@TempDir @NotNull Path storage) throws ModException, IOException {
+        List<String> events = new ArrayList<>();
+        ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            client.start(started -> new ThrottledScene(events));
+            client.runInputScript(InputScript.parse(List.of("wait 1", "exit")));
+
+            Assertions.assertEquals(FrameResult.SKIPPED, client.runFrame(FRAME_TIME, 0, 0), "a client may start minimized");
+            Assertions.assertEquals(FrameResult.SKIPPED, client.runFrame(FRAME_TIME * 2, 0, 0));
+            Assertions.assertEquals(FrameResult.PRESENTED, client.runFrame(FRAME_TIME * 3, LOGICAL_WIDTH, LOGICAL_HEIGHT));
+            Assertions.assertEquals(FrameResult.SKIPPED, client.runFrame(FRAME_TIME * 4, 0, 0));
+            Assertions.assertEquals(FrameResult.SKIPPED, client.runFrame(FRAME_TIME * 5, 0, 0), "the input script waits");
+            Assertions.assertEquals(LOGICAL_WIDTH, client.getWidth());
+            Assertions.assertEquals(LOGICAL_HEIGHT, client.getHeight());
+
+            client.requestQuit();
+
+            Assertions.assertEquals(FrameResult.LAST, client.runFrame(FRAME_TIME * 6, 0, 0));
+        }
+
+        Assertions.assertEquals(List.of("update 16", "update 32", "update 48", "draw", "update 64", "update 80", "update 96"), events);
+    }
+
+    @Test
     void the_engine_saves_the_changed_settings_after_a_frame_and_at_the_end_of_the_run(@TempDir @NotNull Path storage) throws ManifestException,
                                                                                                                               ModException,
                                                                                                                               IOException,

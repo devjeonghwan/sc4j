@@ -7,15 +7,18 @@ import java.net.URI;
 import java.net.URISyntaxException;
 
 /**
- * Checks the web addresses that a mod wants to open.
+ * Provides checks of the web addresses that a program opens in the system browser.
  */
 public final class WebAddressUtils {
+    private static final @NotNull String PLAIN_SCHEME = "http";
+    private static final @NotNull String SECURE_SCHEME = "https";
+
     /**
-     * Reads a web address.
+     * Parses a web address: an {@code http} or {@code https} address with a host and without a user name, which could pass for the host.
      *
      * @param address the address
-     * @return the address
-     * @throws IllegalArgumentException if it is not an {@code http} or {@code https} address of a host, or names a user before the host
+     * @return the parsed address
+     * @throws IllegalArgumentException if the text is no such address
      */
     public static @NotNull URI parse(@NotNull String address) {
         URI uri;
@@ -26,9 +29,8 @@ public final class WebAddressUtils {
             throw Exceptions.newIllegalArgumentException(exception, "Not a web address: {0}", address);
         }
 
-        boolean web = "http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme());
+        boolean web = PLAIN_SCHEME.equalsIgnoreCase(uri.getScheme()) || SECURE_SCHEME.equalsIgnoreCase(uri.getScheme());
 
-        // A user name such as in https://example.com@other.net makes the address look like another host's.
         if (!web || uri.getHost() == null || uri.getRawUserInfo() != null) {
             throw Exceptions.newIllegalArgumentException("Not a web address: {0}", address);
         }

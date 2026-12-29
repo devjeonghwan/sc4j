@@ -29,8 +29,9 @@ import static org.bytedeco.ffmpeg.global.avutil.*;
 import static org.bytedeco.ffmpeg.global.swscale.*;
 
 /**
- * Decodes in-memory WebM clips with FFmpeg for the {@link FfmpegVideoDecoder}. VP8 and VP9 clips use the libvpx decoders, which read the alpha
- * plane. Shared read and seek callbacks find each stream by its opaque ID.
+ * Decodes in-memory WebM and Matroska clips with FFmpeg for the {@link FfmpegVideoDecoder}. VP8 and VP9 clips use the libvpx decoders, which read
+ * the alpha plane. FFmpeg gets only the containers, codecs and protocols of the lists of this class. Shared read and seek callbacks find each
+ * stream by its opaque ID.
  */
 final class FfmpegVideoStream implements VideoStream {
     private static final int INPUT_BUFFER_SIZE = 4096;
@@ -46,6 +47,22 @@ final class FfmpegVideoStream implements VideoStream {
     private static final int SEEK_FROM_CURRENT = 1;
     private static final int SEEK_FROM_END = 2;
     private static final long FIRST_STREAM_ID = 1L;
+
+    private static final @NotNull String CONTAINER_LIST_OPTION = "format_whitelist";
+    private static final @NotNull String PROTOCOL_LIST_OPTION = "protocol_whitelist";
+    private static final @NotNull String CODEC_LIST_OPTION = "codec_whitelist";
+    /**
+     * The FFmpeg names of the containers a clip may have. The playlist containers of FFmpeg, such as DASH and HLS, open the addresses they hold.
+     */
+    private static final @NotNull String CONTAINERS = "matroska,webm";
+    /**
+     * The protocol list that allows no protocol; the clip is read from memory.
+     */
+    private static final @NotNull String NO_PROTOCOLS = "none";
+    /**
+     * The FFmpeg names of the decoders a clip may use: those of VP8, VP9, AV1, Vorbis, Opus and FLAC.
+     */
+    private static final @NotNull String CODECS = "libvpx,libvpx-vp9,vp8,vp9,libdav1d,libaom-av1,av1,vorbis,libvorbis,opus,libopus,flac";
 
     /**
      * The {@code av_find_best_stream} stream number that lets FFmpeg select the stream.
@@ -82,23 +99,6 @@ final class FfmpegVideoStream implements VideoStream {
     private static final int UNSIGNED_8_BIT_SILENCE = 0x80;
 
     private static final int ERROR_TEXT_SIZE = 256;
-
-    private static final @NotNull String FORMAT_LIST_OPTION = "format_whitelist";
-    private static final @NotNull String PROTOCOL_LIST_OPTION = "protocol_whitelist";
-    private static final @NotNull String CODEC_LIST_OPTION = "codec_whitelist";
-
-    /**
-     * The containers a clip may have; none of them opens another address or file.
-     */
-    private static final @NotNull String FORMATS = "matroska,webm";
-    /**
-     * The protocols a clip may open: none, since its bytes come from memory.
-     */
-    private static final @NotNull String PROTOCOLS = "none";
-    /**
-     * The codecs a clip may have: those of WebM, and FLAC.
-     */
-    private static final @NotNull String CODECS = "libvpx,libvpx-vp9,vp8,vp9,libdav1d,libaom-av1,av1,vorbis,libvorbis,opus,libopus,flac";
 
     /**
      * The open streams by the ID their {@code opaque} pointer holds.
@@ -171,9 +171,9 @@ final class FfmpegVideoStream implements VideoStream {
      *
      * @param context the context of the decoder
      * @param decoder the decoder
-     * @return {@code 0} on success, a negative FFmpeg error otherwise, also for a decoder outside the list
+     * @return {@code true} if the decoder is open, {@code false} if FFmpeg cannot open it or it is not listed
      */
-    private static int openCodec(@NotNull AVCodecContext context, @NotNull AVCodec decoder) {
+    private static boolean openDecoder(@NotNull AVCodecContext context, @NotNull AVCodec decoder) {
         AVDictionary options = new AVDictionary(null);
 
         av_dict_set(options, CODEC_LIST_OPTION, CODECS, 0);
@@ -182,7 +182,7 @@ final class FfmpegVideoStream implements VideoStream {
 
         av_dict_free(options);
 
-        return opening;
+        return opening >= 0;
     }
 
     /**
@@ -289,15 +289,15 @@ final class FfmpegVideoStream implements VideoStream {
         opened.pb(this.input);
         opened.flags(opened.flags() | CUSTOM_INPUT_FLAG);
 
-        AVDictionary inputOptions = new AVDictionary(null);
+        AVDictionary options = new AVDictionary(null);
 
-        av_dict_set(inputOptions, FORMAT_LIST_OPTION, FORMATS, 0);
-        av_dict_set(inputOptions, PROTOCOL_LIST_OPTION, PROTOCOLS, 0);
-        av_dict_set(inputOptions, CODEC_LIST_OPTION, CODECS, 0);
+        av_dict_set(options, CONTAINER_LIST_OPTION, CONTAINERS, 0);
+        av_dict_set(options, PROTOCOL_LIST_OPTION, NO_PROTOCOLS, 0);
+        av_dict_set(options, CODEC_LIST_OPTION, CODECS, 0);
 
-        int opening = avformat_open_input(opened, (String) null, null, inputOptions);
+        int opening = avformat_open_input(opened, (String) null, null, options);
 
-        av_dict_free(inputOptions);
+        av_dict_free(options);
 
         if (opening < 0) {
             this.close();
@@ -349,7 +349,7 @@ final class FfmpegVideoStream implements VideoStream {
 
         avcodec_parameters_to_context(decoderContext, stream.codecpar());
 
-        if (openCodec(decoderContext, decoder) < 0) {
+        if (!openDecoder(decoderContext, decoder)) {
             this.close();
 
             throw Exceptions.newIOException("FFmpeg cannot open the video decoder.");
@@ -398,7 +398,7 @@ final class FfmpegVideoStream implements VideoStream {
             if (audioContext != null) {
                 avcodec_parameters_to_context(audioContext, audioStream.codecpar());
 
-                if (openCodec(audioContext, audioDecoder) >= 0) {
+                if (openDecoder(audioContext, audioDecoder)) {
                     this.audioCodec = audioContext;
                 } else {
                     avcodec_free_context(audioContext);

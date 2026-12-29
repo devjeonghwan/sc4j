@@ -105,7 +105,7 @@ public final class GlfwGammaControl implements GammaControl {
 
     private final @NotNull GlfwHostWindow window;
 
-    private short @Nullable [] requestedRamp;
+    private short @Nullable [] requestedGammaRamp;
 
     private long gammaMonitor;
     private short @Nullable [] appliedGammaRamp;
@@ -119,7 +119,7 @@ public final class GlfwGammaControl implements GammaControl {
     GlfwGammaControl(@NotNull GlfwHostWindow window) {
         this.window = window;
 
-        this.requestedRamp = null;
+        this.requestedGammaRamp = null;
 
         this.gammaMonitor      = MemoryUtil.NULL;
         this.appliedGammaRamp  = null;
@@ -129,7 +129,7 @@ public final class GlfwGammaControl implements GammaControl {
     /**
      * Applies a gamma ramp to the monitor of the fullscreen window while the window is focused; otherwise, or for a {@code null} ramp, gives
      * the monitor its original ramp back. A monitor is written only when the target monitor or the ramp changes; closing the window restores
-     * the original ramp.
+     * the original ramp. The ramp follows the later changes of the window's focus.
      *
      * @param ramp the {@link #RAMP_SIZE} red, then green, then blue values (unsigned 16-bit), or {@code null} for the original ramp
      * @throws IllegalArgumentException if the ramp does not hold {@link #RAMP_CHANNEL_COUNT} times {@link #RAMP_SIZE} values
@@ -140,18 +140,20 @@ public final class GlfwGammaControl implements GammaControl {
             throw Exceptions.newIllegalArgumentException("A gamma ramp holds {0} values, not {1}.", RAMP_SIZE * RAMP_CHANNEL_COUNT, ramp.length);
         }
 
-        this.requestedRamp = ramp == null ? null : ramp.clone();
+        if (!Arrays.equals(ramp, this.requestedGammaRamp)) {
+            this.requestedGammaRamp = ramp == null ? null : ramp.clone();
+        }
 
         this.applyRequested(this.window.isFocused());
     }
 
     /**
-     * Applies the requested ramp ({@link #apply}) while the window has the focus, otherwise gives the monitor its original ramp back.
+     * Applies the requested ramp to the monitor of the fullscreen window, or gives the monitor its original ramp back without the focus.
      *
      * @param focused {@code true} if the window has the focus, {@code false} otherwise
      */
     void applyRequested(boolean focused) {
-        short[] ramp = this.requestedRamp;
+        short[] ramp = this.requestedGammaRamp;
         long monitor = GLFW.glfwGetWindowMonitor(this.window.getHandle());
         long target = ramp != null && monitor != MemoryUtil.NULL && focused ? monitor : MemoryUtil.NULL;
 

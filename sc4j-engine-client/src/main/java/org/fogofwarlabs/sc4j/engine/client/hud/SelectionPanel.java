@@ -258,7 +258,7 @@ public final class SelectionPanel extends Widget implements SelectionDisplay {
     /**
      * @return the player whose forces the overview shows: the overview player, else the local player, or {@code null} for none
      */
-    @Nullable Player findOverviewPlayer() {
+    @Nullable Player findShownPlayer() {
         return this.overviewPlayer != null ? this.overviewPlayer : this.view.getLocalPlayer();
     }
 

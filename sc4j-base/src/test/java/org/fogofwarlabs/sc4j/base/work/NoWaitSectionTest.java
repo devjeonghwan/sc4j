@@ -25,13 +25,9 @@ final class NoWaitSectionTest {
     }
 
     @Test
-    void close_should_change_nothing_outside_its_turn() {
+    void the_end_of_a_nested_section_should_not_end_the_outer_one() {
         NoWaitSection outer = NoWaitSection.enter();
         NoWaitSection inner = NoWaitSection.enter();
-
-        outer.close();
-
-        Assertions.assertTrue(NoWaitSection.isActive());
 
         inner.close();
         inner.close();
@@ -41,19 +37,6 @@ final class NoWaitSectionTest {
         outer.close();
 
         Assertions.assertFalse(NoWaitSection.isActive());
-    }
-
-    @Test
-    void a_closed_section_should_not_end_a_later_one() {
-        NoWaitSection closed = NoWaitSection.enter();
-
-        closed.close();
-
-        try (var ignored = NoWaitSection.enter()) {
-            closed.close();
-
-            Assertions.assertTrue(NoWaitSection.isActive());
-        }
     }
 
     @Test

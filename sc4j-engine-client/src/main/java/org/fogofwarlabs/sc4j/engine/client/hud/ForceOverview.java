@@ -110,7 +110,7 @@ final class ForceOverview {
      */
     private @NotNull List<@NotNull Unit> collect() {
         GameView view = this.panel.getView();
-        Player player = this.panel.findOverviewPlayer();
+        Player player = this.panel.findShownPlayer();
         List<Unit> types = this.firstUnits;
 
         types.clear();

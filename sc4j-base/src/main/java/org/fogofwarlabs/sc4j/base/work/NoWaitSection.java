@@ -1,11 +1,11 @@
 package org.fogofwarlabs.sc4j.base.work;
 
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * Marks a section of the calling thread that must not wait for the user, such as the frame loop of a client or a simulation tick. Code that would
- * wait reads {@link #isActive()} and refuses at once instead. Sections nest; each closes on the thread that entered it:
+ * wait reads {@link #isActive()} and refuses at once instead. Sections nest; each closes once, on the thread that entered it. Entering allocates
+ * nothing after the first section of a thread:
  * {@snippet lang = "java":
  * try (var ignored = NoWaitSection.enter()) {
  *     runFrames();
@@ -14,15 +14,19 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class NoWaitSection implements AutoCloseable {
     /**
-     * The innermost section of each thread.
+     * The section inside another one of its thread, which changes nothing.
      */
-    private static final @NotNull ThreadLocal<@Nullable NoWaitSection> CURRENT = new ThreadLocal<>();
+    private static final @NotNull NoWaitSection NESTED = new NoWaitSection();
+    /**
+     * The outermost section of each thread.
+     */
+    private static final @NotNull ThreadLocal<@NotNull NoWaitSection> OUTERMOST = ThreadLocal.withInitial(NoWaitSection::new);
 
     /**
      * @return {@code true} if the calling thread is inside a section, {@code false} otherwise
      */
     public static boolean isActive() {
-        return CURRENT.get() != null;
+        return OUTERMOST.get().active;
     }
 
     /**
@@ -31,27 +35,31 @@ public final class NoWaitSection implements AutoCloseable {
      * @return the section, which the caller closes
      */
     public static @NotNull NoWaitSection enter() {
-        NoWaitSection section = new NoWaitSection(CURRENT.get());
+        NoWaitSection section = OUTERMOST.get();
 
-        CURRENT.set(section);
+        if (section.active) {
+            return NESTED;
+        }
+
+        section.active = true;
 
         return section;
     }
 
 
-    private final @Nullable NoWaitSection outer;
+    private boolean active;
 
-    private NoWaitSection(@Nullable NoWaitSection outer) {
-        this.outer = outer;
+    private NoWaitSection() {
+        this.active = false;
     }
 
     /**
-     * Leaves the section. A section that is not the innermost one of the calling thread changes nothing.
+     * Leaves the section. A section inside another one and a call on another thread change nothing.
      */
     @Override
     public void close() {
-        if (CURRENT.get() == this) {
-            CURRENT.set(this.outer);
+        if (OUTERMOST.get() == this) {
+            this.active = false;
         }
     }
 }

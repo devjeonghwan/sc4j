@@ -56,7 +56,8 @@ final class ModLoader {
             requiredLoaders.add(this.createClassLoader(required, created));
         }
 
-        ModClassLoader classLoader = new ModClassLoader(mod.getArchive().getManifest().getId(), mod.getJar(), this.access, requiredLoaders, this.parent);
+        String modId = mod.getArchive().getManifest().getId();
+        ModClassLoader classLoader = new ModClassLoader(modId, mod.getJar(), this.access, requiredLoaders, this.parent);
 
         created.put(mod, classLoader);
 

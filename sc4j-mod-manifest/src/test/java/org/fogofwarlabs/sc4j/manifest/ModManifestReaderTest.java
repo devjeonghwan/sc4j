@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -222,6 +223,16 @@ final class ModManifestReaderTest {
         Assertions.assertTrue(parseInvalid(VALID_MANIFEST.replace("\"format\": 1", "\"format\": 2")).hasProblem(ProblemCode.FORMAT_UNSUPPORTED));
         Assertions.assertTrue(parseInvalid(VALID_MANIFEST.replace("\"meta/icon.png\"", "\"../icon.png\"")).hasProblem(ProblemCode.FIELD_VALUE));
         Assertions.assertTrue(parseInvalid(VALID_MANIFEST.replace("\"ko\": \"예제\"", "\"Korean\": \"예제\"")).hasProblem(ProblemCode.FIELD_VALUE));
+    }
+
+    @Test
+    void parse_should_reject_a_website_that_is_no_web_address() {
+        for (String website : List.of("example.org", "file:///C:/secret.txt", "ftp://example.org", "https://example.org@other.net", "https://", "a b")) {
+            ValidationResult result = parseInvalid(VALID_MANIFEST.replace("https://example.org", website));
+
+            Assertions.assertEquals(List.of("website"), result.getProblems().stream().map(ValidationProblem::getSubject).toList(), website);
+            Assertions.assertTrue(result.hasProblem(ProblemCode.FIELD_VALUE), website);
+        }
     }
 
     @Test
@@ -444,6 +455,24 @@ final class ModManifestReaderTest {
         Assertions.assertArrayEquals(TestJarUtils.PNG_CONTENTS, archive.getImage(ICON_ENTRY));
         Assertions.assertArrayEquals(TestJarUtils.PNG_CONTENTS, archive.getImage(SCREENSHOT_ENTRY));
         Assertions.assertNull(archive.getImage("meta/banner.png"));
+    }
+
+    @Test
+    void read_should_leave_an_opened_jar_open(@TempDir @NotNull Path directory) throws IOException, ManifestException {
+        Path path = directory.resolve("example.jar");
+
+        TestJarUtils.write(path, createEntries(true, true));
+
+        try (ModJar jar = ModJar.open(path)) {
+            ModArchive archive = ModManifestReader.read(jar);
+
+            Assertions.assertEquals(path, archive.getPath());
+            Assertions.assertEquals("example-mod", archive.getManifest().getId());
+
+            try (InputStream icon = jar.openEntry(ICON_ENTRY)) {
+                Assertions.assertArrayEquals(TestJarUtils.PNG_CONTENTS, icon.readAllBytes());
+            }
+        }
     }
 
     @Test

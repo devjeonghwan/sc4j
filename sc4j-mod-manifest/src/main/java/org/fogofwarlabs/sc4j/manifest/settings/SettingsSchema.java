@@ -595,21 +595,17 @@ public final class SettingsSchema {
     }
 
     /**
-     * Creates the schema whose {@code directory} and {@code file} settings also look at the disk when they check a value. Only the launcher does so, where the
-     * user picks the value; a run opens the place with the permission of the user and finds out then.
+     * Creates the schema whose {@code directory} and {@code file} settings also look at the file system when they check a value, except at a
+     * network share. A run checks without it: it opens the place with the permission of the user.
      *
-     * @return the schema that looks at the disk, in the same order
+     * @return the schema with the same settings in the same order
      */
     @ClosedToMods("Looks at the disk without a permission. Open the place.")
     public @NotNull SettingsSchema withPlaceChecks() {
         Map<String, SettingDefinition<?>> byKey = new LinkedHashMap<>();
 
         for (SettingDefinition<?> definition : this.definitions) {
-            byKey.put(definition.getName(), switch (definition) {
-                case DirectorySetting directory -> directory.withPlaceChecks();
-                case FileSetting file -> file.withPlaceChecks();
-                default -> definition;
-            });
+            byKey.put(definition.getName(), definition.withPlaceChecks());
         }
 
         return new SettingsSchema(byKey);

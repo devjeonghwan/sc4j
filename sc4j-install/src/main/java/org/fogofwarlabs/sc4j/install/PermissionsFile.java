@@ -1,5 +1,13 @@
 package org.fogofwarlabs.sc4j.install;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
+import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
+import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
+import org.fogofwarlabs.sc4j.base.permission.Permission;
+import org.fogofwarlabs.sc4j.base.permission.PermissionKind;
+import org.jetbrains.annotations.NotNull;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -9,14 +17,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.io.AtomicFileUtils;
-import org.fogofwarlabs.sc4j.base.json.JsonObjectReader;
-import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
-import org.fogofwarlabs.sc4j.base.permission.Permission;
-import org.fogofwarlabs.sc4j.base.permission.PermissionKind;
-import org.jetbrains.annotations.NotNull;
 
 /**
  * Reads and writes what the user allowed for always, {@code userdata/permissions.json}:
@@ -63,6 +63,43 @@ public final class PermissionsFile {
      */
     public @NotNull List<@NotNull Permission> read(@NotNull String modId) throws IOException {
         return this.read().stream().filter(entry -> entry.getModId().equals(modId)).map(ModPermission::getPermission).toList();
+    }
+
+    private @NotNull List<@NotNull ModPermission> read() throws IOException {
+        byte[] contents;
+
+        try {
+            contents = Files.readAllBytes(this.path);
+        } catch (NoSuchFileException exception) {
+            return List.of();
+        }
+
+        JsonObjectReader file = JsonObjectReader.parse(contents, this.path.toString());
+        long format = file.getLong(FORMAT_FIELD);
+
+        if (format != FORMAT) {
+            throw Exceptions.newIOException("Invalid permissions file {0}: expected format {1}, found {2}", this.path, FORMAT, format);
+        }
+
+        List<?> array = JsonObjectReader.toArray(file.get(PERMISSIONS_FIELD), file.getLocation(PERMISSIONS_FIELD));
+        List<ModPermission> entries = new ArrayList<>(array.size());
+
+        for (int index = 0; index < array.size(); index++) {
+            String location = JsonObjectReader.getElementLocation(file.getLocation(PERMISSIONS_FIELD), index);
+            JsonObjectReader entry = JsonObjectReader.of(array.get(index), location);
+
+            String modId = entry.getText(MOD_FIELD);
+
+            try {
+                PermissionKind kind = PermissionKind.valueOf(entry.getText(KIND_FIELD));
+
+                entries.add(new ModPermission(modId, Permission.of(kind, kind == PermissionKind.NETWORK ? null : entry.getText(LOCATION_FIELD))));
+            } catch (IllegalArgumentException exception) {
+                throw Exceptions.newIOException(exception, "Invalid permissions file {0}: {1}: {2}", this.path, location, exception.getMessage());
+            }
+        }
+
+        return entries;
     }
 
     /**
@@ -114,42 +151,6 @@ public final class PermissionsFile {
         if (entries.removeIf(entry -> entry.getModId().equals(modId))) {
             this.write(entries);
         }
-    }
-
-    private @NotNull List<@NotNull ModPermission> read() throws IOException {
-        byte[] contents;
-
-        try {
-            contents = Files.readAllBytes(this.path);
-        } catch (NoSuchFileException exception) {
-            return List.of();
-        }
-
-        JsonObjectReader file = JsonObjectReader.parse(contents, this.path.toString());
-        long format = file.getLong(FORMAT_FIELD);
-
-        if (format != FORMAT) {
-            throw Exceptions.newIOException("Invalid permissions file {0}: expected format {1}, found {2}", this.path, FORMAT, format);
-        }
-
-        List<?> array = JsonObjectReader.toArray(file.get(PERMISSIONS_FIELD), file.getLocation(PERMISSIONS_FIELD));
-        List<ModPermission> entries = new ArrayList<>(array.size());
-
-        for (int index = 0; index < array.size(); index++) {
-            String location = JsonObjectReader.getElementLocation(file.getLocation(PERMISSIONS_FIELD), index);
-            JsonObjectReader entry = JsonObjectReader.of(array.get(index), location);
-
-            try {
-                PermissionKind kind = PermissionKind.valueOf(entry.getText(KIND_FIELD));
-
-                entries.add(new ModPermission(entry.getText(MOD_FIELD),
-                                              Permission.of(kind, kind == PermissionKind.NETWORK ? null : entry.getText(LOCATION_FIELD))));
-            } catch (IllegalArgumentException exception) {
-                throw Exceptions.newIOException(exception, "Invalid permissions file {0}: {1}: {2}", this.path, location, exception.getMessage());
-            }
-        }
-
-        return entries;
     }
 
     private void write(@NotNull List<@NotNull ModPermission> entries) throws IOException {

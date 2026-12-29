@@ -1,9 +1,14 @@
 package org.fogofwarlabs.sc4j.check;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.lang.classfile.*;
+import java.lang.classfile.AttributedElement;
+import java.lang.classfile.Attributes;
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.FieldModel;
+import java.lang.classfile.MethodModel;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.util.ArrayList;
@@ -14,16 +19,29 @@ import java.util.StringJoiner;
  * Holds what the check needs of one method or field: its name, descriptor, access and mark.
  */
 public final class MemberSummary {
+    private static final char CLASS_START = 'L';
+    private static final char CLASS_END = ';';
+
+    /**
+     * Creates a {@link MemberSummary} instance of a method.
+     *
+     * @param method the parsed method
+     * @return the created {@link MemberSummary} instance
+     */
     static @NotNull MemberSummary of(@NotNull MethodModel method) {
         return new MemberSummary(method.methodName().stringValue(), method.methodType().stringValue(), method.flags().flagsMask(),
-                                 method.findAttribute(Attributes.signature()).map(signature -> signature.signature().stringValue()).orElse(null),
-                                 AccessMark.find(method));
+                                 findSignature(method), AccessMark.find(method));
     }
 
+    /**
+     * Creates a {@link MemberSummary} instance of a field.
+     *
+     * @param field the parsed field
+     * @return the created {@link MemberSummary} instance
+     */
     static @NotNull MemberSummary of(@NotNull FieldModel field) {
         return new MemberSummary(field.fieldName().stringValue(), field.fieldType().stringValue(), field.flags().flagsMask(),
-                                 field.findAttribute(Attributes.signature()).map(signature -> signature.signature().stringValue()).orElse(null),
-                                 AccessMark.find(field));
+                                 findSignature(field), AccessMark.find(field));
     }
 
     /**
@@ -31,18 +49,28 @@ public final class MemberSummary {
      *
      * @param descriptor a method or field descriptor, such as {@code (Ljava/nio/file/Path;[I)V}
      * @return the internal class names, in the order of the descriptor
+     * @throws IllegalArgumentException if a class name has no end
      */
     static @NotNull List<@NotNull String> findTypes(@NotNull String descriptor) {
         List<String> types = new ArrayList<>();
+        int start = descriptor.indexOf(CLASS_START);
 
-        for (int start = descriptor.indexOf('L'); start >= 0; ) {
-            int end = descriptor.indexOf(';', start);
+        while (start >= 0) {
+            int end = descriptor.indexOf(CLASS_END, start);
+
+            if (end < 0) {
+                throw Exceptions.newIllegalArgumentException("Malformed descriptor: {0}", descriptor);
+            }
 
             types.add(descriptor.substring(start + 1, end));
-            start = descriptor.indexOf('L', end);
+            start = descriptor.indexOf(CLASS_START, end);
         }
 
         return types;
+    }
+
+    private static @Nullable String findSignature(@NotNull AttributedElement member) {
+        return member.findAttribute(Attributes.signature()).map(attribute -> attribute.signature().stringValue()).orElse(null);
     }
 
 

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.manifest;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.permission.ClosedToMods;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -9,7 +10,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.util.*;
+import java.util.Collections;
+import java.util.SortedMap;
+import java.util.SortedSet;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -39,6 +44,10 @@ public final class ModJar implements AutoCloseable {
 
     private static boolean isClassFile(@NotNull String entryName) {
         return entryName.endsWith(CLASS_SUFFIX) && !entryName.startsWith(META_FOLDER) && !entryName.equals(MODULE_DESCRIPTOR);
+    }
+
+    private static @NotNull String getClassName(@NotNull String entryName) {
+        return entryName.substring(0, entryName.length() - CLASS_SUFFIX.length());
     }
 
 
@@ -87,42 +96,48 @@ public final class ModJar implements AutoCloseable {
      *
      * @param entryName the entry name, such as {@code meta/icon.png}
      * @return the contents, closed by the caller; for a class file the bytes of {@link #getClassFiles}
-     * @throws IOException if the jar has no such file or it cannot be read
+     * @throws IOException if the jar has no such file, it cannot be read or this jar is closed
      */
     public @NotNull InputStream openEntry(@NotNull String entryName) throws IOException {
         if (!this.entryNames.contains(entryName)) {
             throw new NoSuchFileException(this.path.toString(), entryName, "The jar has no such file.");
         }
 
-        if (isClassFile(entryName)) {
-            return new ByteArrayInputStream(this.getClassFiles().get(entryName.substring(0, entryName.length() - CLASS_SUFFIX.length())));
-        }
+        return isClassFile(entryName) ? new ByteArrayInputStream(this.getClassFiles().get(getClassName(entryName))) : this.openFile(entryName);
+    }
 
-        return this.zip.getInputStream(this.zip.getEntry(entryName));
+    private @NotNull InputStream openFile(@NotNull String entryName) throws IOException {
+        try {
+            return this.zip.getInputStream(this.zip.getEntry(entryName));
+        } catch (IllegalStateException exception) {
+            throw Exceptions.newIOException(exception, "The mod jar {0} is closed.", this.path);
+        }
     }
 
     /**
      * Returns the classes of the jar, read on the first call.
      *
      * @return the class files by the internal class name their entry gives, such as {@code org/example/ExampleMod}, sorted; not to be changed
-     * @throws IOException if an entry cannot be read
+     * @throws IOException if an entry cannot be read or this jar was closed before the first call
      */
     public synchronized @NotNull SortedMap<@NotNull String, byte @NotNull []> getClassFiles() throws IOException {
-        if (this.classFiles == null) {
-            SortedMap<String, byte[]> read = new TreeMap<>();
+        if (this.classFiles != null) {
+            return this.classFiles;
+        }
 
-            for (String entryName : this.entryNames) {
-                if (!isClassFile(entryName)) {
-                    continue;
-                }
+        SortedMap<String, byte[]> contents = new TreeMap<>();
 
-                try (InputStream input = this.zip.getInputStream(this.zip.getEntry(entryName))) {
-                    read.put(entryName.substring(0, entryName.length() - CLASS_SUFFIX.length()), input.readAllBytes());
-                }
+        for (String entryName : this.entryNames) {
+            if (!isClassFile(entryName)) {
+                continue;
             }
 
-            this.classFiles = Collections.unmodifiableSortedMap(read);
+            try (InputStream input = this.openFile(entryName)) {
+                contents.put(getClassName(entryName), input.readAllBytes());
+            }
         }
+
+        this.classFiles = Collections.unmodifiableSortedMap(contents);
 
         return this.classFiles;
     }

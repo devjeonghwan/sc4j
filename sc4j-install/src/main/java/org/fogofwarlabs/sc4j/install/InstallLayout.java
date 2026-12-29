@@ -191,8 +191,8 @@ public final class InstallLayout {
 
 
     /**
-     * Creates the places that no mod may use: the install, with the mod jars and the user data also where they are links. The storage folders of the mods
-     * are open.
+     * Creates the places that no mod may use: the install, with the mod jars and the user data also where they are links. The storage folders of
+     * the mods are open.
      *
      * @return the created {@link ProtectedPlaces} instance
      */

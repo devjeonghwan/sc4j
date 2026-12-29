@@ -79,7 +79,7 @@ final class SettingValuesFileTest {
 
         SettingValues values = SettingValues.resolve(schema, file.read());
 
-        Assertions.assertEquals(directory, values.get(SettingKey.of("folder", Path.class)));
+        Assertions.assertEquals(directory.toString(), values.get(SettingKey.of("folder", String.class)));
         Assertions.assertEquals("ko-KR", values.get(SettingKey.of("locale", String.class)));
         Assertions.assertFalse(values.get(SettingKey.of("music", Boolean.class)));
         Assertions.assertEquals(5, values.get(SettingKey.of("speed", Integer.class)));

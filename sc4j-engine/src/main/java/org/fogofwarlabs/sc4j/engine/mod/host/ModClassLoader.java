@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.mod.host;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.check.ModAccess;
 import org.fogofwarlabs.sc4j.manifest.ModJar;
 import org.jetbrains.annotations.NotNull;
@@ -7,8 +8,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
+import java.net.MalformedURLException;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLConnection;
 import java.net.URLStreamHandler;
@@ -33,19 +35,16 @@ final class ModClassLoader extends ClassLoader {
     private static final @NotNull String RESOURCE_SCHEME = "mod";
     private static final @NotNull String RESOURCE_HOST = "jar";
 
-    static {
-        registerAsParallelCapable();
-    }
-
-    private static @NotNull String findPackageName(@NotNull String internalName) {
-        return internalName.substring(0, Math.max(0, internalName.lastIndexOf('/')));
-    }
-
-
     /**
      * Opens the URLs of this class loader's resources from the opened jar.
      */
     private final class ResourceHandler extends URLStreamHandler {
+        /**
+         * Opens a connection to the object referenced by the {@code URL} argument.
+         *
+         * @param url the URL that this connects to
+         * @return a {@code URLConnection} object for the {@code URL}
+         */
         @Override
         protected @NotNull URLConnection openConnection(@NotNull URL url) {
             return new URLConnection(url) {
@@ -61,6 +60,15 @@ final class ModClassLoader extends ClassLoader {
             };
         }
     }
+
+    static {
+        registerAsParallelCapable();
+    }
+
+    private static @NotNull String findPackageName(@NotNull String internalName) {
+        return internalName.substring(0, Math.max(0, internalName.lastIndexOf('/')));
+    }
+
 
     private final @NotNull ModJar jar;
     private final @NotNull ModAccess access;
@@ -180,19 +188,25 @@ final class ModClassLoader extends ClassLoader {
             try {
                 contents = this.jar.getClassFiles().get(internalName);
             } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
+                throw Exceptions.newUncheckedIOException(exception);
             }
 
             return contents == null ? null : this.defineClass(name, contents, 0, contents.length);
         }
     }
 
+    /**
+     * Adds the resources with a name: the mod jar's, then those of the required mods.
+     *
+     * @param name      the resource name
+     * @param resources receives the URLs of the resources
+     */
     private void addLayerResources(@NotNull String name, @NotNull List<@NotNull URL> resources) {
         if (this.jar.getEntryNames().contains(name)) {
             try {
                 resources.add(URL.of(new URI(RESOURCE_SCHEME, RESOURCE_HOST, "/" + name, null), new ResourceHandler()));
-            } catch (java.net.URISyntaxException | java.net.MalformedURLException exception) {
-                throw new IllegalArgumentException(name, exception);
+            } catch (URISyntaxException | MalformedURLException exception) {
+                throw Exceptions.newIllegalArgumentException(exception, "Invalid resource name: {0}", name);
             }
         }
 

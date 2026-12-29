@@ -15,8 +15,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Defines a {@code file} setting: the value is the path of a file as text, whose extension, when {@code extensions} lists any, is one of them (compared without
- * case). It permits nothing: a mod that opens the file still asks for it. The launcher checks that the file exists ({@link SettingsSchema#withPlaceChecks}).
+ * Defines a {@code file} setting: the value is the path of a file as text, whose extension, when {@code extensions} lists any, is one of them
+ * (compared without case). It permits nothing: a mod that opens the file still asks for it. With place checks
+ * ({@link SettingsSchema#withPlaceChecks}) the file must exist.
  */
 public final class FileSetting extends SettingDefinition<String> {
     private static final char EXTENSION_SEPARATOR = '.';
@@ -55,6 +56,18 @@ public final class FileSetting extends SettingDefinition<String> {
         this(key, label, description, required, defaultValue, message, extensions, false);
     }
 
+    /**
+     * Creates a {@link FileSetting} instance.
+     *
+     * @param key           the key of the value in the settings value file
+     * @param label         the label of the form field
+     * @param description   the longer description, or {@code null}
+     * @param required      whether a value (or a default) must exist before the mod runs
+     * @param defaultValue  the file used when none is saved, or {@code null}
+     * @param message       the localized message a form shows when a check fails, or {@code null} for the generic one
+     * @param extensions    the allowed extensions, with or without the leading dot; empty allows any file
+     * @param checkingPlace whether the checks look at the file system
+     */
     private FileSetting(@NotNull String key, @NotNull LocalizedText label, @Nullable LocalizedText description,
                         boolean required, @Nullable String defaultValue, @Nullable LocalizedText message,
                         @NotNull List<@NotNull String> extensions, boolean checkingPlace) {
@@ -99,10 +112,11 @@ public final class FileSetting extends SettingDefinition<String> {
     }
 
     /**
-     * Creates the same setting that also looks at the disk when it checks a value ({@link SettingsSchema#withPlaceChecks}).
+     * Creates the same setting whose checks also look at the file system.
      *
      * @return the created setting
      */
+    @Override
     @NotNull FileSetting withPlaceChecks() {
         return new FileSetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), this.getDefaultValue(), this.getMessage(),
                                this.extensions, true);
@@ -143,14 +157,20 @@ public final class FileSetting extends SettingDefinition<String> {
     }
 
     /**
-     * Runs the type's declarative checks on a value. In the launcher they look at the disk, but not at a network share: that would connect to its computer.
+     * Runs the type's declarative checks on a value. Place checks leave out a network share: a look at it connects to its computer.
      *
      * @param file     the value
      * @param problems receives a problem for each failed check, with this setting's {@link #getMessage() message}
      */
-    @OpenToMods("Looks at the disk only in the launcher (SettingsSchema.withPlaceChecks).")
+    @OpenToMods("Looks at the disk only with SettingsSchema.withPlaceChecks, which is closed.")
     @Override
     public void check(@NotNull String file, @NotNull ValidationResult.Builder problems) {
+        if (convertPath(file) == null) {
+            problems.addCheckFailure(ProblemCode.VALUE_FILE, this.getName(), this.getMessage(), "Not a path: {0}", file);
+
+            return;
+        }
+
         Path place = Path.of(file);
 
         if (this.checkingPlace && !LocalPathUtils.isNetworkShare(place) && !Files.isRegularFile(place)) {

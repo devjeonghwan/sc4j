@@ -15,9 +15,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Defines a {@code directory} setting: the value is the path of a directory as text, which permits nothing: a mod that opens the directory still asks for it.
- * The launcher checks that the directory exists ({@link SettingsSchema#withPlaceChecks}) and holds every relative path of {@code check.contains}
- * and, if {@code check.containsAny} lists paths, at least one of them.
+ * Defines a {@code directory} setting: the value is the path of a directory as text. It permits nothing: a mod that opens the directory still
+ * asks for it. With place checks ({@link SettingsSchema#withPlaceChecks}) the directory must exist, hold every relative path of
+ * {@code check.contains} and, if {@code check.containsAny} lists paths, at least one of them.
  * <p>
  * A directory setting may declare where a directory of its kind is recorded on the computer ({@code detect}): the names of uninstall entries
  * ({@code uninstallEntries}) and folder names below the program folders ({@code programFolders}); an empty value is filled with the first
@@ -57,9 +57,26 @@ public final class DirectorySetting extends SettingDefinition<String> {
                             @NotNull List<@NotNull String> containedPaths, @NotNull List<@NotNull String> anyContainedPaths,
                             @NotNull List<@NotNull String> uninstallEntries, @NotNull List<@NotNull String> programFolders,
                             @Nullable String sharedName) {
-        this(key, label, description, required, defaultValue, message, containedPaths, anyContainedPaths, uninstallEntries, programFolders, sharedName, false);
+        this(key, label, description, required, defaultValue, message, containedPaths, anyContainedPaths, uninstallEntries, programFolders, sharedName,
+             false);
     }
 
+    /**
+     * Creates a {@link DirectorySetting} instance.
+     *
+     * @param key               the key of the value in the settings value file
+     * @param label             the label of the form field
+     * @param description       the longer description, or {@code null}
+     * @param required          whether a value (or a default) must exist before the mod runs
+     * @param defaultValue      the directory used when none is saved, or {@code null}
+     * @param message           the localized message a form shows when a check fails, or {@code null} for the generic one
+     * @param containedPaths    the relative paths that must exist in the directory
+     * @param anyContainedPaths the relative paths of which one must exist in the directory; empty for no check
+     * @param uninstallEntries  the names of the uninstall entries whose install location is a directory of this kind
+     * @param programFolders    the folder names below the program folders of a directory of this kind
+     * @param sharedName        the name under which mods share one value, or {@code null} for a value of this mod only
+     * @param checkingPlace     whether the checks look at the file system
+     */
     private DirectorySetting(@NotNull String key, @NotNull LocalizedText label, @Nullable LocalizedText description,
                              boolean required, @Nullable String defaultValue, @Nullable LocalizedText message,
                              @NotNull List<@NotNull String> containedPaths, @NotNull List<@NotNull String> anyContainedPaths,
@@ -166,14 +183,16 @@ public final class DirectorySetting extends SettingDefinition<String> {
     @Override
     @NotNull DirectorySetting withDefaultValue(@Nullable String defaultValue) {
         return new DirectorySetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), defaultValue, this.getMessage(),
-                                    this.containedPaths, this.anyContainedPaths, this.uninstallEntries, this.programFolders, this.sharedName, this.checkingPlace);
+                                    this.containedPaths, this.anyContainedPaths, this.uninstallEntries, this.programFolders, this.sharedName,
+                                    this.checkingPlace);
     }
 
     /**
-     * Creates the same setting that also looks at the disk when it checks a value ({@link SettingsSchema#withPlaceChecks}).
+     * Creates the same setting whose checks also look at the file system.
      *
      * @return the created setting
      */
+    @Override
     @NotNull DirectorySetting withPlaceChecks() {
         return new DirectorySetting(this.getName(), this.getLabel(), this.getDescription(), this.isRequired(), this.getDefaultValue(), this.getMessage(),
                                     this.containedPaths, this.anyContainedPaths, this.uninstallEntries, this.programFolders, this.sharedName, true);
@@ -214,21 +233,23 @@ public final class DirectorySetting extends SettingDefinition<String> {
     }
 
     /**
-     * Runs the type's declarative checks on a value. In the launcher they look at the disk, but not at a network share: that would connect to its computer.
+     * Runs the type's declarative checks on a value. Place checks leave out a network share: a look at it connects to its computer.
      *
      * @param directory the value
      * @param problems  receives a problem for each failed check, with this setting's {@link #getMessage() message}
      */
-    @OpenToMods("Looks at the disk only in the launcher (SettingsSchema.withPlaceChecks).")
+    @OpenToMods("Looks at the disk only with SettingsSchema.withPlaceChecks, which is closed.")
     @Override
     public void check(@NotNull String directory, @NotNull ValidationResult.Builder problems) {
-        if (!this.checkingPlace) {
+        if (convertPath(directory) == null) {
+            problems.addCheckFailure(ProblemCode.VALUE_DIRECTORY, this.getName(), this.getMessage(), "Not a path: {0}", directory);
+
             return;
         }
 
         Path place = Path.of(directory);
 
-        if (!LocalPathUtils.isNetworkShare(place)) {
+        if (this.checkingPlace && !LocalPathUtils.isNetworkShare(place)) {
             this.checkPlace(place, problems);
         }
     }

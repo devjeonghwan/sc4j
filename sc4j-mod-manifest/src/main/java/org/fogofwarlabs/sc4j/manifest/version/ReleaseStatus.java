@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * Holds a running version and how it stands against the latest release.
  * <p>
- * A checking status reads the latest release version once through its {@link ReleaseReader} ({@link #ofRepository}, {@link #ofReader}) as a
+ * A checking status reads the latest release version once through its {@link ReleaseReader} ({@link #ofReader}) as a
  * task of its work lane that starts when its state or latest version is first asked for. A newer latest version gives
  * {@link ReleaseState#UPDATE_AVAILABLE}, another one {@link ReleaseState#UP_TO_DATE}, and a failed read {@link ReleaseState#UNKNOWN}. The
  * getters may be called from any thread.

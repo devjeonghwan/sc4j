@@ -17,9 +17,9 @@ import java.nio.file.Path;
  * value and the Java value of the type and the type's declarative checks. Types a manifest cannot declare ({@link SettingType#isManifestType})
  * are built in code.
  * <p>
- * Checks are declarative only: they look at the value and never run mod code. Only the launcher
- * looks also at the file system, for paths ({@link SettingsSchema#withPlaceChecks}). A problem of a value is
- * shown in a language with the setting's label and what its checks expect ({@link #describeProblem}), the same in every form.
+ * Checks are declarative only: they look at the value and, for the paths of a schema with place checks
+ * ({@link SettingsSchema#withPlaceChecks}), at the file system; they never run mod code. A problem of a value is shown in a language with the
+ * setting's label and what its checks expect ({@link #describeProblem}), the same in every form.
  *
  * @param <T> the Java type of the setting's value
  */
@@ -191,6 +191,15 @@ public abstract sealed class SettingDefinition<T> permits DirectorySetting, File
      * @return the created setting
      */
     abstract @NotNull SettingDefinition<T> withDefaultValue(@Nullable T defaultValue);
+
+    /**
+     * Creates the same setting whose checks also look at the file system, for a setting that holds paths.
+     *
+     * @return the created setting, or this one if it holds no path
+     */
+    @NotNull SettingDefinition<T> withPlaceChecks() {
+        return this;
+    }
 
     /**
      * Describes a problem of a value of this setting in a language: the setting's own {@code message} when the problem carries it, else the

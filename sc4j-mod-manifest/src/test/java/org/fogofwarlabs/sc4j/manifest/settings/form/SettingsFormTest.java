@@ -127,7 +127,7 @@ final class SettingsFormTest {
 
     @Test
     void failed_checks_report_the_setting_message_or_the_problem_code(@TempDir @NotNull Path directory) throws ManifestException {
-        SettingsForm form = SettingsForm.create(readSchema(), Map.of());
+        SettingsForm form = SettingsForm.create(readSchema().withPlaceChecks(), Map.of());
         FormField folder = requireField(form, "folder");
         FormField frames = requireField(form, "frames");
 
@@ -150,7 +150,7 @@ final class SettingsFormTest {
     void save_should_write_values_that_the_runtime_resolves(@TempDir @NotNull Path directory) throws ManifestException,
                                                                                                      IOException,
                                                                                                      SettingValuesException {
-        SettingsSchema schema = readSchema();
+        SettingsSchema schema = readSchema().withPlaceChecks();
         SettingsForm form = SettingsForm.create(schema, Map.of());
         SettingValuesFile file = new SettingValuesFile(directory.resolve("userdata").resolve("settings").resolve("example.json"));
 
@@ -165,7 +165,7 @@ final class SettingsFormTest {
         Map<String, Object> saved = file.read();
         SettingValues values = SettingValues.resolve(schema, saved);
 
-        Assertions.assertEquals(directory, values.get(SettingKey.of("folder", Path.class)));
+        Assertions.assertEquals(directory.toString(), values.get(SettingKey.of("folder", String.class)));
         Assertions.assertEquals(144, values.get(SettingKey.of("frames", Integer.class)));
         Assertions.assertEquals("Commander", values.get(SettingKey.of("player", String.class)));
         Assertions.assertFalse(values.get(SettingKey.of("windowed", Boolean.class)));

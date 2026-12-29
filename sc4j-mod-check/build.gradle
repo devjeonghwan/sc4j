@@ -7,4 +7,7 @@ plugins {
 // of its members. The runtime, the launcher, the mod plugin and the engine's own build run it.
 dependencies {
     api project(':sc4j-mod-manifest')
+
+    // Compiled test mods (TestSourceUtils, EverydayModScenario) and their jars (TestJarUtils).
+    testImplementation testFixtures(project(':sc4j-mod-manifest'))
 }

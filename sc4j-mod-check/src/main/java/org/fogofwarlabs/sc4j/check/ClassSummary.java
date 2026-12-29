@@ -3,16 +3,28 @@ package org.fogofwarlabs.sc4j.check;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.lang.classfile.*;
+import java.lang.classfile.Attributes;
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.ClassModel;
+import java.lang.classfile.FieldModel;
+import java.lang.classfile.MethodModel;
+import java.lang.classfile.attribute.InnerClassInfo;
 import java.lang.classfile.attribute.InnerClassesAttribute;
 import java.lang.classfile.constantpool.ClassEntry;
 import java.lang.reflect.AccessFlag;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Holds what the check needs of one class file: its name, supertypes, members and mark.
  */
 public final class ClassSummary {
+    private static final char NESTED_SEPARATOR = '$';
+    private static final char PACKAGE_SEPARATOR = '/';
+
     /**
      * Lists where a class comes from.
      */
@@ -31,10 +43,6 @@ public final class ClassSummary {
         MOD
     }
 
-
-    private static final char NESTED_SEPARATOR = '$';
-    private static final char PACKAGE_SEPARATOR = '/';
-
     /**
      * Reads a class file without loading the class.
      *
@@ -48,6 +56,16 @@ public final class ClassSummary {
     }
 
     /**
+     * Returns the package of a class name.
+     *
+     * @param className the internal name
+     * @return the package with slashes, empty for a class without a package
+     */
+    static @NotNull String getPackageName(@NotNull String className) {
+        return className.substring(0, Math.max(0, className.lastIndexOf(PACKAGE_SEPARATOR)));
+    }
+
+    /**
      * Creates a {@link ClassSummary} instance from a parsed class file.
      *
      * @param model  the parsed class file
@@ -57,14 +75,12 @@ public final class ClassSummary {
     static @NotNull ClassSummary of(@NotNull ClassModel model, @NotNull Origin origin) {
         String name = model.thisClass().asInternalName();
         boolean visible = model.flags().has(AccessFlag.PUBLIC);
-        InnerClassesAttribute innerClasses = model.findAttribute(Attributes.innerClasses()).orElse(null);
+        List<InnerClassInfo> nestedClasses = model.findAttribute(Attributes.innerClasses()).map(InnerClassesAttribute::classes).orElse(List.of());
 
-        if (innerClasses != null) {
-            // The access of a nested class is in its InnerClasses entry; the flags of the class file have no protected and no private.
-            for (var nested : innerClasses.classes()) {
-                if (nested.innerClass().asInternalName().equals(name)) {
-                    visible = nested.has(AccessFlag.PUBLIC) || nested.has(AccessFlag.PROTECTED);
-                }
+        // The access of a nested class is in its InnerClasses entry; the flags of the class file have no protected and no private.
+        for (InnerClassInfo nested : nestedClasses) {
+            if (nested.innerClass().asInternalName().equals(name)) {
+                visible = nested.has(AccessFlag.PUBLIC) || nested.has(AccessFlag.PROTECTED);
             }
         }
 
@@ -82,9 +98,11 @@ public final class ClassSummary {
             members.put(member.getKey(), member);
         }
 
-        return new ClassSummary(name, origin, visible, model.flags().has(AccessFlag.INTERFACE),
-                                model.superclass().map(ClassEntry::asInternalName).orElse(null),
-                                model.interfaces().stream().map(ClassEntry::asInternalName).toList(), members, AccessMark.find(model));
+        String superName = model.superclass().map(ClassEntry::asInternalName).orElse(null);
+        List<String> interfaceNames = model.interfaces().stream().map(ClassEntry::asInternalName).toList();
+
+        return new ClassSummary(name, origin, visible, model.flags().has(AccessFlag.INTERFACE), superName, interfaceNames, members,
+                                AccessMark.find(model));
     }
 
 
@@ -93,6 +111,7 @@ public final class ClassSummary {
 
     private final boolean visible;
     private final boolean isInterface;
+
     private final @Nullable String superName;
     private final @NotNull List<@NotNull String> interfaceNames;
 
@@ -100,13 +119,15 @@ public final class ClassSummary {
     private final @Nullable AccessMark mark;
 
     private ClassSummary(@NotNull String name, @NotNull Origin origin,
-                         boolean visible, boolean isInterface, @Nullable String superName, @NotNull List<@NotNull String> interfaceNames,
+                         boolean visible, boolean isInterface,
+                         @Nullable String superName, @NotNull List<@NotNull String> interfaceNames,
                          @NotNull Map<@NotNull String, @NotNull MemberSummary> members, @Nullable AccessMark mark) {
         this.name   = name;
         this.origin = origin;
 
-        this.visible        = visible;
-        this.isInterface    = isInterface;
+        this.visible     = visible;
+        this.isInterface = isInterface;
+
         this.superName      = superName;
         this.interfaceNames = interfaceNames;
 
@@ -125,7 +146,7 @@ public final class ClassSummary {
      * @return the package with slashes, empty for a class without a package
      */
     public @NotNull String getPackageName() {
-        return this.name.substring(0, Math.max(0, this.name.lastIndexOf(PACKAGE_SEPARATOR)));
+        return getPackageName(this.name);
     }
 
     /**

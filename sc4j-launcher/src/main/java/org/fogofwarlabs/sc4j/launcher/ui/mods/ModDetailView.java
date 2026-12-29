@@ -11,7 +11,6 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.image.Image;
 import javafx.scene.layout.*;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.base.permission.Permission;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModIssue;
 import org.fogofwarlabs.sc4j.launcher.catalog.SettingsIssue;
@@ -27,13 +26,13 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
 
 /**
  * Shows the selected mod. A mod that can be started shows its banner, the details of its manifest, its screenshots and the generated
  * settings form with the Run button; a mod with an error shows the reasons and cannot be started. A problem of the whole settings file is
- * shown above the form. Either view offers Change version and Remove, and a newer release of a mod installed from a release is shown with its Update
- * button. A mod that can be started also offers one button for each folder its manifest declares, in declared order.
+ * shown above the form. Either view offers Change version and Remove, and a newer release of a mod installed from a release is shown with
+ * its Update button. A mod that can be started also offers one button for each folder its manifest declares, in declared order, and one for
+ * what it is allowed for always.
  */
 public final class ModDetailView {
     private static final @NotNull BackgroundSize BANNER_COVER = new BackgroundSize(BackgroundSize.AUTO, BackgroundSize.AUTO, true, true, false, true);
@@ -78,6 +77,13 @@ public final class ModDetailView {
         void onOpenFolder(@NotNull ModEntry entry, @NotNull ModFolder folder);
 
         /**
+         * Called when the user opens what the mod is allowed for always.
+         *
+         * @param entry the mod
+         */
+        void onOpenPermissions(@NotNull ModEntry entry);
+
+        /**
          * Called when the user updates the mod to its newer release.
          *
          * @param entry the mod
@@ -102,13 +108,11 @@ public final class ModDetailView {
 
     private final @NotNull ModEntry entry;
     private final @Nullable String updateRelease;
-    private final @NotNull List<@NotNull Permission> permissions;
 
     private final @NotNull LauncherTexts texts;
     private final @NotNull ModArt art;
 
     private final @NotNull Runnable onSettingsChanged;
-    private final @NotNull Consumer<@NotNull Permission> onPermissionRemoved;
     private final @NotNull Actions actions;
 
     private final @NotNull Region root;
@@ -116,30 +120,26 @@ public final class ModDetailView {
     /**
      * Creates a {@link ModDetailView} instance.
      *
-     * @param entry               the mod
-     * @param updateRelease       the tag of the mod's newer release, or {@code null} when none is known
-     * @param permissions         what the user allowed the mod for always
-     * @param form                the mod's settings form, or {@code null} for a mod with an error
-     * @param texts               the launcher texts of the display language
-     * @param art                 the decoded mod images
-     * @param running             {@code true} while a run is in progress, which keeps Run disabled
-     * @param onSettingsChanged   called after the user changed a field of the settings form or reset it to the defaults
-     * @param onPermissionRemoved called when the user removes one of the permissions
-     * @param actions             receives the actions
+     * @param entry             the mod
+     * @param updateRelease     the tag of the mod's newer release, or {@code null} when none is known
+     * @param form              the mod's settings form, or {@code null} for a mod with an error
+     * @param texts             the launcher texts of the display language
+     * @param art               the decoded mod images
+     * @param running           {@code true} while a run is in progress, which keeps Run disabled
+     * @param onSettingsChanged called after the user changed a field of the settings form or reset it to the defaults
+     * @param actions           receives the actions
      */
-    public ModDetailView(@NotNull ModEntry entry, @Nullable String updateRelease, @NotNull List<@NotNull Permission> permissions,
-                         @Nullable SettingsForm form, @NotNull LauncherTexts texts, @NotNull ModArt art, @NotNull ObservableBooleanValue running,
-                         @NotNull Runnable onSettingsChanged, @NotNull Consumer<@NotNull Permission> onPermissionRemoved, @NotNull Actions actions) {
+    public ModDetailView(@NotNull ModEntry entry, @Nullable String updateRelease, @Nullable SettingsForm form, @NotNull LauncherTexts texts,
+                         @NotNull ModArt art, @NotNull ObservableBooleanValue running, @NotNull Runnable onSettingsChanged,
+                         @NotNull Actions actions) {
         this.entry         = entry;
         this.updateRelease = updateRelease;
-        this.permissions   = permissions;
 
         this.texts = texts;
         this.art   = art;
 
-        this.onSettingsChanged   = onSettingsChanged;
-        this.onPermissionRemoved = onPermissionRemoved;
-        this.actions             = actions;
+        this.onSettingsChanged = onSettingsChanged;
+        this.actions           = actions;
 
         this.root = form != null && entry.getStatus().isStartable() ? this.createUsableView(form, running) : this.createUnusableView();
     }
@@ -179,6 +179,14 @@ public final class ModDetailView {
         update.setOnAction(event -> this.actions.onUpdate(this.entry));
 
         return new Notice(Tone.ACCENT, this.texts.format("mods.update.available", release), update);
+    }
+
+    private @NotNull Button createPermissionsButton() {
+        Button permissions = ButtonUtils.createSmallButton(this.texts.get("mods.permissions"), ButtonRole.SECONDARY);
+
+        permissions.setOnAction(event -> this.actions.onOpenPermissions(this.entry));
+
+        return permissions;
     }
 
     private @NotNull Button createVersionButton() {
@@ -265,22 +273,17 @@ public final class ModDetailView {
 
         body.getChildren().add(meta);
 
-        if (!this.permissions.isEmpty()) {
-            body.getChildren().add(new ModPermissionList(this.texts, this.permissions, this.onPermissionRemoved).getRoot());
+        VBox buttons = LayoutUtils.createColumn(Spacing.S);
+
+        for (ModFolder folder : manifest.getFolders()) {
+            Button open = ButtonUtils.createSmallButton(this.texts.localize(folder.getLabel()), ButtonRole.SECONDARY);
+
+            open.setOnAction(event -> this.actions.onOpenFolder(this.entry, folder));
+            buttons.getChildren().add(open);
         }
 
-        if (!manifest.getFolders().isEmpty()) {
-            VBox folders = LayoutUtils.createColumn(Spacing.S);
-
-            for (ModFolder folder : manifest.getFolders()) {
-                Button open = ButtonUtils.createSmallButton(this.texts.localize(folder.getLabel()), ButtonRole.SECONDARY);
-
-                open.setOnAction(event -> this.actions.onOpenFolder(this.entry, folder));
-                folders.getChildren().add(open);
-            }
-
-            body.getChildren().add(folders);
-        }
+        buttons.getChildren().add(this.createPermissionsButton());
+        body.getChildren().add(buttons);
 
         if (!manifest.getImages().getScreenshots().isEmpty()) {
             HBox screenshots = LayoutUtils.createRow(Spacing.S);

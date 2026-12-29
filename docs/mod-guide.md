@@ -2517,8 +2517,8 @@ context.getPermissions().request(permission).thenAcceptAsync(status -> {
 The window:
 
 - It belongs to the launcher, not to the mod: its title is the mod's name, with the id and the repository, and it names each place or the network. A mod gives no text for it.
-- "Always allow" keeps the answer for later runs of the mod; the mod's page in the launcher lists such permissions and removes them. Without it the answer is valid until the run ends.
-- "Deny" is the default, and a refusal is valid until the run ends: a mod cannot ask again. A place the user picks afterwards in a file window is allowed.
+- "Always allow" keeps the answer for later runs of the mod; "Permissions" on the mod's page in the launcher lists such permissions and removes them. Without it the answer is valid until the run ends.
+- Enter, Escape and closing the window deny, and a refusal is valid until the run ends: a mod cannot ask again. A place the user picks afterwards in a file window is allowed.
 - Updating the mod keeps its permissions. Removing the mod, or installing it from another repository, removes them.
 - SC4J's own files (its programs, the mod jars, accounts, the storage folders of other mods) are always refused.
 - A mod loaded by another one with `requires` uses the permissions of the running mod.

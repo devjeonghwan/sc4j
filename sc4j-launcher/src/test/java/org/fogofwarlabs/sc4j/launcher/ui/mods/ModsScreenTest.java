@@ -1,16 +1,11 @@
 package org.fogofwarlabs.sc4j.launcher.ui.mods;
 
 import javafx.beans.property.SimpleBooleanProperty;
-import javafx.scene.Node;
 import javafx.scene.Scene;
-import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
-import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
-import org.fogofwarlabs.sc4j.base.permission.Permission;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
-import org.fogofwarlabs.sc4j.install.PermissionsFile;
 import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModCatalog;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
@@ -39,8 +34,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Tests the settings form of the Mods screen: it shows the mod's settings and the listed engine settings and saves every change. What the
- * mod is always allowed can be removed.
+ * Tests the settings form of the Mods screen: it shows the mod's settings and the listed engine settings and saves every change.
  */
 final class ModsScreenTest {
     private static final @NotNull String JAR_NAME = "example.jar";
@@ -141,6 +135,15 @@ final class ModsScreenTest {
         }
 
         /**
+         * Called when the user opens what the mod is allowed for always.
+         *
+         * @param entry the mod
+         */
+        @Override
+        public void onOpenPermissions(@NotNull ModEntry entry) {
+        }
+
+        /**
          * Called when the user updates the mod to its newer release.
          *
          * @param entry the mod
@@ -174,12 +177,7 @@ final class ModsScreenTest {
     }
 
     private static @NotNull ModsScreen createScreen(@NotNull InstallLayout install, @NotNull ModCatalog catalog) {
-        return new ModsScreen(install, new PermissionsFile(install.getLauncherFiles().getPermissionsFile()), catalog,
-                              LauncherTexts.of(UiLanguage.ENGLISH), 1, new SimpleBooleanProperty(false), new NoActions());
-    }
-
-    private static boolean showsLabel(@NotNull Node root, @NotNull String text) {
-        return root.lookupAll(".label").stream().anyMatch(node -> node instanceof Label label && label.getText().equals(text));
+        return new ModsScreen(install, catalog, LauncherTexts.of(UiLanguage.ENGLISH), 1, new SimpleBooleanProperty(false), new NoActions());
     }
 
     /**
@@ -241,45 +239,6 @@ final class ModsScreenTest {
 
             return null;
         });
-    }
-
-    @Test
-    void removing_an_always_allowed_permission_deletes_it_from_the_file_and_the_view(@TempDir @NotNull Path directory) throws Exception {
-        LauncherTexts texts = LauncherTexts.of(UiLanguage.ENGLISH);
-        InstallLayout install = InstallLayout.of(directory);
-        PermissionsFile permissions = new PermissionsFile(install.getLauncherFiles().getPermissionsFile());
-
-        Files.createDirectories(install.getModsDirectory());
-        TestJarUtils.write(install.getModsDirectory().resolve(JAR_NAME),
-                           Map.of(TestJarUtils.MANIFEST_ENTRY, MANIFEST.getBytes(StandardCharsets.UTF_8)));
-        permissions.add("example", List.of(Permission.ofNetwork()));
-        permissions.add("other", List.of(Permission.ofNetwork()));
-
-        ModCatalog catalog = ModCatalog.scan(install, InstallationRecords.NONE, Locale.ENGLISH);
-        ModEntry entry = catalog.findByJarName(JAR_NAME);
-
-        Assertions.assertNotNull(entry);
-
-        LauncherFxScenario.run(() -> {
-            ModsScreen screen = createScreen(install, catalog);
-
-            screen.select(entry);
-
-            Assertions.assertTrue(showsLabel(screen.getRoot(), texts.get("permission.network")));
-
-            // The last button of this text lies in the footer: it removes the mod.
-            screen.getRoot().lookupAll(".button").stream()
-                  .filter(node -> node instanceof Button button && button.getText().equals(texts.get("detail.permissions.remove")))
-                  .findFirst()
-                  .ifPresent(node -> ((Button) node).fire());
-
-            Assertions.assertFalse(showsLabel(screen.getRoot(), texts.get("permission.network")));
-
-            return null;
-        });
-
-        Assertions.assertEquals(List.of(), permissions.read("example"));
-        Assertions.assertEquals(1, permissions.read("other").size());
     }
 
     @Test

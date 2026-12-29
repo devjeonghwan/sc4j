@@ -10,7 +10,6 @@ import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
-import org.fogofwarlabs.sc4j.install.PermissionsFile;
 import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModCatalog;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModEntry;
@@ -155,6 +154,15 @@ final class LauncherShellTest {
         }
 
         /**
+         * Called when the user opens what the mod is allowed for always.
+         *
+         * @param entry the mod
+         */
+        @Override
+        public void onOpenPermissions(@NotNull ModEntry entry) {
+        }
+
+        /**
          * Called when the user updates the mod to its newer release.
          *
          * @param entry the mod
@@ -196,8 +204,7 @@ final class LauncherShellTest {
 
     private static @NotNull ModsScreen createModsScreen(@NotNull InstallLayout install, @NotNull ModCatalog catalog, @NotNull LauncherTexts texts,
                                                         double scale) {
-        return new ModsScreen(install, new PermissionsFile(install.getLauncherFiles().getPermissionsFile()), catalog, texts, scale,
-                              new SimpleBooleanProperty(false), new NoActions());
+        return new ModsScreen(install, catalog, texts, scale, new SimpleBooleanProperty(false), new NoActions());
     }
 
     /**

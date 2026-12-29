@@ -775,9 +775,6 @@ public final class LauncherWindow {
         this.stage.setIconified(false);
         this.stage.toFront();
 
-        // The run may have added to what the mod is always allowed.
-        this.mods.showUpdates();
-
         if (this.controller.findAccount() == null) {
             this.loginScreen.refresh();
         } else if (this.controller.getRuns().findRun() == target) {

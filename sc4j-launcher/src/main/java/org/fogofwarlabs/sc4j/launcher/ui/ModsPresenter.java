@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.launcher.i18n.LauncherTexts;
 import org.fogofwarlabs.sc4j.launcher.install.ModReleaseState;
 import org.fogofwarlabs.sc4j.launcher.install.ModSource;
 import org.fogofwarlabs.sc4j.launcher.ui.mods.ModArt;
+import org.fogofwarlabs.sc4j.launcher.ui.mods.ModPermissionsDialog;
 import org.fogofwarlabs.sc4j.launcher.ui.mods.ModReleaseDialogs;
 import org.fogofwarlabs.sc4j.launcher.ui.mods.ModsScreen;
 import org.fogofwarlabs.sc4j.manifest.ModFolder;
@@ -206,13 +207,31 @@ final class ModsPresenter {
                     ModsPresenter.this.services.getOpenFolder().accept(storage);
                 }
             }
+
+            /**
+             * Called when the user opens what the mod is allowed for always.
+             *
+             * @param entry the mod
+             */
+            @Override
+            public void onOpenPermissions(@NotNull ModEntry entry) {
+                ModsPresenter.this.openPermissions(entry);
+            }
         };
-        ModsScreen created = new ModsScreen(this.services.getInstall(), this.services.getPermissionsFile(), catalog, this.window.getTexts(),
-                                            this.window.getImageScale(), this.window.getRunning(), actions);
+        ModsScreen created = new ModsScreen(this.services.getInstall(), catalog, this.window.getTexts(), this.window.getImageScale(),
+                                            this.window.getRunning(), actions);
 
         created.setUpdates(mods.getUpdateTags());
 
         return created;
+    }
+
+    private void openPermissions(@NotNull ModEntry entry) {
+        ModManifest manifest = entry.findManifest();
+
+        if (manifest != null) {
+            new ModPermissionsDialog(this.window.getShell(), this.window.getTexts(), this.services.getPermissionsFile(), manifest.getId()).open();
+        }
     }
 
     private @NotNull ModReleaseDialogs createReleaseDialogs() {

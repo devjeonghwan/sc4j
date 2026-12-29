@@ -10,7 +10,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.Region;
-import org.fogofwarlabs.sc4j.base.permission.Permission;
 import org.fogofwarlabs.sc4j.install.InstallLayout;
 import org.fogofwarlabs.sc4j.install.records.InstallationRecords;
 import org.fogofwarlabs.sc4j.launcher.catalog.ModCatalog;
@@ -44,7 +43,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.function.Consumer;
 
 /**
  * Tests the detail view of a mod: the banner and icon area sizes, Run while a run is in progress, the update notice and the folder buttons.
@@ -88,8 +86,6 @@ final class ModDetailViewTest {
     private static final double CENTER_TOLERANCE = 1;
     private static final @NotNull Runnable NO_CHANGE = () -> {
     };
-    private static final @NotNull Consumer<@NotNull Permission> NO_REMOVAL = permission -> {
-    };
 
     /**
      * Ignores every action of the detail view.
@@ -131,6 +127,15 @@ final class ModDetailViewTest {
          */
         @Override
         public void onOpenFolder(@NotNull ModEntry entry, @NotNull ModFolder folder) {
+        }
+
+        /**
+         * Called when the user opens what the mod is allowed for always.
+         *
+         * @param entry the mod
+         */
+        @Override
+        public void onOpenPermissions(@NotNull ModEntry entry) {
         }
 
         /**
@@ -226,8 +231,8 @@ final class ModDetailViewTest {
 
         LauncherFxScenario.run(() -> {
             SimpleBooleanProperty running = new SimpleBooleanProperty(true);
-            ModDetailView view = new ModDetailView(entry, null, List.of(), SettingsForm.create(manifest.getSettings(), Map.of()), texts,
-                                                   new ModArt(1), running, NO_CHANGE, NO_REMOVAL, new NoActions());
+            ModDetailView view = new ModDetailView(entry, null, SettingsForm.create(manifest.getSettings(), Map.of()), texts,
+                                                   new ModArt(1), running, NO_CHANGE, new NoActions());
             Region root = view.getRoot();
             Scene scene = new Scene(root, SCENE_WIDTH, SCENE_HEIGHT);
 
@@ -261,8 +266,8 @@ final class ModDetailViewTest {
         Assertions.assertNotNull(manifest);
 
         LauncherFxScenario.run(() -> {
-            ModDetailView view = new ModDetailView(entry, null, List.of(), SettingsForm.create(manifest.getSettings(), Map.of()), texts,
-                                                   new ModArt(1), new SimpleBooleanProperty(false), NO_CHANGE, NO_REMOVAL, new NoActions() {
+            ModDetailView view = new ModDetailView(entry, null, SettingsForm.create(manifest.getSettings(), Map.of()), texts,
+                                                   new ModArt(1), new SimpleBooleanProperty(false), NO_CHANGE, new NoActions() {
                 /**
                  * Called when the user opens a folder of the mod's storage that its manifest declares.
                  *
@@ -310,8 +315,8 @@ final class ModDetailViewTest {
         Assertions.assertNotNull(manifest);
 
         LauncherFxScenario.run(() -> {
-            ModDetailView view = new ModDetailView(entry, UPDATE_RELEASE, List.of(), SettingsForm.create(manifest.getSettings(), Map.of()), texts,
-                                                   new ModArt(1), new SimpleBooleanProperty(false), NO_CHANGE, NO_REMOVAL, new NoActions());
+            ModDetailView view = new ModDetailView(entry, UPDATE_RELEASE, SettingsForm.create(manifest.getSettings(), Map.of()), texts,
+                                                   new ModArt(1), new SimpleBooleanProperty(false), NO_CHANGE, new NoActions());
             Region root = view.getRoot();
             Scene scene = new Scene(root, SCENE_WIDTH, SCENE_HEIGHT);
 
@@ -341,8 +346,8 @@ final class ModDetailViewTest {
                 Assertions.assertNotNull(manifest);
 
                 SettingsForm form = SettingsForm.create(manifest.getSettings(), Map.of());
-                ModDetailView view = new ModDetailView(entry, null, List.of(), form, LauncherTexts.of(UiLanguage.ENGLISH), new ModArt(1),
-                                                       new SimpleBooleanProperty(false), NO_CHANGE, NO_REMOVAL, new NoActions());
+                ModDetailView view = new ModDetailView(entry, null, form, LauncherTexts.of(UiLanguage.ENGLISH), new ModArt(1),
+                                                       new SimpleBooleanProperty(false), NO_CHANGE, new NoActions());
                 Region root = view.getRoot();
                 Scene scene = new Scene(root, SCENE_WIDTH, SCENE_HEIGHT);
 

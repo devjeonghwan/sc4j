@@ -27,13 +27,11 @@ import java.util.Locale;
  * Holds what a {@link ModHost} runs a mod with: the install (its shared settings and the mods a jar requires), the mod's files, its permissions and
  * the prompt that asks the user, its pre-run settings, the computer's installation records that fill detected settings, the user's locale, the mod's
  * own arguments, the translator, the starter of new runs of the runtime, the work scope the run's scope opens in, the parent class loader of mod
- * jars, the factory of the run's Beacon.Link, the run's release status, the port of its script inspector and the client platform of a windowed
- * launch. Every part but the install and the client platform has a default, so a test or a tool sets only what it needs; a windowed launch needs the
- * client platform the caller chooses, for example the runtime's desktop platform.
+ * jars, the factory of the run's Beacon.Link, the run's release status and the client platform of a windowed launch. Every part but the install and
+ * the client platform has a default, so a test or a tool sets only what it needs; a windowed launch needs the client platform the caller chooses, for
+ * example the runtime's desktop platform.
  */
 public final class ModHostOptions {
-    private static final int NO_SCRIPT_INSPECTOR = -1;
-
     /**
      * Creates the run's Beacon.Link once the run's mod identity is known. The caller closes what it creates after the mod host is closed.
      */
@@ -72,7 +70,6 @@ public final class ModHostOptions {
 
         private @Nullable BeaconLinkFactory beaconLinkFactory;
         private @Nullable ReleaseStatus releaseStatus;
-        private int scriptInspectorPort;
 
         private @Nullable ClientPlatform clientPlatform;
 
@@ -80,7 +77,7 @@ public final class ModHostOptions {
          * Creates a {@link Builder} instance with the defaults: the install's files of the mod, permissions that nobody can be asked for, no window
          * for file choices and websites, the settings saved in the mod's files, filled from the computer's installation records, the operating
          * system's locale, no arguments, the unavailable translator, the unavailable runtime starter, a work service of the mod host's own, the class
-         * loader of the engine as the parent of mod jars, no Beacon.Link, no release status, no script inspector and no client platform.
+         * loader of the engine as the parent of mod jars, no Beacon.Link, no release status and no client platform.
          *
          * @param install the install
          */
@@ -103,9 +100,8 @@ public final class ModHostOptions {
 
             this.parentClassLoader = ModHost.class.getClassLoader();
 
-            this.beaconLinkFactory   = null;
-            this.releaseStatus       = null;
-            this.scriptInspectorPort = NO_SCRIPT_INSPECTOR;
+            this.beaconLinkFactory = null;
+            this.releaseStatus     = null;
 
             this.clientPlatform = null;
         }
@@ -295,18 +291,6 @@ public final class ModHostOptions {
         }
 
         /**
-         * Sets the port of this computer that the script inspector of the run listens on once the mod asks for it.
-         *
-         * @param scriptInspectorPort the port, {@code 0} for a free one, or {@code -1} for a run without the inspector
-         * @return this instance for chaining
-         */
-        public @NotNull Builder setScriptInspectorPort(int scriptInspectorPort) {
-            this.scriptInspectorPort = scriptInspectorPort;
-
-            return this;
-        }
-
-        /**
          * Builds a {@link ModHostOptions} instance with the options set.
          *
          * @return the created {@link ModHostOptions} instance
@@ -347,7 +331,6 @@ public final class ModHostOptions {
 
     private final @Nullable BeaconLinkFactory beaconLinkFactory;
     private final @Nullable ReleaseStatus releaseStatus;
-    private final int scriptInspectorPort;
 
     private final @Nullable ClientPlatform clientPlatform;
 
@@ -375,9 +358,8 @@ public final class ModHostOptions {
 
         this.parentClassLoader = builder.parentClassLoader;
 
-        this.beaconLinkFactory   = builder.beaconLinkFactory;
-        this.releaseStatus       = builder.releaseStatus;
-        this.scriptInspectorPort = builder.scriptInspectorPort;
+        this.beaconLinkFactory = builder.beaconLinkFactory;
+        this.releaseStatus     = builder.releaseStatus;
 
         this.clientPlatform = builder.clientPlatform;
     }
@@ -485,13 +467,6 @@ public final class ModHostOptions {
      */
     public @Nullable ReleaseStatus findReleaseStatus() {
         return this.releaseStatus;
-    }
-
-    /**
-     * @return the port of the script inspector, {@code 0} for a free one, or {@code -1} for a run without the inspector
-     */
-    public int getScriptInspectorPort() {
-        return this.scriptInspectorPort;
     }
 
     /**

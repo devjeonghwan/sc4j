@@ -60,7 +60,7 @@ final class ModRuntimeStarterTest {
         RuntimeProgram program = ModRuntimeStarter.findCurrentProgram(install);
         List<Permission> grants = List.of(Permission.ofNetwork(), Permission.ofReadFolder(directory.resolve("maps").toString()));
         RuntimeArguments plain = new RuntimeArguments.Builder().setMod(modJar).build();
-        RuntimeArguments open = new RuntimeArguments.Builder().setMod(modJar).setEverythingAllowed(true).setScriptInspectorPort(9339).build();
+        RuntimeArguments open = new RuntimeArguments.Builder().setMod(modJar).setEverythingAllowed(true).build();
 
         grants.forEach(permissions::grant);
 
@@ -70,12 +70,10 @@ final class ModRuntimeStarterTest {
 
         Assertions.assertEquals(grants, started.getAllowed());
         Assertions.assertFalse(started.isEverythingAllowed());
-        Assertions.assertEquals(-1, started.getScriptInspectorPort());
         Assertions.assertTrue(started.isStartedByMod());
         Assertions.assertEquals(modArguments, started.getModArguments());
 
         Assertions.assertTrue(startedOpen.isEverythingAllowed());
-        Assertions.assertEquals(9339, startedOpen.getScriptInspectorPort());
     }
 
     @Test

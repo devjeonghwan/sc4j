@@ -6,14 +6,22 @@ import org.fogofwarlabs.sc4j.base.permission.PermissionDeniedException;
 import org.fogofwarlabs.sc4j.base.permission.PermissionStatus;
 import org.fogofwarlabs.sc4j.base.prompt.UserPrompt;
 import org.fogofwarlabs.sc4j.base.work.NoWaitSection;
+import org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice;
+import org.fogofwarlabs.sc4j.engine.client.host.ClientHost;
 import org.fogofwarlabs.sc4j.engine.client.host.ClientUserPrompt;
+import org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessHostWindow;
 import org.fogofwarlabs.sc4j.engine.client.platform.HeadlessPlatform;
+import org.fogofwarlabs.sc4j.engine.client.platform.PlatformExtras;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.video.VideoDecoder;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs;
+import org.fogofwarlabs.sc4j.engine.resource.text.OutlineFontReader;
+import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -93,9 +101,66 @@ final class ClientShellTest {
         }
     }
 
+    /**
+     * A headless platform that counts the opened sound outputs.
+     */
+    private static final class CountingPlatform implements ClientPlatform {
+        private final @NotNull HeadlessPlatform headless;
+
+        private int openedAudioDevices;
+
+        private CountingPlatform() {
+            this.headless = new HeadlessPlatform();
+
+            this.openedAudioDevices = 0;
+        }
+
+        @Override
+        public @NotNull String getName() {
+            return this.headless.getName();
+        }
+
+        @Override
+        public @NotNull SoundCodecs getSoundCodecs() {
+            return this.headless.getSoundCodecs();
+        }
+
+        @Override
+        public @NotNull VideoDecoder getVideoDecoder() {
+            return this.headless.getVideoDecoder();
+        }
+
+        @Override
+        public @NotNull OutlineFontReader getOutlineFontReader() {
+            return this.headless.getOutlineFontReader();
+        }
+
+        @Override
+        public @NotNull PlatformExtras getExtras() {
+            return this.headless.getExtras();
+        }
+
+        @Override
+        public @NotNull ClientHost createHost() {
+            return this.headless.createHost();
+        }
+
+        @Override
+        public @NotNull AudioDevice openAudio() {
+            this.openedAudioDevices++;
+
+            return this.headless.openAudio();
+        }
+    }
+
     private static void run(@NotNull Path directory, @NotNull SteppedScene scene) throws IOException, ModException {
+        run(directory, new HeadlessPlatform(), LaunchRequest.CLIENT, scene);
+    }
+
+    private static void run(@NotNull Path directory, @NotNull ClientPlatform platform, @NotNull LaunchRequest request,
+                            @NotNull SteppedScene scene) throws IOException, ModException {
         try (ModHost host = ClientLaunchScenario.openHost(directory, List.of())) {
-            ClientShell.run(new HeadlessPlatform(), host.getRun(), LaunchRequest.CLIENT, client -> scene,
+            ClientShell.run(platform, host.getRun(), request, client -> scene,
                             new ClientUserPrompt(UserPrompt.unavailable(), Runnable::run));
         }
     }
@@ -109,6 +174,29 @@ final class ClientShellTest {
 
         Assertions.assertEquals(1, scene.frames);
         Assertions.assertEquals(1, scene.closeRequests);
+    }
+
+    @Test
+    void run_should_show_the_window_and_open_the_sound_unless_the_request_hides_the_client(@TempDir @NotNull Path directory) throws IOException, ModException {
+        List<Boolean> shown = new ArrayList<>();
+        List<DisplayMode> modes = new ArrayList<>();
+        SteppedScene.Step step = (frame, client, window) -> {
+            client.getDisplay().setDisplayMode(DisplayMode.FULLSCREEN);
+            shown.add(window.isShown());
+            modes.add(window.findDisplayMode());
+            client.requestQuit();
+        };
+
+        CountingPlatform shownPlatform = new CountingPlatform();
+        CountingPlatform hiddenPlatform = new CountingPlatform();
+
+        run(directory, shownPlatform, LaunchRequest.CLIENT, new SteppedScene(false, step));
+        run(directory, hiddenPlatform, new LaunchRequest.Builder().setHidden(true).build(), new SteppedScene(false, step));
+
+        Assertions.assertEquals(List.of(true, false), shown);
+        Assertions.assertEquals(List.of(DisplayMode.FULLSCREEN, DisplayMode.WINDOWED), modes);
+        Assertions.assertEquals(1, shownPlatform.openedAudioDevices);
+        Assertions.assertEquals(0, hiddenPlatform.openedAudioDevices);
     }
 
     @Test

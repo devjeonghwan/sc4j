@@ -1370,7 +1370,7 @@ Update:
 
 #### 2.5.12 Platform and drawing
 
-- `ClientPlatform` chooses every device: `createHost()` (windows with input, cursor, input method and `getGraphicsDevice()`), `openAudio()`, `getSoundCodecs()` (WAV everywhere, also Ogg Vorbis on `LwjglPlatform`), `getVideoDecoder()`, `getOutlineFontReader()` and the optional `getExtras()` (`PlatformExtras.findPointerSpeed()`, `findTickClock()`, `findGammaControl(window)`). `HostTickClock.readElapsedTicks()` tells how far the tick counter ran on since the last shared reading.
+- `ClientPlatform` chooses every device: `createHost()` (windows with input, cursor, input method and `getGraphicsDevice()`), `openAudio()`, `getSoundCodecs()` (WAV everywhere, also Ogg Vorbis on `LwjglPlatform`), `getVideoDecoder()` (WebM and Matroska with VP8, VP9 or AV1 video and Vorbis, Opus or FLAC audio on `LwjglPlatform`), `getOutlineFontReader()` and the optional `getExtras()` (`PlatformExtras.findPointerSpeed()`, `findTickClock()`, `findGammaControl(window)`). `HostTickClock.readElapsedTicks()` tells how far the tick counter ran on since the last shared reading.
 - The application selects it: `LwjglPlatform` with `FfmpegVideoDecoder` on the desktop (its OpenGL context version is a constructor option, 3.3 by default), `HeadlessPlatform` in tests and tools.
 - The runtime sets the platform with `ModHostOptions.Builder.setClientPlatform`; a windowed launch without a platform fails.
 - `Canvas` draws the interface: textures, `drawDistanceField` glyphs of a `GlyphAtlas`, shapes; into the window or a `RenderTarget` (`begin(target, width, height)`).
@@ -1563,7 +1563,7 @@ Budgets:
 - A script machine of `setDebuggable(true)` runs the debug build of QuickJS, whose memory, fuel and state hash differ from those of the release build.
 - `machine.findDebugger()` gives its `ScriptDebugger`: breakpoints, stepping, pauses with frames, scopes and values (`ScriptDebugValue`); their Javadoc describes them.
 - The DevTools inspector (`org.fogofwarlabs.sc4j.engine.script.inspector`): `ScriptInspector` gives Chrome and Edge DevTools a console and a debugger on a debuggable machine (`ScriptMachineSettings.Builder.setDebuggable(true)`) through the `Runtime` and `Debugger` domains of the Chrome DevTools Protocol.
-- A run started with `--script-inspector <port>` has one: `run.getServices().findScriptInspector()` starts it at the first call and gives it, `null` without the option or if the port cannot be used. The user of the run decides so, since whoever reaches the port runs code in the game.
+- The mod creates one with the run's work scope (`new ScriptInspector(name, context.getWork())`) and starts it on a port with `start(port)`, which throws an `IOException` if the port cannot be used. It needs no permission. Start it only when the user asks for it, such as with a launch option, since whoever reaches the port runs code in the script machine.
 - It listens on `127.0.0.1` only until the run ends (port `0` picks a free one; the log and `findFrontendUrl()` give the `devtools://` address) and accepts only loopback hosts and no origin, `devtools://` or `http://127.0.0.1`/`http://localhost` with a valid port.
 - The mod attaches one target at a time (`attach(ScriptInspectorTarget)`, `detach(target)`):
   - its name and its debugger;
@@ -2237,7 +2237,7 @@ In the test's process:
 
 Input scripts:
 
-- The runtime's `--input-script <file>` feeds a client run window input from a text file, one step per line: `wait N`, `pause MS`, `key NAME [shift+ctrl+alt]`, `keydown`, `keyup`, `keyrepeat`, `type TEXT`, `move X,Y`, `click X,Y [left|right|middle]`, `press`, `release`, `scroll N`, `shot FILE`, `exit`.
+- The runtime's `--input-script <file>` feeds a client run window input from a text file, one step per line: `wait N`, `pause MS`, `key NAME [shift+ctrl+alt]`, `keydown`, `keyup`, `keyrepeat`, `type TEXT`, `move X,Y`, `click X,Y [left|right|middle]`, `press`, `release`, `scroll N`, `shot FILE`, `exit`. With `--hidden` the client shows no window and plays no sound.
 - Points are fractions of the framebuffer, and `#` starts a comment.
 - `wait N` holds the following steps until the client has drawn `N` more frames; a frame skipped with `skipFrame` does not count.
 - `shot FILE` saves the next drawn frame; the following steps run once the file is written.
@@ -2298,7 +2298,7 @@ Mod tools:
 
 - `SC4J.bat tool <mod id> <tool id> [arguments]` (Linux and macOS `SC4J`, Windows console `SC4J-cli.exe`) starts the runtime with `--tool <tool id> -- <arguments>` in the caller's current folder.
 - The runtime loads the mod as for a game and runs the `ModTool` it registered (`int run(ModRun, ProgramArguments)`) instead of a client.
-- The tool's arguments are not the mod's (`ModContext.getArguments()` is empty), and its return value is the exit status.
+- `ModContext.getArguments()` holds the tool's arguments in such a run, so a mod does not refuse unknown ones in `load`. The tool's return value is the exit status.
 - The tool runs without the launcher's windows: what it may do beyond its arguments comes from `--allow` right after `tool` (`SC4J.bat tool --allow network my-mod upload`, [section 2.17.7](#2177-run-without-the-launcher)).
 - `tool` lists the tools of the installed mods with their descriptions, `tool <mod id>` those of one mod.
 
@@ -2520,7 +2520,7 @@ The window:
 - "Always allow" keeps the answer for later runs of the mod; "Permissions" on the mod's page in the launcher lists such permissions and removes them. Without it the answer is valid until the run ends.
 - Enter, Escape and closing the window deny, and a refusal is valid until the run ends: a mod cannot ask again. A place the user picks afterwards in a file window is allowed.
 - Updating the mod keeps its permissions. Removing the mod, or installing it from another repository, removes them.
-- SC4J's own files (its programs, the mod jars, accounts, the storage folders of other mods) are always refused.
+- SC4J's own files (its programs, the mod jars, accounts) and a folder that contains them are always refused. The storage folder of another mod is asked for like any other place.
 - A mod loaded by another one with `requires` uses the permissions of the running mod.
 
 Handling a refusal:
@@ -2751,7 +2751,7 @@ The mod host:
 
 What the run gives:
 
-- `ModRun` is what the run is given: the context, identity, game definition, games (`findGames()`, `requireGames()`, `findPlaybackGames()`, `requirePlaybackGames()`), resource provider, replays and saved games (`getReplays()`, `getSaves()`, [section 2.8](#28-replays-and-saved-games)), options, local network rooms (`createLanRooms()`) and services (`getServices()`: `findBeaconLink()`, `findReleaseStatus()`, `findScriptInspector()`).
+- `ModRun` is what the run is given: the context, identity, game definition, games (`findGames()`, `requireGames()`, `findPlaybackGames()`, `requirePlaybackGames()`), resource provider, replays and saved games (`getReplays()`, `getSaves()`, [section 2.8](#28-replays-and-saved-games)), options, local network rooms (`createLanRooms()`) and services (`getServices()`: `findBeaconLink()`, `findReleaseStatus()`).
 - `LaunchRequest` is what to start: the task (`findTask()`), the requested replay (`findReplay()`, a `ReplayRequest` with the file and the mod's format it is in) or game to join (`findJoin()`, a `JoinTarget`: an address `host:port` or a Beacon.Link room `beaconlink:<room id>`), and the values of the client's launch options (`getOptions()`).
 
 Release status:
@@ -2968,7 +2968,7 @@ The engine owns the process: a mod registers parts, never a loop or a `main`. It
 - `jar`, `run`, `runBeaconLinkNode` and `installMod` form the group `sc4j`.
 - The JVM of `run` and of the runtime prints warnings that LWJGL calls `sun.misc.Unsafe`; they do not stop the run.
 - `tasks.named('jar') { from(...) }` adds files.
-- A run-time library goes into the jar unless the runtime's `lib/` has it (LWJGL, FFmpeg, ...); check its licence ([section 4.8](#48-asset-licences)).
+- A run-time library goes into the jar, and `checkMod` checks its classes too. The libraries of the runtime (LWJGL, FFmpeg, ...) are closed to mods. Check the licence of a library ([section 4.8](#48-asset-licences)).
 
 ### 4.3 Default headless tasks
 
@@ -3002,11 +3002,11 @@ A mod that registers its games has these tasks; a mod that registers only its pl
 | `--translation-device automatic\|cpu` | the device of that preset's model (default: `automatic`) |
 | `--language <tag>` | the user's language, such as `en` or `ko` (default: the system's) |
 | `--allow <permission>` | allow the mod for this run (repeatable): `network`, `read-file=<file>`, `write-file=<file>`, `read-folder=<dir>`, `write-folder=<dir>` or `all` ([section 2.17.7](#2177-run-without-the-launcher)) |
-| `--script-inspector <port>` | open the debugger of the mod's scripts on this port of this computer ([section 2.7.5](#275-debugging-and-devtools)) |
 | `--task <name>` | run a headless task of the mod ([section 4.3](#43-default-headless-tasks)) |
 | `--replay <file>` | play a replay (passed to the client or the task) |
 | `--join <host:port>\|beaconlink:<room id>` | join a game (passed to the client or the task) |
 | `--input-script <file>` | feed the client's input from an input script ([section 2.13](#213-write-tests)) |
+| `--hidden` | run the client without showing its window and without sound |
 | `--tool <id>` | run a tool of the mod with the arguments after `--`, instead of the game |
 | `-- <arguments>` | mod arguments (`ModContext.getArguments()`), or the tool's arguments; a path in them is a permission |
 
@@ -3091,9 +3091,12 @@ Files, network and the run:
 | `LanNetwork` and `LanRoomDirectory` opened by the mod for its rooms | `ModRun.createLanRooms()` (`LanRoomNetwork`) |
 | `LanRoomDirectory.findBroadcastTargets(port)`, `getQueryTargets()` | `NetworkAccess.getInterfaces()`, `LocalInterface.getBroadcastAddresses()` |
 | `catalog.ReleaseStatus`, `ReleaseState` | `manifest.version.ReleaseStatus`, `ReleaseState` |
-| `new ScriptInspector(...).start()` | `ModServices.findScriptInspector()` with `--script-inspector <port>` |
 | `PlatformFonts.findFont(names)` as `Path`, `getFolders()` | `findFont(names)` as the bytes of the font, `hasFont(names)` |
 | `engine.map.storage.RecentMaps` | `base.file.RecentItems` |
+| `ModContext.getArguments()` empty in a tool's run | the tool's arguments |
+| a `directory` or `file` setting checked on disk before `load` | the mod handles a missing place itself |
+| `ModHost.runTool(id, arguments)`, `readLaunchOptions(arguments)` in tests | `runTool(id)`, `readLaunchOptions()`, with the arguments given to `TestModHost.open` |
+| `ModHostOptions.Builder.setFiles(files)` | `setModLayout(layout)` |
 
 Games, replays and saved games:
 
@@ -3114,6 +3117,7 @@ Games, replays and saved games:
 | `StandardCommands.FIRST_MOD_ID` 9 | 32; command ids of the mod start there |
 | `DeclarativeRequirementSystem` | `StandardRequirementSystem` |
 | a `VisibilitySystem` of the mod's own | also implements `isCloaked(unit)` |
+| a `ColumnRegistrar` of the mod's own | also implements `getPlayerCount()` |
 
 Network games and the client:
 
@@ -3122,6 +3126,8 @@ Network games and the client:
 | `LobbyChatLine` | `RoomChatLine` |
 | `GameChat.createLocalLine(text)`, `receive()` as `String`, `sendTo` as `boolean` | the `RoomChatLine` that `send`, `sendTo` and `receive` return |
 | `getRoundTripMillis(peer)`, `UNKNOWN_ROUND_TRIP`, `ParticipantChannel.getDelayMillis()`, `UNKNOWN_DELAY` | `getLatencyEstimate(peer)`, `getLatencyEstimate()` |
+| a video clip in another format, such as MP4 | a WebM or Matroska clip |
+| a `HostWindow` of the mod's own | also implements `cancelCloseRequest()` and `setYielding(yielding)` |
 | `HostWindow.getDisplayMode()`, `getPointerClip()`, `getClipboardText()` | `findDisplayMode()`, `findPointerClip()`, `findClipboardText()` |
 | `StandardCommandCardSource.getCancelAction()` | `findCancelAction()` |
 | `StandardCommandCardSource.Builder` with a cancel command | `setCancellation(command)` |

@@ -177,7 +177,8 @@ public final class HeadlessHostWindow implements HostWindow {
     }
 
     /**
-     * Records a display mode; the window keeps its size.
+     * Records a display mode; the window keeps its size. A window that stays hidden ({@link WindowSettings#isHidden}) takes every mode as windowed
+     * mode.
      *
      * @param mode          the display mode
      * @param defaultWidth  the windowed width when no bounds were remembered, in the units of the window's size
@@ -185,7 +186,7 @@ public final class HeadlessHostWindow implements HostWindow {
      */
     @Override
     public void setDisplayMode(@NotNull DisplayMode mode, int defaultWidth, int defaultHeight) {
-        this.displayMode = mode;
+        this.displayMode = this.settings.isHidden() ? DisplayMode.WINDOWED : mode;
     }
 
     /**
@@ -528,13 +529,13 @@ public final class HeadlessHostWindow implements HostWindow {
     }
 
     /**
-     * Shows the window.
+     * Shows the window, unless it stays hidden ({@link WindowSettings#isHidden}).
      * <p>
      * Marks the window shown.
      */
     @Override
     public void show() {
-        this.shown = true;
+        this.shown = !this.settings.isHidden();
     }
 
     /**

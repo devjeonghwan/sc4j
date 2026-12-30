@@ -8,9 +8,9 @@ import java.nio.file.Path;
 
 /**
  * Describes what a mod's run is asked to start: the mod's client on a window or a headless task ({@link HeadlessTask}), a replay to play, a
- * game to join, the values of the launch options the mod declares for its client ({@link ModRegistration#registerLaunchOptions}) and the input
- * script that feeds the client's input ({@link org.fogofwarlabs.sc4j.engine.client.input.InputScript}). What the run is given is the separate
- * {@link ModRun}.
+ * game to join, the values of the launch options the mod declares for its client ({@link ModRegistration#registerLaunchOptions}), the input
+ * script that feeds the client's input ({@link org.fogofwarlabs.sc4j.engine.client.input.InputScript}) and whether the client runs
+ * without showing its window and without sound. What the run is given is the separate {@link ModRun}.
  */
 public final class LaunchRequest {
     /**
@@ -27,9 +27,10 @@ public final class LaunchRequest {
         private @Nullable JoinTarget join;
         private @NotNull SettingValues options;
         private @Nullable Path inputScript;
+        private boolean hidden;
 
         /**
-         * Creates a {@link Builder} instance of a run with a window, without replay, game to join, launch options and input script.
+         * Creates a {@link Builder} instance of a run with a shown window, without replay, game to join, launch options and input script.
          */
         public Builder() {
             this.task        = null;
@@ -37,6 +38,7 @@ public final class LaunchRequest {
             this.join        = null;
             this.options     = SettingValues.createEmpty();
             this.inputScript = null;
+            this.hidden      = false;
         }
 
         /**
@@ -101,12 +103,24 @@ public final class LaunchRequest {
         }
 
         /**
+         * Sets whether the client runs without showing its window and without sound; a headless task has neither and ignores it.
+         *
+         * @param hidden whether the client is hidden
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setHidden(boolean hidden) {
+            this.hidden = hidden;
+
+            return this;
+        }
+
+        /**
          * Builds a {@link LaunchRequest} instance with the parts set.
          *
          * @return the created {@link LaunchRequest} instance
          */
         public @NotNull LaunchRequest build() {
-            return new LaunchRequest(this.task, this.replay, this.join, this.options, this.inputScript);
+            return new LaunchRequest(this.task, this.replay, this.join, this.options, this.inputScript, this.hidden);
         }
     }
 
@@ -116,6 +130,7 @@ public final class LaunchRequest {
     private final @Nullable JoinTarget join;
     private final @NotNull SettingValues options;
     private final @Nullable Path inputScript;
+    private final boolean hidden;
 
     /**
      * Creates a {@link LaunchRequest} instance.
@@ -125,14 +140,16 @@ public final class LaunchRequest {
      * @param join        the game to join, or {@code null}
      * @param options     the values of the client's launch options
      * @param inputScript the input script of the client, or {@code null}
+     * @param hidden      whether the client is hidden
      */
     private LaunchRequest(@Nullable String task, @Nullable ReplayRequest replay, @Nullable JoinTarget join, @NotNull SettingValues options,
-                          @Nullable Path inputScript) {
+                          @Nullable Path inputScript, boolean hidden) {
         this.task        = task;
         this.replay      = replay;
         this.join        = join;
         this.options     = options;
         this.inputScript = inputScript;
+        this.hidden      = hidden;
     }
 
     /**
@@ -182,5 +199,12 @@ public final class LaunchRequest {
      */
     public @Nullable Path findInputScript() {
         return this.inputScript;
+    }
+
+    /**
+     * @return {@code true} if the client runs without showing its window and without sound, {@code false} otherwise
+     */
+    public boolean isHidden() {
+        return this.hidden;
     }
 }

@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.*;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.Picture;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
 import org.fogofwarlabs.sc4j.engine.resource.texel.TexelFormat;
+import org.fogofwarlabs.sc4j.manifest.settings.DisplayMode;
 import org.fogofwarlabs.sc4j.manifest.settings.VsyncMode;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -244,6 +245,22 @@ final class GlfwClientHostTest {
 
                 Assertions.assertTrue(cursor.isAvailable());
             }
+        }
+    }
+
+    @Test
+    void show_should_leave_a_window_that_stays_hidden_out_of_sight() {
+        Assumptions.assumeTrue(Boolean.getBoolean(RENDER_SMOKE_PROPERTY), RENDER_SMOKE_MESSAGE);
+
+        try (GlfwClientHost host = HiddenWindowScenario.initializeHost()) {
+            GlfwHostWindow window = host.createWindow(WindowSettings.builder(TITLE, WIDTH, HEIGHT).setDecorated(false).setHidden(true).build());
+
+            window.setDisplayMode(DisplayMode.FULLSCREEN, WIDTH, HEIGHT);
+            window.show();
+
+            Assertions.assertEquals(GLFW.GLFW_FALSE, GLFW.glfwGetWindowAttrib(window.getHandle(), GLFW.GLFW_VISIBLE));
+            Assertions.assertEquals(DisplayMode.WINDOWED, window.findDisplayMode());
+            Assertions.assertEquals(WIDTH, window.getWidth());
         }
     }
 

@@ -22,10 +22,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Boots a mod in the test's own process through the engine's {@link ModHost}, the way the runtime boots it, without a jar, a command line or
- * a window: the install is a test folder, the mod instance comes from the test's class path ({@link InstanceModSource}), the installation
- * records name no program, the locale is English, and the run has the unavailable translator and no Beacon.Link unless the options say
- * otherwise.
+ * Boots a mod or runs one of its tools in the test's own process through the engine's {@link ModHost}, the way the runtime does, without a jar, a
+ * command line or a window: the install is a test folder, the mod instance comes from the test's class path ({@link InstanceModSource}), the
+ * installation records name no program, the locale is English, and the run has the unavailable translator and no Beacon.Link unless the options
+ * say otherwise.
  */
 public final class TestModHost {
     /**
@@ -86,6 +86,26 @@ public final class TestModHost {
                                                                                                                                                               SettingValuesException {
         return ModHost.open(InstanceModSource.of(manifest, mod),
                             createOptions(folder).setArguments(List.of(arguments)).setArgumentsTyped(true).build());
+    }
+
+    /**
+     * Runs a tool of a mod with the options of a test run and the tool's arguments, taken as typed by the user
+     * ({@link ModHostOptions.Builder#setArgumentsTyped}). The mod is not loaded; the tool's class comes from the class loader of the mod's class.
+     *
+     * @param manifest  the validated manifest of the mod
+     * @param mod       the mod, not loaded yet
+     * @param folder    the folder of the test install
+     * @param toolId    the id of an entry of the manifest's {@code tools}
+     * @param arguments the tool's arguments
+     * @return the tool's exit status
+     * @throws ModException           if the mod has no such tool, or the tool cannot be created, refuses its arguments or fails
+     * @throws IOException            if the settings files cannot be read or the storage folder cannot be created
+     * @throws SettingValuesException if a settings file is not in the settings value format
+     */
+    public static int runTool(@NotNull ModManifest manifest, @NotNull Mod mod, @NotNull Path folder, @NotNull String toolId,
+                              @NotNull String @NotNull ... arguments) throws ModException, IOException, SettingValuesException {
+        return ModHost.runTool(InstanceModSource.of(manifest, mod),
+                               createOptions(folder).setArguments(List.of(arguments)).setArgumentsTyped(true).build(), toolId);
     }
 
 

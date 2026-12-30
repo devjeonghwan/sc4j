@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
 /**
- * A test mod whose headless task opens a Beacon.Link session with the nodes of the run's command line
+ * A test mod whose task opens a Beacon.Link session with the nodes of the run's command line
  * ({@link BeaconLink#open()}), polls it until a node registered it and writes {@value #RUN_FILE} into its storage: the player key and the
  * connection number in hexadecimal. With the mod argument {@value #HOLD_ARGUMENT} and a file, the session stays open and polled until that
  * file exists. A session that fails, that no node registers within {@value #REGISTRATION_TIMEOUT_MILLIS} ms or that is held longer than that
@@ -24,7 +24,7 @@ import java.util.concurrent.locks.LockSupport;
  */
 public final class BeaconLinkMod implements Mod {
     /**
-     * The storage file the headless task writes once a node registered the session.
+     * The storage file the task writes once a node registered the session.
      */
     public static final @NotNull String RUN_FILE = "beaconlink-run.txt";
     /**
@@ -55,7 +55,7 @@ public final class BeaconLinkMod implements Mod {
      */
     @Override
     public void load(@NotNull ModContext context, @NotNull ModRegistration registration) {
-        registration.registerHeadlessTask(new TestTask((run, request) -> openSession(run)));
+        registration.registerTask(new TestTask((run, request) -> openSession(run)));
     }
 
     private static void openSession(@NotNull ModRun run) throws ModException {

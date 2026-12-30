@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Creates the games of a setup and names their command types: what every part of the engine that runs a game without the mod's own code needs,
- * such as a headless task or a network game. Every machine creates the same game from the same setup.
+ * such as a task or a network game. Every machine creates the same game from the same setup.
  */
 public interface GameSource extends GameFactory {
     /**

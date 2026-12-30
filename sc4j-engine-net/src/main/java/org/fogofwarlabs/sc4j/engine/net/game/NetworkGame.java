@@ -47,7 +47,7 @@ import java.util.function.BooleanSupplier;
  * <p>
  * A tick ({@link #runTick()}) first carries out the work of the network, the source, the transport and the messages. A client runs the ticks
  * at the game's pace through the game's pacer ({@link #runDueTicks}, {@link NetworkGameFactory#createPacer}): the pacer follows the game's tick
- * rate and runs only new ticks, and a tick the session holds back uses its time. A headless task may run the ticks unpaced by
+ * rate and runs only new ticks, and a tick the session holds back uses its time. A task may run the ticks unpaced by
  * {@link #runTick()}.
  * <p>
  * The network game's listeners hear the desyncs the session detects ({@link #addDesyncListener}) and the departures it takes
@@ -61,7 +61,7 @@ import java.util.function.BooleanSupplier;
  * departure time passed ({@link #isFinished()}, or {@link #finish()} to wait for it). A network that fails at the leave or after it, such as a
  * closed one, ends the departure at once: the leave and the polls do not throw, the game is finished and its polls do nothing more.
  * <p>
- * A client scene or a headless task polls the network game from its loop. The network game owns the network, the source and the game and closes them.
+ * A client scene or a task polls the network game from its loop. The network game owns the network, the source and the game and closes them.
  * From the start it also owns the connections to the other participants and disconnects them when it closes. It is not thread-safe.
  *
  * @param <A> the type of the network's addresses

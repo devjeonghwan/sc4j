@@ -10,7 +10,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Creates a mod's games for the parts of the engine that run games without the mod's own code, such as the default headless tasks
+ * Creates a mod's games for the parts of the engine that run games without the mod's own code, such as the default tasks
  * ({@link org.fogofwarlabs.sc4j.engine.mod.task}): the maps the mod offers, a setup of a game of computer players on one of them, a game of
  * a setup in its start state with its command types ({@link GameSource}, which a network game takes as it is), and what a network room needs
  * (the wire form of a setup, the maps of a lobby: {@link RoomGames}; the room rules at a room's host: {@link #createRoomRules}). How a game

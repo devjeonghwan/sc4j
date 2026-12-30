@@ -36,7 +36,10 @@ final class ToolCommandTest {
                                                     {"format": 1, "id": "%s", "name": {"en": "Example"}, "version": "1.0.0", "engine": "%s",
                                                      "entry": "org.example.ExampleMod", "tools": %s}
                                                     """;
-    private static final @NotNull String ECHO_TOOLS = "[{\"id\": \"echo\", \"description\": {\"en\": \"Writes its arguments.\"}}, {\"id\": \"other\"}]";
+    private static final @NotNull String ECHO_TOOLS = """
+                                                      [{"id": "echo", "entry": "org.example.EchoTool", "description": {"en": "Writes its arguments."}},
+                                                       {"id": "other", "entry": "org.example.OtherTool"}]
+                                                      """;
     private static final @NotNull String LAUNCH_TEXT = """
                                                        -XX:-UsePerfData
                                                        -Djava.io.tmpdir=${APP_HOME}/.cache/tmp
@@ -132,7 +135,7 @@ final class ToolCommandTest {
 
         writeRuntime(install);
 
-        RuntimeCommand command = ToolCommand.createCommand(install, "my-mod", jar, new ModToolEntry("script", null), List.of(),
+        RuntimeCommand command = ToolCommand.createCommand(install, "my-mod", jar, new ModToolEntry("script", "org.example.ScriptTool", null), List.of(),
                                                            List.of("check", "my folder"), root.resolve("java"), true);
 
         Assertions.assertEquals(List.of(java.toString(),
@@ -214,17 +217,20 @@ final class ToolCommandTest {
         Output unknownMod = new Output();
         Output unknownTool = new Output();
         Output broken = new Output();
+        Output brokenList = new Output();
 
         writeMod(install, "example.jar", "example", EngineVersion.CURRENT.toString(), ECHO_TOOLS);
-        writeMod(install, "future.jar", "future", "99.0", ECHO_TOOLS);
+        writeMod(install, "future.jar", "future", "99.0", "[{\"id\": \"echo\"}]");
 
         Assertions.assertEquals(USAGE_STATUS, unknownMod.run(install, List.of("missing", "echo"), ToolCommandTest::refuseStart));
         Assertions.assertEquals(USAGE_STATUS, unknownTool.run(install, List.of("example", "missing"), ToolCommandTest::refuseStart));
         Assertions.assertEquals(FAILURE_STATUS, broken.run(install, List.of("future", "echo"), ToolCommandTest::refuseStart));
+        Assertions.assertEquals(FAILURE_STATUS, brokenList.run(install, List.of("future"), ToolCommandTest::refuseStart));
         Assertions.assertTrue(unknownMod.getErrors().startsWith("No mod missing is installed in "), unknownMod.getErrors());
         Assertions.assertTrue(unknownTool.getErrors().startsWith("The mod example has no tool missing."), unknownTool.getErrors());
         Assertions.assertTrue(unknownTool.getErrors().contains("example              echo"), unknownTool.getErrors());
         Assertions.assertTrue(broken.getErrors().contains("engine.unsupported"), broken.getErrors());
+        Assertions.assertEquals(broken.getErrors(), brokenList.getErrors());
     }
 
     @Test

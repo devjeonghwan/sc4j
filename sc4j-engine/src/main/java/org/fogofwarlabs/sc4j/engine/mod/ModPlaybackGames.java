@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.engine.game.GameFactory;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Creates a mod's games for the replays the engine plays back without the mod's own code, such as the default headless task
+ * Creates a mod's games for the replays the engine plays back without the mod's own code, such as the default task
  * {@code play-replay} ({@link org.fogofwarlabs.sc4j.engine.mod.task.PlayReplayTask}): a game of a setup in its start state, which the replay's
  * format then brings to the replay's start; the replay's player creates its games through them
  * ({@link org.fogofwarlabs.sc4j.engine.file.GamePlayback#createPlayer}). A mod whose maps, lobby and network games are its own registers only

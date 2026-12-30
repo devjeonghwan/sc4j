@@ -88,7 +88,7 @@ import java.util.concurrent.TimeUnit;
  * The host's map, seed and session rules make the game. A tick-stamped game runs to the tick count whatever its outcome, and its per-tick hashes
  * are those of its final ticks. Both machines of a game write the same files and replays.
  */
-public final class NetworkGameTask implements HeadlessTask {
+public final class NetworkGameTask implements ModTask {
     /**
      * The name of the task.
      */

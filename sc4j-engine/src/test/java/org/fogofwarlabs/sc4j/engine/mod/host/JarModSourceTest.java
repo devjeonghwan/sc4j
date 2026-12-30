@@ -103,8 +103,8 @@ final class JarModSourceTest {
 
 
     @Test
-    void load_should_create_a_mod_whose_classes_use_only_what_is_open(@TempDir @NotNull Path directory) throws IOException, ModException,
-                                                                                                               InterruptedException {
+    void create_mod_should_create_a_mod_whose_classes_use_only_what_is_open(@TempDir @NotNull Path directory) throws IOException, ModException,
+                                                                                                                     InterruptedException {
         Path jar = directory.resolve("example.jar");
 
         writeMod(directory, jar, "example", "Example", HARMLESS, "");
@@ -112,8 +112,9 @@ final class JarModSourceTest {
         try (JarModSource source = JarModSource.read(jar)) {
             String threadName = getThreadNameAfter(() -> {
                 try (LoadedMod loaded = source.load(ModHostOptions.builder(InstallLayout.of(directory)).build())) {
-                    Assertions.assertEquals("example.Example", loaded.getMod().getClass().getName());
+                    Assertions.assertEquals("untouched", Thread.currentThread().getName(), "no class of the mod is initialized yet");
                     Assertions.assertEquals(List.of(), loaded.getRequirementData());
+                    Assertions.assertEquals("example.Example", source.createMod(loaded.getClassLoader()).getClass().getName());
                 } catch (ModException exception) {
                     throw new AssertionError(exception);
                 }

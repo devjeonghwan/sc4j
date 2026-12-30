@@ -32,7 +32,7 @@ import java.util.*;
  * yes instead.
  * <p>
  * Only {@code --seed} and {@code --allow} may be given more than once. A node address, a game to join and a translation device are kept as
- * written. {@code --task} runs a headless task of the mod instead of its client; {@code --input-script} feeds the client's input from a
+ * written. {@code --task} runs a task of the mod instead of its client; {@code --input-script} feeds the client's input from a
  * script file and {@code --hidden} runs the client without showing its window and without sound; both take no task.
  * {@code --tool} runs a tool of the mod and takes none of these options.
  */
@@ -60,7 +60,7 @@ public final class RuntimeArguments {
                                                                              read-file=<file>, write-file=<file>, read-folder=<dir> or
                                                                              write-folder=<dir>; all answers every question with yes
                                                   --started-by-mod           a mod started the run: the paths after -- are not the user's
-                                                  --task <name>              run a headless task of the mod, such as simulate, play-replay or network-test
+                                                  --task <name>              run a task of the mod, such as simulate, play-replay or network-test
                                                   --replay <file>            play a replay (passed to the client or the task)
                                                   --join <target>            join a game at host:port or beaconlink:<room id> (passed to the client or the task)
                                                   --input-script <file>      feed the client's input from an input script, such as for automated tests
@@ -400,7 +400,7 @@ public final class RuntimeArguments {
         }
 
         /**
-         * Sets the headless task to run ({@code --task}).
+         * Sets the task to run ({@code --task}).
          *
          * @param task the task name, or {@code null} to run the mod's client
          * @return this instance for chaining
@@ -859,7 +859,7 @@ public final class RuntimeArguments {
     }
 
     /**
-     * @return the headless task to run ({@code --task}), or {@code null} to run the mod's client
+     * @return the task to run ({@code --task}), or {@code null} to run the mod's client
      */
     public @Nullable String findTask() {
         return this.task;

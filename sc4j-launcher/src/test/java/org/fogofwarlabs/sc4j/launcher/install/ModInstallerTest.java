@@ -19,6 +19,7 @@ import org.fogofwarlabs.sc4j.launcher.update.PackageSwap;
 import org.fogofwarlabs.sc4j.manifest.ManifestException;
 import org.fogofwarlabs.sc4j.manifest.ModManifestReader;
 import org.fogofwarlabs.sc4j.manifest.test.TestJarUtils;
+import org.fogofwarlabs.sc4j.manifest.validation.ProblemCode;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -57,6 +58,7 @@ final class ModInstallerTest {
     private static final @NotNull String FIRST_TAG = "v1.0.0";
     private static final @NotNull String SECOND_TAG = "v1.1.0";
     private static final @NotNull String UNSUPPORTED_ENGINE = "99.0";
+    private static final @NotNull String OLD_ENGINE = "0.4";
 
     @Test
     void install_should_add_a_checked_jar_and_record_its_source(@TempDir @NotNull Path directory) throws IOException {
@@ -151,6 +153,34 @@ final class ModInstallerTest {
             Assertions.assertEquals(SECOND_TAG, requireSource(installer, "copy.jar").getRelease());
             Assertions.assertEquals(1, installer.getSourcesFile().read().size());
             Assertions.assertFalse(Files.exists(install.getModsDirectory().resolve(JAR)));
+        }
+    }
+
+    @Test
+    void install_should_replace_a_jar_of_an_older_engine_whose_tool_names_no_class(@TempDir @NotNull Path directory) throws IOException {
+        InstallLayout install = InstallLayout.of(directory.resolve("install"));
+        String withTool = MANIFEST.replace("\"entry\": \"org.example.MyMod\"", "\"entry\": \"org.example.MyMod\", \"tools\": [{\"id\": \"check\"%s}]");
+        String oldManifest = withTool.formatted(MOD_ID, "1.0.0", OLD_ENGINE, "");
+        String newManifest = withTool.formatted(MOD_ID, "1.1.0", EngineVersion.CURRENT, ", \"entry\": \"org.example.CheckTool\"");
+
+        Files.createDirectories(install.getModsDirectory());
+        Files.write(install.getModsDirectory().resolve(JAR), createJar(directory, oldManifest));
+
+        ModEntry old = requireEntry(install, JAR);
+
+        Assertions.assertEquals(ModStatus.ERROR, old.getStatus());
+        Assertions.assertNotNull(old.findManifest());
+        Assertions.assertEquals(1, old.getIssues().size());
+        Assertions.assertEquals(ProblemCode.ENGINE_UNSUPPORTED, ((ManifestIssue) old.getIssues().getFirst()).getProblem().getCode());
+
+        try (ReleaseServerScenario server = ReleaseServerScenario.start()) {
+            ModInstaller installer = createInstaller(install, server.createClient());
+
+            server.addCheckedRelease(REPOSITORY, SECOND_TAG, Map.of(JAR, createJar(directory, newManifest)));
+
+            Assertions.assertEquals(JAR, installRelease(installer, install, null).findJarName());
+            Assertions.assertEquals("1.1.0", readVersion(install.getModsDirectory().resolve(JAR)));
+            Assertions.assertEquals(List.of(), requireEntry(install, JAR).getIssues());
         }
     }
 
@@ -414,9 +444,13 @@ final class ModInstallerTest {
     }
 
     private static byte @NotNull [] createJar(@NotNull Path directory, @NotNull String id, @NotNull String version, @NotNull String engine) throws IOException {
-        Path jar = Files.createTempFile(directory, id, ".jar");
+        return createJar(directory, MANIFEST.formatted(id, version, engine));
+    }
 
-        TestJarUtils.write(jar, Map.of(TestJarUtils.MANIFEST_ENTRY, MANIFEST.formatted(id, version, engine).getBytes(StandardCharsets.UTF_8)));
+    private static byte @NotNull [] createJar(@NotNull Path directory, @NotNull String manifest) throws IOException {
+        Path jar = Files.createTempFile(directory, "mod", ".jar");
+
+        TestJarUtils.write(jar, Map.of(TestJarUtils.MANIFEST_ENTRY, manifest.getBytes(StandardCharsets.UTF_8)));
 
         return Files.readAllBytes(jar);
     }

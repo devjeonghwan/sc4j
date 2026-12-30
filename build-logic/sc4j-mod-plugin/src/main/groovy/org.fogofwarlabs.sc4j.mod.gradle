@@ -157,8 +157,12 @@ def checkModJar = { File jar, String id, String version, List<String> licenseNam
                 problems << 'has the version ' + manifest.version + ' and the engine ' + manifest.engine + ' instead of ' + version + ' and ' +
                 engineApiVersion + ' in sc4j-mod.json'
             }
-            if (!(manifest.entry instanceof String) || archive.getEntry(manifest.entry.replace('.', '/') + '.class') == null) {
+            def lacksClass = { name -> !(name instanceof String) || archive.getEntry(name.replace('.', '/') + '.class') == null }
+            if (lacksClass(manifest.entry)) {
                 problems << 'lacks the entry class ' + manifest.entry + ' of sc4j-mod.json'
+            }
+            manifest.tools.findAll { tool -> lacksClass(tool.entry) }.each { tool ->
+                problems << 'lacks the class ' + tool.entry + ' of the tool ' + tool.id + ' of sc4j-mod.json'
             }
         }
         if (!problems.isEmpty()) {

@@ -33,7 +33,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Tests the example booted by the engine's mod host on the engine's headless tasks: its jar plays a computer game to its end and records its
+ * Tests the example booted by the engine's mod host on the engine's tasks: its jar plays a computer game to its end and records its
  * replay, a run of that replay reproduces the state hash of every tick and the outcome, two machines in one process play the same network
  * game, two runtimes of its jar play one network game with the same state hashes, outcome and replay, which plays back to those hashes, its
  * tool lists its maps, and it refuses an unknown map and a damaged replay.
@@ -158,17 +158,16 @@ final class ExampleModTest {
 
     @Test
     void the_maps_tool_prints_the_names_of_the_maps(@TempDir @NotNull Path directory) throws IOException,
-                                                                                             ManifestException,
                                                                                              ModException,
                                                                                              SettingValuesException {
         ByteArrayOutputStream printed = new ByteArrayOutputStream();
         PrintStream standardOutput = System.out;
         int status;
 
-        try (ModHost host = openClasses(directory)) {
-            System.setOut(new PrintStream(printed, true, StandardCharsets.UTF_8));
+        System.setOut(new PrintStream(printed, true, StandardCharsets.UTF_8));
 
-            status = host.runTool(ExampleMod.MAPS_TOOL);
+        try {
+            status = ModHost.runTool(jar, TestModHost.createOptions(directory.resolve(INSTALL_FOLDER)).build(), "maps");
         } finally {
             System.setOut(standardOutput);
         }

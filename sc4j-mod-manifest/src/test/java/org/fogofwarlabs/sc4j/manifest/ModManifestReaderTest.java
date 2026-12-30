@@ -88,12 +88,13 @@ final class ModManifestReaderTest {
         return parseInvalid(createManifestWithNotices(notices)).getProblems().stream().map(ValidationProblem::getSubject).toList();
     }
 
-    private static @NotNull String createManifestWithTools(@NotNull String tools) {
-        return VALID_MANIFEST.replace("\"website\": \"https://example.org\",", "\"website\": \"https://example.org\",\n  \"tools\": " + tools + ",");
+    private static @NotNull String createManifestWithTools(@NotNull String tools, @NotNull EngineVersion engine) {
+        return VALID_MANIFEST.replace("\"engine\": \"0.1\"", "\"engine\": \"" + engine + "\"")
+                             .replace("\"website\": \"https://example.org\",", "\"website\": \"https://example.org\",\n  \"tools\": " + tools + ",");
     }
 
     private static @NotNull List<@NotNull String> listToolSubjects(@NotNull String tools) {
-        return parseInvalid(createManifestWithTools(tools)).getProblems().stream().map(ValidationProblem::getSubject).toList();
+        return parseInvalid(createManifestWithTools(tools, EngineVersion.CURRENT)).getProblems().stream().map(ValidationProblem::getSubject).toList();
     }
 
     private static @NotNull String createManifestWithRequirements(@NotNull String requirements) {
@@ -194,6 +195,7 @@ final class ModManifestReaderTest {
     @Test
     void parse_should_report_unknown_fields_of_every_object() {
         String manifest = VALID_MANIFEST.replace("\"format\": 1,", "\"format\": 1, \"main\": \"org.example.ExampleMod\",")
+                                        .replace("\"engine\": \"0.1\"", "\"engine\": \"" + EngineVersion.CURRENT + "\"")
                                         .replace("\"icon\": \"meta/icon.png\"", "\"icon\": \"meta/icon.png\", \"logo\": \"meta/logo.png\"")
                                         .replace("\"required\": true,", "\"required\": true, \"min\": 1,")
                                         .replace("\"contains\": [", "\"containz\": [], \"contains\": [")
@@ -203,7 +205,7 @@ final class ModManifestReaderTest {
                                               """
                                               "website": "https://example.org",
                                               "requires": [{"id": "base-mod", "version": "1.0.0", "optional": true}],
-                                              "tools": [{"id": "script", "main": "org.example.Script"}],
+                                              "tools": [{"id": "script", "entry": "org.example.Script", "main": "org.example.Script"}],
                                               "folders": [{"id": "maps", "path": "maps", "label": {"en": "Maps"}, "icon": "maps.png"}],
                                               """);
         ValidationResult result = parseInvalid(withObjects);
@@ -275,17 +277,20 @@ final class ModManifestReaderTest {
     @Test
     void parse_should_read_the_tools_in_listed_order() throws ManifestException {
         ModManifest manifest = ModManifestReader.parse(createManifestWithTools("""
-                                                                               [{"id": "script", "description": {"en": "Runs a script."}},
-                                                                                {"id": "map-check"}]
-                                                                               """).getBytes(StandardCharsets.UTF_8));
+                                                                               [{"id": "script", "entry": "org.example.Script",
+                                                                                 "description": {"en": "Runs a script."}},
+                                                                                {"id": "map-check", "entry": "org.example.MapCheck"}]
+                                                                               """, EngineVersion.CURRENT).getBytes(StandardCharsets.UTF_8));
         ModToolEntry script = manifest.findTool("script");
         ModToolEntry mapCheck = manifest.findTool("map-check");
 
         Assertions.assertEquals(List.of("script", "map-check"), manifest.getTools().stream().map(ModToolEntry::getId).toList());
         Assertions.assertNotNull(script);
+        Assertions.assertEquals("org.example.Script", script.getEntry());
         Assertions.assertNotNull(script.findDescription());
         Assertions.assertEquals("Runs a script.", script.findDescription().get("en"));
         Assertions.assertNotNull(mapCheck);
+        Assertions.assertEquals("org.example.MapCheck", mapCheck.getEntry());
         Assertions.assertNull(mapCheck.findDescription());
         Assertions.assertNull(manifest.findTool("missing"));
         Assertions.assertEquals(List.of(), ModManifestReader.parse(VALID_MANIFEST.getBytes(StandardCharsets.UTF_8)).getTools());
@@ -295,9 +300,24 @@ final class ModManifestReaderTest {
     void parse_should_reject_invalid_tools() {
         Assertions.assertEquals(List.of("tools"), listToolSubjects("{\"id\": \"script\"}"));
         Assertions.assertEquals(List.of("tools[0]"), listToolSubjects("[\"script\"]"));
-        Assertions.assertEquals(List.of("tools[0].id"), listToolSubjects("[{\"description\": {\"en\": \"Runs a script.\"}}]"));
-        Assertions.assertEquals(List.of("tools[0].id"), listToolSubjects("[{\"id\": \"Script Tool\"}]"));
-        Assertions.assertEquals(List.of("tools[1].id"), listToolSubjects("[{\"id\": \"script\"}, {\"id\": \"script\"}]"));
+        Assertions.assertEquals(List.of("tools[0].id", "tools[0].entry"), listToolSubjects("[{\"description\": {\"en\": \"Runs a script.\"}}]"));
+        Assertions.assertEquals(List.of("tools[0].entry"), listToolSubjects("[{\"id\": \"script\"}]"));
+        Assertions.assertEquals(List.of("tools[0].entry"), listToolSubjects("[{\"id\": \"script\", \"entry\": \"org/example/Script\"}]"));
+        Assertions.assertEquals(List.of("tools[0].id"), listToolSubjects("[{\"id\": \"Script Tool\", \"entry\": \"org.example.Script\"}]"));
+        Assertions.assertEquals(List.of("tools[1].id"),
+                                listToolSubjects("[{\"id\": \"script\", \"entry\": \"org.example.A\"}, {\"id\": \"script\", \"entry\": \"org.example.B\"}]"));
+    }
+
+    @Test
+    void parse_should_not_read_the_tools_of_a_mod_for_an_unsupported_engine_version() throws ManifestException {
+        EngineVersion unsupported = EngineVersion.parse("0.1");
+
+        for (String tools : List.of("[{\"id\": \"script\"}]", "[{\"id\": \"script\", \"main\": \"org.example.Script\"}]", "5")) {
+            ModManifest manifest = ModManifestReader.parse(createManifestWithTools(tools, unsupported).getBytes(StandardCharsets.UTF_8));
+
+            Assertions.assertEquals(List.of(), manifest.getTools(), tools);
+            Assertions.assertTrue(manifest.checkEngine(EngineVersion.CURRENT).hasProblem(ProblemCode.ENGINE_UNSUPPORTED), tools);
+        }
     }
 
     @Test

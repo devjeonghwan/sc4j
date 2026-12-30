@@ -1,8 +1,5 @@
 package org.fogofwarlabs.sc4j.engine.mod.host;
 
-import org.fogofwarlabs.sc4j.base.log.LogLevel;
-import org.fogofwarlabs.sc4j.base.log.LogSink;
-import org.fogofwarlabs.sc4j.base.log.Logging;
 import org.fogofwarlabs.sc4j.base.version.Sc4jVersion;
 import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.engine.mod.test.TestModHost;
@@ -35,21 +32,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Tests the boot of a mod in the process: the context and run a mod instance gets, its run settings and launch options resolved for the run's
- * player locale, its launch and tools through the host, the launch options of its client, its shutdown, and a mod jar that builds on a required
+ * player locale, its launch through the host, the launch options of its client, its shutdown, and a mod jar that builds on a required
  * mod jar through layered class loaders.
  */
 final class ModHostTest {
     private static final @NotNull String MANIFEST = """
                                                     {"format": 1, "id": "recording", "name": {"en": "Recording"}, "version": "1.0.0", "engine": "%s",
-                                                     "entry": "org.example.RecordingMod", "tools": [{"id": "count"}, {"id": "missing"}]}
+                                                     "entry": "org.example.RecordingMod"}
                                                     """.formatted(EngineVersion.CURRENT);
     private static final @NotNull String LOCALE_MANIFEST = """
                                                            {"format": 1, "id": "texts", "name": {"en": "Texts"}, "version": "1.0.0", "engine": "%s",
-                                                            "entry": "org.example.RecordingMod", "tools": [{"id": "count"}],
+                                                            "entry": "org.example.RecordingMod",
                                                             "settings": [{"key": "locale", "type": "choice", "label": {"en": "Text language"},
                                                                           "options": ["enUS", "koKR"], "default": "enUS", "localeDefault": true}]}
                                                            """.formatted(EngineVersion.CURRENT);
@@ -84,7 +80,7 @@ final class ModHostTest {
             this.events.add("load " + context.getLocale() + " " + context.getArguments().getTexts() + " " +
                             context.getFiles().getStorageFolder().exists());
 
-            registration.registerHeadlessTask(new HeadlessTask() {
+            registration.registerTask(new ModTask() {
                 @Override
                 public @NotNull String getName() {
                     return "record";
@@ -95,7 +91,6 @@ final class ModHostTest {
                     RecordingMod.this.events.add("task " + run.getIdentity().getModId() + " " + request.findJoin());
                 }
             });
-            registration.registerTool("count", (run, arguments) -> arguments.getTexts().size());
         }
 
         @Override
@@ -201,46 +196,6 @@ final class ModHostTest {
             Assertions.assertEquals("enUS", host.getRun().getContext().getSettings().get(locale), "the default was not saved as a choice");
             Assertions.assertEquals("enUS", host.readLaunchOptions().get(TEXT_LOCALE.getKey()));
         }
-    }
-
-    @Test
-    void run_tool_should_run_the_registered_tool_of_the_manifest(@TempDir @NotNull Path directory) throws ManifestException,
-                                                                                                          ModException,
-                                                                                                          IOException,
-                                                                                                          SettingValuesException {
-        try (ModHost host = TestModHost.open(parseManifest(MANIFEST), new RecordingMod(new ArrayList<>()), directory, "a", "b")) {
-            Assertions.assertEquals(2, host.runTool("count"));
-
-            ModException unknown = Assertions.assertThrows(ModException.class, () -> host.runTool("export"));
-            ModException unregistered = Assertions.assertThrows(ModException.class, () -> host.runTool("missing"));
-
-            Assertions.assertTrue(unknown.getMessage().contains("has no tool export"), unknown.getMessage());
-            Assertions.assertTrue(unregistered.getMessage().contains("registered no code"), unregistered.getMessage());
-        }
-    }
-
-    @Test
-    void open_should_warn_about_a_declared_tool_without_registered_code(@TempDir @NotNull Path directory) throws ManifestException,
-                                                                                                                 ModException,
-                                                                                                                 IOException,
-                                                                                                                 SettingValuesException {
-        List<String> lines = new CopyOnWriteArrayList<>();
-        LogSink sink = (level, line) -> lines.add(level + " " + line);
-        LogLevel previousLevel = Logging.getLevel();
-
-        Logging.setLevel(LogLevel.INFO);
-        Logging.addSink(sink);
-
-        try (ModHost host = TestModHost.open(parseManifest(MANIFEST), new RecordingMod(new ArrayList<>()), directory, "a")) {
-            Assertions.assertEquals(1, host.runTool("count"));
-        } finally {
-            Logging.removeSink(sink);
-            Logging.setLevel(previousLevel);
-        }
-
-        Assertions.assertTrue(lines.stream().anyMatch(line -> line.startsWith(LogLevel.WARNING + " ") && line.contains("its tool missing")),
-                              lines::toString);
-        Assertions.assertTrue(lines.stream().noneMatch(line -> line.contains("its tool count")), lines::toString);
     }
 
     @Test

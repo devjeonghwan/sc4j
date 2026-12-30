@@ -64,8 +64,8 @@ import java.util.function.Supplier;
 
 /**
  * Runs one mod from its jar ({@link JarModSource}): turns the command line into the options of the engine's {@link ModHost}, wires the run's
- * Beacon.Link, launcher link and translator, boots the mod, runs one of its tools ({@code --tool}) or launches it, and shuts down in the
- * reverse order of what was opened.
+ * Beacon.Link, launcher link and translator, boots and launches the mod or runs one of its tools ({@code --tool}), and shuts down in the reverse
+ * order of what was opened.
  * <p>
  * The launcher link ({@code --launcher-link}, with the token of {@value LauncherLinkAddress#TOKEN_ENVIRONMENT_VARIABLE}) is optional; a link
  * that cannot be connected is logged and the run goes on without it. The translator works over the launcher link when the run has one, else
@@ -177,12 +177,20 @@ public final class RuntimeSession {
         } catch (ModException exception) {
             throw SessionFailure.create(RuntimeExitCode.MOD_FAILURE, exception.getCause(), "{0}", exception.getMessage());
         } catch (IOException exception) {
-            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception,
-                                        "The settings files or the storage folder cannot be used: {0}", exception.getMessage());
+            throw createFilesFailure(exception);
         } catch (SettingValuesException exception) {
-            throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null,
-                                        "The saved settings of {0} are missing or invalid.", source.getManifest().getId());
+            throw createSettingsFailure(source);
         }
+    }
+
+    private static @NotNull SessionFailure createFilesFailure(@NotNull IOException exception) {
+        return SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception,
+                                     "The settings files or the storage folder cannot be used: {0}", exception.getMessage());
+    }
+
+    private static @NotNull SessionFailure createSettingsFailure(@NotNull JarModSource source) {
+        return SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null,
+                                     "The saved settings of {0} are missing or invalid.", source.getManifest().getId());
     }
 
     private static void launch(@NotNull ModHost host, @NotNull LaunchRequest request) throws SessionFailure {
@@ -383,23 +391,29 @@ public final class RuntimeSession {
                                                .setReleaseStatus(toolId == null ? this.createReleaseStatus(work) : null)
                                                .setClientPlatform(new LwjglPlatform(new FfmpegVideoDecoder(), work))
                                                .build();
+
+        if (toolId != null) {
+            this.runTool(source, options, toolId);
+
+            return;
+        }
+
         ModHost host = openHost(source, options);
 
         this.shutdownSteps.push(host::close);
-
-        if (toolId != null) {
-            this.runTool(host, toolId);
-        } else {
-            launch(host, this.createLaunchRequest(host, permissions));
-        }
+        launch(host, this.createLaunchRequest(host, permissions));
     }
 
-    private void runTool(@NotNull ModHost host, @NotNull String toolId) throws SessionFailure {
+    private void runTool(@NotNull JarModSource source, @NotNull ModHostOptions options, @NotNull String toolId) throws SessionFailure {
         try {
-            this.toolStatus = host.runTool(toolId);
+            this.toolStatus = ModHost.runTool(source, options, toolId);
         } catch (ModException exception) {
             throw SessionFailure.create(RuntimeExitCode.MOD_FAILURE, exception.getCause(),
                                         "The tool {0} failed: {1}", toolId, exception.getMessage());
+        } catch (IOException exception) {
+            throw createFilesFailure(exception);
+        } catch (SettingValuesException exception) {
+            throw createSettingsFailure(source);
         } catch (RuntimeException | Error exception) {
             throw SessionFailure.create(RuntimeExitCode.RUN_FAILURE, exception, "The tool {0} failed: {1}", toolId, exception.toString());
         }
@@ -408,7 +422,7 @@ public final class RuntimeSession {
     }
 
     /**
-     * Creates the launch request of the command line: the headless task or the client, the replay in the mod's format it is in, the game to
+     * Creates the launch request of the command line: the task or the client, the replay in the mod's format it is in, the game to
      * join, and for a client run the launch option values from the mod arguments and the checked input script.
      */
     private @NotNull LaunchRequest createLaunchRequest(@NotNull ModHost host, @NotNull PermissionStore permissions) throws SessionFailure {

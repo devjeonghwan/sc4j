@@ -23,8 +23,8 @@ import java.util.Map;
  * The mod registers the definition of its games ({@link #getGameDefinition()}: random generator, entity kinds and capacities, systems, tick
  * phases and columns), its content ({@link #getContent()}: types, definitions, table columns and modifiers), the {@link ResourceProvider} of its
  * resources, the formats of its replays and saved games, how the engine creates its games ({@link #registerGames}), its client
- * ({@link #registerClient}), its own headless tasks ({@link #registerHeadlessTask}), its in-game options ({@link #registerOptions}), the launch
- * options of its client ({@link #registerLaunchOptions}), the code of the tools its manifest declares, and may add data to its identity.
+ * ({@link #registerClient}), its own tasks ({@link #registerTask}), its in-game options ({@link #registerOptions}), the launch
+ * options of its client ({@link #registerLaunchOptions}), and may add data to its identity.
  * <p>
  * The engine owns the process. A run with a window opens the client's first scene on the engine's
  * {@link ClientShell}; a headless run ({@code --task}) runs a named task: one of the mod's own, or one of the
@@ -33,7 +33,7 @@ import java.util.Map;
 public interface ModRegistration {
     /**
      * Registers the factory of the mod's client: the mod host opens the window and the devices on the engine's client shell, creates the first
-     * scene and runs the main loop. A mod registers at most one; without one it runs headless tasks only.
+     * scene and runs the main loop. A mod registers at most one; without one it runs tasks only.
      *
      * @param factory the factory of the client's first scene
      * @throws IllegalStateException if the registration is closed or a client is already registered
@@ -41,16 +41,16 @@ public interface ModRegistration {
     void registerClient(@NotNull ClientFactory factory);
 
     /**
-     * Registers a headless task of the mod. A task of the name of an engine default task replaces it for this mod.
+     * Registers a task of the mod. A task of the name of an engine default task replaces it for this mod.
      *
      * @param task the task
      * @throws IllegalArgumentException if the task's name is not lower case letters and digits separated by single hyphens
      * @throws IllegalStateException    if the registration is closed or a task of the name is already registered
      */
-    void registerHeadlessTask(@NotNull HeadlessTask task);
+    void registerTask(@NotNull ModTask task);
 
     /**
-     * Registers how the engine creates the mod's games, which the engine's default headless tasks and client need. A mod registers at most one of
+     * Registers how the engine creates the mod's games, which the engine's default tasks and client need. A mod registers at most one of
      * its games and its playback games ({@link #registerPlaybackGames}).
      *
      * @param factory the factory of the mod's games, called once the game definition is built
@@ -110,17 +110,6 @@ public interface ModRegistration {
      * @throws IllegalStateException    if the registration is closed or launch options are already registered
      */
     void registerLaunchOptions(@NotNull SettingsSchema options, @NotNull Map<@NotNull String, @NotNull String> aliases);
-
-    /**
-     * Registers the code of a command line tool that the manifest declares ({@code tools}); the mod host runs it on request instead of a
-     * client or headless task.
-     *
-     * @param toolId the tool id, an entry of the manifest's {@code tools}
-     * @param tool   the tool
-     * @throws IllegalArgumentException if the manifest declares no tool with the id
-     * @throws IllegalStateException    if the registration is closed or a tool with the id is already registered
-     */
-    void registerTool(@NotNull String toolId, @NotNull ModTool tool);
 
     /**
      * Adds data to the mod's identity, for example the build number of external data the mod checked. Two runs connect, replay and compare only when

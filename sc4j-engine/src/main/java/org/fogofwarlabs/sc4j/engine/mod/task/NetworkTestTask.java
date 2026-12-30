@@ -49,7 +49,7 @@ import java.util.concurrent.locks.LockSupport;
  * --tick-hashes <file>   writes the host's shared state hash after every tick, one hexadecimal number per line
  *}
  */
-public final class NetworkTestTask implements HeadlessTask {
+public final class NetworkTestTask implements ModTask {
     /**
      * The name of the task.
      */

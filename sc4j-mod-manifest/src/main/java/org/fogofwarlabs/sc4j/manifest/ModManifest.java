@@ -245,7 +245,7 @@ public final class ModManifest {
     }
 
     /**
-     * @return the mod tools ({@code tools}), in listed order; empty when there are none
+     * @return the mod tools ({@code tools}), in listed order; empty when there are none or this release does not support the mod's engine version
      */
     public @NotNull List<@NotNull ModToolEntry> getTools() {
         return this.tools;

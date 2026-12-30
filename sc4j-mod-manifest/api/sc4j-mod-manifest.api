@@ -79,8 +79,9 @@ public final class org.fogofwarlabs.sc4j.manifest.ModRequirement {
 }
 
 public final class org.fogofwarlabs.sc4j.manifest.ModToolEntry {
+  public java.lang.String getEntry();
   public java.lang.String getId();
-  public org.fogofwarlabs.sc4j.manifest.ModToolEntry(java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText);
+  public org.fogofwarlabs.sc4j.manifest.ModToolEntry(java.lang.String, java.lang.String, org.fogofwarlabs.sc4j.manifest.text.LocalizedText);
   public org.fogofwarlabs.sc4j.manifest.text.LocalizedText findDescription();
 }
 
@@ -475,7 +476,7 @@ public final class org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues {
   public static org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues createEmpty();
   public static org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues ofDefaults(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema) throws org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
   public static org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues resolve(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.Map<java.lang.String, ?>) throws org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
-  public static org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues resolve(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.Map<java.lang.String, ?>, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder) throws org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
+  public static org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues resolve(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.Map<java.lang.String, ?>, org.fogofwarlabs.sc4j.manifest.validation.ValidationResult$Builder);
   public void addListener(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues$Listener);
   public void removeListener(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues$Listener);
 }

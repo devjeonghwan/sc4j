@@ -35,7 +35,8 @@ import java.util.regex.Pattern;
  * <li>{@code settings}: the pre-run settings schema ({@link SettingsSchema#read});</li>
  * <li>{@code engineDefaults}: engine setting keys with values that pass the settings' checks;</li>
  * <li>{@code engineSettings}: the engine setting keys the launcher's form shows, each listed once;</li>
- * <li>{@code tools}: each entry has an id of the mod id's syntax, unique within the list, and an optional description;</li>
+ * <li>{@code tools}: each entry has an id of the mod id's syntax, unique within the list, an entry class and an optional description; the tools of
+ * a mod whose engine version this release does not support are not read;</li>
  * <li>{@code folders}: each entry has an id of the setting key syntax, unique within the list, a relative path inside the mod's storage
  * folder and a label;</li>
  * <li>every named image is a PNG file in the jar of at most {@link #MAXIMUM_IMAGE_SIZE} bytes.</li>
@@ -94,6 +95,7 @@ public final class ModManifestReader {
     private static final @NotNull String ENGINE_SETTINGS_FIELD = "engineSettings";
     private static final @NotNull String TOOLS_FIELD = "tools";
     private static final @NotNull String TOOL_ID_FIELD = "id";
+    private static final @NotNull String TOOL_ENTRY_FIELD = "entry";
     private static final @NotNull String TOOL_DESCRIPTION_FIELD = "description";
     private static final @NotNull String REQUIRES_FIELD = "requires";
     private static final @NotNull String REQUIREMENT_ID_FIELD = "id";
@@ -200,13 +202,7 @@ public final class ModManifestReader {
         SemanticVersion version = parseVersion(root.readRequiredString(VERSION_FIELD), problems);
         EngineVersion engine = parseEngine(root.readRequiredString(ENGINE_FIELD), problems);
         List<ModRequirement> requirements = readRequirements(root, id);
-        String entry = root.readRequiredString(ENTRY_FIELD);
-
-        if (entry != null && !ENTRY_PATTERN.matcher(entry).matches()) {
-            problems.add(ProblemCode.ENTRY_SYNTAX, ENTRY_FIELD,
-                         "Invalid entry {0}: expected a Java class name such as org.example.ExampleMod.", entry);
-        }
-
+        String entry = readEntryClass(root, ENTRY_FIELD);
         LocalizedText name = root.readRequiredLocalizedText(NAME_FIELD);
         LocalizedText description = root.readOptionalLocalizedText(DESCRIPTION_FIELD);
         List<String> authors = root.readOptionalStringList(AUTHORS_FIELD);
@@ -218,7 +214,7 @@ public final class ModManifestReader {
         SettingsSchema settings = SettingsSchema.read(root.readOptionalList(SETTINGS_FIELD), SETTINGS_FIELD, problems);
         SettingsSchema engineSettings = EngineSettings.SCHEMA.readDefaults(root.readOptionalObject(ENGINE_DEFAULTS_FIELD));
         SettingsSchema shownEngineSettings = readShownEngineSettings(root, engineSettings);
-        List<ModToolEntry> tools = readTools(root);
+        List<ModToolEntry> tools = readTools(root, engine);
         List<ModFolder> folders = readFolders(root);
 
         root.checkNoOtherFields();
@@ -231,6 +227,26 @@ public final class ModManifestReader {
                                name, description, authors == null ? List.of() : authors, license,
                                notices == null ? List.of() : notices, website, images,
                                settings, engineSettings, shownEngineSettings, tools, folders);
+    }
+
+    /**
+     * Reads the required name of a class that the mod jar provides to the engine.
+     *
+     * @param object the manifest object with the field
+     * @param field  the field name
+     * @return the binary name of the class, or {@code null} after a problem
+     */
+    private static @Nullable String readEntryClass(@NotNull JsonFieldReader object, @NotNull String field) {
+        String entry = object.readRequiredString(field);
+
+        if (entry != null && !ENTRY_PATTERN.matcher(entry).matches()) {
+            object.getProblems().add(ProblemCode.ENTRY_SYNTAX, object.getPath(field),
+                                     "Invalid entry {0}: expected a Java class name such as org.example.ExampleMod.", entry);
+
+            return null;
+        }
+
+        return entry;
     }
 
     /**
@@ -327,10 +343,19 @@ public final class ModManifestReader {
     }
 
     /**
-     * Reads the optional {@code tools}: a list of objects, each with an {@code id} of the mod id's syntax, unique within the list, and an
-     * optional localized {@code description}.
+     * Reads the optional {@code tools}: a list of objects, each with an {@code id} of the mod id's syntax, unique within the list, the class name
+     * {@code entry} and an optional localized {@code description}. The tools of a mod for an engine version that this release does not support are
+     * not read, whatever the field holds.
+     *
+     * @param root   the manifest's root object
+     * @param engine the engine API version of the mod, or {@code null} if it is missing or invalid
+     * @return the tools in listed order, empty when the manifest lists none or they are not read
      */
-    private static @NotNull List<@NotNull ModToolEntry> readTools(@NotNull JsonFieldReader root) {
+    private static @NotNull List<@NotNull ModToolEntry> readTools(@NotNull JsonFieldReader root, @Nullable EngineVersion engine) {
+        if (!root.has(TOOLS_FIELD) || engine != null && !EngineVersion.CURRENT.supports(engine)) {
+            return List.of();
+        }
+
         List<?> entries = root.readOptionalList(TOOLS_FIELD);
 
         if (entries == null) {
@@ -348,6 +373,7 @@ public final class ModManifestReader {
             }
 
             String toolId = tool.readRequiredString(TOOL_ID_FIELD);
+            String entry = readEntryClass(tool, TOOL_ENTRY_FIELD);
             LocalizedText description = tool.readOptionalLocalizedText(TOOL_DESCRIPTION_FIELD);
 
             tool.checkNoOtherFields();
@@ -361,8 +387,8 @@ public final class ModManifestReader {
                 toolId = null;
             }
 
-            if (toolId != null) {
-                tools.add(new ModToolEntry(toolId, description));
+            if (toolId != null && entry != null) {
+                tools.add(new ModToolEntry(toolId, entry, description));
             }
         }
 

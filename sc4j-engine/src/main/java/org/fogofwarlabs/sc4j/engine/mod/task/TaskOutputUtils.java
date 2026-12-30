@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Writes what the engine's default tasks and a mod's own headless tasks report: the per-tick state hashes, one hexadecimal number per line,
+ * Writes what the engine's default tasks and a mod's own tasks report: the per-tick state hashes, one hexadecimal number per line,
  * and the outcome of a game, {@code ticks <n>} and a line of space-separated {@code <slot index>=<outcome>} entries.
  */
 public final class TaskOutputUtils {

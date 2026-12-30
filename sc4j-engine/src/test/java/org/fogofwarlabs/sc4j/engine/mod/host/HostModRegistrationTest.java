@@ -6,7 +6,7 @@ import org.fogofwarlabs.sc4j.engine.content.definition.TypeDefinition;
 import org.fogofwarlabs.sc4j.engine.content.type.ContentId;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory;
-import org.fogofwarlabs.sc4j.engine.mod.HeadlessTask;
+import org.fogofwarlabs.sc4j.engine.mod.ModTask;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.mod.ModTool;
@@ -55,8 +55,8 @@ final class HostModRegistrationTest {
         }
     }
 
-    private static @NotNull HeadlessTask createTask(@NotNull String name) {
-        return new HeadlessTask() {
+    private static @NotNull ModTask createTask(@NotNull String name) {
+        return new ModTask() {
             @Override
             public @NotNull String getName() {
                 return name;
@@ -111,23 +111,23 @@ final class HostModRegistrationTest {
     void register_client_and_tasks_should_take_one_client_and_tasks_of_unique_valid_names() {
         HostModRegistration registration = createRegistration();
         ClientFactory client = started -> Assertions.fail("the registration creates no scene");
-        HeadlessTask task = createTask("check-map");
+        ModTask task = createTask("check-map");
 
         registration.registerClient(client);
-        registration.registerHeadlessTask(task);
+        registration.registerTask(task);
 
         Assertions.assertSame(client, registration.findClient());
         Assertions.assertEquals(Map.of("check-map", task), registration.getTasks());
         Assertions.assertThrows(IllegalStateException.class, () -> registration.registerClient(client));
-        Assertions.assertThrows(IllegalStateException.class, () -> registration.registerHeadlessTask(createTask("check-map")));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> registration.registerHeadlessTask(createTask("Check map")));
+        Assertions.assertThrows(IllegalStateException.class, () -> registration.registerTask(createTask("check-map")));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> registration.registerTask(createTask("Check map")));
 
         HostModRegistration closed = createRegistration();
 
         closed.close();
 
         Assertions.assertThrows(IllegalStateException.class, () -> closed.registerClient(client));
-        Assertions.assertThrows(IllegalStateException.class, () -> closed.registerHeadlessTask(task));
+        Assertions.assertThrows(IllegalStateException.class, () -> closed.registerTask(task));
         Assertions.assertThrows(IllegalStateException.class, () -> closed.registerGames(definition -> Assertions.fail("no games")));
     }
 

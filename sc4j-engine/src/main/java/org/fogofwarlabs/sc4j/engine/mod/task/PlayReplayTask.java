@@ -30,7 +30,7 @@ import java.util.function.BooleanSupplier;
  * --outcome <file>       writes the ticks and every player's outcome
  *}
  */
-public final class PlayReplayTask implements HeadlessTask {
+public final class PlayReplayTask implements ModTask {
     /**
      * The name of the task.
      */

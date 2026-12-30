@@ -49,7 +49,7 @@ public final class ExampleMod implements Mod {
      * A mod that refuses the run throws before it registers anything and releases what it opened itself.
      * <p>
      * Opens the example's pack and reads its content and maps from the example's class loader, then registers the rules and content of the
-     * example's games, the pack as the resource provider, the engine replay and save formats, its games for the engine's default headless tasks
+     * example's games, the pack as the resource provider, the engine replay and save formats, its games for the engine's default tasks
      * and client, the engine default client with the example's look and the tool {@value #MAPS_TOOL}.
      *
      * @param context      the manifest, settings, files, logger, translator, locale and arguments of the run

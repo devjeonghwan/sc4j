@@ -7,7 +7,7 @@ import org.jetbrains.annotations.Nullable;
 import java.nio.file.Path;
 
 /**
- * Describes what a mod's run is asked to start: the mod's client on a window or a headless task ({@link HeadlessTask}), a replay to play, a
+ * Describes what a mod's run is asked to start: the mod's client on a window or a task ({@link ModTask}), a replay to play, a
  * game to join, the values of the launch options the mod declares for its client ({@link ModRegistration#registerLaunchOptions}), the input
  * script that feeds the client's input ({@link org.fogofwarlabs.sc4j.engine.client.input.InputScript}) and whether the client runs
  * without showing its window and without sound. What the run is given is the separate {@link ModRun}.
@@ -42,9 +42,9 @@ public final class LaunchRequest {
         }
 
         /**
-         * Sets the headless task to run instead of the client.
+         * Sets the task to run instead of the client.
          *
-         * @param task the name of the task ({@link HeadlessTask#getName()}), or {@code null} to run the client
+         * @param task the name of the task ({@link ModTask#getName()}), or {@code null} to run the client
          * @return this instance for chaining
          */
         public @NotNull Builder setTask(@Nullable String task) {
@@ -91,7 +91,7 @@ public final class LaunchRequest {
         }
 
         /**
-         * Sets the input script that feeds the client's input from its first frame on; a headless task has no input and ignores it.
+         * Sets the input script that feeds the client's input from its first frame on; a task has no input and ignores it.
          *
          * @param inputScript the script file ({@link org.fogofwarlabs.sc4j.engine.client.input.InputScript#load}), or {@code null} for none
          * @return this instance for chaining
@@ -103,7 +103,7 @@ public final class LaunchRequest {
         }
 
         /**
-         * Sets whether the client runs without showing its window and without sound; a headless task has neither and ignores it.
+         * Sets whether the client runs without showing its window and without sound; a task has neither and ignores it.
          *
          * @param hidden whether the client is hidden
          * @return this instance for chaining
@@ -135,7 +135,7 @@ public final class LaunchRequest {
     /**
      * Creates a {@link LaunchRequest} instance.
      *
-     * @param task        the name of the headless task to run, or {@code null} for the client
+     * @param task        the name of the task to run, or {@code null} for the client
      * @param replay      the replay to play, or {@code null}
      * @param join        the game to join, or {@code null}
      * @param options     the values of the client's launch options
@@ -153,14 +153,14 @@ public final class LaunchRequest {
     }
 
     /**
-     * @return the name of the headless task to run, or {@code null} to run the client
+     * @return the name of the task to run, or {@code null} to run the client
      */
     public @Nullable String findTask() {
         return this.task;
     }
 
     /**
-     * @return {@code true} if the run is a headless task without window, audio and input, {@code false} if it runs the client
+     * @return {@code true} if the run is a task without window, audio and input, {@code false} if it runs the client
      */
     public boolean isHeadless() {
         return this.task != null;

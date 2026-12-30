@@ -519,7 +519,7 @@ configure(subprojects.findAll { module -> module.projectDir.parentFile == file('
 }
 
 // The determinism check of the example mod (tools/determinism-check): runtime JVMs play the same games of the example jar on Crossing with one
-// seed through the engine's headless tasks. Two local runs; a host and a guest on 127.0.0.1, whose local orders must change the game; the
+// seed through the engine's tasks. Two local runs; a host and a guest on 127.0.0.1, whose local orders must change the game; the
 // host's replay played back; the same network game over Beacon.Link with a node on 127.0.0.1 in the check's JVM; and a tick-stamped game
 // that allows rollback over jittery game and message links with its replay played back. Their per-tick state hashes, outcomes and replays must
 // be equal. The runtime JVMs run the runtime's class path. Report: build/determinism/determinism-report.txt.
@@ -953,7 +953,7 @@ def publishedModules = [
                                  'translator that sends to it.',
     'sc4j-translate-service'   : 'SC4J translation service: model presets and their download, the NLLB preset over CTranslate2, the worker with ' +
                                  'its batches and cache.',
-    'sc4j-runtime'             : 'SC4J runtime: reads a mod jar, loads the mod in its own class loader and runs its client in a window or a headless task.'
+    'sc4j-runtime'             : 'SC4J runtime: reads a mod jar, loads the mod in its own class loader and runs its client in a window or a task.'
 ]
 // Inside this build the coordinates of the published modules (as the mod plugin names them) resolve to their projects.
 allprojects {

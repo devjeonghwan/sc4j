@@ -28,7 +28,7 @@ final class HostModRegistration implements ModRegistration {
     private final @NotNull ModManifest manifest;
 
     private @Nullable ClientFactory client;
-    private final @NotNull Map<@NotNull String, @NotNull HeadlessTask> tasks;
+    private final @NotNull Map<@NotNull String, @NotNull ModTask> tasks;
     private ModPlaybackGames.@Nullable Factory games;
 
     private @Nullable SettingsSchema options;
@@ -82,9 +82,9 @@ final class HostModRegistration implements ModRegistration {
     }
 
     /**
-     * @return the registered headless tasks by name, in registration order
+     * @return the registered tasks by name, in registration order
      */
-    @NotNull Map<@NotNull String, @NotNull HeadlessTask> getTasks() {
+    @NotNull Map<@NotNull String, @NotNull ModTask> getTasks() {
         return Collections.unmodifiableMap(new LinkedHashMap<>(this.tasks));
     }
 
@@ -158,7 +158,7 @@ final class HostModRegistration implements ModRegistration {
 
     /**
      * Registers the factory of the mod's client: the mod host opens the window and the devices on the engine's client shell, creates the first
-     * scene and runs the main loop. A mod registers at most one; without one it runs headless tasks only.
+     * scene and runs the main loop. A mod registers at most one; without one it runs tasks only.
      *
      * @param factory the factory of the client's first scene
      * @throws IllegalStateException if the registration is closed or a client is already registered
@@ -175,14 +175,14 @@ final class HostModRegistration implements ModRegistration {
     }
 
     /**
-     * Registers a headless task of the mod. A task of the name of an engine default task replaces it for this mod.
+     * Registers a task of the mod. A task of the name of an engine default task replaces it for this mod.
      *
      * @param task the task
      * @throws IllegalArgumentException if the task's name is not lower case letters and digits separated by single hyphens
      * @throws IllegalStateException    if the registration is closed or a task of the name is already registered
      */
     @Override
-    public void registerHeadlessTask(@NotNull HeadlessTask task) {
+    public void registerTask(@NotNull ModTask task) {
         this.requireOpen();
 
         String name = task.getName();
@@ -198,7 +198,7 @@ final class HostModRegistration implements ModRegistration {
     }
 
     /**
-     * Registers how the engine creates the mod's games, which the engine's default headless tasks and client need. A mod registers at most one of
+     * Registers how the engine creates the mod's games, which the engine's default tasks and client need. A mod registers at most one of
      * its games and its playback games ({@link #registerPlaybackGames}).
      *
      * @param factory the factory of the mod's games, called once the game definition is built
@@ -283,7 +283,7 @@ final class HostModRegistration implements ModRegistration {
 
     /**
      * Registers the code of a command line tool that the manifest declares ({@code tools}); the mod host runs it on request instead of a
-     * client or headless task.
+     * client or task.
      *
      * @param toolId the tool id, an entry of the manifest's {@code tools}
      * @param tool   the tool

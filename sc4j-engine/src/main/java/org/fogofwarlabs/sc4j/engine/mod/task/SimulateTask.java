@@ -32,7 +32,7 @@ import java.util.Set;
  *}
  * Two runs of the same mod, map and seed write the same files on every machine.
  */
-public final class SimulateTask implements HeadlessTask {
+public final class SimulateTask implements ModTask {
     /**
      * The name of the task.
      */

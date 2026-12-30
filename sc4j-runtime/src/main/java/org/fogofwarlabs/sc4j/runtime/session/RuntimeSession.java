@@ -408,7 +408,7 @@ public final class RuntimeSession {
     }
 
     /**
-     * Creates the launch request of the command line: the headless task or the client, the replay in the mod's format it is in, the game to
+     * Creates the launch request of the command line: the task or the client, the replay in the mod's format it is in, the game to
      * join, and for a client run the launch option values from the mod arguments and the checked input script.
      */
     private @NotNull LaunchRequest createLaunchRequest(@NotNull ModHost host, @NotNull PermissionStore permissions) throws SessionFailure {

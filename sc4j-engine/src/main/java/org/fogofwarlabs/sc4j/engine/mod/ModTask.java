@@ -6,9 +6,9 @@ import org.jetbrains.annotations.NotNull;
  * Runs a mod without window, audio and input: a named job of the simulation for tests, research and servers, started with the runtime's
  * {@code --task <name>}. Its own arguments are the mod's arguments of the run ({@link ModContext#getArguments()}). The engine offers default
  * tasks for every mod that registers its games ({@link ModRegistration#registerGames}); a mod registers more of its own
- * ({@link ModRegistration#registerHeadlessTask}).
+ * ({@link ModRegistration#registerTask}).
  */
-public interface HeadlessTask {
+public interface ModTask {
     /**
      * @return the name of the task on the command line, such as {@code simulate}: lower case letters, digits and single hyphens
      */

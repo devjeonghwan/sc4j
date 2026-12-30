@@ -19,7 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
- * A test mod that registers a unit pool capacity of {@value #UNIT_LIMIT}, the {@link RecordingTask} as a headless task when its setting
+ * A test mod that registers a unit pool capacity of {@value #UNIT_LIMIT}, the {@link RecordingTask} as a task when its setting
  * {@value #HEADLESS_SETTING} is on, the engine replay and save formats (no command types, no factions or options) and the tools
  * {@value #ECHO_TOOL}, {@value #READ_TOOL} and {@value #RESTART_TOOL}, and writes {@value #CLOSED_FILE} into its storage when it is closed. Its
  * package lies outside the protected engine packages; the runtime loads it from the test jar.
@@ -31,7 +31,7 @@ public final class RecordingMod implements Mod {
     public static final @NotNull String CLOSED_FILE = "closed.txt";
 
     /**
-     * The boolean setting that registers the mod's headless task when it is on.
+     * The boolean setting that registers the mod's task when it is on.
      */
     public static final @NotNull String HEADLESS_SETTING = "headlessCapable";
 
@@ -88,7 +88,7 @@ public final class RecordingMod implements Mod {
         registration.getGameDefinition().setPoolCapacity(Unit.KIND, UNIT_LIMIT);
 
         if (context.getSettings().get(SettingKey.of(HEADLESS_SETTING, Boolean.class))) {
-            registration.registerHeadlessTask(new TestTask(new RecordingTask()));
+            registration.registerTask(new TestTask(new RecordingTask()));
         }
 
         registration.registerTool(ECHO_TOOL, RecordingMod::echo);

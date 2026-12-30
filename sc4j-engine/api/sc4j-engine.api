@@ -965,11 +965,6 @@ public class org.fogofwarlabs.sc4j.engine.app.scene.StandardSmartAction implemen
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardSmartAction(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.rules.StandardOrders, org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType, org.fogofwarlabs.sc4j.engine.client.command.RallyAction);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.mod.HeadlessTask {
-  public abstract java.lang.String getName();
-  public abstract void run(org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.engine.mod.LaunchRequest) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
-}
-
 public final class org.fogofwarlabs.sc4j.engine.mod.JoinTarget {
   public boolean isBeaconLinkRoom(org.fogofwarlabs.sc4j.net.discovery.FoundRoom<org.fogofwarlabs.sc4j.beaconlink.api.LinkParticipant>);
   public java.lang.String findBeaconLinkRoom();
@@ -1082,13 +1077,13 @@ public interface org.fogofwarlabs.sc4j.engine.mod.ModRegistration {
   public abstract void addIdentityData(byte[]);
   public abstract void registerClient(org.fogofwarlabs.sc4j.engine.app.ClientFactory);
   public abstract void registerGames(org.fogofwarlabs.sc4j.engine.mod.ModGames$Factory);
-  public abstract void registerHeadlessTask(org.fogofwarlabs.sc4j.engine.mod.HeadlessTask);
   public abstract void registerLaunchOptions(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, java.util.Map<java.lang.String, java.lang.String>);
   public abstract void registerOptions(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema);
   public abstract void registerPlaybackGames(org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames$Factory);
   public abstract void registerReplayFormat(org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory);
   public abstract void registerResourceProvider(org.fogofwarlabs.sc4j.engine.resource.ResourceProvider);
   public abstract void registerSaveFormat(org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory);
+  public abstract void registerTask(org.fogofwarlabs.sc4j.engine.mod.ModTask);
   public abstract void registerTool(java.lang.String, org.fogofwarlabs.sc4j.engine.mod.ModTool);
   public default org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry getContent();
   public default void registerLaunchOptions(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema);
@@ -1125,6 +1120,11 @@ public final class org.fogofwarlabs.sc4j.engine.mod.ModServices$Builder {
   public org.fogofwarlabs.sc4j.engine.mod.ModServices$Builder setBeaconLink(org.fogofwarlabs.sc4j.beaconlink.api.BeaconLink);
   public org.fogofwarlabs.sc4j.engine.mod.ModServices$Builder setReleaseStatus(org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus);
   public org.fogofwarlabs.sc4j.engine.mod.ModServices$Builder();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.mod.ModTask {
+  public abstract java.lang.String getName();
+  public abstract void run(org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.engine.mod.LaunchRequest) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
 }
 
 public interface org.fogofwarlabs.sc4j.engine.mod.ModTool {
@@ -1188,8 +1188,8 @@ public final class org.fogofwarlabs.sc4j.engine.mod.host.ModHost implements java
   public int runTool(java.lang.String) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
   public java.util.List<java.lang.String> getTaskNames();
   public org.fogofwarlabs.sc4j.engine.app.ClientFactory findClient();
-  public org.fogofwarlabs.sc4j.engine.mod.HeadlessTask findTask(java.lang.String);
   public org.fogofwarlabs.sc4j.engine.mod.ModRun getRun();
+  public org.fogofwarlabs.sc4j.engine.mod.ModTask findTask(java.lang.String);
   public org.fogofwarlabs.sc4j.manifest.ModManifest getManifest();
   public org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues readLaunchOptions() throws org.fogofwarlabs.sc4j.engine.mod.ModException;
   public static org.fogofwarlabs.sc4j.engine.mod.host.ModHost open(org.fogofwarlabs.sc4j.engine.mod.host.ModSource, org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions) throws org.fogofwarlabs.sc4j.engine.mod.ModException, java.io.IOException, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
@@ -1273,7 +1273,7 @@ public class org.fogofwarlabs.sc4j.engine.mod.room.ModRoomRules extends org.fogo
   public void setModData(org.fogofwarlabs.sc4j.engine.net.room.RoomModData);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.mod.task.NetworkGameTask implements org.fogofwarlabs.sc4j.engine.mod.HeadlessTask {
+public final class org.fogofwarlabs.sc4j.engine.mod.task.NetworkGameTask implements org.fogofwarlabs.sc4j.engine.mod.ModTask {
   public java.lang.String getName();
   public org.fogofwarlabs.sc4j.engine.mod.task.NetworkGameTask();
   public static final int DEFAULT_ROLLBACK_TICKS = 2000;
@@ -1298,7 +1298,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.task.NetworkGameTask impleme
   public void run(org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.engine.mod.LaunchRequest) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.mod.task.NetworkTestTask implements org.fogofwarlabs.sc4j.engine.mod.HeadlessTask {
+public final class org.fogofwarlabs.sc4j.engine.mod.task.NetworkTestTask implements org.fogofwarlabs.sc4j.engine.mod.ModTask {
   public java.lang.String getName();
   public org.fogofwarlabs.sc4j.engine.mod.task.NetworkTestTask();
   public static <A> java.util.List<java.lang.Long> play(org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.net.GameNetwork<A>, org.fogofwarlabs.sc4j.net.GameNetwork<A>, A, org.fogofwarlabs.sc4j.engine.game.MapReference, long, int, org.fogofwarlabs.sc4j.engine.session.SessionRules, org.fogofwarlabs.sc4j.net.NetworkClock) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
@@ -1316,7 +1316,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.task.NetworkTestTask impleme
   public void run(org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.engine.mod.LaunchRequest) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.mod.task.PlayReplayTask implements org.fogofwarlabs.sc4j.engine.mod.HeadlessTask {
+public final class org.fogofwarlabs.sc4j.engine.mod.task.PlayReplayTask implements org.fogofwarlabs.sc4j.engine.mod.ModTask {
   public java.lang.String getName();
   public org.fogofwarlabs.sc4j.engine.mod.task.PlayReplayTask();
   public static final java.lang.String NAME = "play-replay";
@@ -1325,7 +1325,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.task.PlayReplayTask implemen
   public void run(org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.engine.mod.LaunchRequest) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
 }
 
-public final class org.fogofwarlabs.sc4j.engine.mod.task.SimulateTask implements org.fogofwarlabs.sc4j.engine.mod.HeadlessTask {
+public final class org.fogofwarlabs.sc4j.engine.mod.task.SimulateTask implements org.fogofwarlabs.sc4j.engine.mod.ModTask {
   public java.lang.String getName();
   public org.fogofwarlabs.sc4j.engine.mod.task.SimulateTask();
   public static final int CHECKPOINT_INTERVAL = 100;

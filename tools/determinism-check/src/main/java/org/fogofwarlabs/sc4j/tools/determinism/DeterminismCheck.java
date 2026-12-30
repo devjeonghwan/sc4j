@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 /**
- * Checks the determinism of a mod across JVMs (the build's {@code determinismCheck}): it starts runtime JVMs with the engine's headless tasks of
+ * Checks the determinism of a mod across JVMs (the build's {@code determinismCheck}): it starts runtime JVMs with the engine's tasks of
  * the mod jar and compares what they wrote: {@code simulate} for the local games, {@code play-replay} for the replays and {@code network-game}
  * for the network games.
  * <ul>
@@ -232,7 +232,7 @@ public final class DeterminismCheck {
     }
 
     /**
-     * Starts a runtime JVM with a headless task of the mod in a folder of its own, which gets its output ({@code output.txt}), the files of the task
+     * Starts a runtime JVM with a task of the mod in a folder of its own, which gets its output ({@code output.txt}), the files of the task
      * and its install. The files of the task lie beside the install, which is closed to mods.
      */
     private @NotNull Run start(@NotNull String name, @NotNull String task,

@@ -281,7 +281,7 @@ public final class ModHostOptions {
         /**
          * Sets the client platform a windowed launch runs on, for example the headless platform of a test.
          *
-         * @param clientPlatform the platform, or {@code null} for none: the run has headless tasks only
+         * @param clientPlatform the platform, or {@code null} for none: the run has tasks only
          * @return this instance for chaining
          */
         public @NotNull Builder setClientPlatform(@Nullable ClientPlatform clientPlatform) {

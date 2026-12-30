@@ -28,7 +28,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
 /**
- * Runs the headless tasks of a mod in runtimes of the test's own process, each in a folder of its own with its install and what it writes, and plays
+ * Runs the tasks of a mod in runtimes of the test's own process, each in a folder of its own with its install and what it writes, and plays
  * the engine's network game task ({@link NetworkGameTask}) with two of them: the host in a thread of its own on the loopback address, the guest once
  * the host wrote its lobby port. Every runtime writes its per-tick state hashes, its outcome and, for a network game, its replay
  * ({@link TaskOutput}).

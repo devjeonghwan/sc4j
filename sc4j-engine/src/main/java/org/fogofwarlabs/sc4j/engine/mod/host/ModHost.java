@@ -69,9 +69,9 @@ import java.util.*;
  * ({@link ModHostOptions#findBeaconLinkFactory()}) and its release status ({@link ModHostOptions#findReleaseStatus()}), and hand everything to
  * the {@link ModRun}.</li>
  * </ol>
- * Then the caller asks for a launch ({@link #launch}: a headless task, or the run's client on the engine's {@link ClientShell}) or a tool
+ * Then the caller asks for a launch ({@link #launch}: a task, or the run's client on the engine's {@link ClientShell}) or a tool
  * ({@link #runTool}), and {@link #close} shuts down in the reverse order of the boot. A failed boot releases what it opened before it throws.
- * The headless tasks of a run are the mod's own and, for a mod that registered its games, the engine's defaults
+ * The tasks of a run are the mod's own and, for a mod that registered its games, the engine's defaults
  * ({@link org.fogofwarlabs.sc4j.engine.mod.task}) that the mod does not replace.
  */
 public final class ModHost implements AutoCloseable {
@@ -418,16 +418,16 @@ public final class ModHost implements AutoCloseable {
     }
 
     /**
-     * Collects the headless tasks of a run: the mod's own in registration order, then the engine's defaults whose names the mod does not use:
+     * Collects the tasks of a run: the mod's own in registration order, then the engine's defaults whose names the mod does not use:
      * every default for a mod with games, the replay playback for a mod with playback games only.
      *
      * @param registration the closed registration of the mod
      * @param run          the mod's run
      * @return the tasks by name
      */
-    private static @NotNull Map<@NotNull String, @NotNull HeadlessTask> collectTasks(@NotNull HostModRegistration registration, @NotNull ModRun run) {
-        Map<String, HeadlessTask> tasks = new LinkedHashMap<>(registration.getTasks());
-        List<HeadlessTask> defaults = List.of();
+    private static @NotNull Map<@NotNull String, @NotNull ModTask> collectTasks(@NotNull HostModRegistration registration, @NotNull ModRun run) {
+        Map<String, ModTask> tasks = new LinkedHashMap<>(registration.getTasks());
+        List<ModTask> defaults = List.of();
 
         if (run.findGames() != null) {
             defaults = List.of(new SimulateTask(), new PlayReplayTask(), new NetworkTestTask(), new NetworkGameTask());
@@ -435,7 +435,7 @@ public final class ModHost implements AutoCloseable {
             defaults = List.of(new PlayReplayTask());
         }
 
-        for (HeadlessTask task : defaults) {
+        for (ModTask task : defaults) {
             tasks.putIfAbsent(task.getName(), task);
         }
 
@@ -461,7 +461,7 @@ public final class ModHost implements AutoCloseable {
     private final @NotNull ModRun run;
 
     private final @Nullable ClientFactory client;
-    private final @NotNull Map<@NotNull String, @NotNull HeadlessTask> tasks;
+    private final @NotNull Map<@NotNull String, @NotNull ModTask> tasks;
     private final @NotNull Map<@NotNull String, @NotNull ModTool> tools;
 
     private final @NotNull SettingsSchema launchOptions;
@@ -521,19 +521,19 @@ public final class ModHost implements AutoCloseable {
     }
 
     /**
-     * @return the names of the run's headless tasks: the mod's own in registration order, then the engine's defaults it does not replace
+     * @return the names of the run's tasks: the mod's own in registration order, then the engine's defaults it does not replace
      */
     public @NotNull List<@NotNull String> getTaskNames() {
         return List.copyOf(this.tasks.keySet());
     }
 
     /**
-     * Finds a headless task of the run.
+     * Finds a task of the run.
      *
      * @param name the name of the task
      * @return the task, or {@code null} if the run has no task of the name
      */
-    public @Nullable HeadlessTask findTask(@NotNull String name) {
+    public @Nullable ModTask findTask(@NotNull String name) {
         return this.tasks.get(name);
     }
 
@@ -566,7 +566,7 @@ public final class ModHost implements AutoCloseable {
     }
 
     /**
-     * Launches the mod and returns when its run ends: the headless task the request names, else the run's client ({@link #findClient}) on a
+     * Launches the mod and returns when its run ends: the task the request names, else the run's client ({@link #findClient}) on a
      * window of the engine's {@link ClientShell} on the options' client platform.
      *
      * @param request what to start
@@ -579,7 +579,7 @@ public final class ModHost implements AutoCloseable {
         String modId = this.getManifest().getId();
 
         if (taskName != null) {
-            HeadlessTask task = this.tasks.get(taskName);
+            ModTask task = this.tasks.get(taskName);
 
             if (task == null) {
                 throw ModException.create("The mod {0} has no task {1}; its tasks are {2}.", modId, taskName, this.getTaskNames());
@@ -594,7 +594,7 @@ public final class ModHost implements AutoCloseable {
         ClientPlatform platform = this.clientPlatform;
 
         if (factory == null) {
-            throw ModException.create("The mod {0} has no client; its headless tasks are {1}.", modId, this.getTaskNames());
+            throw ModException.create("The mod {0} has no client; its tasks are {1}.", modId, this.getTaskNames());
         }
 
         if (platform == null) {

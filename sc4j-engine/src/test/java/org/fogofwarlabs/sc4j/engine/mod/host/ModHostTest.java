@@ -84,7 +84,7 @@ final class ModHostTest {
             this.events.add("load " + context.getLocale() + " " + context.getArguments().getTexts() + " " +
                             context.getFiles().getStorageFolder().exists());
 
-            registration.registerHeadlessTask(new HeadlessTask() {
+            registration.registerTask(new ModTask() {
                 @Override
                 public @NotNull String getName() {
                     return "record";

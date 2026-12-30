@@ -4,7 +4,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * Runs a command line tool of a mod, such as a data check or an export, inside the mod's run: the mod registers it under an id of the
- * manifest's {@code tools} ({@link ModRegistration#registerTool}), and the mod host runs it instead of a client or headless task
+ * manifest's {@code tools} ({@link ModRegistration#registerTool}), and the mod host runs it instead of a client or task
  * ({@code sc4j-runtime --tool <id>}, or the launcher command {@code tool <mod id> <tool id>}).
  */
 @FunctionalInterface

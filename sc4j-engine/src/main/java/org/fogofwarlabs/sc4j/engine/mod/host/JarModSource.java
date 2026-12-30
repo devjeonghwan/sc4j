@@ -4,7 +4,9 @@ import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.check.ModAccess;
 import org.fogofwarlabs.sc4j.check.ModChecker;
+import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.engine.mod.ModTool;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModContentDigestUtils;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.manifest.*;
@@ -24,7 +26,7 @@ import java.util.*;
 
 /**
  * Provides the mod of a mod jar: its manifest is read and validated without loading a class, its classes and those of the mods it requires
- * are checked ({@link ModChecker}), the entry class is created in the jar's own {@link ModClassLoader}, and the content digest is the jar's
+ * are checked ({@link ModChecker}), the mod and its tools are created in the jar's own {@link ModClassLoader}, and the content digest is the jar's
  * ({@link ModContentDigestUtils}). The jar is opened once and stays open until the source is closed.
  * <p>
  * The mods the manifest requires ({@code requires}) are looked up among the jars of the install's mods folder by their manifest ids, each
@@ -202,14 +204,14 @@ public final class JarModSource extends ModSource implements AutoCloseable {
     }
 
     /**
-     * Creates the mod with the class loaders it needs; the mod host closes the result when the run ends.
+     * Opens the class loaders of the mod's classes; the mod host closes the result when the run ends. No class of the mod is initialized.
      * <p>
-     * Resolves the required mods in the install's mods folder, computes their identities, checks the classes of all of them and of the mod,
-     * creates the class loaders and then the entry class. No class of a mod is loaded before every check passed.
+     * Resolves the required mods in the install's mods folder, computes their identities, checks the classes of all of them and of the mod and
+     * creates the class loaders.
      *
      * @param options the options of the mod host: the install with the mods a jar requires, and the parent class loader
-     * @return the created mod with its class loader
-     * @throws ModException if a required mod is missing or unusable, a mod uses what is not open to mods, or the entry cannot be created
+     * @return the opened classes of the mod
+     * @throws ModException if a required mod is missing or unusable, or a mod uses what is not open to mods
      */
     @Override
     @NotNull LoadedMod load(@NotNull ModHostOptions options) throws ModException {
@@ -232,9 +234,7 @@ public final class JarModSource extends ModSource implements AutoCloseable {
 
             checkCode(resolved, access, parent);
 
-            ModClassLoader classLoader = loader.createClassLoader(resolved);
-
-            return new LoadedMod(loader.createMod(classLoader, this.archive), classLoader, requirementData, releases);
+            return new LoadedMod(loader.createClassLoader(resolved), requirementData, releases);
         } catch (ModException | RuntimeException | Error exception) {
             IgnoreException.execute(
                     releases.reversed().toArray(IgnoreException.Callback[]::new)
@@ -242,6 +242,31 @@ public final class JarModSource extends ModSource implements AutoCloseable {
 
             throw exception;
         }
+    }
+
+    /**
+     * Creates the mod: the manifest's {@code entry}.
+     *
+     * @param classLoader the class loader of the mod's classes
+     * @return the mod, not loaded yet
+     * @throws ModException if the mod cannot be created
+     */
+    @Override
+    @NotNull Mod createMod(@NotNull ClassLoader classLoader) throws ModException {
+        return ModLoader.createEntry(Mod.class, this.getManifest().getEntry(), classLoader, this.getJar());
+    }
+
+    /**
+     * Creates a tool of the mod: the class the tool's entry names.
+     *
+     * @param classLoader the class loader of the mod's classes
+     * @param tool        the entry of the manifest's {@code tools}
+     * @return the created tool
+     * @throws ModException if the tool cannot be created
+     */
+    @Override
+    @NotNull ModTool createTool(@NotNull ClassLoader classLoader, @NotNull ModToolEntry tool) throws ModException {
+        return ModLoader.createEntry(ModTool.class, tool.getEntry(), classLoader, this.getJar());
     }
 
     /**

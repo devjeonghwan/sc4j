@@ -23,7 +23,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Tests the class loaders of a mod and the mods it requires, creating the entry class and the failures for unusable entries.
+ * Tests the class loaders of a mod and the mods it requires, creating an entry and the failures for unusable classes.
  */
 final class ModLoaderTest {
     private static final @NotNull String MANIFEST = """
@@ -45,10 +45,9 @@ final class ModLoaderTest {
 
     private static void assertRejected(@NotNull Path directory, @NotNull String entry, @NotNull String reason) throws IOException, ManifestException {
         try (ModJar jar = openJar(directory, "example", entry, ExampleMod.class, NotAMod.class, ArgumentMod.class)) {
-            ModLoader loader = createLoader();
             ModArchive archive = ModManifestReader.read(jar);
-            ModClassLoader classLoader = loader.createClassLoader(new ResolvedMod(jar, archive, List.of()));
-            ModException exception = Assertions.assertThrows(ModException.class, () -> loader.createMod(classLoader, archive));
+            ModClassLoader classLoader = createLoader().createClassLoader(new ResolvedMod(jar, archive, List.of()));
+            ModException exception = Assertions.assertThrows(ModException.class, () -> ModLoader.createEntry(Mod.class, entry, classLoader, archive.getPath()));
 
             Assertions.assertTrue(exception.getMessage().contains(reason), exception.getMessage());
         }
@@ -56,12 +55,11 @@ final class ModLoaderTest {
 
 
     @Test
-    void create_mod_should_create_the_entry_from_the_mod_jar(@TempDir @NotNull Path directory) throws IOException, ManifestException, ModException {
+    void create_entry_should_create_the_class_from_the_mod_jar(@TempDir @NotNull Path directory) throws IOException, ManifestException, ModException {
         try (ModJar jar = openJar(directory, "example", ExampleMod.class.getName(), ExampleMod.class)) {
-            ModLoader loader = createLoader();
             ModArchive archive = ModManifestReader.read(jar);
-            ModClassLoader classLoader = loader.createClassLoader(new ResolvedMod(jar, archive, List.of()));
-            Mod mod = loader.createMod(classLoader, archive);
+            ModClassLoader classLoader = createLoader().createClassLoader(new ResolvedMod(jar, archive, List.of()));
+            Mod mod = ModLoader.createEntry(Mod.class, archive.getManifest().getEntry(), classLoader, archive.getPath());
 
             Assertions.assertEquals(ExampleMod.class.getName(), mod.getClass().getName());
             Assertions.assertSame(classLoader, mod.getClass().getClassLoader());
@@ -69,7 +67,7 @@ final class ModLoaderTest {
     }
 
     @Test
-    void create_mod_should_reject_entries_that_are_not_usable_mods(@TempDir @NotNull Path directory) throws IOException, ManifestException {
+    void create_entry_should_reject_classes_that_are_not_usable_mods(@TempDir @NotNull Path directory) throws IOException, ManifestException {
         assertRejected(directory, NotAMod.class.getName(), "does not implement");
         assertRejected(directory, ArgumentMod.class.getName(), "no public constructor without arguments");
         assertRejected(directory, "org.fogofwarlabs.sc4j.testmod.MissingMod", "cannot be loaded");

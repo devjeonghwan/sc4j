@@ -30,7 +30,7 @@ API 요소의 Javadoc은 계약의 일부입니다. 모든 API 요소에 Javadoc
 | `sc4j-engine-client-lwjgl` | 데스크톱 클라이언트 플랫폼 `LwjglPlatform`(GLFW, OpenGL, OpenAL, Ogg Vorbis, Windows 부가 기능). 구현은 내부 요소입니다 | `sc4j-engine-client-lwjgl/api/sc4j-engine-client-lwjgl.api` |
 | `sc4j-engine-client-ffmpeg` | FFmpeg 동영상 디코더 `FfmpegVideoDecoder` | `sc4j-engine-client-ffmpeg/api/sc4j-engine-client-ffmpeg.api` |
 | `sc4j-engine-script` | 스크립트 호스트(WebAssembly로 빌드한 QuickJS)와 그 인스펙터. wasmtime 바인딩은 내부 요소입니다 | `sc4j-engine-script/api/sc4j-engine-script.api` |
-| `sc4j-engine` | 모드 API(`engine.mod`), 모드 호스트(`engine.mod.host`), 기본 헤드리스 태스크(`engine.mod.task`), 모드 정체성(`engine.mod.identity`), 클라이언트 셸과 저장된 게임 목록(`engine.app`), 설정 폼(`engine.app.form`), 엔진 기본 클라이언트와 씬(`engine.app.scene`), 위젯 없는 로비 부품(`engine.app.lobby`) | `sc4j-engine/api/sc4j-engine.api` |
+| `sc4j-engine` | 모드 API(`engine.mod`), 모드 호스트(`engine.mod.host`), 기본 태스크(`engine.mod.task`), 모드 정체성(`engine.mod.identity`), 클라이언트 셸과 저장된 게임 목록(`engine.app`), 설정 폼(`engine.app.form`), 엔진 기본 클라이언트와 씬(`engine.app.scene`), 위젯 없는 로비 부품(`engine.app.lobby`) | `sc4j-engine/api/sc4j-engine.api` |
 | `sc4j-catalog` | GitHub 릴리즈, 릴리즈 버전, 새 릴리즈 확인, 모드 카탈로그 | `sc4j-catalog/api/sc4j-catalog.api` |
 | `sc4j-translate` | `ModContext.getTranslator()`의 번역 계약: 번역기, 요청, 맥락과 용어집 항목, 번역, 상태, 우선순위 | `sc4j-translate/api/sc4j-translate.api` |
 

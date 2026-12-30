@@ -9,7 +9,7 @@
  * its client ({@link org.fogofwarlabs.sc4j.engine.app.ClientFactory}) and its own tasks
  * ({@link org.fogofwarlabs.sc4j.engine.mod.ModTask}) beside the engine's defaults (subpackage {@code task}). Settings are typed
  * ({@link org.fogofwarlabs.sc4j.manifest.settings.SettingKey}): the run's settings (the manifest's and the engine's) and the mod's in-game options.
- * The tools of the manifest run inside the mod's run ({@link org.fogofwarlabs.sc4j.engine.mod.ModTool}). The mod host is in the subpackage
- * {@code host}.
+ * The tools of the manifest are classes of their own that run without the mod ({@link org.fogofwarlabs.sc4j.engine.mod.ModTool}). The mod host is in
+ * the subpackage {@code host}.
  */
 package org.fogofwarlabs.sc4j.engine.mod;

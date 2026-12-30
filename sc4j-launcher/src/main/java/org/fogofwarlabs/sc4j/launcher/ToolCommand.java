@@ -32,7 +32,7 @@ import java.util.Locale;
  * their manifests ({@code tools}).
  * <p>
  * Without a mod id it lists the tools of every installed mod with their descriptions; with a mod id only the tools of that mod. With a tool
- * id it runs the tool inside the mod's run in a runtime process of its own ({@link #createCommand}) that shares the standard input, output
+ * id it runs the tool without the mod in a runtime process of its own ({@link #createCommand}) that shares the standard input, output
  * and error of the launcher and works in the caller's current folder, and returns the tool's exit status. The options say what the tool may
  * do besides using what its arguments name ({@link RuntimeArguments#ALLOW_OPTION}). A mod that is not installed, a mod with an error and an
  * unknown tool are refused with a short message.
@@ -119,6 +119,16 @@ final class ToolCommand {
             return USAGE_STATUS;
         }
 
+        if (entry.getStatus() == ModStatus.ERROR) {
+            errors.println(Exceptions.format("The mod {0} cannot run:", modId));
+
+            for (ModIssue issue : entry.getIssues()) {
+                errors.println(issue.describeDetail());
+            }
+
+            return FAILURE_STATUS;
+        }
+
         if (arguments.size() <= TOOL_ID_ARGUMENT) {
             printTools(catalog, modId, output);
 
@@ -133,16 +143,6 @@ final class ToolCommand {
             printTools(catalog, modId, errors);
 
             return USAGE_STATUS;
-        }
-
-        if (entry.getStatus() == ModStatus.ERROR) {
-            errors.println(Exceptions.format("The mod {0} cannot run:", modId));
-
-            for (ModIssue issue : entry.getIssues()) {
-                errors.println(issue.describeDetail());
-            }
-
-            return FAILURE_STATUS;
         }
 
         RuntimeCommand command;
@@ -179,8 +179,8 @@ final class ToolCommand {
     }
 
     /**
-     * Creates the command that runs a mod tool: the install's runtime program with the mod's files and the tool's id and arguments. The tool runs
-     * inside the mod's run:
+     * Creates the command that runs a mod tool: the install's runtime program with the mod's files and the tool's id and arguments. The runtime
+     * runs the tool without the mod:
      * {@snippet lang = "text":
      * <java home>/bin/java <the lines of <install>/runtime/bin/sc4j-runtime.launch, ${APP_HOME} being <install>/runtime>
      *     --install <install> --mod <mod jar>

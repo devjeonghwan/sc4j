@@ -19,10 +19,11 @@ import java.util.List;
 import java.util.Properties;
 
 /**
- * Tests the tasks of the mod plugin that start the engine, over stubs of it and with the configuration cache: the check of the mod jar before
- * it runs or is installed, and what a run may do.
+ * Tests the tasks of the mod plugin that build the mod jar and start the engine, over stubs of it and with the configuration cache: the classes
+ * the mod jar must hold, the check of the mod jar before it runs or is installed, and what a run may do.
  */
 final class ModCheckTaskTest {
+    private static final @NotNull String JAR_TASK = ":jar";
     private static final @NotNull String CHECK_TASK = ":checkMod";
     private static final @NotNull String RUN_TASK = ":run";
     private static final @NotNull String INSTALL_TASK = ":installMod";
@@ -65,6 +66,10 @@ final class ModCheckTaskTest {
                                                                     id 'java-library'
                                                                 }
                                                                 """;
+    private static final @NotNull String TOOLS_MANIFEST = """
+                                                          {"format": 1, "id": "test-mod", "entry": "example.Entry",
+                                                           "tools": [{"id": "maps", "entry": "example.MapsTool"}, {"id": "report", "entry": "%s"}]}
+                                                          """;
 
     private static void write(@NotNull Path file, @NotNull String text) throws IOException {
         Files.createDirectories(file.getParent());
@@ -115,6 +120,22 @@ final class ModCheckTaskTest {
         write(this.project.resolve("library/build.gradle"), LIBRARY_BUILD_SCRIPT);
         writeMod(this.project, "test-mod");
         writeMod(this.project.resolve("base-mod"), "base-mod");
+    }
+
+    @Test
+    void jar_should_refuse_a_tool_whose_class_is_not_in_the_mod_jar() throws IOException {
+        Path manifest = this.project.resolve("src/main/resources/sc4j-mod.json");
+
+        write(this.project.resolve("src/main/java/example/MapsTool.java"), "package example;\n\npublic final class MapsTool {\n}\n");
+        write(manifest, TOOLS_MANIFEST.formatted("example.ReportTool"));
+        BuildResult missing = this.createRunner(JAR_TASK).buildAndFail();
+
+        write(manifest, TOOLS_MANIFEST.formatted("example.MapsTool"));
+        BuildResult complete = this.createRunner(JAR_TASK).build();
+
+        Assertions.assertTrue(missing.getOutput().contains(" lacks the class example.ReportTool of the tool report of sc4j-mod.json."),
+                              missing.getOutput());
+        Assertions.assertEquals(TaskOutcome.SUCCESS, complete.task(JAR_TASK).getOutcome());
     }
 
     @Test

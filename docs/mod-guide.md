@@ -78,25 +78,25 @@ A mod id is lower-case letters and digits in groups joined by single hyphens (`m
 
 The mod plugin adds `version` and `engine` ([section 4.1](#41-manifest-fields)).
 
-The entry class registers a headless task that logs one line, and the client whose first screen a window run opens:
+The entry class registers a task that logs one line, and the client whose first screen a window run opens:
 
 ```java
 package com.example.mymod;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.engine.mod.HeadlessTask;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
+import org.fogofwarlabs.sc4j.engine.mod.ModTask;
 
 public final class MyMod implements Mod {
     @Override
     public void load(ModContext context, ModRegistration registration) {
         Logger log = context.getLogger();
 
-        registration.registerHeadlessTask(new HeadlessTask() {
+        registration.registerTask(new ModTask() {
             @Override
             public String getName() {
                 return "hello";
@@ -218,7 +218,7 @@ READY   my-mod               my-mod.jar
 3. Orders and commands ([section 2.3](#23-add-commands-and-orders)).
 4. A map, copied into the storage at the first run ([section 2.4](#24-maps-and-first-run-content)).
 5. Winning: the victory rule and triggers ([section 2.2.10](#2210-triggers)).
-6. Screens and headless tasks ([section 2.5](#25-client-screens), [section 2.14](#214-headless-tasks-and-mod-tools)).
+6. Screens, tasks and tools ([section 2.5](#25-client-screens), [section 2.14](#214-tasks-and-tools)).
 7. A determinism check ([section 3.1](#31-determinism-shared-and-local-state)).
 
 ## 2. How-to
@@ -2093,7 +2093,7 @@ Example: the example's [`sc4j-mod.json`](../mods/example/src/main/resources/sc4j
 - A `choice` with `"localeDefault": true` names locales in its options (`enUS`, `ko-KR`) and defaults to the option of the user's locale (`koKR` for Korean in Korea), else to `default`.
   - The mod host resolves the run's settings, in-game options and launch options for the run's locale (`ModContext.getLocale()`), the launcher its form and the settings check of its mod list for its display language (`SettingsSchema.withLocale(locale)`).
   - A value equal to that default is not saved, so the setting follows the user's locale until the user picks another option, and the mod declares no option of its own for it.
-- Missing required settings make the mod `WARNING`.
+- Missing required settings make the mod `WARNING`. A game and a task do not start without them; a tool does ([section 2.14.2](#2142-tools)).
 
 #### 2.11.2 Directory settings
 
@@ -2139,7 +2139,7 @@ The mod reads the path with `ModContext.getSettings().get(SettingKey.of(key, Str
 - A client run then takes the mod arguments after `--` as those options: `--<key> <value>`, a `boolean` option as a flag, a list option once per element, a `PairSetting` or `DecimalPairSetting` as its text such as `--window 640x480` (`SettingArgumentsUtils.parse` and `toArguments`). There are no positional arguments.
 - `registerLaunchOptions(schema, aliases)` adds aliases, short or alternative names that start with `-` and stand for an option (`Map.of("-h", "help")`; checked with `SettingArgumentsUtils.checkAliases`).
 - The runtime checks the arguments with `ModHost.readLaunchOptions` (unknown options or invalid values end the run with exit code 2), and the launch request carries them (`LaunchRequest.getOptions()`).
-- A mod without launch options reads `ModContext.getArguments()` itself, a `ProgramArguments` ([section 2.14](#214-headless-tasks-and-mod-tools)).
+- A mod without launch options reads `ModContext.getArguments()` itself, a `ProgramArguments` ([section 2.14.3](#2143-arguments)).
 
 ### 2.12 Translation
 
@@ -2208,7 +2208,7 @@ The engine's texts and models:
 Goal: tests that boot the mod through the engine, run its games and drive its client.
 
 1. Add the engine's test fixtures to the mod's tests.
-2. Boot the mod with `TestModHost` and run a task, a tool or an offscreen client.
+2. Boot the mod with `TestModHost` and run a task or an offscreen client; run a tool with `TestModHost.runTool`.
 3. Check determinism outside the test's process with two runtime runs and the replay.
 
 ```groovy
@@ -2221,16 +2221,17 @@ dependencies {
 ModHost host = TestModHost.open(TestModHost.readManifest(MyMod.class), new MyMod(), folder);
 ```
 
-Result: the mod is booted through the engine's `ModHost` (no jar, no fakes) with its install in a scratch folder; `host.launch(...)`, `host.runTool(...)` or an offscreen client run against it.
+Result: the mod is booted through the engine's `ModHost` (no jar, no fakes) with its install in a scratch folder; `host.launch(...)` or an offscreen client run against it.
 
 - A test's own code and a mod instance booted by it are not checked ([section 2.17.1](#2171-what-a-mod-may-use)); `checkMod` checks the jar.
-- The storage folder works as in a run. Nobody can be asked in a test, so a place outside it is refused, except a path among the mod arguments of `open`, which counts as typed by the user. `setPermissions(store)` of the options gives the run a `PermissionStore` of the test, with grants of its own.
+- The storage folder works as in a run. Nobody can be asked in a test, so a place outside it is refused, except a path among the arguments given to `open` or `runTool`, which counts as typed by the user. `setPermissions(store)` of the options gives the run a `PermissionStore` of the test, with grants of its own.
 
 Example: [`ExampleModTest`](../mods/example/src/test/java/org/fogofwarlabs/sc4j/example/ExampleModTest.java), [`ExampleClientScenario`](../mods/example-client/src/test/java/org/fogofwarlabs/sc4j/exampleclient/client/ExampleClientScenario.java) (an offscreen client).
 
 In the test's process:
 
 - `TestModHost.open(manifest, mod, folder, arguments...)` boots a mod instance.
+- `TestModHost.runTool(manifest, mod, folder, toolId, arguments...)` runs a tool of the mod as the runtime does, without loading the mod instance, and returns the exit status.
 - `ModHost.open(JarModSource.read(jar), TestModHost.createOptions(folder).build())` boots the built jar in its own class loader as the runtime does.
 - Offscreen tests: create a `SceneClient` over an `ImageCanvas` with a silent audio device from `host.getRun()` (the headless platform), start it with `host.findClient()`, send input with `client.handleInput` and run `client.runFrame`.
 - `ImageIO.write(canvas.getImage(), "png", file)` saves a picture in the test.
@@ -2252,15 +2253,28 @@ Outside the test's process:
 
 The published test fixtures are listed in the [API policy](api-policy.md#1-what-the-api-is).
 
-### 2.14 Headless tasks and mod tools
+### 2.14 Tasks and tools
 
-Goal: work the mod runs without a window, as a runtime task or as a command line tool.
+Goal: work of the mod beside its client, started from the command line.
 
-1. Implement a `HeadlessTask` with a name and register it with `registerHeadlessTask`; the runtime's `--task <name>` runs it.
-2. For a command line tool, declare it in the manifest's `tools` and register its code with `registerTool` under the same id.
+| | Task | Tool |
+|---|---|---|
+| What it is | a job on the loaded game | a program without the game |
+| Class | `ModTask` | `ModTool` |
+| Declared | in `load` with `registerTask` | in the manifest's `tools` |
+| Started with | `sc4j-runtime --mod <jar> --task <name>` | `SC4J.bat tool <mod id> <tool id>` |
+| Gets | `ModRun`, `LaunchRequest` | `ModContext` |
+| Without a required setting | does not start | starts |
+
+#### 2.14.1 Tasks
+
+Goal: a job that uses the mod's games, content or formats, for example a simulation.
+
+1. Implement a `ModTask` with a name.
+2. Register it in `load` with `registerTask`.
 
 ```java
-registration.registerHeadlessTask(new HeadlessTask() {
+registration.registerTask(new ModTask() {
     @Override
     public String getName() {
         return "list-maps";
@@ -2268,45 +2282,100 @@ registration.registerHeadlessTask(new HeadlessTask() {
 
     @Override
     public void run(ModRun run, LaunchRequest request) throws ModException {
-        run.getContext().getLogger().info("MAPS: {0}", run.requireGames().getMaps().size());
+        for (MapReference map : run.requireGames().getMaps()) {
+            run.getContext().getLogger().info("MAP: {0}", map.getName());
+        }
     }
-});
-registration.registerTool("maps", (run, arguments) -> {
-    if (!arguments.isEmpty()) {
-        throw ModException.create("Tool maps takes no arguments: {0}", arguments);
-    }
-
-    System.out.println(run.requireGames().getMaps().size());
-
-    return 0;
 });
 ```
 
-Result: `sc4j-runtime --mod <jar> --task list-maps` runs the task without window, audio or input; `SC4J.bat tool my-mod maps` runs the tool and exits with its return value.
+Result: `sc4j-runtime --mod <jar> --task list-maps` loads the mod, runs the task and closes the mod.
 
-Example: the `maps` tool of [`ExampleMod`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/ExampleMod.java); the example has no task of its own and runs the engine's default tasks ([section 4.3](#43-default-headless-tasks)).
+Example: the engine's default tasks ([section 4.3](#43-default-tasks)), such as [`NetworkGameTask`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/mod/task/NetworkGameTask.java); the example mod registers none of its own.
 
-Tasks:
-
-- The runtime's `--task <name>` runs a `HeadlessTask` (no window, audio or input): `getName()`, `run(ModRun, LaunchRequest)`.
-- Its arguments are the mod arguments after `--`, read with `run.getContext().getArguments().parseOptions(name, valueOptions, flags)`, which refuses unknown ones.
-- `registerGames` gives every mod the engine's default tasks ([section 4.3](#43-default-headless-tasks)).
+- A task has no window, audio or input.
+- Its arguments are the mod arguments after `--`, read with `run.getContext().getArguments()` ([section 2.14.3](#2143-arguments)).
+- `registerGames` gives every mod the engine's default tasks ([section 4.3](#43-default-tasks)).
   - A mod that registers its games (`registerGames(definition -> new MyGames(...))`, a `ModGames`: maps, a setup of computer players, a game of a setup, its end and outcome, setup codec, commands, lobby maps) has the engine's default tasks (`engine.mod.task`); a task of its own with the same name replaces one.
   - A mod whose maps, lobby and network games are its own registers only what playback needs (`registerPlaybackGames(definition -> setup -> ...)`, a `ModPlaybackGames`: a game of a setup) and has `play-replay` alone.
 
-Mod tools:
+#### 2.14.2 Tools
 
-- `SC4J.bat tool <mod id> <tool id> [arguments]` (Linux and macOS `SC4J`, Windows console `SC4J-cli.exe`) starts the runtime with `--tool <tool id> -- <arguments>` in the caller's current folder.
-- The runtime loads the mod as for a game and runs the `ModTool` it registered (`int run(ModRun, ProgramArguments)`) instead of a client.
-- `ModContext.getArguments()` holds the tool's arguments in such a run, so a mod does not refuse unknown ones in `load`. The tool's return value is the exit status.
-- The tool runs without the launcher's windows: what it may do beyond its arguments comes from `--allow` right after `tool` (`SC4J.bat tool --allow network my-mod upload`, [section 2.17.7](#2177-run-without-the-launcher)).
-- `tool` lists the tools of the installed mods with their descriptions, `tool <mod id>` those of one mod.
+Goal: a program that works on files or data of the mod, for example a check, a converter or an export.
 
-Arguments:
+1. Declare the tool with its class in the manifest's `tools` ([section 4.1](#41-manifest-fields)).
+2. Write the class: public, in the mod jar, with a public constructor without arguments, implementing `ModTool`.
+
+```json
+"tools": [
+  {"id": "check", "entry": "com.example.mymod.CheckTool", "description": {"en": "Checks the data."}}
+]
+```
 
 ```java
-registration.registerTool("pack", (run, arguments) -> {
-    ProgramOptions options = arguments.parseOptions("pack", Set.of("--source", "--output", "--level"), Set.of("--quiet"));
+public final class CheckTool implements ModTool {
+    @Override
+    public int run(ModContext context) throws ModException {
+        if (!context.getArguments().isEmpty()) {
+            throw ModException.create("Tool check takes no arguments: {0}", context.getArguments());
+        }
+
+        try (PackAssets assets = PackAssets.openResources(CheckTool.class.getClassLoader(), "my-mod/pack")) {
+            PackContent pack = PackContentReader.read(assets, new ContentRegistry());
+
+            System.out.println("Unit types: " + pack.getTypes(UnitType.KIND).size());
+        } catch (IOException exception) {
+            throw ModException.create(exception, "The pack cannot be read: {0}", exception.getMessage());
+        }
+
+        return 0;
+    }
+}
+```
+
+Result: `SC4J.bat tool my-mod check` runs the tool and exits with its return value.
+
+Example: the `maps` tool of the example, [`MapsTool`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/tool/MapsTool.java).
+
+The command:
+
+- `SC4J.bat tool <mod id> <tool id> [arguments]` (Linux and macOS `SC4J`, Windows console `SC4J-cli.exe`) starts the runtime with `--tool <tool id> -- <arguments>` in the caller's current folder.
+- `tool` lists the tools of the installed mods with their descriptions, `tool <mod id>` those of one mod.
+
+The run:
+
+- The runtime creates the tool's class and calls `run(ModContext)`. It does not create the mod's entry class: `Mod.load` is not called, and there is no `ModRun`, so no games, formats, options or identity. Work that needs them is a task ([section 2.14.1](#2141-tasks)).
+- `ModContext` gives a tool what it gives `load` ([section 3.2](#32-mod-lifecycle)): arguments, settings, files and map folders, network, permissions, logger, locale, translator and work scope, and also the starter of new runs.
+- The classes and resources of the mod jar and of the mods it requires are there as in a game run.
+- A tool opens what it needs and closes it before it returns. Code that `load` and a tool both need goes into a class that each of them opens for itself.
+- A tool starts without a value for a required setting; `getSettings().hasValue(key)` is `false` then. A tool that needs the value checks it and throws a `ModException`.
+- Settings a tool changes are not saved.
+- The return value is the exit status, `0` for success.
+
+Permissions:
+
+- The mod check and the permissions are those of a game run ([section 2.17](#217-files-network-and-permissions)).
+- A tool runs without the launcher's windows: what it may do beyond its storage folder and the paths among its arguments comes from what the user always allowed the mod and from `--allow` right after `tool` (`SC4J.bat tool --allow network my-mod upload`, [section 2.17.7](#2177-run-without-the-launcher)).
+
+A tool that starts the game:
+
+```java
+StartedRuntime game = context.getRuntimeStarter().start(List.of("--map", "maps/built.json"));
+
+return game.waitFor();
+```
+
+- `RuntimeStarter.start(modArguments)` starts the mod's client in a process of its own with the arguments after `--`, for example to show a map the tool built. `StartedRuntime` waits for its end (`waitFor()`, `waitFor(duration)`) or stops it (`stop()`).
+- The new run has the storage folder, the console and the permissions of the tool's run. A path in the arguments is only a text there, so hand over files of the storage folder or places the tool may use already.
+- The new run is a game run: it does not start without a required setting.
+- Only the run of a tool can start another one; anywhere else `start` throws an `UnsupportedOperationException`.
+
+#### 2.14.3 Arguments
+
+```java
+@Override
+public int run(ModContext context) throws ModException {
+    ProgramOptions options = context.getArguments().parseOptions("pack", Set.of("--source", "--output", "--level"), Set.of("--quiet"));
     LocalFolder    source  = options.findFolder("--source");
     LocalFile      output  = options.findSaveFile("--output");
 
@@ -2323,24 +2392,12 @@ registration.registerTool("pack", (run, arguments) -> {
     }
 
     return 0;
-});
+}
 ```
 
-- `ProgramArguments` holds the arguments of the run (`ModContext.getArguments()`) or of a tool: `getTexts()`, or `parseOptions(name, valueOptions, flags)` for `--option value` and flags in any order, which throws a `ModException` for an unknown, repeated or incomplete option.
+- `ModContext.getArguments()` holds the arguments of the run, of a tool as of a game, as `ProgramArguments`: `getTexts()`, or `parseOptions(name, valueOptions, flags)` for `--option value` and flags in any order, which throws a `ModException` for an unknown, repeated or incomplete option.
 - A path the user typed is the permission for the run, to read (`getFile`, `getFolder`, `findFile`, `findFolder`) or to write (`getSaveFile`, `getSaveFolder`, `findSaveFile`, `findSaveFolder`). Relative paths start at the folder the program was started in.
 - `getFile(text)` and its siblings take only an argument, or the value of an argument `--key=value`; another text is an `IllegalArgumentException`. Other paths go through `ModContext.getFiles()`.
-
-A tool that runs the mod:
-
-```java
-StartedRuntime game = run.getContext().getRuntimeStarter().start(List.of("--map", "maps/built.json"));
-
-return game.waitFor();
-```
-
-- `RuntimeStarter.start(modArguments)` starts the mod again in a process of its own with the arguments after `--`, for example to show a map the tool built. `StartedRuntime` waits for its end (`waitFor()`, `waitFor(duration)`) or stops it (`stop()`).
-- The new run has the storage folder, the console and the permissions of the tool's run. A path in the arguments is only a text there, so hand over files of the storage folder or places the tool may use already.
-- Only the run of a tool can start another one; anywhere else `start` throws an `UnsupportedOperationException`.
 
 ### 2.15 A mod inside this repository
 
@@ -2421,7 +2478,7 @@ The mod check reads the class files of the mod jar and of the mods it requires, 
 | `PrintStream`, `PrintWriter` and `Formatter` with a file name | the same classes over `LocalFile.openOutput()` |
 | `ZipFile`, `JarFile` | `ZipInputStream`, `JarInputStream` over `LocalFile.openInput()` |
 | `java.net` sockets and connections, `InetAddress`, `java.net.http`, network channels | rooms ([section 2.9](#29-network-games-and-beaconlink-rooms)), `NetworkAccess` ([section 2.17.5](#2175-sockets-of-the-mods-own)) |
-| `ProcessBuilder`, `Process`, `ProcessHandle`, `Runtime.exec` | `RuntimeStarter` in a tool ([section 2.14](#214-headless-tasks-and-mod-tools)) |
+| `ProcessBuilder`, `Process`, `ProcessHandle`, `Runtime.exec` | `RuntimeStarter` in a tool ([section 2.14.2](#2142-tools)) |
 | `System.load`, `System.loadLibrary`, `Linker`, `SymbolLookup`, `MemorySegment.reinterpret` | nothing: a mod has no native code |
 | `Class.forName`, `java.lang.reflect`, method handles by name, class loaders of the mod's own | an interface, a constructor reference or `ServiceLoader` |
 | `System.getenv`, `System.getProperties`, `System.setProperty` | settings and launch options ([section 2.11](#211-expose-settings)), `System.getProperty` |
@@ -2579,7 +2636,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 - `--allow all` still refuses SC4J's own files, and the mod check stays. File windows and websites count as cancelled.
 - The Gradle task `run` passes `--allow all`, so nothing is refused while a mod is developed. Read the log for what a player would be asked.
 - `.\gradlew.bat run '-Psc4j.allowAll=false'`, or `sc4jMod { allowAll = false }` in `build.gradle`, runs the mod without it, to test refusals. `--args='--allow read-folder=C:\Data'` allows only what it names.
-- A path among the mod's or the tool's arguments is a permission of its own ([section 2.14](#214-headless-tasks-and-mod-tools)).
+- A path among the mod's or the tool's arguments is a permission of its own ([section 2.14.3](#2143-arguments)).
 
 ## 3. Concepts
 
@@ -2718,6 +2775,7 @@ Required mods:
 The mod host:
 
 - The engine's mod host (`ModHost`) creates the entry class (public no-argument constructor), calls `Mod.load(ModContext, ModRegistration)`, runs what was registered, and calls `Mod.close()`.
+- For a tool it creates the tool's class instead and calls `ModTool.run(ModContext)`; the entry class is not created ([section 2.14.2](#2142-tools)).
 - The runtime boots a mod jar through it; tests and tools boot a mod instance through it in their own process.
 
 `load` and `close` ([`ExampleMod`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/ExampleMod.java)):
@@ -2728,8 +2786,8 @@ The mod host:
   - the mod's files (`getFiles()`, `ModFiles`: storage, maps, replays, saves, cache and any other place, [section 2.17.2](#2172-files)) and its map folders (`createMapFolders()`);
   - sockets of the mod's own (`getNetwork()`), the permissions (`getPermissions()`) and websites (`openWebsite(address)`), all in [section 2.17](#217-files-network-and-permissions);
   - the current locale (`getLocale()`: the launcher's language, else the system's, until the mod changes it with `setLocale`; `addLocaleListener` hears the changes);
-  - the mod arguments (`getArguments()`, `ProgramArguments`), the logger (`getLogger()`), the translator (`getTranslator()`, [section 2.12](#212-translation)) and the starter of new runs for tools (`getRuntimeStarter()`, [section 2.14](#214-headless-tasks-and-mod-tools));
-  - the run's work scope (`getWork()`): the threads, executors and loops of the run, closed after `Mod.close()`; the client's and each game session's scopes are its children.
+  - the mod arguments (`getArguments()`, `ProgramArguments`), the logger (`getLogger()`), the translator (`getTranslator()`, [section 2.12](#212-translation)) and the starter of new runs for tools (`getRuntimeStarter()`, [section 2.14.2](#2142-tools));
+  - the run's work scope (`getWork()`): the threads, executors and loops of the run, closed after `Mod.close()`, or after the tool; the client's and each game session's scopes are its children.
 - Read resources through the mod's class loader.
 - The registration closes when `load` returns. Keep what the run needs in the objects you register; the run reaches the context through `ModRun.getContext()`.
 - `close()`: release in reverse order; called only when `load` returned.
@@ -2740,13 +2798,12 @@ The mod host:
 | `getContent()` | content registry ([section 3.3](#33-content-packs)) | `ExampleContent.register` |
 | `registerResourceProvider` | client resources | the pack |
 | `registerReplayFormat`, `registerSaveFormat` | replay and save formats ([section 2.8](#28-replays-and-saved-games)) | engine formats |
-| `registerGames` | the mod's games for the engine's default tasks ([section 2.14](#214-headless-tasks-and-mod-tools)) | `ExampleGames` |
-| `registerPlaybackGames` | only the games of the mod's replays, for `play-replay` ([section 2.14](#214-headless-tasks-and-mod-tools)) | - |
-| `registerHeadlessTask` | an own `--task` ([section 2.14](#214-headless-tasks-and-mod-tools)) | - |
+| `registerGames` | the mod's games for the engine's default tasks ([section 2.14.1](#2141-tasks)) | `ExampleGames` |
+| `registerPlaybackGames` | only the games of the mod's replays, for `play-replay` ([section 2.14.1](#2141-tasks)) | - |
+| `registerTask` | an own `--task` ([section 2.14.1](#2141-tasks)) | - |
 | `registerClient` | the client's first screen ([section 2.5](#25-client-screens)) | `StandardClientFactory` with `ExampleLookFactory`; the example client: `ExampleClientFactory` |
 | `registerOptions` | in-game options ([section 2.11.3](#2113-in-game-options)) | - |
 | `registerLaunchOptions` | launch options of the client ([section 2.11.5](#2115-launch-options)) | - |
-| `registerTool` | code of a manifest tool ([section 2.14](#214-headless-tasks-and-mod-tools)) | the `maps` tool |
 | `addIdentityData` | identity data | - |
 
 What the run gives:
@@ -2756,7 +2813,7 @@ What the run gives:
 
 Release status:
 
-- The runtime offers the mod the status of the engine's check for a newer SC4J release (`ModRun.getServices().findReleaseStatus()`, a `ReleaseStatus` of `manifest.version`; `null` in tests and tools).
+- The runtime offers the mod the status of the engine's check for a newer SC4J release (`ModRun.getServices().findReleaseStatus()`, a `ReleaseStatus` of `manifest.version`; `null` in tests).
 - It reads the latest release once, on its own thread, when the mod first asks for it (`getState()`: `CHECKING`, `UP_TO_DATE`, `UPDATE_AVAILABLE`, or `UNKNOWN` when the read failed; `findLatestVersion()`, `getRunningVersion()`), so a menu asks it on every frame and runs no check of its own.
 - A run that a launcher started takes the launcher's own look over the launcher link and reads the release itself only when the launcher has not looked.
 - A test gives a fixed status with `ModHostOptions.builder(install).setReleaseStatus(ReleaseStatus.of(running, state, latest))`.
@@ -2914,10 +2971,10 @@ The engine owns the process: a mod registers parts, never a loop or a `main`. It
 | Run | What runs |
 |---|---|
 | window (no `--task`) | `ClientShell` on the client platform: window and devices from the engine settings, the mod's `ClientFactory` scene on a `SceneClient`, frames on `ClientHost.run` under the settings' vertical sync and frame limit |
-| `--task <name>` | the mod's `HeadlessTask` of that name, else the engine's default task of a mod with games |
-| `--tool <id>` | the mod's `ModTool` |
+| `--task <name>` | the mod's `ModTask` of that name, else the engine's default task of a mod with games |
+| `--tool <id>` | the `ModTool` the manifest names under that id, without loading the mod |
 
-- A mod without a client runs headless tasks only.
+- A mod without a client runs only tasks and tools.
 - A mod without games has only its own tasks.
 
 ## 4. Reference
@@ -2941,7 +2998,7 @@ The engine owns the process: a mod registers parts, never a loop or a `main`. It
 | `settings` | no | pre-run settings ([section 2.11.1](#2111-pre-run-settings)) |
 | `engineDefaults` | no | the mod's defaults of engine settings: `{"gameFrameLimit": 300, "menuFrameLimit": 100, "musicVolume": 70}`; each key an engine setting, each value one that passes the setting's checks; the launcher's form and the run use them while the player saved no value (`ModManifest.getEngineSettings()`) |
 | `engineSettings` | no | the engine settings the launcher's form shows after the mod's settings and the engine default options popup after the mod's in-game options, in listed order: `["musicVolume", "uiScale"]`; each key an engine setting, listed once; none by default; the run keeps every engine setting (`ModManifest.getLauncherSettings()`, `getShownEngineSettings()`) |
-| `tools` | no | command line tools: `[{"id": "check", "description": {"en": "Checks the data."}}]`; `id` like the mod id and unique in the mod, `description` per language like `name`; the mod registers each tool's code under its id (`ModRegistration.registerTool`, [section 2.14](#214-headless-tasks-and-mod-tools)) |
+| `tools` | no | command line tools: `[{"id": "check", "entry": "com.example.mymod.CheckTool", "description": {"en": "Checks the data."}}]`; `id` (required) like the mod id and unique in the mod; `entry` (required) the fully qualified class of the tool, a concrete `ModTool` in the mod jar with a public constructor without arguments; `description` per language like `name` ([section 2.14.2](#2142-tools)) |
 | `folders` | no | storage folders the mod page offers to open, in listed order: `[{"id": "maps", "path": "maps", "label": {"en": "Open maps folder", "ko": "..."}}]`; `id` like a setting key and unique in the mod, `path` relative to `userdata/mods/<id>/` with `/` (no absolute path, drive, `..` or empty path), `label` per language like `name`; a missing folder is created when it is opened |
 
 ### 4.2 Mod plugin tasks and settings
@@ -2955,7 +3012,7 @@ The engine owns the process: a mod registers parts, never a loop or a `main`. It
 |---|---|
 | compile | every source set of the mod, in whichever project of the build owns it, against the SC4J mod API of the plugin's version: the engine modules the runtime provides; not packed |
 | `processResources` | writes `version` and `engine` into `sc4j-mod.json` |
-| `jar` | `build/libs/<id>.jar`, reproducible (no timestamps, fixed order, duplicates fail), `LICENSE` and `NOTICE` in `META-INF/`; fails when `sc4j-mod.json` names another id, other versions or a missing entry class, or a licence file is missing |
+| `jar` | `build/libs/<id>.jar`, reproducible (no timestamps, fixed order, duplicates fail), `LICENSE` and `NOTICE` in `META-INF/`; fails when `sc4j-mod.json` names another id, other versions, a missing entry class or a missing class of a tool, or a licence file is missing |
 | `checkMod` | checks that the jar and the mods it requires use only what is open to mods, with the report `build/reports/sc4j/mod-check.txt` ([section 2.17.1](#2171-what-a-mod-may-use)); `check`, `run` and `installMod` depend on it |
 | `run` | runs the jar in the plugin's engine runtime with the install's user data (or `build/sc4j-run`) and `--allow all`, unless `sc4jMod.allowAll` is `false` or `--args` holds an `--allow` ([section 2.17.7](#2177-run-without-the-launcher)); `--args='--task simulate'` passes runtime options, `--debug-jvm` waits for a debugger |
 | `installMod` | copies the jar into `<install>/mods/` (Gradle property `sc4j.install`, or `sc4jMod.install`) |
@@ -2970,9 +3027,9 @@ The engine owns the process: a mod registers parts, never a loop or a `main`. It
 - `tasks.named('jar') { from(...) }` adds files.
 - A run-time library goes into the jar, and `checkMod` checks its classes too. The libraries of the runtime (LWJGL, FFmpeg, ...) are closed to mods. Check the licence of a library ([section 4.8](#48-asset-licences)).
 
-### 4.3 Default headless tasks
+### 4.3 Default tasks
 
-A mod that registers its games has these tasks; a mod that registers only its playback games has `play-replay` alone ([section 2.14](#214-headless-tasks-and-mod-tools)).
+A mod that registers its games has these tasks; a mod that registers only its playback games has `play-replay` alone ([section 2.14.1](#2141-tasks)).
 
 | Task | Arguments | Does |
 |---|---|---|
@@ -3002,12 +3059,12 @@ A mod that registers its games has these tasks; a mod that registers only its pl
 | `--translation-device automatic\|cpu` | the device of that preset's model (default: `automatic`) |
 | `--language <tag>` | the user's language, such as `en` or `ko` (default: the system's) |
 | `--allow <permission>` | allow the mod for this run (repeatable): `network`, `read-file=<file>`, `write-file=<file>`, `read-folder=<dir>`, `write-folder=<dir>` or `all` ([section 2.17.7](#2177-run-without-the-launcher)) |
-| `--task <name>` | run a headless task of the mod ([section 4.3](#43-default-headless-tasks)) |
+| `--task <name>` | run a task of the mod ([section 2.14.1](#2141-tasks)) or a default task ([section 4.3](#43-default-tasks)) |
 | `--replay <file>` | play a replay (passed to the client or the task) |
 | `--join <host:port>\|beaconlink:<room id>` | join a game (passed to the client or the task) |
 | `--input-script <file>` | feed the client's input from an input script ([section 2.13](#213-write-tests)) |
 | `--hidden` | run the client without showing its window and without sound |
-| `--tool <id>` | run a tool of the mod with the arguments after `--`, instead of the game |
+| `--tool <id>` | run a tool of the mod with the arguments after `--`, without loading the mod ([section 2.14.2](#2142-tools)) |
 | `-- <arguments>` | mod arguments (`ModContext.getArguments()`), or the tool's arguments; a path in them is a permission |
 
 - Beacon.Link is offered only with `--seeds`, `--seed` or `--peers`.
@@ -3081,7 +3138,12 @@ Files, network and the run:
 | `install.ModFiles` with `Path` | `engine.mod.ModFiles` with `LocalFile` and `LocalFolder` |
 | `SettingKey.of(key, Path.class)` for a `directory` or `file` setting | `SettingKey.of(key, String.class)`, then `ModFiles.getFolder(path)` or `getFile(path)` |
 | `ModContext.getArguments()` as `List<String>` | `ProgramArguments` (`getTexts()`) |
-| `ModTool.run(ModRun, List<String>)` | `ModTool.run(ModRun, ProgramArguments)` |
+| `HeadlessTask`, `ModRegistration.registerHeadlessTask(task)` | `ModTask`, `registerTask(task)` |
+| `ModRegistration.registerTool(id, tool)` | the class of the tool as `entry` in the manifest's `tools` ([section 4.1](#41-manifest-fields)) |
+| `ModTool.run(ModRun, List<String>)` | `ModTool.run(ModContext)`, with the arguments in `ModContext.getArguments()` |
+| a tool that uses `ModRun` or what `load` opened | the tool opens and closes what it needs itself; work on the loaded game is a `ModTask` ([section 2.14](#214-tasks-and-tools)) |
+| a tool's run refused without a required setting | the tool runs and checks `SettingValues.hasValue(key)` |
+| settings changed by a tool saved | not saved |
 | `TaskArguments` | `ProgramArguments.parseOptions`, `ProgramOptions` |
 | `RuntimeStarter.createCommand(arguments)` | `RuntimeStarter.start(arguments)`, `StartedRuntime` |
 | `InputEvent.getFiles()` with `Path`, `Widget.handleFilesDropped(files)` | `getFiles()` and `getFolders()`, `handleFilesDropped(files, folders)` |
@@ -3093,9 +3155,9 @@ Files, network and the run:
 | `catalog.ReleaseStatus`, `ReleaseState` | `manifest.version.ReleaseStatus`, `ReleaseState` |
 | `PlatformFonts.findFont(names)` as `Path`, `getFolders()` | `findFont(names)` as the bytes of the font, `hasFont(names)` |
 | `engine.map.storage.RecentMaps` | `base.file.RecentItems` |
-| `ModContext.getArguments()` empty in a tool's run | the tool's arguments |
 | a `directory` or `file` setting checked on disk before `load` | the mod handles a missing place itself |
-| `ModHost.runTool(id, arguments)`, `readLaunchOptions(arguments)` in tests | `runTool(id)`, `readLaunchOptions()`, with the arguments given to `TestModHost.open` |
+| `ModHost.runTool(id, arguments)` in tests | `TestModHost.runTool(manifest, mod, folder, id, arguments...)` |
+| `ModHost.readLaunchOptions(arguments)` in tests | `readLaunchOptions()`, with the arguments given to `TestModHost.open` |
 | `ModHostOptions.Builder.setFiles(files)` | `setModLayout(layout)` |
 
 Games, replays and saved games:

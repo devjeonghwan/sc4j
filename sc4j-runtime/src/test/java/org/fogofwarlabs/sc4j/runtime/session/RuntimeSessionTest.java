@@ -56,7 +56,9 @@ final class RuntimeSessionTest {
     private static final @NotNull String AFTER_RUN_MESSAGE = "AFTER RUN: not in the run's log file";
     private static final @NotNull String MANIFEST = """
                                                     {"format": 1, "id": "recording", "name": {"en": "Recording"}, "version": "1.0.0", "engine": "%s", "entry": "%s",
-                                                     "tools": [{"id": "echo"}, {"id": "read"}, {"id": "restart"}],
+                                                     "tools": [{"id": "echo", "entry": "org.fogofwarlabs.sc4j.testmod.EchoTool"},
+                                                               {"id": "read", "entry": "org.fogofwarlabs.sc4j.testmod.ReadTool"},
+                                                               {"id": "restart", "entry": "org.fogofwarlabs.sc4j.testmod.RestartTool"}],
                                                      "settings": [
                                                        {"key": "dataDirectory", "type": "directory", "required": true, "label": {"en": "Data"}},
                                                        {"key": "headlessCapable", "type": "boolean", "default": true, "label": {"en": "Headless"}}
@@ -81,7 +83,7 @@ final class RuntimeSessionTest {
     private static final @NotNull String SAVING_MOD_ID = "saving";
     private static final @NotNull String SAVING_MANIFEST = """
                                                            {"format": 1, "id": "saving", "name": {"en": "Saving"}, "version": "1.0.0", "engine": "%s", "entry": "%s",
-                                                            "tools": [{"id": "save"}]}
+                                                            "tools": [{"id": "save", "entry": "org.fogofwarlabs.sc4j.testmod.SaveTool"}]}
                                                            """;
     private static final @NotNull InetAddress LOOPBACK = InetAddress.ofLiteral("127.0.0.1");
     private static final int STAMP_DIFFICULTY = 16;
@@ -129,19 +131,16 @@ final class RuntimeSessionTest {
     }
 
     @Test
-    void run_process_should_run_a_tool_of_the_mod_with_its_arguments_and_status(@TempDir @NotNull Path directory) throws IOException {
-        InstallLayout install = createInstall(directory, MANIFEST.formatted(EngineVersion.CURRENT, RecordingMod.class.getName()), true, true);
+    void run_process_should_run_a_tool_of_a_mod_that_is_not_set_up_and_refuses_the_run(@TempDir @NotNull Path directory) throws IOException {
+        InstallLayout install = createInstall(directory, MANIFEST.formatted(EngineVersion.CURRENT, RefusingMod.class.getName()), false, true);
         Path storage = install.getModLayout(MOD_ID).getStorageDirectory();
         List<String> arguments = List.of("--install", install.getRoot().toString(),
                                          "--mod", install.getModsDirectory().resolve(MOD_ID + ".jar").toString(),
-                                         "--tool", RecordingMod.ECHO_TOOL, "--", "a", "b", "c");
+                                         "--tool", EchoTool.ID, "--", "a", "b", "c");
 
         Assertions.assertEquals(3, RuntimeSession.runProcess(arguments.toArray(String[]::new)));
-        Assertions.assertEquals("[a, b, c] [a, b, c]", Files.readString(storage.resolve(RecordingMod.TOOL_FILE)),
-                                "the tool and the mod get the same arguments");
-        Assertions.assertFalse(Files.exists(storage.resolve(RecordingTask.LAUNCH_FILE)), "a tool run launches nothing");
-        Assertions.assertTrue(Files.isRegularFile(storage.resolve(RecordingMod.CLOSED_FILE)));
-
+        Assertions.assertEquals("[a, b, c]", Files.readString(storage.resolve(EchoTool.ARGUMENTS_FILE)));
+        Assertions.assertTrue(readLog(install, MOD_ID).contains("TOOL END: echo status 3"));
         Assertions.assertEquals(RuntimeExitCode.MOD_FAILURE, run(install, "--tool", "unknown"));
         Assertions.assertTrue(readLog(install, MOD_ID).contains("has no tool unknown"));
     }
@@ -155,13 +154,13 @@ final class RuntimeSessionTest {
         PermissionsFile permissions = new PermissionsFile(install.getLauncherFiles().getPermissionsFile());
 
         Assertions.assertEquals("notes", readWithTool(install, file), "typed by the user");
-        Assertions.assertEquals(RecordingMod.DENIED, readWithTool(install, file, "--started-by-mod"), "no launcher to ask");
+        Assertions.assertEquals(ReadTool.DENIED, readWithTool(install, file, "--started-by-mod"), "no launcher to ask");
         Assertions.assertEquals("notes", readWithTool(install, file, "--started-by-mod", "--allow", "read-file=" + file));
         Assertions.assertEquals("notes", readWithTool(install, file, "--started-by-mod", "--allow", "all"));
 
         permissions.add("other", List.of(Permission.ofReadFile(file)));
 
-        Assertions.assertEquals(RecordingMod.DENIED, readWithTool(install, file, "--started-by-mod"), "always allowed another mod");
+        Assertions.assertEquals(ReadTool.DENIED, readWithTool(install, file, "--started-by-mod"), "always allowed another mod");
 
         permissions.add(MOD_ID, List.of(Permission.ofReadFolder(folder.toString())));
 
@@ -174,7 +173,7 @@ final class RuntimeSessionTest {
         InstallLayout install = createInstall(directory, MANIFEST.formatted(EngineVersion.CURRENT, RecordingMod.class.getName()), true, true);
         List<String> arguments = List.of("--install", install.getRoot().toString(),
                                          "--mod", install.getModsDirectory().resolve(MOD_ID + ".jar").toString(),
-                                         "--tool", RecordingMod.RESTART_TOOL, "--", "a");
+                                         "--tool", RestartTool.ID, "--", "a");
 
         Assertions.assertEquals(RuntimeExitCode.MOD_FAILURE.getStatus(), RuntimeSession.runProcess(arguments.toArray(String[]::new)),
                                 "the test mod has no client");
@@ -455,9 +454,10 @@ final class RuntimeSessionTest {
 
         Files.createDirectories(install.getModsDirectory());
         TestJarUtils.write(install.getModsDirectory().resolve(SAVING_MOD_ID + ".jar"),
-                           TestJarUtils.createEntries(SAVING_MANIFEST.formatted(EngineVersion.CURRENT, SavingMod.class.getName()), SavingMod.class));
+                           TestJarUtils.createEntries(SAVING_MANIFEST.formatted(EngineVersion.CURRENT, RefusingMod.class.getName()),
+                                                      RefusingMod.class, SaveTool.class));
 
-        Process process = startRuntime(install, SAVING_MOD_ID, folder, "--tool", SavingMod.SAVE_TOOL);
+        Process process = startRuntime(install, SAVING_MOD_ID, folder, "--tool", SaveTool.ID);
 
         try {
             Assertions.assertTrue(process.waitFor(RUN_SECONDS, TimeUnit.SECONDS), "the run ends");
@@ -466,7 +466,7 @@ final class RuntimeSessionTest {
         }
 
         Assertions.assertEquals(RuntimeExitCode.SUCCESS.getStatus(), process.exitValue(), readOutput(folder));
-        Assertions.assertTrue(Files.exists(folder.resolve(SavingMod.SAVED_FILE)), readOutput(folder));
+        Assertions.assertTrue(Files.exists(folder.resolve(SaveTool.SAVED_FILE)), readOutput(folder));
     }
 
     @Test
@@ -496,11 +496,11 @@ final class RuntimeSessionTest {
                                                 @NotNull String @NotNull ... options) throws IOException {
         List<String> arguments = new ArrayList<>(List.of(options));
 
-        arguments.addAll(List.of("--tool", RecordingMod.READ_TOOL, "--", file));
+        arguments.addAll(List.of("--tool", ReadTool.ID, "--", file));
 
         Assertions.assertEquals(RuntimeExitCode.SUCCESS, run(install, arguments.toArray(String[]::new)));
 
-        return Files.readString(install.getModLayout(MOD_ID).getStorageDirectory().resolve(RecordingMod.TOOL_FILE));
+        return Files.readString(install.getModLayout(MOD_ID).getStorageDirectory().resolve(ReadTool.TEXT_FILE));
     }
 
     private static @NotNull InstallLayout createInstall(@NotNull Path root, @NotNull String manifest, boolean withSettings,
@@ -512,7 +512,7 @@ final class RuntimeSessionTest {
         TestJarUtils.write(install.getModsDirectory().resolve(MOD_ID + ".jar"),
                            TestJarUtils.createEntries(manifest, RecordingMod.class, RecordingTask.class, RefusingMod.class,
                                                       InvalidSimulationMod.class, InvalidSimulationMod.IdleSystem.class, HeadlessMod.class,
-                                                      TestTask.class, TestTask.Body.class));
+                                                      TestTask.class, TestTask.Body.class, EchoTool.class, ReadTool.class, RestartTool.class));
 
         if (withSettings) {
             new SettingValuesFile(install.getModLayout(MOD_ID).getSettingsFile()).write(Map.of("dataDirectory", data.toString(),

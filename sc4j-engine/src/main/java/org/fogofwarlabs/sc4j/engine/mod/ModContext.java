@@ -27,7 +27,8 @@ import java.util.concurrent.CompletableFuture;
 /**
  * Holds what a mod host prepared for a mod's run: the validated manifest and pre-run settings, the mod's files, network and permissions, the current
  * locale, the mod's own arguments, a logger, a translator for texts shown to the player, the starter of new runs of the runtime and the work scope of
- * the run. The mod receives it in {@link Mod#load}, and every part of the run reaches it through {@link ModRun#getContext()}.
+ * the run. The mod receives it in {@link Mod#load}, and every part of the run reaches it through {@link ModRun#getContext()}; a tool receives it in
+ * {@link ModTool#run}.
  * <p>
  * The locale starts as the user's and may change while the run lasts ({@link #setLocale}); the engine application texts
  * ({@link org.fogofwarlabs.sc4j.engine.app.AppTexts}) read it when they are read, and the engine scenes follow its changes ({@link LocaleListener}):
@@ -116,7 +117,8 @@ public final class ModContext {
      * Returns the run's settings: the validated values of the mod's pre-run settings and of the engine's settings
      * ({@link EngineSettings}) the launcher saved, with the defaults of the settings that have none. They
      * are read by typed key and may change while the run lasts, for example on the mod's options screen; the engine saves the changes
-     * ({@link ModRun#saveChangedSettings}).
+     * ({@link ModRun#saveChangedSettings}). In the run of a tool, a setting without a usable value has none ({@link SettingValues#hasValue}) and
+     * the changes are not saved ({@link ModTool}).
      *
      * @return the run's settings
      */

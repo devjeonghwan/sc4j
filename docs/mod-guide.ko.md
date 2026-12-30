@@ -78,25 +78,25 @@ plugins {
 
 모드 플러그인이 `version`과 `engine`을 더합니다([4.1절](#41-매니페스트-필드)).
 
-진입 클래스는 한 줄을 로그에 남기는 헤드리스 태스크와, 창 실행이 여는 첫 화면의 클라이언트를 등록합니다.
+진입 클래스는 한 줄을 로그에 남기는 태스크와, 창 실행이 여는 첫 화면의 클라이언트를 등록합니다.
 
 ```java
 package com.example.mymod;
 
 import org.fogofwarlabs.sc4j.base.log.Logger;
-import org.fogofwarlabs.sc4j.engine.mod.HeadlessTask;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.Mod;
 import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.mod.ModRegistration;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
+import org.fogofwarlabs.sc4j.engine.mod.ModTask;
 
 public final class MyMod implements Mod {
     @Override
     public void load(ModContext context, ModRegistration registration) {
         Logger log = context.getLogger();
 
-        registration.registerHeadlessTask(new HeadlessTask() {
+        registration.registerTask(new ModTask() {
             @Override
             public String getName() {
                 return "hello";
@@ -218,7 +218,7 @@ READY   my-mod               my-mod.jar
 3. 명령과 커맨드([2.3절](#23-커맨드와-명령-추가)).
 4. 첫 실행에 저장 폴더로 복사되는 맵([2.4절](#24-맵과-첫-실행-콘텐츠)).
 5. 승리: 승리 규칙과 트리거([2.2.10절](#2210-트리거)).
-6. 화면과 헤드리스 태스크([2.5절](#25-클라이언트-화면), [2.14절](#214-헤드리스-태스크와-모드-도구)).
+6. 화면, 태스크, 도구([2.5절](#25-클라이언트-화면), [2.14절](#214-태스크와-도구)).
 7. 결정성 검사([3.1절](#31-결정성-공유-상태와-로컬-상태)).
 
 ## 2. 사례별 방법
@@ -2093,7 +2093,7 @@ registration.registerOptions(SettingsSchema.of(List.of(cameraShake)));
 - `"localeDefault": true`인 `choice`는 옵션에 로캘을 쓰고(`enUS`, `ko-KR`) 사용자의 로캘에 맞는 옵션(한국의 한국어는 `koKR`), 없으면 `default`를 기본값으로 씁니다.
   - 모드 호스트는 실행의 설정, 게임 내 옵션, 실행 옵션을 실행의 로캘(`ModContext.getLocale()`)로, 런처는 폼과 모드 목록의 설정 검사를 표시 언어로 정합니다(`SettingsSchema.withLocale(locale)`).
   - 그 기본값과 같은 값은 저장하지 않으므로, 사용자가 다른 옵션을 고르기 전까지 설정은 사용자의 로캘을 따르며, 모드는 이를 위해 따로 옵션을 선언하지 않습니다.
-- 필수 설정이 빠지면 모드는 `WARNING`입니다.
+- 필수 설정이 빠지면 모드는 `WARNING`입니다. 게임과 태스크는 필수 설정 없이 시작하지 않고, 도구는 시작합니다([2.14.2절](#2142-도구)).
 
 #### 2.11.2 디렉터리 설정
 
@@ -2139,7 +2139,7 @@ registration.registerOptions(SettingsSchema.of(List.of(cameraShake)));
 - 그러면 클라이언트 실행은 `--` 뒤의 모드 인자를 그 옵션으로 읽습니다: `--<key> <value>`, `boolean` 옵션은 플래그, 목록 옵션은 원소마다 한 번, `PairSetting`과 `DecimalPairSetting`은 `--window 640x480` 같은 텍스트(`SettingArgumentsUtils.parse`, `toArguments`). 위치 인자는 없습니다.
 - `registerLaunchOptions(schema, aliases)`는 `-`로 시작해 옵션을 대신하는 짧은 이름이나 다른 이름인 별칭을 더합니다(`Map.of("-h", "help")`. `SettingArgumentsUtils.checkAliases`로 검사).
 - 런타임은 `ModHost.readLaunchOptions`로 인자를 검사하고(모르는 옵션이나 잘못된 값이면 종료 코드 2로 끝남), 실행 요청이 값을 가집니다(`LaunchRequest.getOptions()`).
-- 실행 옵션이 없는 모드는 `ModContext.getArguments()`를 직접 읽습니다. `ProgramArguments`입니다([2.14절](#214-헤드리스-태스크와-모드-도구)).
+- 실행 옵션이 없는 모드는 `ModContext.getArguments()`를 직접 읽습니다. `ProgramArguments`입니다([2.14.3절](#2143-인자)).
 
 ### 2.12 번역
 
@@ -2208,7 +2208,7 @@ String label = texts.get(MenuText.START_GAME);
 목표: 엔진으로 모드를 띄우고, 게임을 돌리고, 클라이언트를 움직이는 테스트.
 
 1. 모드의 테스트에 엔진의 테스트 픽스처를 더합니다.
-2. `TestModHost`로 모드를 띄우고 태스크, 도구, 오프스크린 클라이언트를 돌립니다.
+2. `TestModHost`로 모드를 띄우고 태스크나 오프스크린 클라이언트를 돌립니다. 도구는 `TestModHost.runTool`로 돌립니다.
 3. 테스트 프로세스 밖에서 런타임 실행 둘과 리플레이로 결정성을 검사합니다.
 
 ```groovy
@@ -2221,16 +2221,17 @@ dependencies {
 ModHost host = TestModHost.open(TestModHost.readManifest(MyMod.class), new MyMod(), folder);
 ```
 
-결과: 모드가 엔진의 `ModHost`로 떠오르며(jar 없음, 가짜 없음) 설치본은 임시 폴더에 있습니다. `host.launch(...)`, `host.runTool(...)`, 오프스크린 클라이언트가 그 위에서 돕니다.
+결과: 모드가 엔진의 `ModHost`로 떠오르며(jar 없음, 가짜 없음) 설치본은 임시 폴더에 있습니다. `host.launch(...)`와 오프스크린 클라이언트가 그 위에서 돕니다.
 
 - 테스트 코드와 테스트가 띄운 모드 인스턴스는 검사하지 않습니다([2.17.1절](#2171-모드가-쓸-수-있는-것)). jar는 `checkMod`가 검사합니다.
-- 저장 폴더는 실행에서와 같이 동작합니다. 테스트에서는 물을 사람이 없으므로 그 밖의 곳은 거부됩니다. 다만 `open`의 모드 인자에 있는 경로는 사용자가 입력한 것으로 봅니다. 옵션의 `setPermissions(store)`는 테스트가 직접 허용한 `PermissionStore`를 실행에 줍니다.
+- 저장 폴더는 실행에서와 같이 동작합니다. 테스트에서는 물을 사람이 없으므로 그 밖의 곳은 거부됩니다. 다만 `open`이나 `runTool`에 준 인자에 있는 경로는 사용자가 입력한 것으로 봅니다. 옵션의 `setPermissions(store)`는 테스트가 직접 허용한 `PermissionStore`를 실행에 줍니다.
 
 예제: [`ExampleModTest`](../mods/example/src/test/java/org/fogofwarlabs/sc4j/example/ExampleModTest.java), [`ExampleClientScenario`](../mods/example-client/src/test/java/org/fogofwarlabs/sc4j/exampleclient/client/ExampleClientScenario.java)(오프스크린 클라이언트).
 
 테스트 프로세스 안에서:
 
 - `TestModHost.open(manifest, mod, folder, arguments...)`는 모드 인스턴스를 띄웁니다.
+- `TestModHost.runTool(manifest, mod, folder, toolId, arguments...)`는 런타임처럼 모드 인스턴스를 불러오지 않고 모드의 도구를 돌리며, 종료 상태를 돌려줍니다.
 - `ModHost.open(JarModSource.read(jar), TestModHost.createOptions(folder).build())`는 빌드한 jar를 런타임처럼 자체 클래스 로더에서 띄웁니다.
 - 오프스크린 테스트: `host.getRun()`에서 소리 없는 오디오 장치를 가진 `ImageCanvas` 위의 `SceneClient`를 만들고(헤드리스 플랫폼), `host.findClient()`로 시작하고, `client.handleInput`으로 입력을 보내고, `client.runFrame`을 돌립니다.
 - `ImageIO.write(canvas.getImage(), "png", file)`은 테스트에서 그림을 저장합니다.
@@ -2252,15 +2253,28 @@ ModHost host = TestModHost.open(TestModHost.readManifest(MyMod.class), new MyMod
 
 공개된 테스트 픽스처는 [API 정책](api-policy.ko.md#1-api란)에 나열되어 있습니다.
 
-### 2.14 헤드리스 태스크와 모드 도구
+### 2.14 태스크와 도구
 
-목표: 모드가 창 없이 런타임 태스크나 명령줄 도구로 돌리는 일.
+목표: 클라이언트와 별도로, 명령줄에서 시작하는 모드의 작업.
 
-1. 이름을 가진 `HeadlessTask`를 구현해 `registerHeadlessTask`로 등록합니다. 런타임의 `--task <name>`이 이를 돌립니다.
-2. 명령줄 도구는 매니페스트의 `tools`에 선언하고, 같은 id로 `registerTool`에 그 코드를 등록합니다.
+| | 태스크 | 도구 |
+|---|---|---|
+| 무엇 | 불러온 게임으로 하는 작업 | 게임을 불러오지 않는 프로그램 |
+| 클래스 | `ModTask` | `ModTool` |
+| 선언 | `load`에서 `registerTask`로 | 매니페스트의 `tools`에 |
+| 시작 | `sc4j-runtime --mod <jar> --task <name>` | `SC4J.bat tool <mod id> <tool id>` |
+| 받는 것 | `ModRun`, `LaunchRequest` | `ModContext` |
+| 필수 설정이 없을 때 | 시작하지 않음 | 시작함 |
+
+#### 2.14.1 태스크
+
+목표: 시뮬레이션처럼 모드의 게임, 콘텐츠, 형식을 쓰는 작업.
+
+1. 이름을 가진 `ModTask`를 구현합니다.
+2. `load`에서 `registerTask`로 등록합니다.
 
 ```java
-registration.registerHeadlessTask(new HeadlessTask() {
+registration.registerTask(new ModTask() {
     @Override
     public String getName() {
         return "list-maps";
@@ -2268,45 +2282,100 @@ registration.registerHeadlessTask(new HeadlessTask() {
 
     @Override
     public void run(ModRun run, LaunchRequest request) throws ModException {
-        run.getContext().getLogger().info("MAPS: {0}", run.requireGames().getMaps().size());
+        for (MapReference map : run.requireGames().getMaps()) {
+            run.getContext().getLogger().info("MAP: {0}", map.getName());
+        }
     }
-});
-registration.registerTool("maps", (run, arguments) -> {
-    if (!arguments.isEmpty()) {
-        throw ModException.create("Tool maps takes no arguments: {0}", arguments);
-    }
-
-    System.out.println(run.requireGames().getMaps().size());
-
-    return 0;
 });
 ```
 
-결과: `sc4j-runtime --mod <jar> --task list-maps`는 창, 오디오, 입력 없이 태스크를 돌리고, `SC4J.bat tool my-mod maps`는 도구를 돌린 뒤 그 반환값으로 끝납니다.
+결과: `sc4j-runtime --mod <jar> --task list-maps`는 모드를 불러와 태스크를 돌리고 모드를 닫습니다.
 
-예제: [`ExampleMod`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/ExampleMod.java)의 `maps` 도구. 예제는 자기 태스크가 없고 엔진 기본 태스크를 돌립니다([4.3절](#43-기본-헤드리스-태스크)).
+예제: [`NetworkGameTask`](../sc4j-engine/src/main/java/org/fogofwarlabs/sc4j/engine/mod/task/NetworkGameTask.java) 같은 엔진 기본 태스크([4.3절](#43-기본-태스크)). 예제 모드는 자기 태스크를 등록하지 않습니다.
 
-태스크:
-
-- 런타임의 `--task <name>`은 `HeadlessTask`를 돌립니다(창, 오디오, 입력 없음): `getName()`, `run(ModRun, LaunchRequest)`.
-- 태스크의 인자는 `--` 뒤의 모드 인자이며, `run.getContext().getArguments().parseOptions(name, valueOptions, flags)`로 읽습니다. 모르는 인자는 거부합니다.
-- `registerGames`는 모든 모드에 엔진 기본 태스크를 줍니다([4.3절](#43-기본-헤드리스-태스크)).
+- 태스크에는 창, 오디오, 입력이 없습니다.
+- 태스크의 인자는 `--` 뒤의 모드 인자이며, `run.getContext().getArguments()`로 읽습니다([2.14.3절](#2143-인자)).
+- `registerGames`는 모든 모드에 엔진 기본 태스크를 줍니다([4.3절](#43-기본-태스크)).
   - 게임을 등록한 모드(`registerGames(definition -> new MyGames(...))`, `ModGames`: 맵, 컴퓨터 플레이어 게임의 설정, 설정의 게임, 게임의 끝과 결과, 설정 코덱, 커맨드, 로비 맵)는 엔진 기본 태스크(`engine.mod.task`)를 가지며, 같은 이름의 자체 태스크가 기본 태스크를 대신합니다.
   - 맵, 로비, 네트워크 게임이 자기 것인 모드는 재생에 필요한 것만 등록하고(`registerPlaybackGames(definition -> setup -> ...)`, `ModPlaybackGames`: 설정의 게임) `play-replay`만 가집니다.
 
-모드 도구:
+#### 2.14.2 도구
 
-- `SC4J.bat tool <mod id> <tool id> [arguments]`(Linux와 macOS는 `SC4J`, Windows 콘솔은 `SC4J-cli.exe`)는 호출자의 현재 폴더에서 `--tool <tool id> -- <arguments>`로 런타임을 시작합니다.
-- 런타임은 게임처럼 모드를 읽고, 클라이언트 대신 모드가 등록한 `ModTool`(`int run(ModRun, ProgramArguments)`)을 돌립니다.
-- 이때 `ModContext.getArguments()`는 도구의 인자이므로, 모드는 `load`에서 모르는 인자를 거부하지 않습니다. 도구의 반환값이 종료 상태입니다.
-- 도구는 런처의 창 없이 돕니다. 인자 밖의 권한은 `tool` 바로 뒤의 `--allow`가 줍니다(`SC4J.bat tool --allow network my-mod upload`, [2.17.7절](#2177-런처-없이-실행)).
-- `tool`은 설치된 모드의 도구를 설명과 함께 나열하고, `tool <mod id>`는 한 모드의 도구를 나열합니다.
+목표: 검사, 변환, 내보내기처럼 모드의 파일이나 데이터를 다루는 프로그램.
 
-인자:
+1. 매니페스트의 `tools`에 도구와 그 클래스를 선언합니다([4.1절](#41-매니페스트-필드)).
+2. 클래스를 씁니다. 모드 jar 안의 public 클래스로, 인자 없는 public 생성자를 가지고 `ModTool`을 구현합니다.
+
+```json
+"tools": [
+  {"id": "check", "entry": "com.example.mymod.CheckTool", "description": {"en": "Checks the data."}}
+]
+```
 
 ```java
-registration.registerTool("pack", (run, arguments) -> {
-    ProgramOptions options = arguments.parseOptions("pack", Set.of("--source", "--output", "--level"), Set.of("--quiet"));
+public final class CheckTool implements ModTool {
+    @Override
+    public int run(ModContext context) throws ModException {
+        if (!context.getArguments().isEmpty()) {
+            throw ModException.create("Tool check takes no arguments: {0}", context.getArguments());
+        }
+
+        try (PackAssets assets = PackAssets.openResources(CheckTool.class.getClassLoader(), "my-mod/pack")) {
+            PackContent pack = PackContentReader.read(assets, new ContentRegistry());
+
+            System.out.println("Unit types: " + pack.getTypes(UnitType.KIND).size());
+        } catch (IOException exception) {
+            throw ModException.create(exception, "The pack cannot be read: {0}", exception.getMessage());
+        }
+
+        return 0;
+    }
+}
+```
+
+결과: `SC4J.bat tool my-mod check`는 도구를 돌리고 그 반환값으로 끝납니다.
+
+예제: 예제 모드의 `maps` 도구 [`MapsTool`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/tool/MapsTool.java).
+
+명령:
+
+- `SC4J.bat tool <mod id> <tool id> [arguments]`(Linux와 macOS는 `SC4J`, Windows 콘솔은 `SC4J-cli.exe`)는 호출자의 현재 폴더에서 `--tool <tool id> -- <arguments>`로 런타임을 시작합니다.
+- `tool`은 설치된 모드의 도구를 설명과 함께 나열하고, `tool <mod id>`는 한 모드의 도구를 나열합니다.
+
+실행:
+
+- 런타임은 도구의 클래스를 만들고 `run(ModContext)`를 부릅니다. 모드의 진입 클래스는 만들지 않습니다. `Mod.load`를 부르지 않고 `ModRun`도 없으므로 게임, 형식, 옵션, 정체성이 없습니다. 이것이 필요한 일은 태스크입니다([2.14.1절](#2141-태스크)).
+- `ModContext`는 `load`에 주는 것을 도구에도 줍니다([3.2절](#32-모드-생명주기)): 인자, 설정, 파일과 맵 폴더, 네트워크, 권한, 로거, 로캘, 번역기, 작업 범위. 새 실행의 시작기도 줍니다.
+- 모드 jar와 그 모드가 요구하는 모드의 클래스와 리소스는 게임 실행에서와 같이 있습니다.
+- 도구는 필요한 것을 직접 열고, 돌아오기 전에 닫습니다. `load`와 도구가 함께 쓰는 코드는 각자 여는 클래스에 둡니다.
+- 도구는 필수 설정에 값이 없어도 시작합니다. 이때 `getSettings().hasValue(key)`는 `false`입니다. 값이 필요한 도구는 이를 검사하고 `ModException`을 던집니다.
+- 도구가 바꾼 설정은 저장되지 않습니다.
+- 반환값은 종료 상태이며, 성공은 `0`입니다.
+
+권한:
+
+- 모드 검사와 권한은 게임 실행과 같습니다([2.17절](#217-파일-네트워크-권한)).
+- 도구는 런처의 창 없이 돕니다. 저장 폴더와 인자에 있는 경로 밖의 권한은 사용자가 그 모드에 항상 허용한 것과 `tool` 바로 뒤의 `--allow`에서 옵니다(`SC4J.bat tool --allow network my-mod upload`, [2.17.7절](#2177-런처-없이-실행)).
+
+게임을 시작하는 도구:
+
+```java
+StartedRuntime game = context.getRuntimeStarter().start(List.of("--map", "maps/built.json"));
+
+return game.waitFor();
+```
+
+- `RuntimeStarter.start(modArguments)`는 `--` 뒤에 둘 인자와 함께 모드의 클라이언트를 따로 된 프로세스에서 시작합니다. 예를 들어 도구가 만든 맵을 보여 줍니다. `StartedRuntime`으로 끝나기를 기다리거나(`waitFor()`, `waitFor(duration)`) 멈춥니다(`stop()`).
+- 새 실행은 도구 실행의 저장 폴더, 콘솔, 권한을 가집니다. 거기서 인자의 경로는 글일 뿐이므로, 저장 폴더의 파일이나 도구가 이미 쓸 수 있는 곳을 넘깁니다.
+- 새 실행은 게임 실행이므로 필수 설정이 없으면 시작하지 않습니다.
+- 도구의 실행만 다른 실행을 시작할 수 있습니다. 다른 곳에서 `start`는 `UnsupportedOperationException`을 던집니다.
+
+#### 2.14.3 인자
+
+```java
+@Override
+public int run(ModContext context) throws ModException {
+    ProgramOptions options = context.getArguments().parseOptions("pack", Set.of("--source", "--output", "--level"), Set.of("--quiet"));
     LocalFolder    source  = options.findFolder("--source");
     LocalFile      output  = options.findSaveFile("--output");
 
@@ -2323,24 +2392,12 @@ registration.registerTool("pack", (run, arguments) -> {
     }
 
     return 0;
-});
+}
 ```
 
-- `ProgramArguments`는 실행의 인자(`ModContext.getArguments()`)나 도구의 인자를 가집니다. `getTexts()`로 그대로 읽거나, `parseOptions(name, valueOptions, flags)`로 순서와 상관없이 `--option value`와 플래그로 읽습니다. 모르거나 반복되거나 값이 빠진 옵션은 `ModException`입니다.
+- `ModContext.getArguments()`는 도구든 게임이든 실행의 인자를 `ProgramArguments`로 줍니다. `getTexts()`로 그대로 읽거나, `parseOptions(name, valueOptions, flags)`로 순서와 상관없이 `--option value`와 플래그로 읽습니다. 모르거나 반복되거나 값이 빠진 옵션은 `ModException`입니다.
 - 사용자가 입력한 경로는 그 실행 동안의 권한입니다. 읽기는 `getFile`, `getFolder`, `findFile`, `findFolder`, 쓰기는 `getSaveFile`, `getSaveFolder`, `findSaveFile`, `findSaveFolder`입니다. 상대 경로는 프로그램을 시작한 폴더에서 시작합니다.
 - `getFile(text)` 같은 메서드는 인자 하나나 `--key=value` 인자의 값만 받습니다. 다른 글은 `IllegalArgumentException`입니다. 다른 경로는 `ModContext.getFiles()`를 씁니다.
-
-모드를 실행하는 도구:
-
-```java
-StartedRuntime game = run.getContext().getRuntimeStarter().start(List.of("--map", "maps/built.json"));
-
-return game.waitFor();
-```
-
-- `RuntimeStarter.start(modArguments)`는 `--` 뒤에 둘 인자와 함께 모드를 따로 된 프로세스에서 다시 시작합니다. 예를 들어 도구가 만든 맵을 보여 줍니다. `StartedRuntime`으로 끝나기를 기다리거나(`waitFor()`, `waitFor(duration)`) 멈춥니다(`stop()`).
-- 새 실행은 도구 실행의 저장 폴더, 콘솔, 권한을 가집니다. 거기서 인자의 경로는 글일 뿐이므로, 저장 폴더의 파일이나 도구가 이미 쓸 수 있는 곳을 넘깁니다.
-- 도구의 실행만 다른 실행을 시작할 수 있습니다. 다른 곳에서 `start`는 `UnsupportedOperationException`을 던집니다.
 
 ### 2.15 이 저장소 안의 모드
 
@@ -2421,7 +2478,7 @@ String text = notes.exists() ? notes.readText() : "";
 | 파일 이름을 받는 `PrintStream`, `PrintWriter`, `Formatter` | `LocalFile.openOutput()` 위의 같은 클래스 |
 | `ZipFile`, `JarFile` | `LocalFile.openInput()` 위의 `ZipInputStream`, `JarInputStream` |
 | `java.net`의 소켓과 연결, `InetAddress`, `java.net.http`, 네트워크 채널 | 방([2.9절](#29-네트워크-게임과-beaconlink-방)), `NetworkAccess`([2.17.5절](#2175-모드-자신의-소켓)) |
-| `ProcessBuilder`, `Process`, `ProcessHandle`, `Runtime.exec` | 도구에서 `RuntimeStarter`([2.14절](#214-헤드리스-태스크와-모드-도구)) |
+| `ProcessBuilder`, `Process`, `ProcessHandle`, `Runtime.exec` | 도구에서 `RuntimeStarter`([2.14.2절](#2142-도구)) |
 | `System.load`, `System.loadLibrary`, `Linker`, `SymbolLookup`, `MemorySegment.reinterpret` | 없음: 모드는 네이티브 코드를 쓰지 않습니다 |
 | `Class.forName`, `java.lang.reflect`, 이름으로 찾는 메서드 핸들, 모드 자신의 클래스 로더 | 인터페이스, 생성자 참조, `ServiceLoader` |
 | `System.getenv`, `System.getProperties`, `System.setProperty` | 설정과 실행 옵션([2.11절](#211-설정-노출)), `System.getProperty` |
@@ -2579,7 +2636,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 - `--allow all`도 SC4J 자신의 파일은 거부하며, 모드 검사도 그대로 돕니다. 파일 창과 웹사이트는 취소로 칩니다.
 - Gradle 태스크 `run`은 `--allow all`을 넘기므로, 모드를 개발하는 동안에는 거부되는 것이 없습니다. 플레이어에게 무엇을 물을지는 로그에서 봅니다.
 - `.\gradlew.bat run '-Psc4j.allowAll=false'`나 `build.gradle`의 `sc4jMod { allowAll = false }`는 이것 없이 모드를 돌려 거부를 시험합니다. `--args='--allow read-folder=C:\Data'`는 적은 것만 허용합니다.
-- 모드나 도구의 인자에 있는 경로는 그 자체로 권한입니다([2.14절](#214-헤드리스-태스크와-모드-도구)).
+- 모드나 도구의 인자에 있는 경로는 그 자체로 권한입니다([2.14.3절](#2143-인자)).
 
 ## 3. 개념
 
@@ -2718,6 +2775,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 모드 호스트:
 
 - 엔진의 모드 호스트(`ModHost`)가 진입 클래스를 만들고(인자 없는 public 생성자), `Mod.load(ModContext, ModRegistration)`을 부르고, 등록된 것을 돌린 뒤 `Mod.close()`를 부릅니다.
+- 도구를 돌릴 때는 대신 도구의 클래스를 만들고 `ModTool.run(ModContext)`를 부릅니다. 진입 클래스는 만들지 않습니다([2.14.2절](#2142-도구)).
 - 런타임은 모드 jar를 이 호스트로 띄우고, 테스트와 도구는 자기 프로세스에서 모드 인스턴스를 이 호스트로 띄웁니다.
 
 `load`와 `close`([`ExampleMod`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/example/ExampleMod.java)):
@@ -2728,8 +2786,8 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
   - 모드의 파일(`getFiles()`, `ModFiles`: 저장 폴더, 맵, 리플레이, 저장 게임, 캐시와 다른 모든 곳, [2.17.2절](#2172-파일))과 맵 폴더(`createMapFolders()`);
   - 모드 자신의 소켓(`getNetwork()`), 권한(`getPermissions()`), 웹사이트(`openWebsite(address)`), 모두 [2.17절](#217-파일-네트워크-권한);
   - 현재 로캘(`getLocale()`: 런처의 언어, 없으면 시스템의 것이며, 모드가 `setLocale`로 바꿀 때까지; `addLocaleListener`가 바뀜을 듣습니다);
-  - 모드 인자(`getArguments()`, `ProgramArguments`), 로거(`getLogger()`), 번역기(`getTranslator()`, [2.12절](#212-번역)), 도구가 쓰는 새 실행의 시작기(`getRuntimeStarter()`, [2.14절](#214-헤드리스-태스크와-모드-도구));
-  - 실행의 작업 범위(`getWork()`): 실행의 스레드, 실행기, 루프. `Mod.close()` 뒤에 닫히며, 클라이언트와 게임 세션마다의 범위가 그 자식입니다.
+  - 모드 인자(`getArguments()`, `ProgramArguments`), 로거(`getLogger()`), 번역기(`getTranslator()`, [2.12절](#212-번역)), 도구가 쓰는 새 실행의 시작기(`getRuntimeStarter()`, [2.14.2절](#2142-도구));
+  - 실행의 작업 범위(`getWork()`): 실행의 스레드, 실행기, 루프. `Mod.close()` 뒤에, 도구 실행에서는 도구가 끝난 뒤에 닫히며, 클라이언트와 게임 세션마다의 범위가 그 자식입니다.
 - 리소스는 모드의 클래스 로더로 읽습니다.
 - 등록은 `load`가 돌아오면 닫힙니다. 실행에 필요한 것은 등록하는 객체에 두며, 실행은 `ModRun.getContext()`로 컨텍스트에 닿습니다.
 - `close()`: 역순으로 풉니다. `load`가 돌아왔을 때만 불립니다.
@@ -2740,13 +2798,12 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | `getContent()` | 콘텐츠 레지스트리([3.3절](#33-콘텐츠-팩)) | `ExampleContent.register` |
 | `registerResourceProvider` | 클라이언트 리소스 | 팩 |
 | `registerReplayFormat`, `registerSaveFormat` | 리플레이와 저장 형식([2.8절](#28-리플레이와-저장-게임)) | 엔진 형식 |
-| `registerGames` | 엔진 기본 태스크용 모드의 게임([2.14절](#214-헤드리스-태스크와-모드-도구)) | `ExampleGames` |
-| `registerPlaybackGames` | `play-replay`용, 모드 리플레이의 게임만([2.14절](#214-헤드리스-태스크와-모드-도구)) | - |
-| `registerHeadlessTask` | 자체 `--task`([2.14절](#214-헤드리스-태스크와-모드-도구)) | - |
+| `registerGames` | 엔진 기본 태스크용 모드의 게임([2.14.1절](#2141-태스크)) | `ExampleGames` |
+| `registerPlaybackGames` | `play-replay`용, 모드 리플레이의 게임만([2.14.1절](#2141-태스크)) | - |
+| `registerTask` | 자체 `--task`([2.14.1절](#2141-태스크)) | - |
 | `registerClient` | 클라이언트의 첫 화면([2.5절](#25-클라이언트-화면)) | `ExampleLookFactory`를 가진 `StandardClientFactory`. 예제 클라이언트: `ExampleClientFactory` |
 | `registerOptions` | 게임 내 옵션([2.11.3절](#2113-게임-내-옵션)) | - |
 | `registerLaunchOptions` | 클라이언트의 실행 옵션([2.11.5절](#2115-실행-옵션)) | - |
-| `registerTool` | 매니페스트 도구의 코드([2.14절](#214-헤드리스-태스크와-모드-도구)) | `maps` 도구 |
 | `addIdentityData` | 정체성 데이터 | - |
 
 실행이 주는 것:
@@ -2756,7 +2813,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 
 릴리즈 상태:
 
-- 런타임은 더 새 SC4J 릴리즈에 대한 엔진 검사의 상태를 모드에 줍니다(`ModRun.getServices().findReleaseStatus()`, `manifest.version`의 `ReleaseStatus`. 테스트와 도구에서는 `null`).
+- 런타임은 더 새 SC4J 릴리즈에 대한 엔진 검사의 상태를 모드에 줍니다(`ModRun.getServices().findReleaseStatus()`, `manifest.version`의 `ReleaseStatus`. 테스트에서는 `null`).
 - 모드가 처음 물을 때 자기 스레드에서 최신 릴리즈를 한 번 읽으므로(`getState()`: `CHECKING`, `UP_TO_DATE`, `UPDATE_AVAILABLE`, 읽기에 실패하면 `UNKNOWN`. `findLatestVersion()`, `getRunningVersion()`), 메뉴는 프레임마다 묻고 자기 검사를 돌리지 않습니다.
 - 런처가 시작한 실행은 런처 링크로 런처 자신의 확인 결과를 받으며, 런처가 확인하지 않았을 때만 직접 읽습니다.
 - 테스트는 `ModHostOptions.builder(install).setReleaseStatus(ReleaseStatus.of(running, state, latest))`로 고정된 상태를 줍니다.
@@ -2914,10 +2971,10 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | 실행 | 도는 것 |
 |---|---|
 | 창(`--task` 없음) | 클라이언트 플랫폼 위의 `ClientShell`: 엔진 설정에서 온 창과 장치, `SceneClient` 위의 모드 `ClientFactory` 씬, 설정의 수직 동기화와 프레임 한도 아래 `ClientHost.run`의 프레임 |
-| `--task <name>` | 그 이름의 모드 `HeadlessTask`, 없으면 게임을 가진 모드의 엔진 기본 태스크 |
-| `--tool <id>` | 모드의 `ModTool` |
+| `--task <name>` | 그 이름의 모드 `ModTask`, 없으면 게임을 가진 모드의 엔진 기본 태스크 |
+| `--tool <id>` | 매니페스트가 그 id로 이름을 댄 `ModTool`. 모드는 불러오지 않음 |
 
-- 클라이언트 없는 모드는 헤드리스 태스크만 돌립니다.
+- 클라이언트 없는 모드는 태스크와 도구만 돌립니다.
 - 게임 없는 모드는 자기 태스크만 가집니다.
 
 ## 4. 참조
@@ -2941,7 +2998,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | `settings` | 아니요 | 실행 전 설정([2.11.1절](#2111-실행-전-설정)) |
 | `engineDefaults` | 아니요 | 엔진 설정의 모드 기본값: `{"gameFrameLimit": 300, "menuFrameLimit": 100, "musicVolume": 70}`. 키마다 엔진 설정이고 값마다 그 설정의 검사를 통과하는 값입니다. 플레이어가 값을 저장하지 않은 동안 런처의 폼과 실행이 씁니다(`ModManifest.getEngineSettings()`) |
 | `engineSettings` | 아니요 | 런처의 폼이 모드의 설정 뒤에, 엔진 기본 옵션 팝업이 모드의 게임 내 옵션 뒤에 나열한 순서로 보여 주는 엔진 설정: `["musicVolume", "uiScale"]`. 키마다 엔진 설정이고 한 번씩 나열합니다. 기본은 없음. 실행은 모든 엔진 설정을 유지합니다(`ModManifest.getLauncherSettings()`, `getShownEngineSettings()`) |
-| `tools` | 아니요 | 명령줄 도구: `[{"id": "check", "description": {"en": "Checks the data."}}]`. `id`는 모드 id 같은 형태이며 모드 안에서 유일하고, `description`은 `name`처럼 언어별입니다. 모드는 각 도구의 코드를 그 id로 등록합니다(`ModRegistration.registerTool`, [2.14절](#214-헤드리스-태스크와-모드-도구)) |
+| `tools` | 아니요 | 명령줄 도구: `[{"id": "check", "entry": "com.example.mymod.CheckTool", "description": {"en": "Checks the data."}}]`. `id`(필수)는 모드 id 같은 형태이며 모드 안에서 유일합니다. `entry`(필수)는 도구 클래스의 전체 이름이며, 인자 없는 public 생성자를 가진 모드 jar 안의 구체 `ModTool`입니다. `description`은 `name`처럼 언어별입니다([2.14.2절](#2142-도구)) |
 | `folders` | 아니요 | 모드 페이지가 열기를 제공하는 저장 폴더, 나열한 순서로: `[{"id": "maps", "path": "maps", "label": {"en": "Open maps folder", "ko": "..."}}]`. `id`는 설정 키 같은 형태이며 모드 안에서 유일하고, `path`는 `/`를 쓴 `userdata/mods/<id>/` 기준 상대 경로이며(절대 경로, 드라이브, `..`, 빈 경로는 안 됨), `label`은 `name`처럼 언어별입니다. 없는 폴더는 열 때 만들어집니다 |
 
 ### 4.2 모드 플러그인 태스크와 설정
@@ -2955,7 +3012,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 |---|---|
 | 컴파일 | 빌드의 어느 프로젝트가 가지든 모드의 모든 소스 세트를 플러그인 버전의 SC4J 모드 API(런타임이 제공하는 엔진 모듈)에 대해 컴파일합니다. 묶지 않습니다 |
 | `processResources` | `sc4j-mod.json`에 `version`과 `engine`을 씁니다 |
-| `jar` | `build/libs/<id>.jar`. 재현 가능(타임스탬프 없음, 고정 순서, 중복은 실패), `META-INF/`에 `LICENSE`와 `NOTICE`. `sc4j-mod.json`이 다른 id, 다른 버전, 없는 진입 클래스를 가리키거나 라이선스 파일이 없으면 실패합니다 |
+| `jar` | `build/libs/<id>.jar`. 재현 가능(타임스탬프 없음, 고정 순서, 중복은 실패), `META-INF/`에 `LICENSE`와 `NOTICE`. `sc4j-mod.json`이 다른 id, 다른 버전, 없는 진입 클래스나 도구 클래스를 가리키거나 라이선스 파일이 없으면 실패합니다 |
 | `checkMod` | jar와 그것이 요구하는 모드가 모드에 열린 것만 쓰는지 검사하고, 보고서 `build/reports/sc4j/mod-check.txt`를 씁니다([2.17.1절](#2171-모드가-쓸-수-있는-것)). `check`, `run`, `installMod`가 여기에 기댑니다 |
 | `run` | 설치본의 사용자 데이터(또는 `build/sc4j-run`)와 `--allow all`로 플러그인의 엔진 런타임에서 jar를 돌립니다. `sc4jMod.allowAll`이 `false`이거나 `--args`에 `--allow`가 있으면 `--allow all`은 빠집니다([2.17.7절](#2177-런처-없이-실행)). `--args='--task simulate'`는 런타임 옵션을 넘기고, `--debug-jvm`은 디버거를 기다립니다 |
 | `installMod` | jar를 `<install>/mods/`에 복사합니다(Gradle 속성 `sc4j.install`, 또는 `sc4jMod.install`) |
@@ -2970,9 +3027,9 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 - `tasks.named('jar') { from(...) }`은 파일을 더합니다.
 - 실행 시점 라이브러리는 jar에 들어가고, `checkMod`가 그 클래스도 검사합니다. 런타임의 라이브러리(LWJGL, FFmpeg, ...)는 모드가 쓸 수 없습니다. 라이브러리의 라이선스를 확인합니다([4.8절](#48-에셋의-라이선스)).
 
-### 4.3 기본 헤드리스 태스크
+### 4.3 기본 태스크
 
-게임을 등록한 모드는 이 태스크를 가지며, 재생 게임만 등록한 모드는 `play-replay`만 가집니다([2.14절](#214-헤드리스-태스크와-모드-도구)).
+게임을 등록한 모드는 이 태스크를 가지며, 재생 게임만 등록한 모드는 `play-replay`만 가집니다([2.14.1절](#2141-태스크)).
 
 | 태스크 | 인자 | 하는 일 |
 |---|---|---|
@@ -3002,12 +3059,12 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | `--translation-device automatic\|cpu` | 그 프리셋 모델의 장치(기본값: `automatic`) |
 | `--language <tag>` | 사용자의 언어, 예를 들어 `en`이나 `ko`(기본값: 시스템의 것) |
 | `--allow <permission>` | 이 실행에서 모드에 허용(반복 가능): `network`, `read-file=<file>`, `write-file=<file>`, `read-folder=<dir>`, `write-folder=<dir>`, `all`([2.17.7절](#2177-런처-없이-실행)) |
-| `--task <name>` | 모드의 헤드리스 태스크를 돌림([4.3절](#43-기본-헤드리스-태스크)) |
+| `--task <name>` | 모드의 태스크([2.14.1절](#2141-태스크))나 기본 태스크([4.3절](#43-기본-태스크))를 돌림 |
 | `--replay <file>` | 리플레이를 재생(클라이언트나 태스크에 넘김) |
 | `--join <host:port>\|beaconlink:<room id>` | 게임에 참가(클라이언트나 태스크에 넘김) |
 | `--input-script <file>` | 입력 스크립트에서 클라이언트의 입력을 줌([2.13절](#213-테스트-작성)) |
 | `--hidden` | 창과 소리 없이 클라이언트를 돌림 |
-| `--tool <id>` | 게임 대신 `--` 뒤의 인자로 모드의 도구를 돌림 |
+| `--tool <id>` | 모드를 불러오지 않고 `--` 뒤의 인자로 모드의 도구를 돌림([2.14.2절](#2142-도구)) |
 | `-- <arguments>` | 모드 인자(`ModContext.getArguments()`), 또는 도구의 인자. 거기 있는 경로는 권한입니다 |
 
 - Beacon.Link는 `--seeds`, `--seed`, `--peers`가 있을 때만 제공됩니다.
@@ -3081,7 +3138,12 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | `Path`를 쓰는 `install.ModFiles` | `LocalFile`과 `LocalFolder`를 쓰는 `engine.mod.ModFiles` |
 | `directory`나 `file` 설정의 `SettingKey.of(key, Path.class)` | `SettingKey.of(key, String.class)`와 `ModFiles.getFolder(path)`나 `getFile(path)` |
 | `List<String>`인 `ModContext.getArguments()` | `ProgramArguments` (`getTexts()`) |
-| `ModTool.run(ModRun, List<String>)` | `ModTool.run(ModRun, ProgramArguments)` |
+| `HeadlessTask`, `ModRegistration.registerHeadlessTask(task)` | `ModTask`, `registerTask(task)` |
+| `ModRegistration.registerTool(id, tool)` | 매니페스트 `tools`의 `entry`에 도구의 클래스([4.1절](#41-매니페스트-필드)) |
+| `ModTool.run(ModRun, List<String>)` | `ModTool.run(ModContext)`. 인자는 `ModContext.getArguments()`에 있습니다 |
+| `ModRun`이나 `load`가 연 것을 쓰는 도구 | 도구가 필요한 것을 직접 열고 닫음. 불러온 게임으로 하는 일은 `ModTask`([2.14절](#214-태스크와-도구)) |
+| 필수 설정이 없으면 거부되던 도구 실행 | 도구가 돌며 `SettingValues.hasValue(key)`로 검사 |
+| 저장되던, 도구가 바꾼 설정 | 저장하지 않음 |
 | `TaskArguments` | `ProgramArguments.parseOptions`, `ProgramOptions` |
 | `RuntimeStarter.createCommand(arguments)` | `RuntimeStarter.start(arguments)`, `StartedRuntime` |
 | `Path`를 주는 `InputEvent.getFiles()`, `Widget.handleFilesDropped(files)` | `getFiles()`와 `getFolders()`, `handleFilesDropped(files, folders)` |
@@ -3093,9 +3155,9 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | `catalog.ReleaseStatus`, `ReleaseState` | `manifest.version.ReleaseStatus`, `ReleaseState` |
 | `Path`를 주는 `PlatformFonts.findFont(names)`, `getFolders()` | 글꼴의 내용을 주는 `findFont(names)`, `hasFont(names)` |
 | `engine.map.storage.RecentMaps` | `base.file.RecentItems` |
-| 도구 실행에서 비어 있던 `ModContext.getArguments()` | 도구의 인자 |
 | `load` 전에 디스크에서 검사하던 `directory`나 `file` 설정 | 없는 장소를 모드가 직접 처리 |
-| 테스트의 `ModHost.runTool(id, arguments)`, `readLaunchOptions(arguments)` | `runTool(id)`, `readLaunchOptions()`. 인자는 `TestModHost.open`에 줍니다 |
+| 테스트의 `ModHost.runTool(id, arguments)` | `TestModHost.runTool(manifest, mod, folder, id, arguments...)` |
+| 테스트의 `ModHost.readLaunchOptions(arguments)` | `readLaunchOptions()`. 인자는 `TestModHost.open`에 줍니다 |
 | `ModHostOptions.Builder.setFiles(files)` | `setModLayout(layout)` |
 
 게임, 리플레이, 저장 게임:

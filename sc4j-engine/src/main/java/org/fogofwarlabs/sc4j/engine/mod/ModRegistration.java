@@ -24,7 +24,7 @@ import java.util.Map;
  * phases and columns), its content ({@link #getContent()}: types, definitions, table columns and modifiers), the {@link ResourceProvider} of its
  * resources, the formats of its replays and saved games, how the engine creates its games ({@link #registerGames}), its client
  * ({@link #registerClient}), its own tasks ({@link #registerTask}), its in-game options ({@link #registerOptions}), the launch
- * options of its client ({@link #registerLaunchOptions}), the code of the tools its manifest declares, and may add data to its identity.
+ * options of its client ({@link #registerLaunchOptions}), and may add data to its identity.
  * <p>
  * The engine owns the process. A run with a window opens the client's first scene on the engine's
  * {@link ClientShell}; a headless run ({@code --task}) runs a named task: one of the mod's own, or one of the
@@ -110,17 +110,6 @@ public interface ModRegistration {
      * @throws IllegalStateException    if the registration is closed or launch options are already registered
      */
     void registerLaunchOptions(@NotNull SettingsSchema options, @NotNull Map<@NotNull String, @NotNull String> aliases);
-
-    /**
-     * Registers the code of a command line tool that the manifest declares ({@code tools}); the mod host runs it on request instead of a
-     * client or task.
-     *
-     * @param toolId the tool id, an entry of the manifest's {@code tools}
-     * @param tool   the tool
-     * @throws IllegalArgumentException if the manifest declares no tool with the id
-     * @throws IllegalStateException    if the registration is closed or a tool with the id is already registered
-     */
-    void registerTool(@NotNull String toolId, @NotNull ModTool tool);
 
     /**
      * Adds data to the mod's identity, for example the build number of external data the mod checked. Two runs connect, replay and compare only when

@@ -10,7 +10,6 @@ import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.engine.save.EngineSaveFormat;
 import org.fogofwarlabs.sc4j.install.ModLayout;
-import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingArgumentsUtils;
 import org.jetbrains.annotations.NotNull;
@@ -24,8 +23,6 @@ import java.util.regex.Pattern;
  */
 final class HostModRegistration implements ModRegistration {
     private static final @NotNull Pattern TASK_NAME_PATTERN = Pattern.compile("[a-z0-9]+(-[a-z0-9]+)*");
-
-    private final @NotNull ModManifest manifest;
 
     private @Nullable ClientFactory client;
     private final @NotNull Map<@NotNull String, @NotNull ModTask> tasks;
@@ -42,18 +39,12 @@ final class HostModRegistration implements ModRegistration {
     private final @NotNull List<@NotNull GameFileFormatFactory> replayFormats;
     private final @NotNull List<@NotNull GameFileFormatFactory> saveFormats;
 
-    private final @NotNull Map<@NotNull String, @NotNull ModTool> tools;
-
     private boolean closed;
 
     /**
      * Creates an open {@link HostModRegistration} instance without registrations.
-     *
-     * @param manifest the manifest of the mod, whose tools the mod may register
      */
-    HostModRegistration(@NotNull ModManifest manifest) {
-        this.manifest = manifest;
-
+    HostModRegistration() {
         this.client = null;
         this.tasks  = new LinkedHashMap<>();
         this.games  = null;
@@ -68,8 +59,6 @@ final class HostModRegistration implements ModRegistration {
 
         this.replayFormats = new ArrayList<>();
         this.saveFormats   = new ArrayList<>();
-
-        this.tools = new LinkedHashMap<>();
 
         this.closed = false;
     }
@@ -146,13 +135,6 @@ final class HostModRegistration implements ModRegistration {
      */
     @NotNull List<@NotNull GameFileFormatFactory> getSaveFormats() {
         return List.copyOf(this.saveFormats);
-    }
-
-    /**
-     * @return the registered tools by tool id
-     */
-    @NotNull Map<@NotNull String, @NotNull ModTool> getTools() {
-        return Map.copyOf(this.tools);
     }
 
 
@@ -279,30 +261,6 @@ final class HostModRegistration implements ModRegistration {
 
         this.launchOptions = options;
         this.launchAliases = Map.copyOf(aliases);
-    }
-
-    /**
-     * Registers the code of a command line tool that the manifest declares ({@code tools}); the mod host runs it on request instead of a
-     * client or task.
-     *
-     * @param toolId the tool id, an entry of the manifest's {@code tools}
-     * @param tool   the tool
-     * @throws IllegalArgumentException if the manifest declares no tool with the id
-     * @throws IllegalStateException    if the registration is closed or a tool with the id is already registered
-     */
-    @Override
-    public void registerTool(@NotNull String toolId, @NotNull ModTool tool) {
-        this.requireOpen();
-
-        if (this.manifest.findTool(toolId) == null) {
-            throw Exceptions.newIllegalArgumentException("The manifest of {0} declares no tool {1}.", this.manifest.getId(), toolId);
-        }
-
-        if (this.tools.containsKey(toolId)) {
-            throw Exceptions.newIllegalStateException("The mod already registered its tool {0}.", toolId);
-        }
-
-        this.tools.put(toolId, tool);
     }
 
     /**

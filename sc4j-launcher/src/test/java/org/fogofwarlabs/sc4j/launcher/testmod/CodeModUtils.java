@@ -17,7 +17,7 @@ import java.util.Map;
 public final class CodeModUtils {
     private static final @NotNull String MANIFEST = """
                                                     {"format": 1, "id": "%s", "name": {"en": "Example"}, "version": "1.0.0", "engine": "%s",
-                                                     "entry": "%s", "requires": [%s], "tools": [{"id": "run"}]}
+                                                     "entry": "%s", "requires": [%s], "tools": [{"id": "run", "entry": "org.example.RunTool"}]}
                                                     """;
 
     /**

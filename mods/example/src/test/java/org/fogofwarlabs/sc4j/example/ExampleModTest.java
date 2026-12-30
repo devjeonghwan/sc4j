@@ -158,17 +158,16 @@ final class ExampleModTest {
 
     @Test
     void the_maps_tool_prints_the_names_of_the_maps(@TempDir @NotNull Path directory) throws IOException,
-                                                                                             ManifestException,
                                                                                              ModException,
                                                                                              SettingValuesException {
         ByteArrayOutputStream printed = new ByteArrayOutputStream();
         PrintStream standardOutput = System.out;
         int status;
 
-        try (ModHost host = openClasses(directory)) {
-            System.setOut(new PrintStream(printed, true, StandardCharsets.UTF_8));
+        System.setOut(new PrintStream(printed, true, StandardCharsets.UTF_8));
 
-            status = host.runTool(ExampleMod.MAPS_TOOL);
+        try {
+            status = ModHost.runTool(jar, TestModHost.createOptions(directory.resolve(INSTALL_FOLDER)).build(), "maps");
         } finally {
             System.setOut(standardOutput);
         }

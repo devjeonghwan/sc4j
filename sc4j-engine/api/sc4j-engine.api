@@ -1084,7 +1084,6 @@ public interface org.fogofwarlabs.sc4j.engine.mod.ModRegistration {
   public abstract void registerResourceProvider(org.fogofwarlabs.sc4j.engine.resource.ResourceProvider);
   public abstract void registerSaveFormat(org.fogofwarlabs.sc4j.engine.file.GameFileFormatFactory);
   public abstract void registerTask(org.fogofwarlabs.sc4j.engine.mod.ModTask);
-  public abstract void registerTool(java.lang.String, org.fogofwarlabs.sc4j.engine.mod.ModTool);
   public default org.fogofwarlabs.sc4j.engine.content.registry.ContentRegistry getContent();
   public default void registerLaunchOptions(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema);
 }
@@ -1128,7 +1127,7 @@ public interface org.fogofwarlabs.sc4j.engine.mod.ModTask {
 }
 
 public interface org.fogofwarlabs.sc4j.engine.mod.ModTool {
-  public abstract int run(org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.engine.mod.ProgramArguments) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
+  public abstract int run(org.fogofwarlabs.sc4j.engine.mod.ModContext) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.mod.ProgramArguments {
@@ -1185,13 +1184,13 @@ public final class org.fogofwarlabs.sc4j.engine.mod.host.JarModSource extends or
 }
 
 public final class org.fogofwarlabs.sc4j.engine.mod.host.ModHost implements java.lang.AutoCloseable {
-  public int runTool(java.lang.String) throws org.fogofwarlabs.sc4j.engine.mod.ModException;
   public java.util.List<java.lang.String> getTaskNames();
   public org.fogofwarlabs.sc4j.engine.app.ClientFactory findClient();
   public org.fogofwarlabs.sc4j.engine.mod.ModRun getRun();
   public org.fogofwarlabs.sc4j.engine.mod.ModTask findTask(java.lang.String);
   public org.fogofwarlabs.sc4j.manifest.ModManifest getManifest();
   public org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues readLaunchOptions() throws org.fogofwarlabs.sc4j.engine.mod.ModException;
+  public static int runTool(org.fogofwarlabs.sc4j.engine.mod.host.ModSource, org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions, java.lang.String) throws org.fogofwarlabs.sc4j.engine.mod.ModException, java.io.IOException, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
   public static org.fogofwarlabs.sc4j.engine.mod.host.ModHost open(org.fogofwarlabs.sc4j.engine.mod.host.ModSource, org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions) throws org.fogofwarlabs.sc4j.engine.mod.ModException, java.io.IOException, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
   public void close();
   public void launch(org.fogofwarlabs.sc4j.engine.mod.LaunchRequest) throws org.fogofwarlabs.sc4j.engine.mod.ModException, java.io.IOException;

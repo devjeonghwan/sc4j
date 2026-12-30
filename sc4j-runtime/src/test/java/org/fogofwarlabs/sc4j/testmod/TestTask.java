@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.testmod;
 
-import org.fogofwarlabs.sc4j.engine.mod.ModTask;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
+import org.fogofwarlabs.sc4j.engine.mod.ModTask;
 import org.jetbrains.annotations.NotNull;
 
 /**

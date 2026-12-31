@@ -57,7 +57,7 @@ final class WindowInputFilterTest {
             Assertions.assertTrue(filter.accept(createKey(InputEvent.Type.KEY_RELEASED, Key.Q)), "its press passed");
             Assertions.assertTrue(filter.accept(InputEvent.createButtonReleased(PointerButton.LEFT, 0, 1, 1)), "its press passed");
 
-            simulation.release();
+            simulation.resume();
 
             Assertions.assertTrue(filter.isOpen());
             Assertions.assertFalse(filter.accept(createKey(InputEvent.Type.KEY_RELEASED, Key.W)), "its press was dropped");

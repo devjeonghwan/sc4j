@@ -427,7 +427,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
          * <p>
          * The caller closes a layer that holds resources.
          *
-         * @param terrainLayer the layer, or {@code null} for the colour {@link TerrainLayer}
+         * @param terrainLayer the layer, or {@code null} for the colour {@link GroundLayer}
          * @return this instance for chaining
          */
         public @NotNull Builder setTerrainLayer(@Nullable WorldLayer terrainLayer) {
@@ -927,7 +927,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     private final @NotNull CommandIssuer issuer;
 
     private final @NotNull PlacementLayer placement;
-    private final @Nullable TerrainLayer standardTerrainLayer;
+    private final @Nullable GroundLayer standardTerrainLayer;
     private final @NotNull WorldView worldView;
     private final @Nullable FogLayer standardFogLayer;
 
@@ -981,7 +981,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         Camera givenCamera = builder.camera;
         ScreenPointer givenPointer = builder.pointer;
         VisibilitySystem sightingSystem = builder.sightingMemory != null ? shownSession.getGame().findSystem(VisibilitySystem.KEY) : null;
-        TerrainLayer standardTerrain = null;
+        GroundLayer standardTerrain = null;
 
         if (worldViewFactory == null) {
             WorldLayer givenTerrain = builder.terrainLayer;
@@ -992,7 +992,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
             if (givenTerrain != null) {
                 terrainLayer = givenTerrain;
             } else {
-                standardTerrain = new TerrainLayer(builder.canvas, shownView, builder.terrainColors);
+                standardTerrain = new GroundLayer(builder.canvas, shownView, builder.terrainColors);
                 terrainLayer    = standardTerrain;
             }
 
@@ -2004,7 +2004,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     @Override
     public void close() {
         WaitingDialog dialog = this.waitingDialog;
-        TerrainLayer terrainLayer = this.standardTerrainLayer;
+        GroundLayer terrainLayer = this.standardTerrainLayer;
         FogLayer fogLayer = this.standardFogLayer;
         SightingKeeper keeper = this.sightingKeeper;
 

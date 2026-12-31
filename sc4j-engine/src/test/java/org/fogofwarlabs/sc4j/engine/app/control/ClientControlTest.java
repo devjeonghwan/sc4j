@@ -163,7 +163,7 @@ final class ClientControlTest {
             long heldTick = (Long) scenario.call("Game.hold").get("tick");
             Map<String, Object> result = DevToolsClientScenario.asObject(scenario.getProgram().awaitAnswer(advance).get("result"));
 
-            Assertions.assertEquals("canceled", result.get("stoppedBy"));
+            Assertions.assertEquals("cancelled", result.get("stoppedBy"));
             Assertions.assertEquals(heldTick, result.get("tick"));
 
             scenario.call("Game.resume");
@@ -237,7 +237,7 @@ final class ClientControlTest {
             Assertions.assertEquals((long) STALLED_TICK, end.get("tick"));
             Assertions.assertEquals(Map.of("milliseconds", TICK_TIME_LIMIT), end.get("details"));
             Assertions.assertEquals("ended", scenario.call("Game.getState").get("state"));
-            Assertions.assertEquals(0, scenario.getProgram().countEvents("Game.tickStalled"));
+            Assertions.assertEquals(0, scenario.getProgram().countEvents("Game.stopIgnored"));
         }
     }
 
@@ -245,10 +245,10 @@ final class ClientControlTest {
     void a_tick_without_a_check_is_reported_once_and_continues(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             AtomicReference<DevToolsClientScenario> observer = new AtomicReference<>();
-            List<Map<String, Object>> stalled = new ArrayList<>();
+            List<Map<String, Object>> ignored = new ArrayList<>();
             ControlledClientScenario.GameScene scene = scenario.createGameScene(game -> {
                 if (game.getTickRunner().getRunningTick() == STALLED_TICK) {
-                    stalled.add(observer.get().awaitEvent("Game.tickStalled"));
+                    ignored.add(observer.get().awaitEvent("Game.stopIgnored"));
                 }
             });
 
@@ -270,10 +270,10 @@ final class ClientControlTest {
 
                 Assertions.assertEquals("ticks", result.get("stoppedBy"));
                 Assertions.assertEquals(STALLED_TICK + 2L, result.get("tick"));
-                Assertions.assertEquals(1, stalled.size());
-                Assertions.assertEquals(1, scenario.getProgram().countEvents("Game.tickStalled"));
-                Assertions.assertEquals((long) STALLED_TICK, stalled.getFirst().get("tick"));
-                Assertions.assertTrue((Long) stalled.getFirst().get("milliseconds") >= 2 * TICK_TIME_LIMIT, stalled::toString);
+                Assertions.assertEquals(1, ignored.size());
+                Assertions.assertEquals(1, scenario.getProgram().countEvents("Game.stopIgnored"));
+                Assertions.assertEquals((long) STALLED_TICK, ignored.getFirst().get("tick"));
+                Assertions.assertTrue((Long) ignored.getFirst().get("milliseconds") >= 2 * TICK_TIME_LIMIT, ignored::toString);
             }
         }
     }
@@ -514,7 +514,7 @@ final class ClientControlTest {
 
             Map<String, Object> result = DevToolsClientScenario.asObject(scenario.getProgram().awaitAnswer(advance).get("result"));
 
-            Assertions.assertEquals("canceled", result.get("stoppedBy"));
+            Assertions.assertEquals("cancelled", result.get("stoppedBy"));
         }
     }
 

@@ -16,12 +16,12 @@ import java.util.Map;
 /**
  * Handles the domain {@code Game}, which returns the state and the state hash of a client's games and holds, advances and resumes them
  * ({@link ControlledGame}). {@link #sendEvents()} sends the event {@code Game.ended} once for each game that ends, {@code Game.desynced} for each
- * desync of a network game and {@code Game.departed} once for each other participant that departed. The event {@code Game.tickStalled} is sent once
- * for a tick that did not end after its time limit ({@link #sendTickStalled}).
+ * desync of a network game and {@code Game.departed} once for each other participant that departed. The event {@code Game.stopIgnored} is sent once
+ * for a tick that did not end after its time limit ({@link #sendStopIgnored}).
  */
 final class GameDomain implements ScriptInspectorDomain {
     private static final @NotNull String NAME = "Game";
-    private static final @NotNull String TICK_STALLED_EVENT = "tickStalled";
+    private static final @NotNull String STOP_IGNORED_EVENT = "stopIgnored";
 
     private static final @NotNull String TIME_LIMIT_PARAMETER = "timeLimit";
     private static final @NotNull String TICK_TIME_LIMIT_PARAMETER = "tickTimeLimit";
@@ -116,14 +116,14 @@ final class GameDomain implements ScriptInspectorDomain {
     }
 
     /**
-     * Sends the event {@code Game.tickStalled} to the connections that have the domain enabled. The script code does not receive it. Can be called on
+     * Sends the event {@code Game.stopIgnored} to the connections that have the domain enabled. The script code does not receive it. Can be called on
      * any thread.
      *
      * @param tick         the tick that did not end after its time limit
      * @param milliseconds the time that the tick has run in milliseconds
      */
-    void sendTickStalled(int tick, long milliseconds) {
-        this.inspector.sendEvent(this, TICK_STALLED_EVENT, Map.of("tick", tick, "milliseconds", milliseconds));
+    void sendStopIgnored(int tick, long milliseconds) {
+        this.inspector.sendEvent(this, STOP_IGNORED_EVENT, Map.of("tick", tick, "milliseconds", milliseconds));
     }
 
     private @NotNull Map<@NotNull String, @Nullable Object> describeStateHash() {

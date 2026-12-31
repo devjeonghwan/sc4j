@@ -171,7 +171,7 @@ Parameters of `Game.advance`:
 | `timeLimit` | the time limit elapsed |
 | `error` | the condition threw an error or its value was a promise; `exceptionDetails` describes the error |
 | `blocked` | the game did not run a requested tick, for example while a menu pauses it. A network game waits instead (section 5.1) |
-| `canceled` | `Game.hold`, `Game.resume` or `Game.quit` stopped the advance |
+| `cancelled` | `Game.hold`, `Game.resume` or `Game.quit` stopped the advance |
 
 - If several reasons apply after a tick, the order is `ended`, `error`, `until`, `ticks`. The condition is not evaluated before the first tick and not after a tick that ended the game.
 - Only one advance can run or be pending. Another one is an error, also from another connection or from script code.
@@ -182,8 +182,8 @@ A tick that exceeds `tickTimeLimit` is ended:
 - The game ends with the reason `stalled` (section 7) and runs no further tick. If the scene of the mod keeps the client open, the advance stops with `ended`, and the state of the unfinished tick can still be read, for example with the script functions of the mod. The standard scenes of the engine do not keep the client open: `Game.ended` is sent, the advance fails with `The client closed.`, and the client ends.
 - The limit applies to the ticks of the advance. A tick after `Game.resume` and the ticks of `control.press` and `control.click` have the default limit.
 - A limit that no tick exceeds does not change the game or its state hashes.
-- A tick is ended only in a loop of the mod that checks for the request to end it. If a tick still runs after the limit elapsed a second time, the client sends the event `Game.tickStalled` (section 7). It handles no further request until the tick ends; a program that does not want to wait ends the process of the client.
-- The mod can exclude a tick in which a debugger paused. `Game.tickStalled` is not sent for such a tick.
+- A tick is ended only in a loop of the mod that checks for the request to end it. If a tick still runs after the limit elapsed a second time, the client sends the event `Game.stopIgnored` (section 7). It handles no further request until the tick ends; a program that does not want to wait ends the process of the client.
+- The mod can exclude a tick in which a debugger paused. `Game.stopIgnored` is not sent for such a tick.
 - There is no limit for the listeners that run after a tick and for the work of a game while it loads.
 
 ### 6.2 `Page`
@@ -272,7 +272,7 @@ These methods work as in the Chrome DevTools Protocol. Every other method of the
 | `Game.ended` | `Game.enable` | `reason`, `message`, `tick`, `details` |
 | `Game.desynced` | `Game.enable` | `tick`, `player`, `message`, `count` |
 | `Game.departed` | `Game.enable` | `tick`, `player`, `kind`, `reason` |
-| `Game.tickStalled` | `Game.enable` | `tick`: the number of ticks that the game ran before the running one; `milliseconds`: the time that the tick has run |
+| `Game.stopIgnored` | `Game.enable` | `tick`: the number of ticks that the game ran before the running one; `milliseconds`: the time that the tick has run |
 | `Page.screenshotTaken` | `Page.enable` | `name`, `data` (PNG file as Base64), `width`, `height`, `tick`; for a screenshot of `control.screenshot` |
 | `Runtime.consoleAPICalled` | `Runtime.enable` | output of `console.log` and the other console functions, as in the Chrome DevTools Protocol |
 | `Runtime.exceptionThrown` | `Runtime.enable` | an error in a listener of `control.on`, as in the Chrome DevTools Protocol |
@@ -304,7 +304,7 @@ Parameters of `Game.desynced` and `Game.departed`, the events of a network game:
 - `Game.departed` is sent once per participant. The departure of the client itself is not reported; a drop ends its game with the reason `dropped`.
 - Both are sent before the response to the advance during which they occurred, and before its condition is evaluated. What happens while a client is held can be reported only during its next advance.
 
-`Game.tickStalled` is sent at most once per tick, while the tick runs. `control.on` does not receive it, because its listeners do not run during a tick.
+`Game.stopIgnored` is sent at most once per tick, while the tick runs. `control.on` does not receive it, because its listeners do not run during a tick.
 
 ## 8. Errors
 
@@ -354,9 +354,9 @@ These functions return a promise:
 | `control.typeText(text)` | as `Input.insertText` |
 | `control.screenshot(name)` | captures a screenshot and sends it as the event `Page.screenshotTaken`. Value: `{width, height, tick}`, without the picture |
 
-- `press` and `click` advance a held game by their ticks; the value is the result of this advance. If no game is held, they count frames of the client in place of ticks, and the value is `undefined`. The promise is rejected if an advance runs or is pending, including the advance of another `press` or `click`, and with `The press was canceled.` if `hold`, `resume` or `quit` cancels the operation.
+- `press` and `click` advance a held game by their ticks; the value is the result of this advance. If no game is held, they count frames of the client in place of ticks, and the value is `undefined`. The promise is rejected if an advance runs or is pending, including the advance of another `press` or `click`, and with `The press was cancelled.` if `hold`, `resume` or `quit` cancels the operation.
 - `press` and `pressKey` type the character of the key unless `modifiers` contains `"control"` or `"alt"`; `"shift"` changes a letter to upper case.
-- Keys are named as in section 6.4, buttons as in section 6.3. `modifiers` is an array of `"shift"`, `"control"`, `"alt"`, `"super"` (the Windows or Command key), `"caps_lock"` and `"num_lock"`.
+- Keys are named as in section 6.4, buttons as in section 6.3. `modifiers` is an array of `"shift"`, `"control"`, `"alt"`, `"meta"` (the Windows or Command key), `"capsLock"` and `"numLock"`.
 - Operations start at the start of a frame in the order of their calls, never while script code runs.
 - An invalid argument rejects the promise with a `TypeError` or `RangeError`.
 

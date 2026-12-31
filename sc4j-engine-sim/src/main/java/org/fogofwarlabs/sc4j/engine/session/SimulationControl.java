@@ -9,7 +9,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Controls the ticks of the game shown on a {@link GameStage} and the client time. It holds a game before its first tick, runs ticks on request
- * ({@link #advance}) and ends the hold ({@link #release}). It opens no window, starts no thread and reads no clock; the frame loop passes the host
+ * ({@link #advance}) and ends the hold ({@link #resume}). It opens no window, starts no thread and reads no clock; the frame loop passes the host
  * time to it.
  * <p>
  * The control is a {@link GameStageListener} of the stage. A client creates it before other listeners are added, so it is the first one: when the
@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit;
  * <p>
  * All methods except {@link #getTickTimeLimit()} are called on the thread that runs the frames. There are two callers:
  * <ul>
- *     <li>The code that controls the game calls {@link #hold}, {@link #release} and {@link #advance} between two frames.</li>
+ *     <li>The code that controls the game calls {@link #hold}, {@link #resume} and {@link #advance} between two frames.</li>
  *     <li>The frame loop calls, in each frame and in this order:
  *     <ol>
  *         <li>{@link #beginFrame} once, before the client time of the frame is read;</li>
@@ -31,7 +31,7 @@ import java.util.concurrent.TimeUnit;
  * </ul>
  * <p>
  * <b>Client time.</b> The client time follows the host time at a constant offset, or it is held ({@link #isTimeHeld}). It is held while the
- * shown game is held, or has ended and {@link #release} was not called after the end. It follows the host time again after the game is left, and
+ * shown game is held, or has ended and {@link #resume} was not called after the end. It follows the host time again after the game is left, and
  * never decreases. {@link GameStage#show} of a held game sets it to the next multiple of ten minutes. It keeps this value until the first update of
  * the game's pacer; after that an advance adds the length of each tick in the frame that runs it, or in several frames if
  * {@link #setMaximumFrameTime} limits the time of a frame. A frame runs at most one tick of an advance. An untimed tick adds the time that
@@ -51,10 +51,10 @@ import java.util.concurrent.TimeUnit;
  * <b>Tick time limit.</b> The control stores the time limit of the ticks ({@link #getTickTimeLimit()}), which a {@link TickWatch} reads on its own
  * thread to request the end of a tick that exceeds it. A new limit applies from the next {@link #beginFrame} or {@link GameStage#show}.
  * <p>
- * <b>Shown games.</b> A shown game is held unless {@link #release} was called while no game was shown; a pending advance runs its ticks in it.
+ * <b>Shown games.</b> A shown game is held unless {@link #resume} was called while no game was shown; a pending advance runs its ticks in it.
  * {@link GameStage#show} of the same game keeps the hold, the client time and a running advance. An end holds the shown game and the client time and
  * stops an advance with {@link SimulationAdvance.Stop#ENDED}; a tick that is running at that point is counted for the advance. The next shown game is
- * held, also if {@link #release} was called for the ended one. When a game is left, its pacer is no longer held, and the client time follows the
+ * held, also if {@link #resume} was called for the ended one. When a game is left, its pacer is no longer held, and the client time follows the
  * host time from its current value. After a game that ended with {@link SimulationEnd#LEFT_REASON} is left, the state is {@link State#LOADING} and
  * an advance is pending until the next game is shown.
  */
@@ -163,7 +163,7 @@ public final class SimulationControl {
 
     /**
      * Creates a {@link SimulationControl} instance whose client time is the host time and adds its listener to the stage. Each shown game is held
-     * unless {@link #release} is called while no game is shown.
+     * unless {@link #resume} is called while no game is shown.
      *
      * @param stage the stage of the client, which shows no game
      * @throws IllegalStateException if the stage shows a game
@@ -303,7 +303,7 @@ public final class SimulationControl {
 
     /**
      * Holds the shown game between two ticks and holds the client time at its current value. An advance stops with
-     * {@link SimulationAdvance.Stop#CANCELED}, also if it is pending. In {@link State#LOADING} the next shown game is held. In
+     * {@link SimulationAdvance.Stop#CANCELLED}, also if it is pending. In {@link State#LOADING} the next shown game is held. In
      * {@link State#ENDED} the call does nothing.
      */
     public void hold() {
@@ -315,7 +315,7 @@ public final class SimulationControl {
 
         this.holding = true;
 
-        this.stopAdvance(SimulationAdvance.Stop.CANCELED);
+        this.stopAdvance(SimulationAdvance.Stop.CANCELLED);
 
         if (shown != null) {
             this.clock.hold();
@@ -325,13 +325,13 @@ public final class SimulationControl {
 
     /**
      * Ends the hold of the shown game: its pacer runs the ticks, starting without owed time, and the client time follows the host time from its
-     * current value. An advance stops with {@link SimulationAdvance.Stop#CANCELED}. In {@link State#LOADING} the next shown game is not held. In
-     * {@link State#ENDED} only the client time is released; the game stays held and the next shown game is held.
+     * current value. An advance stops with {@link SimulationAdvance.Stop#CANCELLED}. In {@link State#LOADING} the next shown game is not held. In
+     * {@link State#ENDED} only the hold of the client time ends; the game stays held and the next shown game is held.
      */
-    public void release() {
+    public void resume() {
         PacedGame shown = this.game;
 
-        this.stopAdvance(SimulationAdvance.Stop.CANCELED);
+        this.stopAdvance(SimulationAdvance.Stop.CANCELLED);
 
         if (!this.isEnded()) {
             this.holding = false;

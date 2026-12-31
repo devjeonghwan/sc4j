@@ -4890,6 +4890,12 @@ public final class org.fogofwarlabs.sc4j.engine.client.world.layer.FrameTime {
   public void setPaused(boolean);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.client.world.layer.GroundLayer implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer,java.lang.AutoCloseable {
+  public org.fogofwarlabs.sc4j.engine.client.world.layer.GroundLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors);
+  public void close();
+  public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);
+}
+
 public interface org.fogofwarlabs.sc4j.engine.client.world.layer.PlacementGhost {
   public abstract void drawGhost(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform, org.fogofwarlabs.sc4j.engine.content.type.UnitType, int, int, int);
 }
@@ -4974,12 +4980,6 @@ public class org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors {
   public org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors();
   public org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors(int[], int);
   public static int[] findPixelTiles(org.fogofwarlabs.sc4j.engine.terrain.GameTerrain, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection, int, int);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainLayer implements org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer,java.lang.AutoCloseable {
-  public org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainLayer(org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainColors);
-  public void close();
-  public void draw(org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.world.layer.TerrainTileCache implements org.fogofwarlabs.sc4j.engine.terrain.TerrainChangeListener,java.lang.AutoCloseable {

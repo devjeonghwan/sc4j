@@ -64,15 +64,15 @@ final class SessionPartsTest {
     }
 
     @Test
-    void rules_should_describe_both_session_kinds() {
+    void rules_should_describe_both_input_exchanges() {
         SessionRules turnBased = SessionRules.turnBased(new TurnSchedule(TICKS_PER_TURN, LATENCY_TURNS));
         SessionRules tickStamped = SessionRules.tickStamped(HASH_INTERVAL, EnumSet.of(InputMode.DELAY), 1, HASH_INTERVAL);
 
-        Assertions.assertEquals(SessionKind.TURN_BASED, turnBased.getKind());
+        Assertions.assertEquals(InputExchange.TURN_BASED, turnBased.getInputExchange());
         Assertions.assertEquals(TICKS_PER_TURN * LATENCY_TURNS, turnBased.getMaximumDelay());
         Assertions.assertEquals(TICKS_PER_TURN, turnBased.getHashInterval());
         Assertions.assertFalse(turnBased.isAllowed(InputMode.ROLLBACK));
-        Assertions.assertEquals(SessionKind.TICK_STAMPED, tickStamped.getKind());
+        Assertions.assertEquals(InputExchange.TICK_STAMPED, tickStamped.getInputExchange());
         Assertions.assertNull(tickStamped.findTurnSchedule());
         Assertions.assertTrue(tickStamped.getHashSchedule().isHashTick(HASH_INTERVAL));
         Assertions.assertThrows(IllegalArgumentException.class, () -> SessionRules.tickStamped(1, EnumSet.noneOf(InputMode.class), 1, 1));

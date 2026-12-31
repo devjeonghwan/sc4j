@@ -32,10 +32,10 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Tests that a {@link SceneSession} measures the session it holds, shows it on the stage of the client and closes the sessions it owns, but not a
+ * Tests that a {@link ShownSession} measures the session it holds, shows it on the stage of the client and closes the sessions it owns, but not a
  * shared session.
  */
-final class SceneSessionTest {
+final class ShownSessionTest {
     private static final int TICK_MILLISECONDS = 10;
 
     private static final @NotNull LaunchRequest CONTROLLED = new LaunchRequest.Builder().setControlPort(0).build();
@@ -110,7 +110,7 @@ final class SceneSessionTest {
 
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
              SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
-            SceneSession held = new SceneSession(client);
+            ShownSession held = new ShownSession(client);
             GameSession first = createSession(client.getWork());
             GameSession second = createSession(client.getWork());
 
@@ -142,7 +142,7 @@ final class SceneSessionTest {
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
              SceneClient client = ClientLaunchScenario.createClient(host, canvas);
              GameSession shared = createSession(client.getWork())) {
-            SceneSession held = new SceneSession(client);
+            ShownSession held = new ShownSession(client);
             GameSession owned = createSession(client.getWork());
 
             held.open(owned, pacer);
@@ -165,7 +165,7 @@ final class SceneSessionTest {
 
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
              SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
-            SceneSession held = new SceneSession(client);
+            ShownSession held = new ShownSession(client);
             GameSession session = createSession(client.getWork());
             GameSession changed = SessionFactory.createReplay(client.getWork(), session.getDriver(), session.getCommands());
             ShownLog log = new ShownLog();
@@ -200,7 +200,7 @@ final class SceneSessionTest {
 
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
              SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
-            SceneSession held = new SceneSession(client);
+            ShownSession held = new ShownSession(client);
             LaneDriver driver = new LaneDriver(createSession(client.getWork()).getSimulation());
             CommandRegistry<CommandType<?>> commands = new CommandRegistry<>(0);
 
@@ -231,7 +231,7 @@ final class SceneSessionTest {
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
              SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
             GameStage stage = client.getStage();
-            SceneSession held = new SceneSession(client);
+            ShownSession held = new ShownSession(client);
             GameSession session = createSession(client.getWork());
 
             held.open(session, pacer);
@@ -261,7 +261,7 @@ final class SceneSessionTest {
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
              SceneClient client = ClientLaunchScenario.createClient(host, CONTROLLED, canvas)) {
             GameStage stage = client.getStage();
-            SceneSession held = new SceneSession(client);
+            ShownSession held = new ShownSession(client);
             GameSession session = createSession(client.getWork());
 
             held.open(session, pacer);
@@ -287,7 +287,7 @@ final class SceneSessionTest {
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
              SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
             GameStage stage = client.getStage();
-            SceneSession held = new SceneSession(client);
+            ShownSession held = new ShownSession(client);
             GameSession session = createSession(client.getWork());
 
             held.end(end);
@@ -311,8 +311,8 @@ final class SceneSessionTest {
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
              SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
             GameStage stage = client.getStage();
-            SceneSession previous = new SceneSession(client);
-            SceneSession next = new SceneSession(client);
+            ShownSession previous = new ShownSession(client);
+            ShownSession next = new ShownSession(client);
             GameSession shown = createSession(client.getWork());
 
             previous.open(createSession(client.getWork()), new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS)));

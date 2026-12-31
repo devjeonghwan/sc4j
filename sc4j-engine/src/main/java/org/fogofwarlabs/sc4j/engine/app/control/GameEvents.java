@@ -129,7 +129,7 @@ final class GameEvents implements GameStageListener {
 
     /**
      * Called for each desync that the shown network game detects
-     * ({@link org.fogofwarlabs.sc4j.engine.session.NetworkEvents#onDesync}).
+     * ({@link org.fogofwarlabs.sc4j.engine.session.NetworkEvents#onDesynced}).
      *
      * @param mismatch    the participant whose sync value does not match and what was compared
      * @param tick        the tick about to run when the sync value was checked
@@ -147,7 +147,7 @@ final class GameEvents implements GameStageListener {
 
     /**
      * Called once for each other participant of the shown network game that departed
-     * ({@link org.fogofwarlabs.sc4j.engine.session.NetworkEvents#onDeparture}). The departure of the local participant is not reported.
+     * ({@link org.fogofwarlabs.sc4j.engine.session.NetworkEvents#onDeparted}). The departure of the local participant is not reported.
      *
      * @param departure the departure
      * @param tick      the tick about to run, the same on every machine

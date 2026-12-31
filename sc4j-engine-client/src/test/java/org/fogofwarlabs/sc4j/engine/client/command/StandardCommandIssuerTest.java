@@ -374,8 +374,8 @@ final class StandardCommandIssuerTest {
         Player local = game.getPlayer(SkirmishSessionScenario.LOCAL_SLOT);
         SessionRoster roster = SessionRoster.of(List.of(peer), List.of(local), peer);
         LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), commands, roster, new TurnSchedule(1, LATENCY_TURNS),
-                                                       null, null);
-        GameSession session = SessionFactory.createNetwork(new DirectWorkService().getRoot(), lockstep, commands, local, new NetworkEvents());
+                                                       new NetworkEvents());
+        GameSession session = SessionFactory.createNetwork(new DirectWorkService().getRoot(), lockstep, commands, local);
         CommandSink sink = session.findCommandSink();
 
         for (int tick = 0; tick < TICKS; tick++) {

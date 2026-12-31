@@ -891,8 +891,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
             }
 
             if (status != PLAIN_VALUE_WRITTEN) {
-                throw new ScriptException(ScriptErrorType.TYPE_ERROR, Exceptions.format("{0} is not a plain value: it is or holds {1}", subject,
-                                                                                        ScriptPlainValueUtils.describeRefusal(status)));
+                throw ScriptException.newTypeError("{0} is not a plain value: it is or holds {1}", subject, ScriptPlainValueUtils.describeRefusal(status));
             }
 
             MemorySegment data = target.memory.getData();
@@ -1523,7 +1522,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
             case "sc4j.call_function" -> this::callHostFunction;
             case "sc4j.interrupt" -> slots -> slots.set(ValueLayout.JAVA_INT, 0, this.pollInterrupt(slots.get(ValueLayout.JAVA_LONG, 0)));
             case "sc4j.date_now" -> this.guardHostFunction(slots -> slots.set(ValueLayout.JAVA_LONG, 0, this.settings.getClock().getMillis()));
-            case "sc4j.next_random" -> this.guardHostFunction(slots -> slots.set(ValueLayout.JAVA_LONG, 0, this.nextRandomBits()));
+            case "sc4j.next_random" -> this.guardHostFunction(slots -> slots.set(ValueLayout.JAVA_LONG, 0, this.drawRandomFraction()));
             case "sc4j.debug_pause" -> this.debugger != null ? this.guardHostFunction(this.debugger::pause) : null;
             case "sc4j.debug_skip_file" -> this.debugger != null ? this.guardHostFunction(this.debugger::readSkippedFile) : null;
             case "wasi_snapshot_preview1.clock_time_get" -> slots -> slots.set(ValueLayout.JAVA_INT, 0, WASI_ERRNO_NOSYS);
@@ -1651,20 +1650,11 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
     }
 
     /**
-     * Draws the random bits of one {@code Math.random()}: {@value #RANDOM_FRACTION_BITS} bits from the high bits of as many draws of the
-     * generator as they need (two of the engine default generator), as the high bits of a {@code long}.
+     * Draws the random bits of one {@code Math.random()}: {@value #RANDOM_FRACTION_BITS} bits of the generator
+     * ({@link DeterministicRandom#nextBits}), as the high bits of a {@code long}.
      */
-    private long nextRandomBits() {
-        int outputBits = this.random.getOutputBits();
-        long bits = 0;
-
-        for (int collected = 0; collected < RANDOM_FRACTION_BITS; collected += outputBits) {
-            int taken = Math.min(outputBits, RANDOM_FRACTION_BITS - collected);
-
-            bits = bits << taken | Integer.toUnsignedLong(this.random.next()) >>> outputBits - taken;
-        }
-
-        return bits << Long.SIZE - RANDOM_FRACTION_BITS;
+    private long drawRandomFraction() {
+        return this.random.nextBits(RANDOM_FRACTION_BITS) << Long.SIZE - RANDOM_FRACTION_BITS;
     }
 
     /**
@@ -1845,7 +1835,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
      * {@code Error} with its message for any other name or none, and returns the exception value for the host function to return.
      */
     private long throwScriptError(@NotNull ScriptException exception) {
-        ScriptErrorType type = ScriptErrorType.findType(exception.findErrorName());
+        ScriptErrorType type = ScriptErrorType.find(exception.findErrorName());
         String errorMessage = exception.findErrorMessage();
         String message = type != null && errorMessage != null ? errorMessage : String.valueOf(exception.getMessage());
 

@@ -306,9 +306,9 @@ final class ModRoomLockstepTest {
             Game game = scenario.createGame(setup);
             List<Player> peerPlayers = List.of(game.getPlayer(RoomGameScenario.FIRST_SLOT), game.getPlayer(RoomGameScenario.SECOND_SLOT));
             LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), scenario.getCommands(),
-                                                           SessionRoster.of(peers, peerPlayers, peer), schedule, null, null);
+                                                           SessionRoster.of(peers, peerPlayers, peer), schedule, new NetworkEvents());
             GameSession session = SessionFactory.createNetwork(new DirectWorkService().getRoot(), lockstep, scenario.getCommands(),
-                                                               peerPlayers.get(peer.getNumber()), new NetworkEvents());
+                                                               peerPlayers.get(peer.getNumber()));
             GameRecording recording = scenario.getReplayFormat().createRecording(GameFileStart.of(game), CHECKPOINT_INTERVAL);
 
             session.getSimulation().setRecorder(recording);

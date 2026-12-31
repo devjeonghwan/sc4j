@@ -270,7 +270,7 @@ public final class NetworkGame<A> implements Closeable {
      * departure and the poll does not throw; later polls do nothing.
      *
      * @throws IOException           if the network or the source fails before this machine left
-     * @throws IllegalStateException if the game is closed
+     * @throws IllegalStateException if the game is closed, or the session that the factory created does not return the events of this network game
      */
     public void poll() throws IOException {
         if (this.closed) {
@@ -379,7 +379,7 @@ public final class NetworkGame<A> implements Closeable {
      * @param seed the seed of the game's random generator
      * @return the started game
      * @throws IOException              if a message cannot be written
-     * @throws IllegalStateException    if this machine joined the room, the game started, or the room is not ready to start
+     * @throws IllegalStateException    if this machine joined the room, the game started, the room is not ready to start, or the session that the factory created does not return the events of this network game
      * @throws IllegalArgumentException if the rules' setup is not of the room's map
      */
     public @NotNull NetworkGameStart<A> start(long seed) throws IOException {
@@ -433,14 +433,18 @@ public final class NetworkGame<A> implements Closeable {
         this.game = created;
 
         NetworkSession createdSession = this.factory.createSession(this.factory.createSimulation(created), started, current, this.games.getCommands(),
-                                                                   this.events, this.events);
+                                                                   this.events);
+
+        if (createdSession.getEvents() != this.events) {
+            throw Exceptions.newIllegalStateException("The created session does not return the events of the network game.");
+        }
+
         TickRecorder createdRecorder = this.factory.createRecorder(started.createFileStart(created));
 
         createdSession.getSimulation().setRecorder(createdRecorder);
 
         this.networkSession = createdSession;
-        this.session        = SessionFactory.createNetwork(this.work, createdSession, this.games.getCommands(), started.findLocalPlayer(created),
-                                                           this.events);
+        this.session        = SessionFactory.createNetwork(this.work, createdSession, this.games.getCommands(), started.findLocalPlayer(created));
         this.recorder       = createdRecorder;
         this.pacer          = this.factory.createPacer(created);
     }

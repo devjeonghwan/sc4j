@@ -215,11 +215,11 @@ final class ControlOperations {
      */
     private void cancelPending(int count) {
         List<ControlOperation> first = this.pending.subList(0, count);
-        List<ControlOperation> canceled = List.copyOf(first);
+        List<ControlOperation> cancelled = List.copyOf(first);
 
         first.clear();
 
-        for (ControlOperation operation : canceled) {
+        for (ControlOperation operation : cancelled) {
             this.answered = true;
 
             operation.cancel();

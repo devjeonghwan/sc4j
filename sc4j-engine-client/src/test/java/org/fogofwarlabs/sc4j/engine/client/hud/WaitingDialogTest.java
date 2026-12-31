@@ -159,9 +159,9 @@ final class WaitingDialogTest {
 
         LockstepPeer local = new LockstepPeer(0);
         SessionRoster roster = SessionRoster.of(List.of(local, remote), List.of(localPlayer, game.getPlayer(REMOTE_SLOT)), local);
-        LockstepSession lockstep = new LockstepSession(game, transport, commands, roster, new TurnSchedule(1, 1), null, null);
+        LockstepSession lockstep = new LockstepSession(game, transport, commands, roster, new TurnSchedule(1, 1), new NetworkEvents());
 
-        return SessionFactory.createNetwork(new DirectWorkService().getRoot(), lockstep, commands, localPlayer, new NetworkEvents());
+        return SessionFactory.createNetwork(new DirectWorkService().getRoot(), lockstep, commands, localPlayer);
     }
 
     /**

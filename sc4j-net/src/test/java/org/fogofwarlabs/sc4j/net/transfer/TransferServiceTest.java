@@ -86,7 +86,7 @@ final class TransferServiceTest {
             network.advance(FRAME_MILLIS);
 
             for (TransferService<?> service : services) {
-                service.update();
+                service.poll();
             }
         }
     }

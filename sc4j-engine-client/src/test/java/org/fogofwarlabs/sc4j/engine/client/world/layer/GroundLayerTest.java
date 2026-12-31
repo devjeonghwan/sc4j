@@ -16,10 +16,10 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Tests that {@link TerrainLayer} colours the tiles from the game's terrain, colours a tile again after the elevation at its center changes and
+ * Tests that {@link GroundLayer} colours the tiles from the game's terrain, colours a tile again after the elevation at its center changes and
  * takes the colours and layers of a game's own {@link TerrainColors}.
  */
-final class TerrainLayerTest {
+final class GroundLayerTest {
     private static final int CANVAS_SIZE = 8;
 
     private static final int HIGH_GROUND = 1;
@@ -49,7 +49,7 @@ final class TerrainLayerTest {
         GameTerrain terrain = view.getTerrain();
         TerrainColors colors = new TerrainColors();
 
-        try (TerrainLayer layer = new TerrainLayer(new ImageCanvas(CANVAS_SIZE, CANVAS_SIZE), view, colors)) {
+        try (GroundLayer layer = new GroundLayer(new ImageCanvas(CANVAS_SIZE, CANVAS_SIZE), view, colors)) {
             GridTopology tiles = terrain.getTileGrid();
             GridTopology walkCells = terrain.getWalkGrid();
             int centerX = tiles.getCenterX(1, 1);
@@ -74,7 +74,7 @@ final class TerrainLayerTest {
         GameTerrain terrain = view.getTerrain();
         TerrainColors colors = new MarkedTileColors();
 
-        try (TerrainLayer layer = new TerrainLayer(new ImageCanvas(CANVAS_SIZE, CANVAS_SIZE), view, colors)) {
+        try (GroundLayer layer = new GroundLayer(new ImageCanvas(CANVAS_SIZE, CANVAS_SIZE), view, colors)) {
             int ground = layer.getDrawColor(1, 1);
 
             terrain.set(TerrainLayerKey.TILE, 1, 1, MARKED_TILE);

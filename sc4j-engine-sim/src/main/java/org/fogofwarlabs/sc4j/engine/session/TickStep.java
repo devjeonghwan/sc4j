@@ -8,7 +8,7 @@ import org.jetbrains.annotations.Nullable;
  * Runs one tick of an advance at a time: adds the length of the tick to the client time, in one or several frames, grants the tick to the held
  * pacer in the frame of the last part and checks whether it ran.
  * <p>
- * A granted tick that did not run and was not canceled is granted again in the next frame without more client time.
+ * A granted tick that did not run and was not cancelled is granted again in the next frame without more client time.
  */
 final class TickStep {
     /**

@@ -10,8 +10,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Set;
 
 /**
- * Implements the input operations that the domain {@code Input} and the script object {@code control} share, and the lookups of their key and
- * button names. Positions are framebuffer pixels. A pressed key or button stays down until an operation or {@link #releaseHeld()} releases it.
+ * Implements the input operations that the domain {@code Input} and the script object {@code control} share, and the lookups of their key,
+ * button and modifier names. Positions are framebuffer pixels. A pressed key or button stays down until an operation or {@link #releaseHeld()}
+ * releases it.
  */
 final class ControlInput {
     /**
@@ -53,6 +54,24 @@ final class ControlInput {
             case "right" -> PointerButton.RIGHT;
             case "back" -> PointerButton.BUTTON_4;
             case "forward" -> PointerButton.BUTTON_5;
+            default -> null;
+        };
+    }
+
+    /**
+     * Finds a modifier by its name.
+     *
+     * @param name {@code shift}, {@code control}, {@code alt}, {@code meta}, {@code capsLock} or {@code numLock}
+     * @return the modifier, or {@code null} for another name
+     */
+    static @Nullable KeyModifier findModifier(@NotNull String name) {
+        return switch (name) {
+            case "shift" -> KeyModifier.SHIFT;
+            case "control" -> KeyModifier.CONTROL;
+            case "alt" -> KeyModifier.ALT;
+            case "meta" -> KeyModifier.SUPER;
+            case "capsLock" -> KeyModifier.CAPS_LOCK;
+            case "numLock" -> KeyModifier.NUM_LOCK;
             default -> null;
         };
     }

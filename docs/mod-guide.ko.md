@@ -910,7 +910,7 @@ sink.submit(player, train, train.create(game, building, type));
   - 게임은 자기 코드가 쓴 것을 알려(`GameTerrain.reportChange(key, firstColumn, firstRow, lastColumn, lastRow)`) 리스너, 해시, 스냅샷이 다루게 합니다.
   - 그 자체로 게임 상태인 저장소(`isGameState()`)는 지형의 해시와 스냅샷에서 빠집니다.
 - 엔진 계층은 모든 맵에서 키가 같으므로, 게임은 이를 자기 저장소에도 둡니다: `TerrainLayerKey.ELEVATION`과 이동 계층의 통과 여부 `TerrainLayerKey.ofPassability(layer)`(이동 계층 콘텐츠 id마다 키 하나, 지형이 그 이동 계층을 가진 모든 맵에서).
-- 클라이언트는 게임의 지형을 그립니다(`GameView.getTerrain()`): `TilesetLayer`는 타일 계층의 최종 타일을, `TerrainLayer`는 높이와 지상 통과 여부의 색을 그립니다(`TerrainColors.getColorLayers`).
+- 클라이언트는 게임의 지형을 그립니다(`GameView.getTerrain()`): `TilesetLayer`는 타일 계층의 최종 타일을, `GroundLayer`는 높이와 지상 통과 여부의 색을 그립니다(`TerrainColors.getColorLayers`).
   - 최종 타일은 타일셋(`TileGraphics`)에서 셀 그림의 번호이고 변형과 경계 타일을 포함합니다. 맵이나 게임이 놓고, `TilesetLayer(canvas, view, graphics, tiles, pool)`은 계층 `tiles`의 타일을 그대로 그립니다. 마지막 그림을 넘는 타일은 그리지 않습니다.
   - 엔진 맵 형식을 쓰는 게임은 맵 파일의 최종 타일을 가진 `TerrainLayerKey.FINAL_TILE`을 넘깁니다. 이때 `TILE`은 범례 코드를 가집니다. 자기 맵 형식을 쓰는 게임은 맵 읽기가 최종 타일을 써 넣은 계층을 넘깁니다.
   - `BoundaryTileSelector`는 셀 꼭짓점의 땅으로 최종 타일을 고릅니다. `StandardBoundaryTileSelector`는 `TilesetLegend`에 대한 꼭짓점 규칙입니다(범례 순서, 가장 낮은 땅이 먼저). 편집기나 맵 생성기는 만드는 지형에 타일을 쓰고(`selector.selectTiles(grounds, terrain.addLayer(TerrainLayerKey.FINAL_TILE))`), `JsonMapWriter`가 맵 파일에 저장합니다. 땅을 바꾸는 게임은 `GameTerrain.set`으로 씁니다.
@@ -1241,7 +1241,7 @@ HUD 위젯:
 
 세션:
 
-- `SessionFactory.createLocal`, `createReplay`, `createNetwork`는 게임 자신의 `SimulationDriver`를 감싸는 경우도 포함해 헤드리스 `GameSession`을 만듭니다. 네트워크 게임의 세션에는 `createNetwork`가 받은 `NetworkEvents`가 있고(`findNetworkEvents()`), 리플레이의 세션에는 `ReplayPlayer`가 있습니다(`findReplayPlayer()`).
+- `SessionFactory.createLocal`, `createReplay`, `createNetwork`는 게임 자신의 `SimulationDriver`를 감싸는 경우도 포함해 헤드리스 `GameSession`을 만듭니다. 네트워크 게임의 세션에는 그 `NetworkSession`의 `NetworkEvents`가 있거나, `createNetwork`가 게임 자신의 드라이버와 함께 받은 `NetworkEvents`가 있습니다(`findNetworkEvents()`). 리플레이의 세션에는 `ReplayPlayer`가 있습니다(`findReplayPlayer()`).
   - 자기 드라이버 안에 `ReplayPlayer`가 있는 리플레이는 둘 다 넘깁니다: `createReplay(parent, driver, player, commands)`. 그러면 엔진이 리플레이의 끝과 탐색을 알아냅니다.
   - 각각 먼저 세션 작업 범위의 부모(클라이언트의 범위, 클라이언트가 없으면 모드 실행의 범위)를 받으며, 세션마다 자기 자식 범위를 가집니다.
   - 각각 게임이나 드라이버 뒤에 게임의 커맨드 레지스트리(`GameSource.getCommands()`)를 받고 세션이 이를 가지므로, 클라이언트는 보여 주는 게임의 커맨드 타입에 닿습니다(`GameSession.getCommands()`).
@@ -1249,9 +1249,9 @@ HUD 위젯:
 - 게임 자신의 일정은 `OwedTimePolicy`(기본값 `ONE_TICK`, `withinLagLimit`은 밀린 시간을 유지), `setUnpaced`, `setMaximumTicksPerUpdate`, `reset`을 정합니다.
 - 게임의 `GameView`에서 그리고, 커맨드는 세션의 `CommandSink`로 보냅니다.
 - 제어 포트가 있는 클라이언트([2.13.1절](#2131-외부-프로그램으로-클라이언트-제어하기))에서는 정지한 게임의 페이서도 정지합니다. `update`는 지난 시간과 관계없이 진행 요청의 틱만 실행합니다.
-- 모든 클라이언트에는 씬이 게임을 표시하는 `GameStage`(`SceneClient.getStage()`)가 있습니다. `SceneSession`은 자기 세션에 대해 이 스테이지의 `show`, `leave`, `end`를 호출합니다.
-- 표시하는 동안 세션이나 페이서가 바뀔 수 있는 게임은 프레임마다 `open(session, pacer)`을, 다른 소유자가 닫는 세션이면 `openShared`를 호출합니다. 바뀐 것이 없는 호출은 아무 일도 하지 않으며, 드라이버가 같은 다른 세션이나 페이서는 표시된 게임을 이어 갑니다. `SceneSession` 하나로 클라이언트의 모든 게임을 차례로 다룰 수 있습니다.
-- `SceneSession`을 쓰지 않는 씬은 이 메서드를 직접 호출합니다. 페이서의 첫 갱신 전에 `show(session, pacer)`, 세션을 닫기 전에 `leave()`, 네트워크 실패처럼 스테이지가 세션에서 알아낼 수 없는 끝에는 `end(end)`를 호출합니다. 표시되기 전에 실패한 게임도 `end(end)`를 호출합니다.
+- 모든 클라이언트에는 씬이 게임을 표시하는 `GameStage`(`SceneClient.getStage()`)가 있습니다. `ShownSession`은 자기 세션에 대해 이 스테이지의 `show`, `leave`, `end`를 호출합니다.
+- 표시하는 동안 세션이나 페이서가 바뀔 수 있는 게임은 프레임마다 `open(session, pacer)`을, 다른 소유자가 닫는 세션이면 `openShared`를 호출합니다. 바뀐 것이 없는 호출은 아무 일도 하지 않으며, 드라이버가 같은 다른 세션이나 페이서는 표시된 게임을 이어 갑니다. `ShownSession` 하나로 클라이언트의 모든 게임을 차례로 다룰 수 있습니다.
+- `ShownSession`을 쓰지 않는 씬은 이 메서드를 직접 호출합니다. 페이서의 첫 갱신 전에 `show(session, pacer)`, 세션을 닫기 전에 `leave()`, 네트워크 실패처럼 스테이지가 세션에서 알아낼 수 없는 끝에는 `end(end)`를 호출합니다. 표시되기 전에 실패한 게임도 `end(end)`를 호출합니다.
 - 스테이지의 `getTick()`과 `findEnd()`는 표시된 게임의 틱 수와 끝을 반환합니다. `GameStageListener`(`addListener`)는 게임이 표시되거나 스테이지에서 제거될 때, 틱마다, 게임이 끝날 때마다, 그리고 네트워크 게임의 디싱크(`onDesynced`)와 다른 참가자의 이탈(`onDeparted`)마다 호출됩니다.
 - 네트워크 게임의 다른 참가자들이 이 클라이언트를 내보내면 스테이지는 게임을 `SimulationEnd.DROPPED_REASON`으로 끝내고, 승패가 정해졌으면 그 승패로 끝냅니다. 그 뒤에 무엇을 보여 줄지는 씬이 정합니다.
 - `SceneClient.getTickWatch()`는 `TickWatch`를 반환합니다. `TickWatch`는 5초 동안 실행된 틱을 그 스레드의 스택과 함께 `SIM STALL`로 로그에 남깁니다. `TickWatch.Listener`(`addListener`)는 감시 스레드에서 호출됩니다. 그런 틱에는 `onTickStalled`가, 시간 제한 뒤에도 끝나지 않은 틱에는 `onStopIgnored`가 호출됩니다([2.13.1절](#2131-외부-프로그램으로-클라이언트-제어하기)).
@@ -1273,7 +1273,7 @@ HUD 위젯:
 
 월드 뷰:
 
-- `world.layer`: 카메라의 변환으로 그리는 `WorldLayer`들의 `WorldView`. 그림 없는 `TerrainLayer`, `UnitLayer`, `ProjectileLayer`, 팩의 그림을 쓰는 `TilesetLayer`와 `UnitSpriteLayer`(배율이 큰 화면에서는 세밀 버전 `<id>-2x`부터 `<id>-4x`, `DetailUtils`).
+- `world.layer`: 카메라의 변환으로 그리는 `WorldLayer`들의 `WorldView`. 그림 없는 `GroundLayer`, `UnitLayer`, `ProjectileLayer`, 팩의 그림을 쓰는 `TilesetLayer`와 `UnitSpriteLayer`(배율이 큰 화면에서는 세밀 버전 `<id>-2x`부터 `<id>-4x`, `DetailUtils`).
 - 지형 레이어는 첫 그리기부터 닫힐 때까지 게임의 지형을 듣습니다(`TerrainTileCache`, 모드 자신의 지형 레이어도 같은 방법으로 씀). 게임 화면은 지형 레이어가 없는 자기 월드 뷰에만 색 레이어를 만듭니다.
 - 인터페이스 틱에 단계를 밟는 색 순환이나 프레임 시간에 사라지는 표시처럼 시간이 있는 시각을 가진 레이어는 `update(FrameTime)`을 재정의합니다(기본 구현은 아무것도 갱신하지 않음). `WorldView.update`가 레이어를 순서대로 돌리고 게임 화면이 부분 단계에서 이를 부르므로, 레이어에 따로 루프가 필요 없습니다.
 - `FrameTime`은 화면이 매 프레임 채우는 객체 하나입니다(`GameScreen.getFrameTime()`): 실제 밀리초, 도래한 인터페이스 틱, 이번 프레임에 보이는 게임이 돈 게임 틱, `isPaused()`, `hasJumped()`. 게임을 따르는 시각은 게임이 도는 동안 움직이고, 일시 정지나 게임 틱이 0인 동안 멈추며, 건너뜀 뒤에는 처음부터 시작합니다. 게임을 진행하는 장면이 `GameScreen.setPaused`를 정하고, 리플레이 탐색은 `reportTimeJump()`를 부르며, 게임 시간이 뒤로 가도 건너뜀입니다.
@@ -1635,7 +1635,7 @@ machine.run("main.js", "game.unit.getHealth(5);");
 
 | 예외 | 스크립트에서의 결과 |
 |---|---|
-| `ScriptException` | 그 종류와 메시지의 오류. 잘못된 인수 등으로 함수 자신이 호출을 거절할 때 씁니다. |
+| `ScriptException` | 그 종류와 메시지의 오류(`newError`, `newTypeError`, `newRangeError`). 잘못된 인수 등으로 함수 자신이 호출을 거절할 때 씁니다. |
 | `ScriptRefusalException` | 그 종류와 메시지, `setProperty`로 정한 속성을 가진 오류. 비검사 예외이므로 함수가 호출하는 코드에서도 던질 수 있습니다. |
 | 그 밖의 `RuntimeException` | 스크립트의 네임스페이스에서는 함수의 경로와 메시지를 가진 `Error`(예: `game.unit.getHealth failed: ...`). 함수와 머신마다 한 번 로그에 남습니다. 호스트 네임스페이스에서는 호출이 트랩이 됩니다. |
 | Java의 `Error` | 호출이 트랩이 됩니다. |
@@ -1903,7 +1903,7 @@ RoomSession<NetworkAddress> session = factory.host(rooms, rules, room, "Host", "
 - `RoomRules`(기본값 `StandardRoomRules`. 모드가 상속함)가 정합니다:
   - `allows`;
   - `resolve`: 허용된 변경에 호스트가 둘 방. 예를 들어 호스트가 고른 슬롯에 놓는 팀 요청이나 맞바꾸기. 기본은 변경 그대로가 주는 방, 없으면 `null`;
-  - 참가와 떠남도 규칙을 거칩니다(호스트만 만드는 `RoomChange.join()`, `RoomChange.leave()`): 규칙이 거부하거나 구성원 없는 방으로 정한 참가는 `JoinRefusal.ROOM_FULL`로 거부되고, 떠남은 거부되지 않습니다;
+  - 참가와 떠남도 규칙을 거칩니다(호스트만 만드는 `RoomChange.join()`, `RoomChange.leave()`): 규칙이 거부하거나 구성원 없는 방으로 정한 참가는 `JoinRefusal.ROOM_FULL`로 거부되고, 떠남은 거부되지 않습니다. 방을 열 때 호스트도 같은 규칙으로 참가하며, 규칙이 호스트를 거부하는 방은 열리지 않습니다(`IllegalArgumentException`);
   - `isReadyToStart`, `createSetup(room, seed)`;
   - 공개하는 맵 이름(`describeMap`, 기본값은 방의 `MapReference` 이름. 방 목록이 보여 줌)과 공개하는 모드 데이터(`describe`).
 - 모드의 옵션(턴 속도, 게임 속도)은 네트워크의 방 데이터가 아니라 방을 거칩니다.
@@ -1968,7 +1968,7 @@ RoomSession<NetworkAddress> session = factory.host(rooms, rules, room, "Host", "
 - 호스트 로비에서 `start(seed)`. `runTick()`, `update()`.
 - `leave()`(`DepartureReason.LEAVE`), `leave(reason)`: 다른 기계는 이탈과 함께 이유를 받습니다. 게임이 생기기 전에는 전송으로 떠나므로 다른 기계는 탈락이 아니라 이탈을 받고, 게임은 만들어지지 않습니다.
 - `isFinished()`, `finish()`(이탈이 확인될 때까지 답함, 최대 2초).
-- `getEvents()`는 `NetworkEvents`를 반환하며, `GameSession.findNetworkEvents()`와 같은 객체입니다. 그 리스너(`addDesyncListener`, `addDepartureListener`)는 세션이 찾은 디싱크와 받은 이탈마다 추가된 순서로 호출됩니다. 팩토리의 `createSession`은 이 객체를 두 리스너로 받습니다.
+- `getEvents()`는 `NetworkEvents`를 반환하며, `GameSession.findNetworkEvents()`와 같은 객체입니다. 그 리스너(`addDesyncListener`, `addDepartureListener`)는 세션이 찾은 디싱크와 받은 이탈마다 추가된 순서로 호출됩니다. 팩토리의 `createSession`은 이 객체를 받고, 만든 세션은 이 객체를 반환합니다(`NetworkSession.getEvents()`).
 - 제어 포트가 있는 클라이언트 등이 게임의 페이서를 정지한 동안(`SimulationPacer.setHeld`) `runDueTicks`는 새 틱을 실행하지 않고 새 턴을 보내지 않습니다. 다른 기계의 메시지는 계속 받고 응답하므로 연결은 유지되고, 다른 기계는 기다립니다. 다른 참가자를 기다리는 시간은 정지 뒤에 다시 시작합니다.
 - 떠날 때나 그 뒤에 실패하는 네트워크(닫힌 네트워크 등)는 이탈을 바로 끝냅니다(`leave`와 `poll()`은 던지지 않고, `isFinished()`는 `true`).
 - `GameSource`는 `createGame(setup)`과 `getCommands()`를 줍니다.
@@ -2058,9 +2058,9 @@ RoomSession<NetworkAddress> session = factory.host(rooms, rules, room, "Host", "
 - 전송: `NetworkGameFactory.createTransport(start, network, clock)`(기본값은 팩토리의 대기 정책을 쓰는 시작의 `DatagramLockstepTransport`). 자기 대기 규칙을 가진 전송은 `WaitingState`를 구현합니다.
 - 게임: `createGame(start, games)`(이 기계의 게임을 만들 때).
 - 시뮬레이션과 입력: `createSimulation(game)`과 `getInputsWrapper()`.
-- 세션: `createSession(simulation, start, transport, commands)`(기본값은 팩토리의 규칙, 정책, 예측, 스냅샷 간격을 쓰는 `NetworkGameStart.createNetworkSession`). 게임 자신의 세션은 `NetworkSession`을 구현합니다.
+- 세션: `createSession(simulation, start, transport, commands, events)`(기본값은 팩토리의 규칙, 정책, 예측, 스냅샷 간격을 쓰는 `NetworkGameStart.createNetworkSession`). 게임 자신의 세션은 `NetworkSession`을 구현하고 받은 `NetworkEvents`를 반환합니다(`getEvents()`).
 - 클라이언트: 자기 네트워크를 돌리는 게임은 `SessionFactory.createNetwork(parent, driver, commands, localPlayer, outgoing, status, events)`에 `SessionStatus`를 넘기므로, `GameScreen`과 `WaitingDialog`가 그 대기를 보여 줍니다. 관전자의 세션에는 로컬 플레이어도 싱크도 없으므로 두 인수 모두 `null`입니다.
-  - 이 게임은 `NetworkEvents`를 만들고, 찾은 디싱크마다 `onDesync`를, 이탈한 참가자마다 한 번 `onDeparture`를 호출합니다. `SessionStatus`가 없으면 자기 참가자의 이탈은 알리지 않습니다.
+  - 이 게임은 `NetworkEvents`를 만들고, 찾은 디싱크마다 `onDesynced`를, 이탈한 참가자마다 한 번 `onDeparted`를 호출합니다. `SessionStatus`가 없으면 자기 참가자의 이탈은 알리지 않습니다.
   - 엔진은 자기 참가자가 내보내진 것을 `SessionStatus.getDepartures()`에서 알아냅니다. `SessionStatus`가 없는 게임은 표시된 게임을 직접 `SimulationEnd.DROPPED_REASON`으로 끝냅니다(`GameStage.end`).
   - 페이서가 정지한 동안에도 프레임마다 `SimulationDriver`와 네트워크를 갱신해 연결을 유지합니다. 페이서가 정지한 동안 다른 참가자에 대한 대기를 끝내(`WaitingState.clear()`) 기다리는 시간이 정지 뒤에 다시 시작하게 합니다.
   - 틱을 다시 실행할 수 있는 드라이버는 `SimulationDriver.getPresentTick()`을 구현합니다. 이 메서드는 다시 실행한 틱을 세지 않은 틱 수를 반환합니다.
@@ -2112,7 +2112,7 @@ RoomSession<NetworkAddress> session = factory.host(rooms, rules, room, "Host", "
 #### 2.9.11 네트워크 코드 테스트
 
 - 네트워크 코드는 127.0.0.1에서만 테스트합니다.
-- 헤드리스 테스트는 모든 참가자의 전송을 한 프로세스 안의 `SimulatedLockstepNetwork`(참가자, 세션 종류, 시간 제한, 시드) 위에서 돌립니다.
+- 헤드리스 테스트는 모든 참가자의 전송을 한 프로세스 안의 `SimulatedLockstepNetwork`(참가자, 입력 교환 방식, 시간 제한, 시드) 위에서 돌립니다.
   - 두 참가자 사이의 방향마다 자기 `LinkConditions`(단방향 지연, 지터, 손실. `setConditions`, 사라진 참가자는 `disconnect`나 `LinkConditions.BROKEN`)를 가집니다.
   - `advance(millis)`는 시계를 옮기고 전송을 폴링하며, 잃은 데이터그램은 전송의 재전송과 중복 입력을 거칩니다.
   - 지터와 손실은 시드에서 오므로 실행이 반복됩니다.
@@ -2365,7 +2365,7 @@ ModHost host = TestModHost.open(TestModHost.readManifest(MyMod.class), new MyMod
 
 런타임 옵션 `--control <port>`가 프로그램이 쓸 포트를 엽니다. 프로그램을 작성하는 데 필요한 내용(시작, 메서드, 이벤트, 오류, 스크립트 코드, 예제)은 [클라이언트 제어](client-control.ko.md)에 있습니다. 이 절에는 모드에서 할 일이 있습니다.
 
-1. 게임을 `SceneSession`으로 보여 줍니다. 엔진의 게임과 리플레이 씬은 `SceneSession`을 씁니다. 쓰지 않는 씬은 `GameStage`를 직접 호출합니다([2.5.10절](#2510-게임-보여-주기)).
+1. 게임을 `ShownSession`으로 보여 줍니다. 엔진의 게임과 리플레이 씬은 `ShownSession`을 씁니다. 쓰지 않는 씬은 `GameStage`를 직접 호출합니다([2.5.10절](#2510-게임-보여-주기)).
 2. 선택 사항: `addConsoleApi`로 프로그램이 쓸 스크립트 함수를 정의하고, `addDomain`으로 프로토콜에 메서드를 추가합니다.
 
 ```java
@@ -2388,7 +2388,7 @@ ClientFactory factory = client -> {
 - `sendScriptEvent(event, values...)`는 스크립트 코드가 `control.on(event, listener)`로 추가한 리스너를 호출합니다.
 - `addDomain(domain)`은 `ScriptInspectorDomain`([2.7.5절](#275-디버깅과-devtools))의 메서드를 추가하고, `sendEvent(domain, event, parameters)`는 그 도메인을 켠 연결에 이벤트를 보냅니다. `Game`, `Page`, `Input`, `Runtime`, `Debugger`는 엔진이 쓰는 이름입니다.
 - `getSimulationControl()`은 표시된 게임을 정지하고 진행하는 `SimulationControl`을 반환합니다. `SimulationControl`의 `getState()`는 게임이 정지했는지, 진행 중인지, 실행 중인지, 끝났는지를 반환합니다.
-- `SessionScene.endGame(end)`이나 `SceneSession.end(end)`는 엔진이 알아낼 수 없는 끝을 알립니다. `SimulationEnd.ofFailure(exception)`은 오류로 생긴 끝을 만들며, 예외가 `StalledTickException`이거나 그것 때문에 생겼으면 이유는 `stalled`입니다. `SimulationEnd.Builder`는 모드가 정한 이유와 세부 값을 가진 끝을 만들고, `end.toBuilder()`는 이미 있는 끝에 세부 값을 추가합니다.
+- `SessionScene.endGame(end)`이나 `ShownSession.end(end)`는 엔진이 알아낼 수 없는 끝을 알립니다. `SimulationEnd.ofFailure(exception)`은 오류로 생긴 끝을 만들며, 예외가 `StalledTickException`이거나 그것 때문에 생겼으면 이유는 `stalled`입니다. `SimulationEnd.Builder`는 모드가 정한 이유와 세부 값을 가진 끝을 만들고, `end.toBuilder()`는 이미 있는 끝에 세부 값을 추가합니다.
 - `SimulationControl.setMaximumFrameTime(milliseconds)`는 진행의 한 프레임이 더하는 클라이언트 시간을 제한합니다. 더 긴 틱의 길이는 여러 프레임에 나누어 더합니다. 기본값은 제한 없음입니다.
 - 제어는 시간 제한(기본 10초)을 넘은 틱을 게임이 허용한 곳에서만 중단합니다. 맵 데이터에 따라 길이가 달라지는 반복문은 반복마다 `game.getTickRunner().isStopRequested()`를 검사하고, 결과가 `true`이면 `StalledTickException`(`StalledTickException.create(tickRunner)`)을 던집니다. 하위 클래스에 반복문을 설명하는 값을 담을 수 있습니다. 그러면 게임이 `SimulationEnd.STALLED_REASON`으로 끝납니다. 이 예외는 씬의 업데이트 밖으로 전달되며, 씬이 잡지 않으면 클라이언트가 종료됩니다. 게임의 상태를 계속 읽을 수 있게 하려면 씬이 `game.getTickRunner().findFailure()`가 반환하는 예외를 잡고 다른 예외는 다시 던집니다. 설정 틱은 중단되지 않습니다.
 - `TickRunner.refuseStop()`은 실행 중인 틱을 제한과 `TickWatch`의 보고에서 제외합니다. 디버거의 일시 정지 시간도 틱의 시간에 포함되므로, 자체 `ScriptInspector`가 있는 모드는 `ScriptInspectorTarget.onPaused()`에서 이 메서드를 호출합니다.
@@ -3325,6 +3325,8 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | `DeclarativeRequirementSystem` | `StandardRequirementSystem` |
 | 모드 자신의 `VisibilitySystem` | `isCloaked(unit)`도 구현 |
 | 모드 자신의 `ColumnRegistrar` | `getPlayerCount()`도 구현 |
+| `JsonTriggerFields` | `JsonTriggerFieldReader` |
+| `ScriptErrorType.findType(name)` | `find(name)` |
 
 네트워크 게임과 클라이언트:
 
@@ -3341,3 +3343,13 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | `GameFileListScene.getSelectedEntry()`, `getBackdrop()` | `findSelectedEntry()`, `findBackdrop()` |
 | `MapFolders.getSaveFolder()` | `findSaveFolder()` |
 | `LinkScene.getNetwork()` | `findRoomNetwork()` |
+| `SessionKind`, `SessionRules.getKind()` | `InputExchange`, `getInputExchange()` |
+| `DesyncListener.onDesync`, `PeerDepartureListener.onDeparture` | `onDesynced`, `onDeparted` |
+| `NetworkGame.addDesyncListener`, `addDepartureListener`와 각각의 `remove…` | `NetworkGame.getEvents()`(`NetworkEvents`)의 같은 메서드 |
+| `LockstepSession`, `RollbackSession`, `NetworkGameStart`, `NetworkGameFactory.createSession`의 `DesyncListener`와 `PeerDepartureListener` | `NetworkEvents` 하나 |
+| 게임 자신의 드라이버를 받는 `SessionFactory.createNetwork` | `NetworkEvents`도 받음 |
+| 모드 자신의 `NetworkSession` | 받은 `NetworkEvents`를 반환하는 `getEvents()`도 구현 |
+| 모드 자신의 `RoomRules` | 방을 열 때 호스트의 참가도 결정 |
+| `TransferService.update()` | `poll()` |
+| `SceneSession`, `SceneSession.endProfile()` | `ShownSession`, `leave()` |
+| `engine.client.world.layer.TerrainLayer` | `GroundLayer` |

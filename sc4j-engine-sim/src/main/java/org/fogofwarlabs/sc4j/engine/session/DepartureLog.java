@@ -176,7 +176,7 @@ public final class DepartureLog {
         }
 
         if (receiver != null) {
-            receiver.onDeparture(departure, tick);
+            receiver.onDeparted(departure, tick);
         }
     }
 

@@ -34,7 +34,7 @@ public final class ControlledFrameDriver implements FrameDriver {
     private static final long DELAY_NANOSECONDS = TimeUnit.MILLISECONDS.toNanos(5);
 
     /**
-     * Sends the event {@code Game.tickStalled} for a tick that did not end after the request.
+     * Sends the event {@code Game.stopIgnored} for a tick that did not end after the request.
      */
     private final class StopListener implements TickWatch.Listener {
         /**
@@ -45,7 +45,7 @@ public final class ControlledFrameDriver implements FrameDriver {
          */
         @Override
         public void onStopIgnored(int tick, long milliseconds) {
-            ControlledFrameDriver.this.gameDomain.sendTickStalled(tick, milliseconds);
+            ControlledFrameDriver.this.gameDomain.sendStopIgnored(tick, milliseconds);
         }
     }
 

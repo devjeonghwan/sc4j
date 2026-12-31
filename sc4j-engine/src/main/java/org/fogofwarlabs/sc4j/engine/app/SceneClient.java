@@ -816,7 +816,7 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * Returns the stage of the client. A {@link org.fogofwarlabs.sc4j.engine.app.scene.SceneSession} shows its games on it. A scene that does not use
+     * Returns the stage of the client. A {@link org.fogofwarlabs.sc4j.engine.app.scene.ShownSession} shows its games on it. A scene that does not use
      * one must call {@link GameStage#show}, {@link GameStage#leave} and {@link GameStage#end}; the client calls the methods of the frame loop.
      *
      * @return the stage, the same for the whole run

@@ -200,7 +200,7 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptErrorType extends j
   public static final org.fogofwarlabs.sc4j.engine.script.ScriptErrorType REFERENCE_ERROR;
   public static final org.fogofwarlabs.sc4j.engine.script.ScriptErrorType SYNTAX_ERROR;
   public static final org.fogofwarlabs.sc4j.engine.script.ScriptErrorType TYPE_ERROR;
-  public static org.fogofwarlabs.sc4j.engine.script.ScriptErrorType findType(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptErrorType find(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.script.ScriptErrorType valueOf(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.script.ScriptErrorType[] values();
 }
@@ -211,6 +211,9 @@ public class org.fogofwarlabs.sc4j.engine.script.ScriptException extends java.la
   public java.lang.String findScriptStack();
   public org.fogofwarlabs.sc4j.engine.script.ScriptException(java.lang.String);
   public org.fogofwarlabs.sc4j.engine.script.ScriptException(org.fogofwarlabs.sc4j.engine.script.ScriptErrorType, java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptException newError(java.lang.String, java.lang.Object...);
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptException newRangeError(java.lang.String, java.lang.Object...);
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptException newTypeError(java.lang.String, java.lang.Object...);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.script.ScriptFunction {

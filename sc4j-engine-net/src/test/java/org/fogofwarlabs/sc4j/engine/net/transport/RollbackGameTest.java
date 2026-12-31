@@ -456,7 +456,7 @@ final class RollbackGameTest {
             peers.add(new LockstepPeer(index));
         }
 
-        SimulatedLockstepNetwork network = new SimulatedLockstepNetwork(peers, SessionKind.TICK_STAMPED, TIMEOUTS, LINK_SEED);
+        SimulatedLockstepNetwork network = new SimulatedLockstepNetwork(peers, InputExchange.TICK_STAMPED, TIMEOUTS, LINK_SEED);
 
         this.networks.add(network);
 

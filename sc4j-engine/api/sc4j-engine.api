@@ -738,17 +738,6 @@ public final class org.fogofwarlabs.sc4j.engine.app.scene.RoomScene implements o
   public void update(long);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.app.scene.SceneSession implements java.lang.AutoCloseable {
-  public org.fogofwarlabs.sc4j.engine.app.scene.SceneSession(org.fogofwarlabs.sc4j.engine.app.SceneClient);
-  public org.fogofwarlabs.sc4j.engine.profile.SessionProfile getProfile();
-  public org.fogofwarlabs.sc4j.engine.session.GameSession findSession();
-  public void close();
-  public void end(org.fogofwarlabs.sc4j.engine.session.SimulationEnd);
-  public void leave();
-  public void open(org.fogofwarlabs.sc4j.engine.session.GameSession, org.fogofwarlabs.sc4j.engine.session.SimulationPacer);
-  public void openShared(org.fogofwarlabs.sc4j.engine.session.GameSession, org.fogofwarlabs.sc4j.engine.session.SimulationPacer);
-}
-
 public abstract class org.fogofwarlabs.sc4j.engine.app.scene.SessionScene implements org.fogofwarlabs.sc4j.engine.app.ClientScene {
   protected abstract java.lang.String describeStatus();
   protected abstract void updateSession(long);
@@ -789,6 +778,17 @@ public abstract class org.fogofwarlabs.sc4j.engine.app.scene.SessionScene implem
   public void close();
   public void draw(java.lang.Object) throws java.io.IOException;
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas) throws java.io.IOException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.app.scene.ShownSession implements java.lang.AutoCloseable {
+  public org.fogofwarlabs.sc4j.engine.app.scene.ShownSession(org.fogofwarlabs.sc4j.engine.app.SceneClient);
+  public org.fogofwarlabs.sc4j.engine.profile.SessionProfile getProfile();
+  public org.fogofwarlabs.sc4j.engine.session.GameSession findSession();
+  public void close();
+  public void end(org.fogofwarlabs.sc4j.engine.session.SimulationEnd);
+  public void leave();
+  public void open(org.fogofwarlabs.sc4j.engine.session.GameSession, org.fogofwarlabs.sc4j.engine.session.SimulationPacer);
+  public void openShared(org.fogofwarlabs.sc4j.engine.session.GameSession, org.fogofwarlabs.sc4j.engine.session.SimulationPacer);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.scene.SkirmishSetupScene implements org.fogofwarlabs.sc4j.engine.app.ClientScene {

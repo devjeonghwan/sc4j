@@ -221,32 +221,33 @@ final class GameStageTest {
         LockstepPeer other = new LockstepPeer(1);
         Game game = createGame();
         SessionRoster roster = SessionRoster.of(List.of(local, other), Arrays.asList(game.getPlayer(0), null), local);
-        LockstepSession lockstep = new LockstepSession(game, new InMemoryLockstepNetwork(List.of(local, other)).getTransport(local), createCommands(),
-                                                       roster, new TurnSchedule(1, 1), null, null);
+        InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(local, other));
         NetworkEvents events = new NetworkEvents();
         NetworkEvents changedEvents = new NetworkEvents();
+        LockstepSession lockstep = new LockstepSession(game, network.getTransport(local), createCommands(), roster, new TurnSchedule(1, 1), events);
         WorkScope work = new DirectWorkService().getRoot();
         SimulationPacer pacer = createPacer();
         SyncMismatch mismatch = SyncMismatch.ofNoLocalValue(other, 1, 1L);
 
-        this.stage.show(SessionFactory.createNetwork(work, lockstep, createCommands(), game.getPlayer(0), events), pacer);
+        this.stage.show(SessionFactory.createNetwork(work, lockstep, createCommands(), game.getPlayer(0)), pacer);
 
-        events.onDesync(mismatch, 2, 1);
-        events.onDesync(mismatch, 3, 2);
-        events.onDeparture(new PeerDeparture(other, DepartureKind.LEFT, DepartureReason.LEAVE), 4);
-        events.onDeparture(new PeerDeparture(local, DepartureKind.DROPPED, DepartureReason.NONE), 5);
+        events.onDesynced(mismatch, 2, 1);
+        events.onDesynced(mismatch, 3, 2);
+        events.onDeparted(new PeerDeparture(other, DepartureKind.LEFT, DepartureReason.LEAVE), 4);
+        events.onDeparted(new PeerDeparture(local, DepartureKind.DROPPED, DepartureReason.NONE), 5);
 
         Assertions.assertEquals(List.of("shown", "desynced 2 1", "desynced 3 2", "departed 1 4"), this.log.calls);
 
         this.log.calls.clear();
-        this.stage.show(SessionFactory.createNetwork(work, lockstep, createCommands(), game.getPlayer(0), changedEvents), pacer);
+        this.stage.show(SessionFactory.createNetwork(work, lockstep, createCommands(), game.getPlayer(0), new LocalInputs(), lockstep,
+                                                     changedEvents), pacer);
 
-        events.onDesync(mismatch, 6, 3);
-        changedEvents.onDesync(mismatch, 7, 4);
+        events.onDesynced(mismatch, 6, 3);
+        changedEvents.onDesynced(mismatch, 7, 4);
 
         this.stage.leave();
 
-        changedEvents.onDesync(mismatch, 8, 5);
+        changedEvents.onDesynced(mismatch, 8, 5);
 
         Assertions.assertEquals(List.of("changed", "desynced 7 4", "ended left", "left"), this.log.calls);
     }

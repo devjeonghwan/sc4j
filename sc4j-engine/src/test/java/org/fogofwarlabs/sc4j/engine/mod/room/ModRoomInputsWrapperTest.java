@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.rollback.DelayChoice;
 import org.fogofwarlabs.sc4j.engine.rollback.InputPrediction;
 import org.fogofwarlabs.sc4j.engine.rollback.RollbackSession;
 import org.fogofwarlabs.sc4j.engine.session.InputMode;
+import org.fogofwarlabs.sc4j.engine.session.NetworkEvents;
 import org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper;
 import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
 import org.fogofwarlabs.sc4j.engine.session.SessionRules;
@@ -119,7 +120,7 @@ final class ModRoomInputsWrapperTest {
 
             this.session   = new RollbackSession(this.simulation, this.wrapper, transports.getTransport(peer), scenario.getCommands(),
                                                  SessionRoster.of(peers, peerPlayers, peer), SessionRules.TICK_STAMPED_DEFAULTS,
-                                                 RoomGameScenario.createFixedPolicy(choice), InputPrediction.NO_COMMANDS, null, null);
+                                                 RoomGameScenario.createFixedPolicy(choice), InputPrediction.NO_COMMANDS, new NetworkEvents());
             this.recording = scenario.getReplayFormat().createRecording(GameFileStart.of(game), CHECKPOINT_INTERVAL);
 
             this.simulation.setRecorder(this.recording);

@@ -56,16 +56,16 @@ public final class DesyncMonitor {
     /**
      * Counts and reports a mismatch that the session found itself.
      *
-     * @param mismatch    what was checked and did not match
-     * @param currentTick the tick about to run
+     * @param mismatch what was checked and did not match
+     * @param tick     the tick about to run
      */
-    public void report(@NotNull SyncMismatch mismatch, int currentTick) {
+    public void report(@NotNull SyncMismatch mismatch, int tick) {
         this.mismatchCount++;
 
         DesyncListener desyncListener = this.listener;
 
         if (desyncListener != null) {
-            desyncListener.onDesync(mismatch, currentTick, this.mismatchCount);
+            desyncListener.onDesynced(mismatch, tick, this.mismatchCount);
         }
     }
 }

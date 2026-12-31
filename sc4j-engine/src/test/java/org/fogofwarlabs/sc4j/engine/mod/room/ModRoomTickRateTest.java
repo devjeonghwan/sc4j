@@ -228,7 +228,7 @@ final class ModRoomTickRateTest {
      * Plays a game of two machines over the in-memory network up to the last tick, the second machine stepping once every
      * {@value #SLOW_PERIOD} rounds, and asserts that both played the same game with the tick rate change at the same tick.
      */
-    private static @NotNull List<@NotNull Machine> play(@NotNull RoomGameScenario scenario, @NotNull SessionKind kind,
+    private static @NotNull List<@NotNull Machine> play(@NotNull RoomGameScenario scenario, @NotNull InputExchange exchange,
                                                         @NotNull InputMode mode) throws IOException {
         List<LockstepPeer> peers = List.of(new LockstepPeer(0), new LockstepPeer(1));
         GameSetup setup = scenario.createNetworkSetup(peers, ControllerKind.COMPUTER, SEED);
@@ -243,15 +243,17 @@ final class ModRoomTickRateTest {
             IntSupplier stampTick;
             RecordingPolicy policy;
 
-            if (kind == SessionKind.TURN_BASED) {
+            if (exchange == InputExchange.TURN_BASED) {
                 network   = new LockstepSession(game, transports.getTransport(peer), scenario.getCommands(), roster,
-                                                scenario.getSettings().createSchedule(scenario.getSettings().getDefaultTurnRate()), null, null);
+                                                scenario.getSettings().createSchedule(scenario.getSettings().getDefaultTurnRate()),
+                                                new NetworkEvents());
                 stampTick = () -> game.getClock().getGameTime();
                 policy    = null;
             } else {
                 RecordingPolicy fixed = new RecordingPolicy(new DelayChoice(mode == InputMode.ROLLBACK ? ROLLBACK_DELAY : DELAY, mode));
                 RollbackSession rollback = new RollbackSession(game, transports.getTransport(peer), scenario.getCommands(), roster,
-                                                               SessionRules.TICK_STAMPED_DEFAULTS, fixed, InputPrediction.NO_COMMANDS, null, null);
+                                                               SessionRules.TICK_STAMPED_DEFAULTS, fixed, InputPrediction.NO_COMMANDS,
+                                                               new NetworkEvents());
 
                 network   = rollback;
                 stampTick = rollback::getStampTick;
@@ -259,7 +261,7 @@ final class ModRoomTickRateTest {
             }
 
             GameSession session = SessionFactory.createNetwork(new DirectWorkService().getRoot(), network, scenario.getCommands(),
-                                                               peerPlayers.get(peer.getNumber()), new NetworkEvents());
+                                                               peerPlayers.get(peer.getNumber()));
             GameRecording recording = scenario.getReplayFormat().createRecording(GameFileStart.of(game), CHECKPOINT_INTERVAL);
 
             Assertions.assertEquals(scenario.getDefinition().getTickRate(), game.getClock().getTickRate(), "the game starts at its tick rate");
@@ -321,7 +323,7 @@ final class ModRoomTickRateTest {
 
     @Test
     void a_tick_rate_change_in_a_turn_based_game_runs_at_the_same_tick_on_both_machines() throws IOException {
-        List<Machine> machines = play(new RoomGameScenario(), SessionKind.TURN_BASED, InputMode.DELAY);
+        List<Machine> machines = play(new RoomGameScenario(), InputExchange.TURN_BASED, InputMode.DELAY);
 
         Assertions.assertEquals(0, machines.get(0).network.getStatistics().getRollbackCount());
     }
@@ -330,7 +332,7 @@ final class ModRoomTickRateTest {
     void a_tick_rate_change_in_a_tick_stamped_game_in_delay_mode_runs_at_the_same_tick_on_both_machines() throws IOException {
         RoomGameScenario scenario = new RoomGameScenario();
 
-        for (Machine machine : play(scenario, SessionKind.TICK_STAMPED, InputMode.DELAY)) {
+        for (Machine machine : play(scenario, InputExchange.TICK_STAMPED, InputMode.DELAY)) {
             Assertions.assertEquals(0, machine.network.getStatistics().getRollbackCount());
             assertPolicySawTheChange(scenario, machine);
         }
@@ -339,7 +341,7 @@ final class ModRoomTickRateTest {
     @Test
     void a_tick_rate_change_in_a_tick_stamped_game_in_rollback_mode_comes_back_after_a_rewind() throws IOException {
         RoomGameScenario scenario = new RoomGameScenario();
-        List<Machine> machines = play(scenario, SessionKind.TICK_STAMPED, InputMode.ROLLBACK);
+        List<Machine> machines = play(scenario, InputExchange.TICK_STAMPED, InputMode.ROLLBACK);
         Machine first = machines.get(0);
         int changeTick = first.tickMilliseconds.indexOf(getSlowRate(scenario).getMilliseconds());
 

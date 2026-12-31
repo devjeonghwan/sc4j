@@ -131,8 +131,8 @@ final class ModRoomNetworkConditionsTest {
             List<Player> peerPlayers = List.of(game.getPlayer(RoomGameScenario.FIRST_SLOT), game.getPlayer(RoomGameScenario.SECOND_SLOT));
             SessionRoster roster = SessionRoster.of(peers, peerPlayers, peer);
             RollbackSession session = new RollbackSession(game, transports.apply(peer), scenario.getCommands(), roster,
-                                                          SessionRules.TICK_STAMPED_DEFAULTS, policies.get(index), InputPrediction.NO_COMMANDS, null,
-                                                          null);
+                                                          SessionRules.TICK_STAMPED_DEFAULTS, policies.get(index), InputPrediction.NO_COMMANDS,
+                                                          new NetworkEvents());
             GameRecording recording = scenario.getReplayFormat().createRecording(GameFileStart.of(game), CHECKPOINT_INTERVAL);
 
             machines.add(new Machine(game, game.getPlayer(localSlot), session, recording));
@@ -160,8 +160,8 @@ final class ModRoomNetworkConditionsTest {
     private static @NotNull SimulatedLockstepNetwork createNetwork() {
         LockstepPeer first = new LockstepPeer(0);
         LockstepPeer second = new LockstepPeer(1);
-        SimulatedLockstepNetwork network = new SimulatedLockstepNetwork(List.of(first, second), SessionKind.TICK_STAMPED, TransportTimeouts.DEFAULTS,
-                                                                        LINK_SEED);
+        SimulatedLockstepNetwork network = new SimulatedLockstepNetwork(List.of(first, second), InputExchange.TICK_STAMPED,
+                                                                        TransportTimeouts.DEFAULTS, LINK_SEED);
 
         network.setConditions(first, second, new LinkConditions(FIRST_LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT));
         network.setConditions(second, first, new LinkConditions(SECOND_LATENCY_MILLIS, JITTER_MILLIS, LOSS_PERCENT));

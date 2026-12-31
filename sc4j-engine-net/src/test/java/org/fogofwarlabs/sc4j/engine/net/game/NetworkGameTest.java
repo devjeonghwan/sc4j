@@ -245,14 +245,14 @@ final class NetworkGameTest {
         private @Nullable Simulation simulation;
         private @Nullable CountingInputs inputs;
         private @Nullable NetworkSession session;
-        private @Nullable DesyncListener desyncListener;
+        private @Nullable NetworkEvents events;
 
         private ReplacingFactory() {
-            this.transport      = null;
-            this.simulation     = null;
-            this.inputs         = null;
-            this.session        = null;
-            this.desyncListener = null;
+            this.transport  = null;
+            this.simulation = null;
+            this.inputs     = null;
+            this.session    = null;
+            this.events     = null;
         }
 
         @Override
@@ -288,11 +288,11 @@ final class NetworkGameTest {
         @Override
         public @NotNull NetworkSession createSession(@NotNull Simulation simulation, @NotNull NetworkGameStart<NetworkAddress> start,
                                                      @NotNull NetworkTransport transport, @NotNull CommandRegistry<? extends CommandType<?>> commands,
-                                                     @NotNull DesyncListener desyncListener, @NotNull PeerDepartureListener departureListener) {
-            NetworkSession created = start.createSession(simulation, this.getInputsWrapper(), transport, commands, desyncListener, departureListener);
+                                                     @NotNull NetworkEvents events) {
+            NetworkSession created = start.createSession(simulation, this.getInputsWrapper(), transport, commands, events);
 
-            this.session        = created;
-            this.desyncListener = desyncListener;
+            this.session = created;
+            this.events  = events;
 
             return created;
         }
@@ -713,11 +713,36 @@ final class NetworkGameTest {
             host.getEvents().removeDesyncListener(removed);
             host.poll();
 
-            DesyncListener sessionListener = Objects.requireNonNull(hostFactory.desyncListener, "the factory created the session");
+            NetworkEvents sessionEvents = Objects.requireNonNull(hostFactory.events, "the factory created the session");
 
-            sessionListener.onDesync(SyncMismatch.ofNoLocalValue(new LockstepPeer(GUEST_NUMBER), 4, 1L), 6, 1);
+            sessionEvents.onDesynced(SyncMismatch.ofNoLocalValue(new LockstepPeer(GUEST_NUMBER), 4, 1L), 6, 1);
 
             Assertions.assertEquals(List.of("first 4 6 1", "second 4 6 1"), heard);
+        }
+    }
+
+    @Test
+    void a_session_with_other_events_than_those_of_the_network_game_is_refused() throws IOException {
+        InMemoryDatagramNetwork memory = new InMemoryDatagramNetwork();
+        LanNetwork hostNetwork = new LanNetwork(memory.open());
+        LanNetwork guestNetwork = new LanNetwork(memory.open());
+        GameSetup setup = this.scenario.createSetup(LockstepGameScenario.SEED);
+        SessionRules rules = SessionRules.turnBased(new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS));
+        List<NetworkAddress> addresses = List.of(hostNetwork.getLocalAddress(), guestNetwork.getLocalAddress());
+        FixedStartSource source = NetworkGameScenario.createSource(hostNetwork, setup, rules, AuthenticatedDatagramLink.createKey(), addresses, 0);
+        NetworkGameFactory<NetworkAddress> factory = new NetworkGameFactory<>() {
+            @Override
+            public @NotNull NetworkSession createSession(@NotNull Simulation simulation, @NotNull NetworkGameStart<NetworkAddress> start,
+                                                         @NotNull NetworkTransport transport,
+                                                         @NotNull CommandRegistry<? extends CommandType<?>> commands,
+                                                         @NotNull NetworkEvents events) {
+                return NetworkGameFactory.super.createSession(simulation, start, transport, commands, new NetworkEvents());
+            }
+        };
+
+        try (NetworkGame<NetworkAddress> host = new NetworkGame<>(new DirectWorkService().getRoot(), source, new ManualNetworkClock(),
+                                                                  this.network.createGames(), factory)) {
+            Assertions.assertThrows(IllegalStateException.class, host::poll);
         }
     }
 
@@ -965,9 +990,10 @@ final class NetworkGameTest {
             for (int index = 0; index < leaverCount; index++) {
                 long departureMillis = finishedMillis[index] - leftMillis[index];
 
-                Assertions.assertTrue(complete[index], rules.getKind() + ": leaver " + index + " finishes by a complete departure");
+                Assertions.assertTrue(complete[index], rules.getInputExchange() + ": leaver " + index + " finishes by a complete departure");
                 Assertions.assertTrue(departureMillis < NetworkGame.DEPARTURE_MILLIS,
-                                      rules.getKind() + ": leaver " + index + " finishes within one departure time: " + departureMillis + " ms");
+                                      rules.getInputExchange() + ": leaver " + index + " finishes within one departure time: " + departureMillis +
+                                      " ms");
             }
 
             for (int number = leaverCount; number < MACHINE_COUNT; number++) {

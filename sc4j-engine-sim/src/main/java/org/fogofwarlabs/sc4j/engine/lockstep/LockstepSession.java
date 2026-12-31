@@ -91,6 +91,7 @@ public final class LockstepSession implements NetworkSession {
     private final @NotNull HashExchange hashes;
     private final @NotNull Simulation simulation;
     private final @NotNull DepartureLog departures;
+    private final @NotNull NetworkEvents events;
 
     private final @NotNull CommandTurn @NotNull [] receivedTurns;
     private final boolean @NotNull [] dueTurns;
@@ -102,20 +103,19 @@ public final class LockstepSession implements NetworkSession {
      * Creates a {@link LockstepSession} instance of this machine's game before its first tick, with a new simulation of the game and the
      * session's inputs unwrapped ({@link SessionInputsWrapper#NONE}).
      *
-     * @param game              the game of this machine
-     * @param transport         the transport of the session's participants
-     * @param commands          the command types of the game by id, which decode the received turns
-     * @param roster            the participants in the transport's execution order, the local one included
-     * @param schedule          the turn timing
-     * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
-     * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them ({@link #getDepartures()})
+     * @param game      the game of this machine
+     * @param transport the transport of the session's participants
+     * @param commands  the command types of the game by id, which decode the received turns
+     * @param roster    the participants in the transport's execution order, the local one included
+     * @param schedule  the turn timing
+     * @param events    the events of the network game, which call the listeners of the desyncs and departures
      */
     public LockstepSession(@NotNull Game game,
                            @NotNull LockstepTransport transport,
                            @NotNull CommandRegistry<? extends CommandType<?>> commands,
                            @NotNull SessionRoster roster, @NotNull TurnSchedule schedule,
-                           @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
-        this(new Simulation(game), SessionInputsWrapper.NONE, transport, commands, roster, schedule, desyncListener, departureListener);
+                           @NotNull NetworkEvents events) {
+        this(new Simulation(game), SessionInputsWrapper.NONE, transport, commands, roster, schedule, events);
     }
 
     /**
@@ -123,21 +123,20 @@ public final class LockstepSession implements NetworkSession {
      * without inputs ({@link Simulation#Simulation(Game)}) and may have run the game's setup ticks; the session sets its inputs to the session's
      * inputs wrapped by the wrapper ({@link SessionInputsWrapper#wrap}).
      *
-     * @param simulation        the simulation of this machine's game, created without inputs
-     * @param wrapper           the wrapper of the session's inputs into the inputs the simulation runs
-     * @param transport         the transport of the session's participants
-     * @param commands          the command types of the game by id, which decode the received turns
-     * @param roster            the participants in the transport's execution order, the local one included
-     * @param schedule          the turn timing
-     * @param desyncListener    the receiver of detected desyncs, or {@code null} to only count them
-     * @param departureListener the receiver of the transport's departures, or {@code null} to only keep them ({@link #getDepartures()})
+     * @param simulation the simulation of this machine's game, created without inputs
+     * @param wrapper    the wrapper of the session's inputs into the inputs the simulation runs
+     * @param transport  the transport of the session's participants
+     * @param commands   the command types of the game by id, which decode the received turns
+     * @param roster     the participants in the transport's execution order, the local one included
+     * @param schedule   the turn timing
+     * @param events     the events of the network game, which call the listeners of the desyncs and departures
      * @throws IllegalStateException if the simulation is bound to its inputs already or ran a regular tick
      */
     public LockstepSession(@NotNull Simulation simulation, @NotNull SessionInputsWrapper wrapper,
                            @NotNull LockstepTransport transport,
                            @NotNull CommandRegistry<? extends CommandType<?>> commands,
                            @NotNull SessionRoster roster, @NotNull TurnSchedule schedule,
-                           @Nullable DesyncListener desyncListener, @Nullable PeerDepartureListener departureListener) {
+                           @NotNull NetworkEvents events) {
         this.transport = transport;
         this.commands  = commands;
         this.roster    = roster;
@@ -147,9 +146,10 @@ public final class LockstepSession implements NetworkSession {
         this.outgoing   = new CommandTurnWriter(roster.getLocal().findPlayer());
         this.exchange   = new TurnExchange(transport, this.outgoing);
         this.hashes     = new HashExchange(roster, this.rules.getHashSchedule(), schedule.getLatencyTurns() + HASH_HISTORY_MARGIN,
-                                           this.outgoing, desyncListener);
+                                           this.outgoing, events);
         this.simulation = simulation;
-        this.departures = new DepartureLog(roster, simulation, departureListener);
+        this.departures = new DepartureLog(roster, simulation, events);
+        this.events     = events;
 
         this.receivedTurns = new CommandTurn[roster.getCount()];
         this.dueTurns      = new boolean[roster.getCount()];
@@ -211,6 +211,14 @@ public final class LockstepSession implements NetworkSession {
     @Override
     public @NotNull HashExchange getHashExchange() {
         return this.hashes;
+    }
+
+    /**
+     * @return the events of the network game, whose listeners the session calls for each desync it detects and each departure it takes from its transport
+     */
+    @Override
+    public @NotNull NetworkEvents getEvents() {
+        return this.events;
     }
 
     /**

@@ -31,7 +31,7 @@ import java.util.Map;
  * Every violation is an {@link IOException} whose message names the file and the field path. A field of the object that its reader does not
  * read is one.
  */
-public final class JsonTriggerFields {
+public final class JsonTriggerFieldReader {
     private final @NotNull JsonObjectReader object;
 
     private final @NotNull PropertyReadContext types;
@@ -39,15 +39,15 @@ public final class JsonTriggerFields {
     private final @NotNull MapDataView map;
 
     /**
-     * Creates a {@link JsonTriggerFields} instance over one condition, action or player selector object.
+     * Creates a {@link JsonTriggerFieldReader} instance over one condition, action or player selector object.
      *
      * @param object       the object
      * @param types        resolves the content ids the object names
      * @param triggerTypes the selector types the players of the object name
      * @param map          the data of the map read before the triggers, with its {@link StandardMapData}
      */
-    public JsonTriggerFields(@NotNull JsonObjectReader object, @NotNull PropertyReadContext types, @NotNull JsonTriggerTypes triggerTypes,
-                             @NotNull MapDataView map) {
+    public JsonTriggerFieldReader(@NotNull JsonObjectReader object, @NotNull PropertyReadContext types, @NotNull JsonTriggerTypes triggerTypes,
+                                  @NotNull MapDataView map) {
         this.object = object;
 
         this.types        = types;
@@ -135,7 +135,7 @@ public final class JsonTriggerFields {
             throw Exceptions.newIOException("{0}: unknown player selector type {1}.", selector.getLocation(), name);
         }
 
-        PlayerSelector player = reader.read(new JsonTriggerFields(selector, this.types, this.triggerTypes, this.map));
+        PlayerSelector player = reader.read(new JsonTriggerFieldReader(selector, this.types, this.triggerTypes, this.map));
 
         selector.checkNoOtherFields();
 

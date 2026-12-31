@@ -313,8 +313,8 @@ final class LockstepSessionTest {
         SessionRoster roster = SessionRoster.of(peers, Collections.nCopies(peers.size(), this.scenario.getScoutPlayer(game)), peer);
         TurnSchedule schedule = new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS);
 
-        return this.scenario.createMachine(game, listener -> new LockstepSession(game, transport, this.scenario.getCommands(), roster, schedule, null,
-                                                                                 listener),
+        return this.scenario.createMachine(game,
+                                           events -> new LockstepSession(game, transport, this.scenario.getCommands(), roster, schedule, events),
                                            orderTick);
     }
 
@@ -329,8 +329,8 @@ final class LockstepSessionTest {
         SessionRoster roster = SessionRoster.of(peers, Collections.nCopies(peers.size(), this.scenario.getScoutPlayer(game)), peer);
         TurnSchedule schedule = new TurnSchedule(LockstepGameScenario.TICKS_PER_TURN, LockstepGameScenario.LATENCY_TURNS);
 
-        return this.scenario.createMachine(game, listener -> new LockstepSession(simulation, wrapper, transport, this.scenario.getCommands(), roster,
-                                                                                 schedule, null, listener),
+        return this.scenario.createMachine(game, events -> new LockstepSession(simulation, wrapper, transport, this.scenario.getCommands(), roster,
+                                                                               schedule, events),
                                            orderTick);
     }
 }

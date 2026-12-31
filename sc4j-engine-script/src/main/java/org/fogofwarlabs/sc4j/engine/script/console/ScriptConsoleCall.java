@@ -1,8 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.script.console;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.script.ScriptCall;
-import org.fogofwarlabs.sc4j.engine.script.ScriptErrorType;
 import org.fogofwarlabs.sc4j.engine.script.ScriptException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -49,8 +47,7 @@ public final class ScriptConsoleCall {
         ScriptConsoleCondition condition = this.console.findCondition(this.arguments.getInt(index));
 
         if (condition == null) {
-            throw new ScriptException(ScriptErrorType.TYPE_ERROR, Exceptions.format("{0}: argument {1} is not the id of a condition",
-                                                                                    this.arguments.getFunctionName(), index));
+            throw ScriptException.newTypeError("{0}: argument {1} is not the id of a condition", this.arguments.getFunctionName(), index);
         }
 
         return condition;

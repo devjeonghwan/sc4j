@@ -910,7 +910,7 @@ Example: [`ExampleMaps`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/exa
   - The game reports the writes of its own code (`GameTerrain.reportChange(key, firstColumn, firstRow, lastColumn, lastRow)`) so the listeners, the hash and the snapshot cover them.
   - A storage that is game state of its own (`isGameState()`) is left out of the terrain's hash and snapshot.
 - The engine layers have the same key on every map, so a game puts them into its storage as well: `TerrainLayerKey.ELEVATION` and the passability of a movement layer, `TerrainLayerKey.ofPassability(layer)` (one key per movement layer content id, for every map whose terrain has the movement layer).
-- The client draws the game's terrain (`GameView.getTerrain()`): `TilesetLayer` the final tiles of a tile layer, `TerrainLayer` the colours of the elevations and the ground passability (`TerrainColors.getColorLayers`).
+- The client draws the game's terrain (`GameView.getTerrain()`): `TilesetLayer` the final tiles of a tile layer, `GroundLayer` the colours of the elevations and the ground passability (`TerrainColors.getColorLayers`).
   - A final tile is the index of the cell's picture in the tileset (`TileGraphics`), variant and boundary tile included. The map or the game places it; `TilesetLayer(canvas, view, graphics, tiles, pool)` draws the tiles of the layer `tiles` as they are. A tile past the last picture stays undrawn.
   - A game on the engine map format passes `TerrainLayerKey.FINAL_TILE`, which holds the final tiles of the map file; `TILE` holds the legend codes there. A game with its own map format passes the layer its map reader writes the final tiles into.
   - `BoundaryTileSelector` selects the final tiles from the grounds on the cell corners; `StandardBoundaryTileSelector` is the corner rule over a `TilesetLegend` (legend order, the lowest ground first). An editor or a map generator writes the tiles into the terrain it builds (`selector.selectTiles(grounds, terrain.addLayer(TerrainLayerKey.FINAL_TILE))`), and `JsonMapWriter` stores them in the map file. A game that changes its grounds writes them with `GameTerrain.set`.
@@ -1241,7 +1241,7 @@ Hotkeys:
 
 Sessions:
 
-- `SessionFactory.createLocal`, `createReplay` and `createNetwork` create a headless `GameSession`, also around a game's own `SimulationDriver`. The session of a network game has the `NetworkEvents` that `createNetwork` received (`findNetworkEvents()`), and the session of a replay its `ReplayPlayer` (`findReplayPlayer()`).
+- `SessionFactory.createLocal`, `createReplay` and `createNetwork` create a headless `GameSession`, also around a game's own `SimulationDriver`. The session of a network game has the `NetworkEvents` of its `NetworkSession`, or those that `createNetwork` received together with a game's own driver (`findNetworkEvents()`). The session of a replay has its `ReplayPlayer` (`findReplayPlayer()`).
   - A replay whose own driver contains the `ReplayPlayer` passes both: `createReplay(parent, driver, player, commands)`. The engine then detects the end and the seeks of the replay.
   - Each takes the parent of the session's work scope first (the client's scope, or the mod run's scope without a client); each session gets a child scope of its own.
   - Each takes the game's command registry after the game or driver (`GameSource.getCommands()`), and the session keeps it, so a client reaches the command types of the game it shows (`GameSession.getCommands()`).
@@ -1249,9 +1249,9 @@ Sessions:
 - A game's own schedule sets its `OwedTimePolicy` (`ONE_TICK` by default, `withinLagLimit` keeps owed time), `setUnpaced`, `setMaximumTicksPerUpdate` and `reset`.
 - Draw from a `GameView` of the game; send commands to the session's `CommandSink`.
 - In a client with a control port ([section 2.13.1](#2131-control-a-client-from-an-external-program)) the pacer of a held game is held: its `update` runs a tick only for an advance and does not use the elapsed time.
-- Every client has a `GameStage` (`SceneClient.getStage()`), on which the scenes show their games. A `SceneSession` calls its `show`, `leave` and `end` for its session.
-- A game whose session or pacer can change while it is shown calls `open(session, pacer)`, or `openShared` for a session that another owner closes, in each frame. A call without a change does nothing; another session or pacer of the same driver continues the shown game. One `SceneSession` can hold all games of a client one after another.
-- A scene without a `SceneSession` calls these methods itself: `show(session, pacer)` before the first update of the pacer, `leave()` before the session closes, and `end(end)` for an end that the stage cannot detect from the session, such as a network failure. A game that failed before it was shown also calls `end(end)`.
+- Every client has a `GameStage` (`SceneClient.getStage()`), on which the scenes show their games. A `ShownSession` calls its `show`, `leave` and `end` for its session.
+- A game whose session or pacer can change while it is shown calls `open(session, pacer)`, or `openShared` for a session that another owner closes, in each frame. A call without a change does nothing; another session or pacer of the same driver continues the shown game. One `ShownSession` can hold all games of a client one after another.
+- A scene without a `ShownSession` calls these methods itself: `show(session, pacer)` before the first update of the pacer, `leave()` before the session closes, and `end(end)` for an end that the stage cannot detect from the session, such as a network failure. A game that failed before it was shown also calls `end(end)`.
 - `getTick()` and `findEnd()` of the stage return the number of ticks and the end of the shown game. A `GameStageListener` (`addListener`) is called when a game is shown or left, after each tick, at the end of each game, and for each desync (`onDesynced`) and each departure of another participant (`onDeparted`) of a network game.
 - If the other participants of a network game dropped this client, the stage ends the game with `SimulationEnd.DROPPED_REASON`, or with the outcome if the game is decided. The scene decides what it shows then.
 - `SceneClient.getTickWatch()` returns the `TickWatch`, which logs a tick that runs for 5 seconds with the stack of its thread as `SIM STALL`. A `TickWatch.Listener` (`addListener`) is called on the thread of the watch: `onTickStalled` for such a tick, and `onStopIgnored` for a tick that did not end after its time limit ([section 2.13.1](#2131-control-a-client-from-an-external-program)).
@@ -1273,7 +1273,7 @@ Camera:
 
 World view:
 
-- `world.layer`: a `WorldView` of `WorldLayer`s drawn through the camera's transform: `TerrainLayer`, `UnitLayer` and `ProjectileLayer` without art; `TilesetLayer` and `UnitSpriteLayer` with the pack's art (detail versions `<id>-2x` to `<id>-4x` on scaled displays, `DetailUtils`).
+- `world.layer`: a `WorldView` of `WorldLayer`s drawn through the camera's transform: `GroundLayer`, `UnitLayer` and `ProjectileLayer` without art; `TilesetLayer` and `UnitSpriteLayer` with the pack's art (detail versions `<id>-2x` to `<id>-4x` on scaled displays, `DetailUtils`).
 - The terrain layers hear the game's terrain from their first draw until they are closed (`TerrainTileCache`, which a mod's own terrain layer uses the same way); the game screen creates the colour layer only for its own world view without a terrain layer.
 - A layer with timed visuals, for example a colour cycle that steps at interface ticks or an indicator that fades on the frame time, overrides `update(FrameTime)` (by default it updates nothing). `WorldView.update` runs the layers in order, and the game screen calls it at its parts step, so the layer needs no loop of its own.
 - `FrameTime` is one object the screen fills every frame (`GameScreen.getFrameTime()`): the real milliseconds, the interface ticks due, the game ticks the shown game ran in the frame, `isPaused()` and `hasJumped()`. A visual that follows the game moves while the game runs, stops while it is paused or its ticks stay 0, and starts over after a jump. The scene that paces the game sets `GameScreen.setPaused`; a replay seek calls `reportTimeJump()`, and a game time that went back counts as a jump.
@@ -1635,7 +1635,7 @@ Exceptions of a function:
 
 | Exception | Effect in the script |
 |---|---|
-| `ScriptException` | An error of its type with its message. Use it for a call that the function itself refuses, for example because of an invalid argument. |
+| `ScriptException` | An error of its type with its message (`newError`, `newTypeError`, `newRangeError`). Use it for a call that the function itself refuses, for example because of an invalid argument. |
 | `ScriptRefusalException` | An error of its type with its message and the properties set with `setProperty`. It is unchecked, so code that the function calls can throw it. |
 | Another `RuntimeException` | In a namespace of the scripts: an `Error` with the path of the function and the message, for example `game.unit.getHealth failed: ...`. It is logged once for each function and machine. In a host namespace: the call traps. |
 | An `Error` of Java | The call traps. |
@@ -1903,7 +1903,7 @@ Room state:
 - `RoomRules` (default `StandardRoomRules`; a mod extends it) decides:
   - `allows`;
   - `resolve`: the room the host keeps for an allowed change, for example a team request placed in the slot the host picks, or a swap; by default the room the change itself gives, `null` for none;
-  - a join and a leave pass the rules too (`RoomChange.join()`, `RoomChange.leave()`, which only the host makes): a join they refuse, or resolve into a room without the member, is refused as `JoinRefusal.ROOM_FULL`; a leave is never refused;
+  - a join and a leave pass the rules too (`RoomChange.join()`, `RoomChange.leave()`, which only the host makes): a join they refuse, or resolve into a room without the member, is refused as `JoinRefusal.ROOM_FULL`; a leave is never refused. The host joins by the same rules when the room opens, and a room whose rules refuse its host does not open (`IllegalArgumentException`);
   - `isReadyToStart`, `createSetup(room, seed)`;
   - the published map name (`describeMap`, by default the name of the room's `MapReference`; a room list shows it) and the published mod data (`describe`).
 - A mod's options (turn rate, game speed) go through the room, never through a network's room data.
@@ -1972,7 +1972,7 @@ Maps in the lobby:
 - The `GameSource` gives `createGame(setup)` and `getCommands()`.
 - `close()` closes the network, the source, the session and the game.
 - The factory optionally gives the time the game is created, the game and message links, the timeouts, the session's extension points, the recorder and its own transport, simulation, inputs wrapper, session and wait policy.
-- `getEvents()` returns the `NetworkEvents`, the same object as `GameSession.findNetworkEvents()`. Its listeners (`addDesyncListener`, `addDepartureListener`) are called for each desync that the session detects and each departure that it takes, in the order in which they were added. The factory's `createSession` receives the object as its two listeners.
+- `getEvents()` returns the `NetworkEvents`, the same object as `GameSession.findNetworkEvents()`. Its listeners (`addDesyncListener`, `addDepartureListener`) are called for each desync that the session detects and each departure that it takes, in the order in which they were added. The factory's `createSession` receives the object, and the created session returns it (`NetworkSession.getEvents()`).
 - While the pacer of the game is held (`SimulationPacer.setHeld`), for example by a client with a control port, `runDueTicks` runs no new tick and sends no new turn. It still receives and answers the messages of the other machines, so the connection stays open, and the other machines wait. The waiting times of the other participants start again after the hold.
 - After the start `findMessages()` and `findStartBarrier()` give the game's `PeerMessages` and `StartBarrier`.
   - A participant the session dropped is removed from the messages; one that left departs from them by its own leave after its last messages (or is removed 2 s after the session took its departure); `leave()` leaves them too.
@@ -2058,9 +2058,9 @@ Every layer has an engine default and a replace point:
 - Transport: `NetworkGameFactory.createTransport(start, network, clock)` (default the start's `DatagramLockstepTransport` with the factory's wait policy); a transport with its own wait rule implements `WaitingState`.
 - Game: `createGame(start, games)` (when this machine's game is created).
 - Simulation and inputs: `createSimulation(game)` and `getInputsWrapper()`.
-- Session: `createSession(simulation, start, transport, commands)` (default `NetworkGameStart.createNetworkSession` with the factory's rules, policy, prediction and snapshot interval); a game's own session implements `NetworkSession`.
+- Session: `createSession(simulation, start, transport, commands, events)` (default `NetworkGameStart.createNetworkSession` with the factory's rules, policy, prediction and snapshot interval); a game's own session implements `NetworkSession` and returns the received `NetworkEvents` (`getEvents()`).
 - Client: a game that runs its own network passes a `SessionStatus` to `SessionFactory.createNetwork(parent, driver, commands, localPlayer, outgoing, status, events)`, so `GameScreen` and `WaitingDialog` show its wait. The session of an observer has neither a local player nor a sink: both arguments are `null`.
-  - It creates the `NetworkEvents` and calls `onDesync` for each desync that it detects and `onDeparture` once for each participant that departs. Without a `SessionStatus` it does not report the departure of its own participant.
+  - It creates the `NetworkEvents` and calls `onDesynced` for each desync that it detects and `onDeparted` once for each participant that departs. Without a `SessionStatus` it does not report the departure of its own participant.
   - The engine detects a drop of the own participant from `SessionStatus.getDepartures()`. A game without a `SessionStatus` ends the shown game itself (`GameStage.end`) with `SimulationEnd.DROPPED_REASON`.
   - It updates its `SimulationDriver` and its network in each frame, also while the pacer is held, so that the connection stays open. While the pacer is held it ends its wait for the other participants (`WaitingState.clear()`), so that their waiting times start again after the hold.
   - A driver that can run a tick again implements `SimulationDriver.getPresentTick()`, which returns the number of ticks that the game ran without counting a repeated one.
@@ -2112,7 +2112,7 @@ Example: the `network-game` task over Beacon.Link (`--beaconlink-host`, `--beaco
 #### 2.9.11 Testing network code
 
 - Test network code on 127.0.0.1 only.
-- Headless tests run the transports of every participant in one process over a `SimulatedLockstepNetwork` (participants, session kind, timeouts and a seed).
+- Headless tests run the transports of every participant in one process over a `SimulatedLockstepNetwork` (participants, input exchange, timeouts and a seed).
   - Each direction between two participants has its own `LinkConditions` (one-way latency, jitter and loss; `setConditions`, and `disconnect` or `LinkConditions.BROKEN` for a participant that vanished).
   - `advance(millis)` moves its clock and polls the transports, and lost datagrams go through the transport's resends and redundant inputs.
   - The jitter and loss come from the seed, so a run repeats.
@@ -2365,7 +2365,7 @@ Goal: an external program, such as a test tool, starts the mod's client, advance
 
 The runtime option `--control <port>` opens the port for the program. [Client control](client-control.md) describes the port for the author of the program: start, methods, events, errors, script code and an example. This section contains the part of the mod.
 
-1. Show each game with a `SceneSession`. The engine's game and replay scenes do so; a scene without one calls the `GameStage` itself ([section 2.5.10](#2510-showing-a-game)).
+1. Show each game with a `ShownSession`. The engine's game and replay scenes do so; a scene without one calls the `GameStage` itself ([section 2.5.10](#2510-showing-a-game)).
 2. Optional: define script functions for the program with `addConsoleApi`, and add methods to the protocol with `addDomain`.
 
 ```java
@@ -2388,7 +2388,7 @@ Result: with `--control` each game of the mod is held before its first tick, and
 - `sendScriptEvent(event, values...)` calls the listeners that the script code added with `control.on(event, listener)`.
 - `addDomain(domain)` adds the methods of a `ScriptInspectorDomain` ([section 2.7.5](#275-debugging-and-devtools)), and `sendEvent(domain, event, parameters)` sends an event to the connections that enabled the domain. The names `Game`, `Page`, `Input`, `Runtime` and `Debugger` are used by the engine.
 - `getSimulationControl()` returns the `SimulationControl`, which holds and advances the shown game; its `getState()` returns whether the game is held, advances, runs or has ended.
-- `SessionScene.endGame(end)` or `SceneSession.end(end)` reports an end that the engine does not detect. `SimulationEnd.ofFailure(exception)` creates the end for an error, with the reason `stalled` if the exception is or was caused by a `StalledTickException`; a `SimulationEnd.Builder` creates an end with a reason and details of the mod, and `end.toBuilder()` adds details to an existing end.
+- `SessionScene.endGame(end)` or `ShownSession.end(end)` reports an end that the engine does not detect. `SimulationEnd.ofFailure(exception)` creates the end for an error, with the reason `stalled` if the exception is or was caused by a `StalledTickException`; a `SimulationEnd.Builder` creates an end with a reason and details of the mod, and `end.toBuilder()` adds details to an existing end.
 - `SimulationControl.setMaximumFrameTime(milliseconds)` limits the client time that one frame of an advance adds; the length of a longer tick is added in several frames. By default there is no limit.
 - The control ends a tick that exceeds its time limit, by default 10 seconds, only where the game allows it. A loop whose length depends on the data of a map tests `game.getTickRunner().isStopRequested()` in each iteration and throws a `StalledTickException` (`StalledTickException.create(tickRunner)`) if the result is `true`; a subclass can contain values that describe the loop. The game then ends with `SimulationEnd.STALLED_REASON`. The exception leaves the update of the scene and ends the client unless the scene catches it. To keep the state of the game readable, the scene catches the exception that `game.getTickRunner().findFailure()` returns and rethrows every other one. Setup ticks are not ended.
 - `TickRunner.refuseStop()` excludes the running tick from the limit and from the reports of the `TickWatch`. A mod with its own `ScriptInspector` calls it in `ScriptInspectorTarget.onPaused()`, because the time of a debugger pause is part of the time of the tick.
@@ -3325,6 +3325,8 @@ Games, replays and saved games:
 | `DeclarativeRequirementSystem` | `StandardRequirementSystem` |
 | a `VisibilitySystem` of the mod's own | also implements `isCloaked(unit)` |
 | a `ColumnRegistrar` of the mod's own | also implements `getPlayerCount()` |
+| `JsonTriggerFields` | `JsonTriggerFieldReader` |
+| `ScriptErrorType.findType(name)` | `find(name)` |
 
 Network games and the client:
 
@@ -3341,3 +3343,13 @@ Network games and the client:
 | `GameFileListScene.getSelectedEntry()`, `getBackdrop()` | `findSelectedEntry()`, `findBackdrop()` |
 | `MapFolders.getSaveFolder()` | `findSaveFolder()` |
 | `LinkScene.getNetwork()` | `findRoomNetwork()` |
+| `SessionKind`, `SessionRules.getKind()` | `InputExchange`, `getInputExchange()` |
+| `DesyncListener.onDesync`, `PeerDepartureListener.onDeparture` | `onDesynced`, `onDeparted` |
+| `NetworkGame.addDesyncListener`, `addDepartureListener` and their `remove…` | the same methods of `NetworkGame.getEvents()` (`NetworkEvents`) |
+| a `DesyncListener` and a `PeerDepartureListener` in `LockstepSession`, `RollbackSession`, `NetworkGameStart` and `NetworkGameFactory.createSession` | one `NetworkEvents` |
+| `SessionFactory.createNetwork` with the game's own driver | also receives the `NetworkEvents` |
+| a `NetworkSession` of the mod's own | also implements `getEvents()`, which returns the received `NetworkEvents` |
+| `RoomRules` of the mod's own | also decide the join of the host when the room opens |
+| `TransferService.update()` | `poll()` |
+| `SceneSession`, `SceneSession.endProfile()` | `ShownSession`, `leave()` |
+| `engine.client.world.layer.TerrainLayer` | `GroundLayer` |

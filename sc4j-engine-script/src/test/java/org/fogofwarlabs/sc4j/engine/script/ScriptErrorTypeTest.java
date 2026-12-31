@@ -43,6 +43,29 @@ final class ScriptErrorTypeTest {
     }
 
     @Test
+    void the_factories_create_errors_of_their_type_with_a_formatted_message() throws IOException, ScriptException {
+        try (ScriptMachine machine = createMachine()) {
+            machine.defineFunction("hostThrowError", 0, call -> {
+                throw ScriptException.newError("{0} of {1}", 1, "a");
+            });
+            machine.defineFunction("hostThrowTypeError", 0, call -> {
+                throw ScriptException.newTypeError("{0} of {1}", 2, "b");
+            });
+            machine.defineFunction("hostThrowRangeError", 0, call -> {
+                throw ScriptException.newRangeError("{0} of {1}", 3, "c");
+            });
+
+            String script = """
+                            [hostThrowError, hostThrowTypeError, hostThrowRangeError].map(call => {
+                                try { call(); } catch (e) { return String(e); }
+                            }).join()
+                            """;
+
+            Assertions.assertEquals("Error: 1 of a,TypeError: 2 of b,RangeError: 3 of c", machine.evaluate("<test>", script));
+        }
+    }
+
+    @Test
     void host_function_error_of_another_name_or_none_is_an_error() throws IOException, ScriptException {
         try (ScriptMachine machine = createMachine()) {
             machine.defineFunction("hostThrowPlain", 0, call -> {

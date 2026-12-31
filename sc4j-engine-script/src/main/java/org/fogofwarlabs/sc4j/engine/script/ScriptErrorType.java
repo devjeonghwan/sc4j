@@ -36,7 +36,7 @@ public enum ScriptErrorType {
      * @param name the error name, such as {@code TypeError}
      * @return the type, or {@code null} if no type has the name
      */
-    public static @Nullable ScriptErrorType findType(@Nullable String name) {
+    public static @Nullable ScriptErrorType find(@Nullable String name) {
         for (ScriptErrorType type : values()) {
             if (type.name.equals(name)) {
                 return type;

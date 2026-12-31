@@ -56,9 +56,9 @@ public final class SimulationAdvance {
          */
         BLOCKED,
         /**
-         * The advance was canceled by {@link SimulationControl#hold} or {@link SimulationControl#release}.
+         * The advance was cancelled by {@link SimulationControl#hold} or {@link SimulationControl#resume}.
          */
-        CANCELED
+        CANCELLED
     }
 
     /**

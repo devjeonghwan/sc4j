@@ -13,7 +13,7 @@ import java.util.Map;
  * result is that of the advance ({@link ControlledGame#describeAdvance}), empty if no game is held.
  */
 final class ControlPress extends ControlOperation {
-    private static final @NotNull String CANCELED_MESSAGE = "The press was canceled.";
+    private static final @NotNull String CANCELLED_MESSAGE = "The press was cancelled.";
 
     private final @NotNull ControlledGame game;
 
@@ -87,7 +87,7 @@ final class ControlPress extends ControlOperation {
      */
     @Override
     void cancel() {
-        this.fail(CANCELED_MESSAGE);
+        this.fail(CANCELLED_MESSAGE);
     }
 
     /**
@@ -132,8 +132,8 @@ final class ControlPress extends ControlOperation {
 
         this.release.run();
 
-        if (stop == SimulationAdvance.Stop.CANCELED) {
-            this.fail(CANCELED_MESSAGE);
+        if (stop == SimulationAdvance.Stop.CANCELLED) {
+            this.fail(CANCELLED_MESSAGE);
         } else {
             this.succeed(this.game.describeAdvance(current, stop));
         }

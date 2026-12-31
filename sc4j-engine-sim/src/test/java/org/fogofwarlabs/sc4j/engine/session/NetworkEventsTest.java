@@ -38,9 +38,9 @@ final class NetworkEventsTest {
 
         Assertions.assertEquals(0, events.getDesyncCount());
 
-        events.onDesync(mismatch, 6, 1);
-        events.onDesync(mismatch, 7, 2);
-        events.onDeparture(departure, 8);
+        events.onDesynced(mismatch, 6, 1);
+        events.onDesynced(mismatch, 7, 2);
+        events.onDeparted(departure, 8);
 
         Assertions.assertEquals(List.of("first 4 6 1", "second 1", "first 4 7 2", "second 2", "first DROPPED 8", "second 8"), calls);
         Assertions.assertEquals(2, events.getDesyncCount());

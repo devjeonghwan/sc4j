@@ -171,7 +171,7 @@
 | `timeLimit` | 시간 제한이 지남 |
 | `error` | 조건이 오류를 던졌거나 값이 프로미스임. `exceptionDetails`에 오류가 있음 |
 | `blocked` | 게임이 요청된 틱을 실행하지 않음. 예: 메뉴가 게임을 일시 정지함. 네트워크 게임은 멈추지 않고 기다림(5.1절) |
-| `canceled` | `Game.hold`, `Game.resume`, `Game.quit`가 진행을 멈춤 |
+| `cancelled` | `Game.hold`, `Game.resume`, `Game.quit`가 진행을 멈춤 |
 
 - 한 틱 뒤에 여러 이유가 해당하면 `ended`, `error`, `until`, `ticks` 순서로 정합니다. 조건은 첫 틱 전과 게임을 끝낸 틱 뒤에는 계산하지 않습니다.
 - 실행 중이거나 대기 중인 진행은 하나만 있을 수 있습니다. 다른 연결이나 스크립트 코드에서 요청해도 두 번째 진행은 오류입니다.
@@ -182,8 +182,8 @@
 - 게임은 이유 `stalled`(7절)로 끝나고 더 이상 틱을 실행하지 않습니다. 모드의 씬이 클라이언트를 열어 두면 진행은 `ended`로 멈추고, 끝나지 않은 틱의 상태를 모드의 스크립트 함수 등으로 계속 읽을 수 있습니다. 엔진의 표준 씬은 클라이언트를 열어 두지 않습니다. `Game.ended`를 보낸 뒤 진행이 `The client closed.`로 실패하고 클라이언트가 종료됩니다.
 - 제한은 그 진행의 틱에 적용됩니다. `Game.resume` 뒤의 틱과 `control.press`, `control.click`의 틱에는 기본 제한이 적용됩니다.
 - 어떤 틱도 넘지 않은 제한은 게임과 상태 해시를 바꾸지 않습니다.
-- 틱은 중단 요청을 확인하는 모드의 반복문에서만 중단됩니다. 제한 시간이 한 번 더 지나도 틱이 실행 중이면 클라이언트가 이벤트 `Game.tickStalled`(7절)를 보냅니다. 클라이언트는 틱이 끝날 때까지 다른 요청을 처리하지 않습니다. 기다리지 않으려면 프로그램이 클라이언트의 프로세스를 종료합니다.
-- 디버거가 일시 정지한 틱은 모드가 제한에서 제외할 수 있습니다. 그런 틱에는 `Game.tickStalled`를 보내지 않습니다.
+- 틱은 중단 요청을 확인하는 모드의 반복문에서만 중단됩니다. 제한 시간이 한 번 더 지나도 틱이 실행 중이면 클라이언트가 이벤트 `Game.stopIgnored`(7절)를 보냅니다. 클라이언트는 틱이 끝날 때까지 다른 요청을 처리하지 않습니다. 기다리지 않으려면 프로그램이 클라이언트의 프로세스를 종료합니다.
+- 디버거가 일시 정지한 틱은 모드가 제한에서 제외할 수 있습니다. 그런 틱에는 `Game.stopIgnored`를 보내지 않습니다.
 - 틱 뒤에 실행되는 리스너와 게임을 불러오는 동안의 작업에는 제한이 없습니다.
 
 ### 6.2 `Page`
@@ -272,7 +272,7 @@
 | `Game.ended` | `Game.enable` | `reason`, `message`, `tick`, `details` |
 | `Game.desynced` | `Game.enable` | `tick`, `player`, `message`, `count` |
 | `Game.departed` | `Game.enable` | `tick`, `player`, `kind`, `reason` |
-| `Game.tickStalled` | `Game.enable` | `tick`: 실행 중인 틱 전에 게임이 실행한 틱 수. `milliseconds`: 그 틱이 실행된 시간 |
+| `Game.stopIgnored` | `Game.enable` | `tick`: 실행 중인 틱 전에 게임이 실행한 틱 수. `milliseconds`: 그 틱이 실행된 시간 |
 | `Page.screenshotTaken` | `Page.enable` | `name`, `data`(PNG 파일, Base64), `width`, `height`, `tick`. `control.screenshot`의 스크린샷 |
 | `Runtime.consoleAPICalled` | `Runtime.enable` | `console.log` 등 콘솔 함수의 출력. Chrome DevTools Protocol과 같음 |
 | `Runtime.exceptionThrown` | `Runtime.enable` | `control.on` 리스너의 오류. Chrome DevTools Protocol과 같음 |
@@ -304,7 +304,7 @@
 - `Game.departed`는 참가자마다 한 번 옵니다. 클라이언트 자신의 이탈은 알리지 않습니다. 다른 참가자들이 내보내면 게임이 이유 `dropped`로 끝납니다.
 - 둘 다 그 일이 일어난 진행의 응답보다, 그리고 진행의 조건을 계산하기보다 먼저 옵니다. 클라이언트가 정지한 동안 일어난 일은 다음 진행 중에야 알릴 수도 있습니다.
 
-`Game.tickStalled`는 틱이 실행되는 동안 틱마다 최대 한 번 옵니다. `control.on`의 리스너는 틱 중에 실행되지 않으므로 이 이벤트를 받을 수 없습니다.
+`Game.stopIgnored`는 틱이 실행되는 동안 틱마다 최대 한 번 옵니다. `control.on`의 리스너는 틱 중에 실행되지 않으므로 이 이벤트를 받을 수 없습니다.
 
 ## 8. 오류
 
@@ -354,9 +354,9 @@
 | `control.typeText(text)` | `Input.insertText`와 같음 |
 | `control.screenshot(name)` | 스크린샷을 찍어 이벤트 `Page.screenshotTaken`으로 보냄. 값: 그림이 없는 `{width, height, tick}` |
 
-- `press`와 `click`은 정지한 게임을 지정한 틱만큼 진행하며, 값은 이 진행의 결과입니다. 정지한 게임이 없으면 틱 대신 클라이언트의 프레임을 세고 값은 `undefined`입니다. 진행이 실행 중이거나 대기 중이면(다른 `press`나 `click`의 진행 포함) 프로미스가 거부되고, `hold`, `resume`, `quit`가 작업을 취소하면 `The press was canceled.`로 거부됩니다.
+- `press`와 `click`은 정지한 게임을 지정한 틱만큼 진행하며, 값은 이 진행의 결과입니다. 정지한 게임이 없으면 틱 대신 클라이언트의 프레임을 세고 값은 `undefined`입니다. 진행이 실행 중이거나 대기 중이면(다른 `press`나 `click`의 진행 포함) 프로미스가 거부되고, `hold`, `resume`, `quit`가 작업을 취소하면 `The press was cancelled.`로 거부됩니다.
 - `press`와 `pressKey`는 `modifiers`에 `"control"`이나 `"alt"`가 없으면 키의 문자를 입력합니다. `"shift"`가 있으면 영문자는 대문자입니다.
-- 키 이름은 6.4절, 버튼 이름은 6.3절과 같습니다. `modifiers`는 `"shift"`, `"control"`, `"alt"`, `"super"`(Windows 키나 Command 키), `"caps_lock"`, `"num_lock"`의 배열입니다.
+- 키 이름은 6.4절, 버튼 이름은 6.3절과 같습니다. `modifiers`는 `"shift"`, `"control"`, `"alt"`, `"meta"`(Windows 키나 Command 키), `"capsLock"`, `"numLock"`의 배열입니다.
 - 작업은 프레임이 시작될 때 호출한 순서대로 시작되며, 스크립트 코드가 실행되는 동안에는 시작되지 않습니다.
 - 잘못된 인수는 `TypeError`나 `RangeError`로 프로미스를 거부합니다.
 

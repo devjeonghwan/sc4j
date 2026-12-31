@@ -39,7 +39,7 @@ final class ControlledGame {
             case TIME_LIMIT -> "timeLimit";
             case ERROR -> "error";
             case BLOCKED -> "blocked";
-            case CANCELED -> "canceled";
+            case CANCELLED -> "cancelled";
         };
     }
 
@@ -169,7 +169,7 @@ final class ControlledGame {
     }
 
     /**
-     * Creates the operation that ends the hold of the game ({@link SimulationControl#release}). It cancels the pending operations that were added
+     * Creates the operation that ends the hold of the game ({@link SimulationControl#resume}). It cancels the pending operations that were added
      * before it.
      *
      * @param reply the reply that receives an empty result
@@ -177,7 +177,7 @@ final class ControlledGame {
      */
     @NotNull ControlOperation createResume(@NotNull ControlReply reply) {
         return new ControlAction(reply, true, () -> {
-            this.simulation.release();
+            this.simulation.resume();
 
             return Map.of();
         });

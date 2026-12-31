@@ -423,7 +423,7 @@ final class RollbackSessionTest {
         SessionRoster roster = SessionRoster.of(List.of(peer), List.of(lockstep.getScoutPlayer(game)), peer);
         RollbackSession session = new RollbackSession(game, network.getTransport(peer), lockstep.getCommands(), roster, RollbackGameScenario.RULES,
                                                       RollbackGameScenario.createFixedPolicy(ROLLBACK_DELAY, InputMode.ROLLBACK),
-                                                      InputPrediction.NO_COMMANDS, null, null);
+                                                      InputPrediction.NO_COMMANDS, new NetworkEvents());
 
         Assertions.assertSame(SnapshotIntervalSetting.adaptive(), session.getSnapshotIntervalSetting());
         Assertions.assertEquals(Timeline.DEFAULT_SNAPSHOT_INTERVAL, session.getSnapshotInterval());

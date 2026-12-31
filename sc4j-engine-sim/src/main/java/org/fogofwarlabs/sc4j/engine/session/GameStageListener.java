@@ -43,7 +43,7 @@ public interface GameStageListener {
     }
 
     /**
-     * Called for each desync that the shown network game detects ({@link NetworkEvents#onDesync}). The default does nothing.
+     * Called for each desync that the shown network game detects ({@link NetworkEvents#onDesynced}). The default does nothing.
      *
      * @param mismatch    the participant whose sync value does not match and what was compared
      * @param tick        the tick about to run when the sync value was checked
@@ -53,7 +53,7 @@ public interface GameStageListener {
     }
 
     /**
-     * Called once for each other participant of the shown network game that departed ({@link NetworkEvents#onDeparture}). The departure of the local
+     * Called once for each other participant of the shown network game that departed ({@link NetworkEvents#onDeparted}). The departure of the local
      * participant is not reported. The default does nothing.
      *
      * @param departure the departure

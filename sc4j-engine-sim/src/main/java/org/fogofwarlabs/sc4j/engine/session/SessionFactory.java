@@ -168,22 +168,22 @@ public final class SessionFactory {
 
     /**
      * Creates a {@link GameSession} instance of a network game over this machine's network session. The local player's commands go to the
-     * session's outgoing sink. A session without local player has no command sink ({@link GameSession#findCommandSink()}).
+     * session's outgoing sink. A session without local player has no command sink ({@link GameSession#findCommandSink()}). The network events are
+     * those of the network session ({@link NetworkSession#getEvents()}).
      *
      * @param parent      the parent of the session's work scope
      * @param session     the network session of this machine
      * @param commands    the command types of the game by id
      * @param localPlayer the player of the person at this machine, or {@code null} for an observer
-     * @param events      the listeners that the network session calls for its desyncs and departures
      * @return the created {@link GameSession} instance
      * @throws IllegalStateException if the parent scope is closed
      */
     public static @NotNull GameSession createNetwork(@NotNull WorkScope parent, @NotNull NetworkSession session,
-                                                     @NotNull CommandRegistry<? extends CommandType<?>> commands, @Nullable Player localPlayer,
-                                                     @NotNull NetworkEvents events) {
+                                                     @NotNull CommandRegistry<? extends CommandType<?>> commands, @Nullable Player localPlayer) {
         CommandSink outgoing = localPlayer != null ? session.getOutgoingSink() : null;
 
-        return new GameSession(GameSession.Kind.NETWORK, openWork(parent), session, commands, localPlayer, outgoing, null, session, events);
+        return new GameSession(GameSession.Kind.NETWORK, openWork(parent), session, commands, localPlayer, outgoing, null, session,
+                               session.getEvents());
     }
 
     /**
@@ -191,7 +191,7 @@ public final class SessionFactory {
      * {@link NetworkSession}. The local player's commands go to the game's outgoing sink; the session reports the driver's status
      * ({@link GameSession#findNetworkStatus()}).
      * <p>
-     * The driver calls {@link NetworkEvents#onDesync} for every desync it detects and {@link NetworkEvents#onDeparture} once for the departure of
+     * The driver calls {@link NetworkEvents#onDesynced} for every desync it detects and {@link NetworkEvents#onDeparted} once for the departure of
      * each participant. A driver without a status must not report the departure of the local participant.
      * <p>
      * If the departures of the status ({@link SessionStatus#getDepartures()}) contain a drop of the local participant, the shown game ends with

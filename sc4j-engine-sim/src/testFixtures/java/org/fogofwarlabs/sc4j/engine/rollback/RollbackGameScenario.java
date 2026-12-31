@@ -137,15 +137,18 @@ public final class RollbackGameScenario {
         private boolean left;
 
         private Machine(@NotNull Game game, @NotNull TickInputTransport transport, @NotNull LockstepPeer peer,
-                        @NotNull BiFunction<@NotNull SessionRoster, @NotNull PeerDepartureListener, @NotNull RollbackSession> sessionFactory,
+                        @NotNull BiFunction<@NotNull SessionRoster, @NotNull NetworkEvents, @NotNull RollbackSession> sessionFactory,
                         int @NotNull [] orderTicks) {
             List<LockstepPeer> peers = transport.getPeers();
             SessionRoster roster = SessionRoster.of(peers, Collections.nCopies(peers.size(), RollbackGameScenario.this.lockstep.getScoutPlayer(game)),
                                                     peer);
             List<String> reported = new ArrayList<>();
+            NetworkEvents events = new NetworkEvents();
+
+            events.addDepartureListener((departure, tick) -> reported.add(tick + " " + departure));
 
             this.game    = game;
-            this.session = sessionFactory.apply(roster, (departure, tick) -> reported.add(tick + " " + departure));
+            this.session = sessionFactory.apply(roster, events);
 
             this.orderTicks = orderTicks.clone();
             this.ordered    = new boolean[orderTicks.length];
@@ -404,8 +407,8 @@ public final class RollbackGameScenario {
         Game game = this.lockstep.createGame(this.lockstep.createSetup(LockstepGameScenario.SEED));
 
         return new Machine(game, transport, peer,
-                           (roster, departures) -> new RollbackSession(game, transport, this.lockstep.getCommands(), roster, rules,
-                                                                       policy, InputPrediction.NO_COMMANDS, null, departures),
+                           (roster, events) -> new RollbackSession(game, transport, this.lockstep.getCommands(), roster, rules,
+                                                                   policy, InputPrediction.NO_COMMANDS, events),
                            orderTicks);
     }
 
@@ -426,8 +429,8 @@ public final class RollbackGameScenario {
                                           @NotNull SessionRules rules, @NotNull DelayPolicy policy,
                                           int @NotNull ... orderTicks) {
         return new Machine(simulation.getGame(), transport, peer,
-                           (roster, departures) -> new RollbackSession(simulation, wrapper, transport, this.lockstep.getCommands(), roster, rules,
-                                                                       policy, InputPrediction.NO_COMMANDS, null, departures),
+                           (roster, events) -> new RollbackSession(simulation, wrapper, transport, this.lockstep.getCommands(), roster, rules,
+                                                                   policy, InputPrediction.NO_COMMANDS, events),
                            orderTicks);
     }
 }

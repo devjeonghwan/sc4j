@@ -5,7 +5,7 @@ import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.app.ClientLaunchScenario;
 import org.fogofwarlabs.sc4j.engine.app.ClientScene;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
-import org.fogofwarlabs.sc4j.engine.app.scene.SceneSession;
+import org.fogofwarlabs.sc4j.engine.app.scene.ShownSession;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
@@ -137,7 +137,7 @@ final class ControlledClientScenario implements AutoCloseable {
         private final @NotNull List<@NotNull Long> elapsedTimes;
         private final @NotNull List<@NotNull Long> tickTimes;
 
-        private @Nullable SceneSession held;
+        private @Nullable ShownSession held;
 
         private GameScene(@NotNull Game game) {
             this.game     = game;
@@ -181,7 +181,7 @@ final class ControlledClientScenario implements AutoCloseable {
 
         @Override
         public void open(@NotNull SceneClient context) {
-            SceneSession opened = new SceneSession(context);
+            ShownSession opened = new ShownSession(context);
 
             this.held = opened;
 
@@ -213,7 +213,7 @@ final class ControlledClientScenario implements AutoCloseable {
 
         @Override
         public void close() {
-            SceneSession opened = this.held;
+            ShownSession opened = this.held;
 
             if (opened != null) {
                 opened.close();

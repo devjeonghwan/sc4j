@@ -11,7 +11,7 @@ import java.util.function.Supplier;
  * of the action is answered as an error with its message.
  */
 final class ControlAction extends ControlOperation {
-    private static final @NotNull String CANCELED_MESSAGE = "The operation was canceled.";
+    private static final @NotNull String CANCELLED_MESSAGE = "The operation was cancelled.";
 
     /**
      * Creates a {@link ControlAction} instance of an action without result, which is not started and cancels no operation.
@@ -80,6 +80,6 @@ final class ControlAction extends ControlOperation {
      */
     @Override
     void cancel() {
-        this.fail(CANCELED_MESSAGE);
+        this.fail(CANCELLED_MESSAGE);
     }
 }

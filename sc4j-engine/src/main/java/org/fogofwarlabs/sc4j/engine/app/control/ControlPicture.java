@@ -15,7 +15,7 @@ import java.util.concurrent.CompletionException;
  */
 final class ControlPicture extends ControlOperation {
     private static final @NotNull String MINIMIZED_MESSAGE = "The window is minimized.";
-    private static final @NotNull String CANCELED_MESSAGE = "The picture was canceled.";
+    private static final @NotNull String CANCELLED_MESSAGE = "The picture was cancelled.";
 
     /**
      * Receives a captured picture.
@@ -96,7 +96,7 @@ final class ControlPicture extends ControlOperation {
      */
     @Override
     void cancel() {
-        this.fail(CANCELED_MESSAGE);
+        this.fail(CANCELLED_MESSAGE);
     }
 
     /**

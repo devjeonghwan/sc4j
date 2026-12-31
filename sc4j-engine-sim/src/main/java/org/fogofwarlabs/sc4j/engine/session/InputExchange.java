@@ -1,9 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
 /**
- * Names how the participants of a network game exchange their inputs, the kind of its {@link NetworkSession}.
+ * Names how the participants of a network game exchange their inputs ({@link SessionRules#getInputExchange()}).
  */
-public enum SessionKind {
+public enum InputExchange {
     /**
      * Every participant sends one turn per turn step of several ticks, which runs a fixed number of turn steps later on every machine
      * ({@link org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession}).

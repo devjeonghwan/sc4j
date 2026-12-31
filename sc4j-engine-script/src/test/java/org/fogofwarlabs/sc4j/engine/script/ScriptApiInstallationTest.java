@@ -168,7 +168,7 @@ final class ScriptApiInstallationTest {
                       throw ScriptRefusalException.newRangeError("no unit").setProperty("code", "noUnit");
                   })
                   .defineFunction("reject", 0, call -> {
-                      throw new ScriptException(ScriptErrorType.TYPE_ERROR, "no number");
+                      throw ScriptException.newTypeError("no number");
                   })
                   .defineFunction("fail", 0, call -> {
                       throw Exceptions.newAssertionError("broken");

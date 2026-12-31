@@ -75,7 +75,7 @@ final class ControlAdvance extends ControlOperation {
      */
     @Override
     void cancel() {
-        this.answer(SimulationAdvance.Stop.CANCELED);
+        this.answer(SimulationAdvance.Stop.CANCELLED);
     }
 
     /**

@@ -126,12 +126,16 @@ final class SessionFactoryTest {
         LockstepPeer peer = new LockstepPeer(0);
         LockstepSession lockstep = new LockstepSession(createGame(), new InMemoryLockstepNetwork(List.of(peer)).getTransport(peer), commands,
                                                        SessionRoster.of(List.of(peer), Collections.singletonList(null), peer),
-                                                       new TurnSchedule(1, 1), null, null);
+                                                       new TurnSchedule(1, 1), events);
 
         commands.freeze();
 
         Assertions.assertNull(SessionFactory.createNetwork(work, driver, commands, null, null, null, events).findCommandSink());
-        Assertions.assertNull(SessionFactory.createNetwork(work, lockstep, commands, null, events).findCommandSink());
+
+        GameSession network = SessionFactory.createNetwork(work, lockstep, commands, null);
+
+        Assertions.assertNull(network.findCommandSink());
+        Assertions.assertSame(events, network.findNetworkEvents());
         Assertions.assertThrows(IllegalArgumentException.class,
                                 () -> SessionFactory.createNetwork(work, driver, commands, null, local, null, events));
         Assertions.assertThrows(IllegalArgumentException.class,

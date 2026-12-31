@@ -84,7 +84,7 @@ import java.util.Locale;
  * game can end with the {@link StandardOutcomeScene} of a player ({@link #showOutcome}).
  * <p>
  * The scene owns the session it shows, unless another owner closes it ({@link #openSharedScreen}), and measures it in the client's profile
- * ({@link SceneClient#getProfile()}) through a {@link SceneSession}: the first screen starts a session of the profile, the pacer's ticks run
+ * ({@link SceneClient#getProfile()}) through a {@link ShownSession}: the first screen starts a session of the profile, the pacer's ticks run
  * through a {@link PacerProfile} under the update section, a network session adds a {@link SessionProfileSource} and a session with a timeline a
  * {@link TimelineProfileSource}, and {@code /perf} shows the last report ({@link ProfileCommands}). A replaced screen closes the session it
  * showed unless it shows the same one. Leaving or closing the scene ends the profile's session; closing it also closes the session it owns.
@@ -210,7 +210,7 @@ public abstract class SessionScene implements ClientScene {
 
     private final @NotNull StandardClient standard;
 
-    private final @NotNull SceneSession sceneSession;
+    private final @NotNull ShownSession shownSession;
     private final ModContext.@NotNull LocaleListener localeListener;
     private final @NotNull StandardPresentationEventBus presentationEvents;
 
@@ -242,7 +242,7 @@ public abstract class SessionScene implements ClientScene {
     protected SessionScene(@NotNull StandardClient standard) {
         this.standard = standard;
 
-        this.sceneSession       = new SceneSession(standard.getClient());
+        this.shownSession       = new ShownSession(standard.getClient());
         this.localeListener     = this::changeLocale;
         this.presentationEvents = new StandardPresentationEventBus();
 
@@ -302,7 +302,7 @@ public abstract class SessionScene implements ClientScene {
      * @throws IllegalStateException if the scene is not open
      */
     public @NotNull GameSession getSession() {
-        GameSession current = this.sceneSession.findSession();
+        GameSession current = this.shownSession.findSession();
 
         if (current == null) {
             throw Exceptions.newIllegalStateException("The session scene is not open.");
@@ -324,7 +324,7 @@ public abstract class SessionScene implements ClientScene {
      * feedback, the notifications of the local player and the commands of the screen, the session and the scene, and plays the game music. The
      * screen's HUD texts are in the run's current locale and follow its changes. The screen, the world, the scroll speed binding and the
      * notifications shown before are closed. The scene owns the
-     * session and measures it ({@link SceneSession#open}); the session it showed before, if another one, is closed.
+     * session and measures it ({@link ShownSession#open}); the session it showed before, if another one, is closed.
      *
      * @param session the session
      * @param pacer   the pacer of the session's ticks
@@ -336,7 +336,7 @@ public abstract class SessionScene implements ClientScene {
 
     /**
      * Opens the screen of a session another owner closes, such as the session of a network game's room, as {@link #openScreen} does; the scene
-     * only holds the session and measures it ({@link SceneSession#openShared}).
+     * only holds the session and measures it ({@link ShownSession#openShared}).
      *
      * @param session the session
      * @param pacer   the pacer of the session's ticks
@@ -404,9 +404,9 @@ public abstract class SessionScene implements ClientScene {
         }
 
         if (owned) {
-            this.sceneSession.open(session, pacer);
+            this.shownSession.open(session, pacer);
         } else {
-            this.sceneSession.openShared(session, pacer);
+            this.shownSession.openShared(session, pacer);
         }
 
         look.playMusic(ClientMusic.GAME);
@@ -777,13 +777,13 @@ public abstract class SessionScene implements ClientScene {
     }
 
     /**
-     * Ends the game of the session on the stage of the client ({@link SceneSession#end}), for an end that the engine does not detect, such as a
+     * Ends the game of the session on the stage of the client ({@link ShownSession#end}), for an end that the engine does not detect, such as a
      * network failure. The scene keeps the session.
      *
      * @param end the end
      */
     protected final void endGame(@NotNull SimulationEnd end) {
-        this.sceneSession.end(end);
+        this.shownSession.end(end);
     }
 
     /**
@@ -795,7 +795,7 @@ public abstract class SessionScene implements ClientScene {
         if (!this.left) {
             this.left = true;
 
-            this.sceneSession.leave();
+            this.shownSession.leave();
             this.storeReplay();
             this.onLeft();
             this.standard.showMenu();
@@ -812,7 +812,7 @@ public abstract class SessionScene implements ClientScene {
         if (!this.left) {
             this.left = true;
 
-            this.sceneSession.leave();
+            this.shownSession.leave();
             this.storeReplay();
             this.onLeft();
         }
@@ -846,15 +846,15 @@ public abstract class SessionScene implements ClientScene {
      * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
      * Ends the profile's session, then releases the game menu with its options, the notifications, the scroll speed binding, the screen and the
-     * world, then closes the session the scene owns ({@link SceneSession#close()}).
+     * world, then closes the session the scene owns ({@link ShownSession#close()}).
      */
     @Override
     public void close() {
-        this.sceneSession.leave();
+        this.shownSession.leave();
         this.closeMenu();
         this.closeScreen();
         this.presentationEvents.detach();
-        this.sceneSession.close();
+        this.shownSession.close();
     }
 
     private void closeScreen() {

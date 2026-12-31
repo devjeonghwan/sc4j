@@ -491,7 +491,7 @@ public final class MapExchange<A> implements Closeable {
      * @throws IOException if the transfer port fails
      */
     public void poll() throws IOException {
-        this.transfers.update();
+        this.transfers.poll();
 
         for (KindExchange exchange : this.kinds.values()) {
             exchange.poll();

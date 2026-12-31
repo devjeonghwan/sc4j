@@ -14,7 +14,7 @@ import org.jetbrains.annotations.NotNull;
  * A tile's colour is cached ({@link TerrainTileCache}) and computed again after the terrain changed a layer it comes from
  * ({@link TerrainColors#getColorLayers}). The layer listens to the terrain from its first draw until it is closed.
  */
-public final class TerrainLayer implements WorldLayer, AutoCloseable {
+public final class GroundLayer implements WorldLayer, AutoCloseable {
     private final @NotNull Canvas canvas;
     private final @NotNull TerrainTileCache colors;
 
@@ -22,13 +22,13 @@ public final class TerrainLayer implements WorldLayer, AutoCloseable {
     private final float @NotNull [] corners;
 
     /**
-     * Creates a {@link TerrainLayer} instance for the terrain of the view's game.
+     * Creates a {@link GroundLayer} instance for the terrain of the view's game.
      *
      * @param canvas the canvas the layer draws on
      * @param view   the game view
      * @param colors the terrain colours
      */
-    public TerrainLayer(@NotNull Canvas canvas, @NotNull GameView view, @NotNull TerrainColors colors) {
+    public GroundLayer(@NotNull Canvas canvas, @NotNull GameView view, @NotNull TerrainColors colors) {
         GameTerrain terrain = view.getTerrain();
 
         this.canvas = canvas;

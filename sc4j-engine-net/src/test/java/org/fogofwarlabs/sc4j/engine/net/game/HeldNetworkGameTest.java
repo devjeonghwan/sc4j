@@ -212,7 +212,7 @@ final class HeldNetworkGameTest {
                 int waitingTick = host.getTick();
                 long waitingTime = host.time;
 
-                Assertions.assertTrue(waitingTick < TICKS, rules.getKind() + ": the host waits at tick " + waitingTick);
+                Assertions.assertTrue(waitingTick < TICKS, rules.getInputExchange() + ": the host waits at tick " + waitingTick);
 
                 machines.runFrames(SETTLING_FRAMES);
 
@@ -285,8 +285,8 @@ final class HeldNetworkGameTest {
 
                 machines.runFrames(OVERDUE_MILLIS / FRAME_MILLIS);
 
-                Assertions.assertEquals(List.of(), machines.host.getOverduePeers(), rules.getKind() + ": both machines are held");
-                Assertions.assertEquals(List.of(), machines.guest.getOverduePeers(), rules.getKind() + ": both machines are held");
+                Assertions.assertEquals(List.of(), machines.host.getOverduePeers(), rules.getInputExchange() + ": both machines are held");
+                Assertions.assertEquals(List.of(), machines.guest.getOverduePeers(), rules.getInputExchange() + ": both machines are held");
 
                 machines.host.advance(limited);
                 machines.runUntil(() -> !machines.host.getOverduePeers().isEmpty());
@@ -296,22 +296,22 @@ final class HeldNetworkGameTest {
                 machines.runUntil(limited::isDone);
                 machines.runFrame();
 
-                Assertions.assertEquals(List.of(), machines.host.getOverduePeers(), rules.getKind() + ": the advance stopped");
+                Assertions.assertEquals(List.of(), machines.host.getOverduePeers(), rules.getInputExchange() + ": the advance stopped");
 
                 machines.runFrames(OVERDUE_MILLIS / FRAME_MILLIS);
                 machines.host.advance(TICKS);
                 machines.runFrame();
 
-                Assertions.assertEquals(List.of(), machines.host.getOverduePeers(), rules.getKind() + ": the wait started again");
+                Assertions.assertEquals(List.of(), machines.host.getOverduePeers(), rules.getInputExchange() + ": the wait started again");
             }
         }
     }
 
     @Test
-    void a_released_machine_waits_for_the_held_one() throws IOException {
+    void a_resumed_machine_waits_for_the_held_one() throws IOException {
         for (SessionRules rules : createRules()) {
             try (Machines machines = new Machines(rules)) {
-                machines.guest.control.release();
+                machines.guest.control.resume();
                 machines.runFrames(SETTLING_FRAMES);
 
                 Assertions.assertTrue(machines.guest.getTick() < TICKS);
@@ -346,7 +346,7 @@ final class HeldNetworkGameTest {
                         counts.add(index);
                     }
 
-                    Assertions.assertTrue(count > 1, rules.getKind() + ": " + count);
+                    Assertions.assertTrue(count > 1, rules.getInputExchange() + ": " + count);
                     Assertions.assertEquals(counts, client.desyncCounts);
                 }
             }

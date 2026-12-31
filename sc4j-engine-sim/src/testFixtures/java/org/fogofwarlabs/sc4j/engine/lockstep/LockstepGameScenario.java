@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
 import org.fogofwarlabs.sc4j.engine.order.IssueOrderCommandType;
 import org.fogofwarlabs.sc4j.engine.order.OrderTarget;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.session.NetworkEvents;
 import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
 import org.fogofwarlabs.sc4j.engine.session.TickInputTransport;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
@@ -116,12 +117,15 @@ public final class LockstepGameScenario {
         private final @NotNull CountingRecorder counter;
 
         private Machine(@NotNull Game game,
-                        @NotNull Function<@NotNull PeerDepartureListener, @NotNull LockstepSession> sessionFactory,
+                        @NotNull Function<@NotNull NetworkEvents, @NotNull LockstepSession> sessionFactory,
                         int orderTick) {
             List<String> reported = new ArrayList<>();
+            NetworkEvents events = new NetworkEvents();
+
+            events.addDepartureListener((departure, tick) -> reported.add(tick + " " + departure));
 
             this.game    = game;
-            this.session = sessionFactory.apply((departure, tick) -> reported.add(tick + " " + departure));
+            this.session = sessionFactory.apply(events);
 
             this.orderTick = orderTick;
 
@@ -378,19 +382,19 @@ public final class LockstepGameScenario {
         SessionRoster roster = SessionRoster.of(peers, Collections.nCopies(peers.size(), game.getPlayer(SCOUT_SLOT)), peer);
         TurnSchedule schedule = new TurnSchedule(TICKS_PER_TURN, LATENCY_TURNS);
 
-        return new Machine(game, listener -> new LockstepSession(game, transport, this.commands, roster, schedule, null, listener), orderTick);
+        return new Machine(game, events -> new LockstepSession(game, transport, this.commands, roster, schedule, events), orderTick);
     }
 
     /**
      * Creates a {@link Machine} instance of a game whose session a factory creates.
      *
      * @param game           the machine's game
-     * @param sessionFactory creates the machine's session with the listener of its departures
+     * @param sessionFactory creates the machine's session with its network events
      * @param orderTick      the tick at which the human player orders the scout
      * @return the created {@link Machine} instance
      */
     public @NotNull Machine createMachine(@NotNull Game game,
-                                          @NotNull Function<@NotNull PeerDepartureListener, @NotNull LockstepSession> sessionFactory,
+                                          @NotNull Function<@NotNull NetworkEvents, @NotNull LockstepSession> sessionFactory,
                                           int orderTick) {
         return new Machine(game, sessionFactory, orderTick);
     }

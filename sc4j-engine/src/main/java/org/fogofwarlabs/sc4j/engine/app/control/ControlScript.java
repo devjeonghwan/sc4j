@@ -1,11 +1,9 @@
 package org.fogofwarlabs.sc4j.engine.app.control;
 
-import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.script.ScriptCall;
-import org.fogofwarlabs.sc4j.engine.script.ScriptErrorType;
 import org.fogofwarlabs.sc4j.engine.script.ScriptException;
 import org.fogofwarlabs.sc4j.engine.script.ScriptNamespace;
 import org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleApi;
@@ -61,7 +59,7 @@ final class ControlScript implements ScriptConsoleApi {
         int ticks = arguments.getInt(index);
 
         if (ticks < 1) {
-            throw new ScriptException(ScriptErrorType.RANGE_ERROR, "'ticks' must be 1 or more.");
+            throw ScriptException.newRangeError("'ticks' must be 1 or more.");
         }
 
         return ticks;
@@ -71,7 +69,7 @@ final class ControlScript implements ScriptConsoleApi {
         double number = arguments.getDouble(index);
 
         if (!Double.isFinite(number)) {
-            throw new ScriptException(ScriptErrorType.RANGE_ERROR, Exceptions.format("'{0}' must be a finite number.", name));
+            throw ScriptException.newRangeError("'{0}' must be a finite number.", name);
         }
 
         return number;
@@ -82,7 +80,7 @@ final class ControlScript implements ScriptConsoleApi {
         Key key = ControlInput.findKey(name);
 
         if (key == null) {
-            throw new ScriptException(ScriptErrorType.RANGE_ERROR, Exceptions.format("Unknown key: {0}", name));
+            throw ScriptException.newRangeError("Unknown key: {0}", name);
         }
 
         return key;
@@ -93,7 +91,7 @@ final class ControlScript implements ScriptConsoleApi {
         PointerButton button = ControlInput.findButton(name);
 
         if (button == null) {
-            throw new ScriptException(ScriptErrorType.RANGE_ERROR, Exceptions.format("Unknown button: {0}", name));
+            throw ScriptException.newRangeError("Unknown button: {0}", name);
         }
 
         return button;
@@ -101,16 +99,16 @@ final class ControlScript implements ScriptConsoleApi {
 
     private static int readModifiers(@NotNull ScriptCall arguments, int index) throws ScriptException {
         if (!(arguments.findPlainValue(index) instanceof List<?> names)) {
-            throw new ScriptException(ScriptErrorType.TYPE_ERROR, "'modifiers' must be an array.");
+            throw ScriptException.newTypeError("'modifiers' must be an array.");
         }
 
         int modifiers = 0;
 
         for (Object name : names) {
-            KeyModifier modifier = KeyModifier.findOfName(String.valueOf(name));
+            KeyModifier modifier = ControlInput.findModifier(String.valueOf(name));
 
             if (modifier == null) {
-                throw new ScriptException(ScriptErrorType.RANGE_ERROR, Exceptions.format("Unknown modifier: {0}", name));
+                throw ScriptException.newRangeError("Unknown modifier: {0}", name);
             }
 
             modifiers |= modifier.getMask();

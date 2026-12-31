@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -71,8 +72,8 @@ final class ClientControlScriptTest {
             CommandRegistry<CommandType<?>> commands = new StandardCommands.Builder().build().getRegistry();
             SessionRoster roster = SessionRoster.of(List.of(local), List.of(this.game.getPlayer(0)), local);
             LockstepSession lockstep = new LockstepSession(this.game, new InMemoryLockstepNetwork(List.of(local)).getTransport(local), commands,
-                                                           roster, new TurnSchedule(1, 1), null, null);
-            GameSession opened = SessionFactory.createNetwork(context.getWork(), lockstep, commands, null, this.events);
+                                                           roster, new TurnSchedule(1, 1), this.events);
+            GameSession opened = SessionFactory.createNetwork(context.getWork(), lockstep, commands, null);
 
             this.session = opened;
 
@@ -86,8 +87,8 @@ final class ClientControlScriptTest {
             this.pacer.update(0, Objects.requireNonNull(this.session)::runTick);
 
             if (this.game.getClock().getTick() == EVENT_TICK && this.events.getDesyncCount() == 0) {
-                this.events.onDesync(SyncMismatch.ofUnreadableValue(other, "no value"), EVENT_TICK, 1);
-                this.events.onDeparture(new PeerDeparture(other, DepartureKind.LEFT, DepartureReason.LEAVE), EVENT_TICK);
+                this.events.onDesynced(SyncMismatch.ofUnreadableValue(other, "no value"), EVENT_TICK, 1);
+                this.events.onDeparted(new PeerDeparture(other, DepartureKind.LEFT, DepartureReason.LEAVE), EVENT_TICK);
             }
         }
 
@@ -340,15 +341,37 @@ final class ClientControlScriptTest {
     }
 
     @Test
+    void the_modifiers_of_a_key_event_have_the_names_of_the_declaration(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            ControlledClientScenario.RecordingScene scene = new ControlledClientScenario.RecordingScene();
+
+            scenario.start(scene);
+            runValue(scenario, """
+                               for (const name of ["shift", "control", "alt", "meta", "capsLock", "numLock"]) {
+                                   await control.pressKey("F1", {modifiers: [name]});
+                                   await control.releaseKey("F1", {modifiers: [name]});
+                               }
+                               """);
+
+            Assertions.assertEquals(Arrays.stream(KeyModifier.values()).map(KeyModifier::getMask).toList(),
+                                    scene.getEvents().stream()
+                                         .filter(event -> event.getType() == InputEvent.Type.KEY_PRESSED)
+                                         .map(InputEvent::getModifiers)
+                                         .toList());
+        }
+    }
+
+    @Test
     void an_unknown_key_button_or_modifier_rejects_the_promise(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             ControlledClientScenario.GameScene scene = scenario.startGame();
 
-            Assertions.assertEquals(3L, runValue(scenario, """
+            Assertions.assertEquals(4L, runValue(scenario, """
                                                            let errors = 0;
                                                            await control.press("KeyNone").catch(() => errors++);
                                                            await control.click(1, 1, {button: "none"}).catch(() => errors++);
                                                            await control.pressKey("Q", {modifiers: ["none"]}).catch(() => errors++);
+                                                           await control.pressKey("Q", {modifiers: ["caps_lock"]}).catch(() => errors++);
                                                            return errors;
                                                            """));
             Assertions.assertTrue(scene.getEvents().isEmpty());
@@ -379,15 +402,15 @@ final class ClientControlScriptTest {
     }
 
     @Test
-    void a_press_whose_advance_is_canceled_rejects_the_promise(@TempDir @NotNull Path storage) throws Exception {
+    void a_press_whose_advance_is_cancelled_rejects_the_promise(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             scenario.startGame();
 
-            Assertions.assertEquals("The press was canceled.", runValue(scenario, """
-                                                                                  const press = control.press("Q", {ticks: 1000000}).catch(error => error.message);
-                                                                                  await control.hold();
-                                                                                  return await press;
-                                                                                  """));
+            Assertions.assertEquals("The press was cancelled.", runValue(scenario, """
+                                                                                   const press = control.press("Q", {ticks: 1000000}).catch(error => error.message);
+                                                                                   await control.hold();
+                                                                                   return await press;
+                                                                                   """));
             Assertions.assertFalse(scenario.getClient().isKeyDown(Key.Q));
         }
     }

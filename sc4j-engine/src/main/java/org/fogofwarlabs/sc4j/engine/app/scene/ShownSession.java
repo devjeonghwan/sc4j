@@ -24,7 +24,7 @@ import org.jetbrains.annotations.Nullable;
  * and the same pacer changes nothing, and a call with another session or pacer of the same game ({@link GameSession#isSameGame}) continues the shown
  * game. One holder can hold all games of a client one after another.
  */
-public final class SceneSession implements AutoCloseable {
+public final class ShownSession implements AutoCloseable {
     private final @NotNull SceneClient client;
     private final @NotNull SessionProfile profile;
 
@@ -33,11 +33,11 @@ public final class SceneSession implements AutoCloseable {
     private @Nullable SimulationPacer pacer;
 
     /**
-     * Creates a {@link SceneSession} instance that holds no session yet.
+     * Creates a {@link ShownSession} instance that holds no session yet.
      *
      * @param client the client whose profile measures the sessions
      */
-    public SceneSession(@NotNull SceneClient client) {
+    public ShownSession(@NotNull SceneClient client) {
         this.client  = client;
         this.profile = new SessionProfile(client.getProfile(), client.getUpdateSection());
 

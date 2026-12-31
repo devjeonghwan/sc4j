@@ -104,9 +104,9 @@ interface AdvanceResult {
      * - `"ended"`: the game ended. `end` describes the end.
      * - `"timeLimit"`: the time limit elapsed.
      * - `"blocked"`: the game did not run a requested tick, for example while a menu pauses it. A network game waits instead.
-     * - `"canceled"`: `hold`, `resume` or `quit` stopped the advance.
+     * - `"cancelled"`: `hold`, `resume` or `quit` stopped the advance.
      */
-    stoppedBy: "ticks" | "until" | "ended" | "timeLimit" | "blocked" | "canceled";
+    stoppedBy: "ticks" | "until" | "ended" | "timeLimit" | "blocked" | "cancelled";
     /** The end of the game. Present if `stoppedBy` is `"ended"`. */
     end?: GameEnd;
 }
@@ -150,15 +150,15 @@ type ControlKey = string;
 
 type ControlButton = "left" | "middle" | "right" | "back" | "forward";
 
-/** A modifier key that an event reports as held, or a lock that it reports as on. `"super"` is the Windows or Command key. */
-type ControlModifier = "shift" | "control" | "alt" | "super" | "caps_lock" | "num_lock";
+/** A modifier key that an event reports as held, or a lock that it reports as on. `"meta"` is the Windows or Command key. */
+type ControlModifier = "shift" | "control" | "alt" | "meta" | "capsLock" | "numLock";
 
 /**
  * Controls the client.
  *
  * A function that returns a promise adds an operation. The client starts the operations at the start of a frame, in the order they were added,
  * and never while script code runs. The functions that return no promise read the current state, so they do not include operations that are not
- * done. If all connections to the client close, pending operations are canceled and a running advance stops.
+ * done. If all connections to the client close, pending operations are cancelled and a running advance stops.
  *
  * Each function that returns a promise rejects it with a `TypeError` or `RangeError` if an argument is invalid, and with an `Error` if the client
  * closes before the operation is done. Other causes are listed at the functions.
@@ -185,16 +185,16 @@ declare const control: {
     getStateHash(): string;
 
     /**
-     * Holds the game between two ticks. A running advance stops with `"canceled"`, and pending operations that were added before are canceled. If no
-     * game is shown, the next one is held before its first tick. Does nothing after the end of the game.
+     * Holds the game between two ticks. A running advance stops with `"cancelled"`, and pending operations that were added before are cancelled.
+     * If no game is shown, the next one is held before its first tick. Does nothing after the end of the game.
      *
      * @returns the number of ticks the game ran. The promise is settled at the start of a frame.
      */
     hold(): Promise<{ tick: number }>;
 
     /**
-     * Ends the hold: the game runs its ticks and the client time follows the host time. A running advance stops with `"canceled"`, and pending
-     * operations that were added before are canceled. If no game is shown, the next one is not held. In the state `"ended"` only the client time
+     * Ends the hold: the game runs its ticks and the client time follows the host time. A running advance stops with `"cancelled"`, and pending
+     * operations that were added before are cancelled. If no game is shown, the next one is not held. In the state `"ended"` only the client time
      * follows the host time again, and the next game is held.
      *
      * @returns a promise that is resolved at the start of a frame
@@ -214,7 +214,7 @@ declare const control: {
     advance(ticks: number, options?: (() => unknown) | AdvanceOptions): Promise<AdvanceResult>;
 
     /**
-     * Ends the client after the current frame. A running advance stops with `"canceled"`.
+     * Ends the client after the current frame. A running advance stops with `"cancelled"`.
      *
      * @returns a promise that is resolved at the start of a frame
      */

@@ -23,24 +23,26 @@ import java.util.regex.Pattern;
 /**
  * Serves one DevTools connection: reads its Chrome DevTools Protocol requests, answers them, and sends it the events of the inspector.
  * <p>
- * The session answers the {@code Runtime} domain: {@code enable} and {@code disable}, {@code evaluate}, {@code callFunctionOn},
- * {@code getProperties}, {@code releaseObject} and {@code releaseObjectGroup}, which run on the host's thread between the calls of the
- * machine or within a pause of the debugger ({@link #runRequest}), and {@code compileScript}, {@code globalLexicalScopeNames},
- * {@code getIsolateId} and {@code getHeapUsage}, which it answers at once. Of the {@code Debugger} domain it answers {@code enable}, which
- * sends a {@code Debugger.scriptParsed} event for each script file of the target, {@code getScriptSource}, the breakpoints by URL with their
- * conditions, the pause on exceptions, the pause request, {@code resume} and the steps at once, and {@code evaluateOnCallFrame} within the
- * pause ({@link InspectorDebugger}). The methods of a domain that the host added ({@link ScriptInspectorDomain}) go to the domain, except
- * {@code enable} and {@code disable}, which the session answers. Any other method, of any domain, gets an empty result.
+ * Of the {@code Runtime} domain the session answers {@code enable}, {@code disable}, {@code compileScript} and {@code getIsolateId} at once.
+ * {@code evaluate}, {@code callFunctionOn}, {@code getProperties}, {@code releaseObject} and {@code releaseObjectGroup} run on the host's
+ * thread between the calls of the machine or within a pause of the debugger ({@link #runRequest}).
  * <p>
- * {@code evaluate} and {@code callFunctionOn} with {@code awaitPromise} are answered when the promise settles ({@link InspectorPromises}).
+ * Of the {@code Debugger} domain ({@link InspectorDebugger}) it answers {@code enable}, which sends a {@code Debugger.scriptParsed} event for
+ * each script file of the target, {@code disable}, {@code getScriptSource}, {@code setBreakpointByUrl}, {@code removeBreakpoint},
+ * {@code setBreakpointsActive}, {@code setPauseOnExceptions}, {@code pause}, {@code resume}, {@code stepOver}, {@code stepInto} and
+ * {@code stepOut} at once, and {@code evaluateOnCallFrame} within the pause.
  * <p>
- * An evaluation with {@code throwOnSideEffect}, which DevTools sends while the console's text is typed, runs only a name or a chain of property
- * reads, as an inspection; any other text is refused. A request that waits longer than the timeout, while the host runs no requests and the
- * debugger does not pause, is answered with an error.
+ * The methods of an added domain ({@link ScriptInspectorDomain}) are handled by the domain, except {@code enable} and {@code disable}, which
+ * the session answers. Any other method is answered with the error for an unknown method ({@link ScriptInspectorRequest#failUnknownMethod}).
  * <p>
- * A task of the server's blocking lane reads the connection and a dedicated platform thread writes it, so two virtual threads never wait for
- * the socket at the same time; the host's thread or the pause runs the tasks. When the inspector stops, the session answers its open requests
- * with an error and sends what waits before the close frame.
+ * {@code evaluate} and {@code callFunctionOn} with {@code awaitPromise} are answered when the promise is settled ({@link InspectorPromises}).
+ * <p>
+ * An evaluation with {@code throwOnSideEffect}, which DevTools sends while text is typed in the console, runs only a name or a chain of
+ * property reads, as an inspection; any other text is rejected. A request to the script machine that is queued for longer than the timeout,
+ * while the host runs no requests and the debugger does not pause, is answered with an error.
+ * <p>
+ * A task of the server's blocking lane reads the connection and a dedicated platform thread writes it; the host's thread or the pause runs the
+ * tasks. When the inspector stops, the session answers its open requests with an error and sends the queued messages, then the close frame.
  */
 final class InspectorSession {
     /**
@@ -60,7 +62,6 @@ final class InspectorSession {
     private static final @NotNull String NO_OBJECT_MESSAGE = "Could not find object with given id";
     private static final @NotNull String NO_CONTEXT_MESSAGE = "Cannot find context with specified id";
     private static final @NotNull String NO_SCRIPT_MESSAGE = "No script for id: {0}";
-    private static final @NotNull String NO_BREAKPOINTS_MESSAGE = "Only breakpoints by URL are supported.";
     private static final @NotNull String NO_CALL_FRAME_MESSAGE = "Could not find call frame with given id";
 
     private static final @NotNull String BACKTRACE_GROUP = "backtrace";
@@ -83,7 +84,7 @@ final class InspectorSession {
     );
 
     /**
-     * Represents a call that the console runs and that gives the result of a request, or {@code null} if the answer follows later.
+     * Represents console code that returns the result of a request, or {@code null} if the request is answered later.
      */
     @FunctionalInterface
     private interface ConsoleRequest {
@@ -103,7 +104,7 @@ final class InspectorSession {
     }
 
     /**
-     * Creates the result of an evaluation that did not run, with an error of a description.
+     * Creates the result of an evaluation that did not run, with an error that has a description.
      */
     private static @NotNull Map<String, Object> createRefusalResult(@NotNull String description) {
         Map<String, Object> thrown = new LinkedHashMap<>();
@@ -124,7 +125,7 @@ final class InspectorSession {
     }
 
     /**
-     * Tells whether a syntax error is one of an incomplete text: the compiler reached the end of the input, or found the error after the
+     * Checks whether a syntax error is one of an incomplete text: the compiler reached the end of the input, or found the error after the
      * text's last character that is no white space.
      */
     private static boolean isIncomplete(@NotNull String source, @NotNull ScriptSyntaxProblem error) {
@@ -257,7 +258,7 @@ final class InspectorSession {
     }
 
     /**
-     * Tells whether the session receives the events of an added domain.
+     * Checks whether the session receives the events of an added domain.
      *
      * @param domainName the name of the domain
      * @return {@code true} if the session has the domain enabled, {@code false} otherwise
@@ -268,8 +269,8 @@ final class InspectorSession {
 
 
     /**
-     * Reads and answers the requests on the calling thread until the connection ends, with a writer thread of its own in the session's
-     * work scope; then closes the session.
+     * Reads and answers the requests on the calling thread until the connection ends, then closes the session. Starts the writer thread in
+     * the session's work scope.
      */
     void run() {
         try {
@@ -292,7 +293,7 @@ final class InspectorSession {
     }
 
     /**
-     * Writes the messages until the connection closes, or until the output ended and is empty; then sends the close frame.
+     * Writes the messages until the connection closes, or until the output has ended and is empty, then sends the close frame.
      */
     private void writeMessages() {
         try {
@@ -320,7 +321,7 @@ final class InspectorSession {
     }
 
     /**
-     * Answers with an error the tasks that waited longer than the timeout for the host or a pause.
+     * Answers with an error the tasks that are queued for longer than the timeout.
      */
     private void expireTasks() {
         long now = System.nanoTime();
@@ -375,7 +376,7 @@ final class InspectorSession {
     }
 
     /**
-     * Answers whether an added domain is enabled, and queues any other request of the domain for the host's thread.
+     * Enables or disables the events of an added domain for the session, or queues any other request of the domain for the host's thread.
      */
     private void dispatch(@NotNull ScriptInspectorRequest request, @NotNull ScriptInspectorDomain domain) {
         switch (request.getMethod()) {
@@ -410,9 +411,7 @@ final class InspectorSession {
                  "Runtime.releaseObjectGroup",
                  "Debugger.evaluateOnCallFrame" -> this.queueTask(request);
             case "Runtime.compileScript" -> request.reply(this.compileScript(request));
-            case "Runtime.globalLexicalScopeNames" -> request.reply(Map.of("names", List.of()));
             case "Runtime.getIsolateId" -> request.reply(Map.of("id", this.targetId));
-            case "Runtime.getHeapUsage" -> request.reply(Map.of("usedSize", 0, "totalSize", 0));
             case "Debugger.enable" -> {
                 request.reply(Map.of("debuggerId", this.targetId));
                 this.inspector.enableDebugger(this);
@@ -427,7 +426,6 @@ final class InspectorSession {
 
                 request.reply(Map.of("scriptSource", source));
             }
-            case "Debugger.getPossibleBreakpoints" -> request.reply(Map.of("locations", List.of()));
             case "Debugger.setBreakpointByUrl" -> request.reply(this.setBreakpointByUrl(request));
             case "Debugger.removeBreakpoint" -> {
                 debugger.removeBreakpoint(request.getText("breakpointId"));
@@ -461,9 +459,7 @@ final class InspectorSession {
                 debugger.resume(InspectorDebugger.Step.OUT);
                 request.reply(Map.of());
             }
-            case "Debugger.setBreakpoint",
-                 "Debugger.setBreakpointOnFunctionCall" -> request.fail(NO_BREAKPOINTS_MESSAGE);
-            default -> request.reply(Map.of());
+            default -> request.failUnknownMethod();
         }
     }
 
@@ -481,9 +477,9 @@ final class InspectorSession {
     }
 
     /**
-     * Checks whether a text compiles as console code; an incomplete text gives the error after which DevTools waits for more lines. The check
-     * compiles the text without running it, at once on the session's thread: within a pause as a task of the pause, else as one machine call
-     * between the calls of the host's thread.
+     * Checks whether a text compiles as console code; the error of an incomplete text is the one that DevTools reads as a request for more
+     * lines. The check compiles the text without running it, at once on the session's thread: within a pause as a task of the pause, else as
+     * one machine call between the calls of the host's thread.
      */
     private @NotNull Map<String, Object> compileScript(@NotNull ScriptInspectorRequest request) {
         String expression = request.getText("expression");
@@ -519,8 +515,8 @@ final class InspectorSession {
 
     /**
      * Adds a breakpoint by {@code url} or {@code urlRegex} at {@code lineNumber}, with an optional {@code condition}; its locations are the
-     * first lines with code from that line on, in each script file of the attached target that it matches and whose code at that line the
-     * machine holds ({@link InspectorDebugger#findLocations}).
+     * first lines with code from that line on, in each script file of the attached target that it matches and whose code at that line is
+     * in the machine ({@link InspectorDebugger#findLocations}).
      */
     private @NotNull Map<String, Object> setBreakpointByUrl(@NotNull ScriptInspectorRequest request) {
         String url = request.findText("url");
@@ -565,7 +561,7 @@ final class InspectorSession {
     }
 
     /**
-     * Called when the inspector attached to another target: forgets the objects of the previous target and, with the {@code Runtime} events
+     * Called when the inspector attached to another target: removes the objects of the previous target and, with the {@code Runtime} events
      * enabled, replaces the execution contexts; with the {@code Debugger} events enabled, sends the scripts.
      *
      * @param target the attached target
@@ -584,7 +580,7 @@ final class InspectorSession {
     }
 
     /**
-     * Called when the inspector left its target: forgets the objects of the target and, with the {@code Runtime} events enabled, clears the
+     * Called when the inspector detached its target: removes the objects of the target and, with the {@code Runtime} events enabled, clears the
      * execution contexts.
      */
     void onTargetDetached() {
@@ -691,7 +687,7 @@ final class InspectorSession {
     }
 
     /**
-     * Runs a request on the host's thread between the calls of the machine or within a pause, and answers it, unless it waits for a promise.
+     * Runs a request on the host's thread between the calls of the machine or within a pause, and answers it, unless its promise is pending.
      *
      * @param request the request
      * @param target  the attached target
@@ -713,7 +709,11 @@ final class InspectorSession {
 
                     yield Map.of();
                 }
-                default -> Map.of();
+                default -> {
+                    request.failUnknownMethod();
+
+                    yield null;
+                }
             };
 
             if (result != null) {
@@ -725,15 +725,15 @@ final class InspectorSession {
     }
 
     /**
-     * Answers a request whose promise settled, on the host's thread between the calls of the machine.
+     * Answers a request whose promise is settled, on the host's thread between the calls of the machine.
      *
      * @param request the request
      * @param target  the attached target
      * @param origin  the group and execution context of the result
      * @param state   the state object of the promise, which is released
      */
-    void answerSettled(@NotNull ScriptInspectorRequest request, @NotNull InspectedTarget target, @NotNull InspectorObjects.Origin origin,
-                       @NotNull ScriptDebugValue state) {
+    void answerSettled(@NotNull ScriptInspectorRequest request, @NotNull InspectedTarget target,
+                       @NotNull InspectorObjects.Origin origin, @NotNull ScriptDebugValue state) {
         try {
             Map<String, Object> result = this.runConsole(target, origin, (debugger, scope) -> {
                 return this.createResult(target, debugger.callFunction(InspectorPromises.UNWRAP_FUNCTION, state), origin, request);
@@ -748,8 +748,8 @@ final class InspectorSession {
     }
 
     /**
-     * Releases the objects of the session and drops its waits for promises, on the host's thread between the calls of the machine or within
-     * a pause.
+     * Releases the objects of the session and removes its requests whose promise is pending, on the host's thread between the calls of the
+     * machine or within a pause.
      *
      * @param target the attached target
      */
@@ -897,8 +897,8 @@ final class InspectorSession {
     }
 
     /**
-     * Creates the result of a call as {@link #createResult} does, or returns {@code null} when the request awaits the promise that the call
-     * returned: the request is then answered when the promise settles.
+     * Creates the result of a call as {@link #createResult} does. Returns {@code null} if the call returned a promise and the request has
+     * {@code awaitPromise}; {@link #answerSettled} then answers the request.
      */
     private @Nullable Map<String, Object> createAwaitedResult(@NotNull InspectedTarget target, @NotNull ScriptDebugResult result,
                                                               @NotNull InspectorObjects.Origin origin,
@@ -927,8 +927,8 @@ final class InspectorSession {
     }
 
     /**
-     * Creates the result of a call: the value by reference, or as JSON when the request asks for it, or the thrown value with the exception
-     * details.
+     * Creates the result of a call: the value by reference, or as JSON if the request has {@code returnByValue}, or the thrown value with the
+     * exception details.
      */
     private @NotNull Map<String, Object> createResult(@NotNull InspectedTarget target, @NotNull ScriptDebugResult result,
                                                       @NotNull InspectorObjects.Origin origin,
@@ -940,8 +940,8 @@ final class InspectorSession {
         Map<String, Object> created = new LinkedHashMap<>();
 
         created.put("result", request.getFlag("returnByValue", false) ? this.objects.createValueObject(target.getDebugger(), result.getValue())
-                                                                 : this.objects.createRemoteObject(target, result.getValue(), origin,
-                                                                                                   request.getFlag("generatePreview", false)));
+                                                                      : this.objects.createRemoteObject(target, result.getValue(), origin,
+                                                                                                        request.getFlag("generatePreview", false)));
 
         return created;
     }
@@ -1008,7 +1008,7 @@ final class InspectorSession {
     }
 
     /**
-     * Sends an event, as JSON, through the writer.
+     * Queues an event, as JSON, for the writer.
      *
      * @param message the event
      */
@@ -1017,7 +1017,7 @@ final class InspectorSession {
     }
 
     /**
-     * Sends the answer of a request through the writer.
+     * Queues the answer of a request for the writer.
      *
      * @param request the request
      * @param message the answer, already JSON
@@ -1029,8 +1029,8 @@ final class InspectorSession {
     }
 
     /**
-     * Sends a message, already JSON, through the writer; a session whose writer falls too far behind is closed without a close frame; the
-     * caller never waits for the connection.
+     * Queues a message, already JSON, for the writer. Does not block. If {@link InspectorOutput#MESSAGE_LIMIT} messages are queued, closes the
+     * connection without a close frame.
      *
      * @param message the message
      */
@@ -1041,7 +1041,8 @@ final class InspectorSession {
     }
 
     /**
-     * Sends a log line, already JSON, through the writer, which drops the oldest lines when it falls too far behind.
+     * Queues a log line, already JSON, for the writer. If {@link InspectorOutput#LOG_LINE_LIMIT} log lines are queued, the oldest one is
+     * removed.
      *
      * @param message the log line
      */
@@ -1050,8 +1051,8 @@ final class InspectorSession {
     }
 
     /**
-     * Ends the session when the inspector stops: answers the open requests with an error and takes no new ones; the writer sends what waits,
-     * then the close frame.
+     * Ends the session when the inspector stops: answers the open requests and all later ones with an error. The writer sends the queued
+     * messages, then the close frame.
      */
     void finish() {
         this.finishing = true;
@@ -1064,7 +1065,7 @@ final class InspectorSession {
     }
 
     /**
-     * Waits until the writer sent the last message, then closes the connection.
+     * Waits until the writer has finished or the deadline has passed, then closes the connection.
      *
      * @param deadline the end of the wait, from {@link System#nanoTime()}
      */
@@ -1079,25 +1080,25 @@ final class InspectorSession {
     }
 
     /**
-     * Sends the close frame, closes the connection and leaves the inspector's sessions; the requests that wait are answered by no one.
+     * Sends the close frame, closes the connection and removes the session from the inspector. Open requests are not answered.
      */
     void close() {
         if (this.closed.compareAndSet(false, true)) {
             this.connection.close(WebSocketConnection.CLOSE_GOING_AWAY);
-            this.leave();
+            this.remove();
         }
     }
 
     /**
-     * Closes the connection without a close frame and leaves the inspector's sessions.
+     * Closes the connection without a close frame and removes the session from the inspector.
      */
     private void cut() {
         if (this.closed.compareAndSet(false, true)) {
-            this.leave();
+            this.remove();
         }
     }
 
-    private void leave() {
+    private void remove() {
         try {
             this.socket.close();
         } catch (IOException exception) {

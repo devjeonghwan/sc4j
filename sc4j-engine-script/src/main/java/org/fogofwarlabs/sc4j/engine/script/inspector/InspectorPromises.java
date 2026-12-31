@@ -9,16 +9,15 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Holds the requests of a {@link ScriptInspector} that wait for a promise ({@code awaitPromise}). A wait watches its promise through a state
- * object in the machine, which holds whether the promise settled and with what. The inspector looks at the waits between the calls of the
- * machine, and only after a call, since a promise settles in a call. A wait has no time limit; it ends with an error when the promise is lost,
- * which can settle no more because nothing refers to it, when the host tells that a limit stopped the code behind an await
- * ({@link #markStopped}), and with the target, the machine's state or its connection. An error of code that no wait is known to need goes to the
- * connections instead ({@link ScriptInspector#sendException}).
+ * Holds the requests of a {@link ScriptInspector} whose promise is pending ({@code awaitPromise}). For each request a state object in the
+ * machine records whether the promise is settled, and its value or error. The host's thread reads the state objects between the machine calls,
+ * after each call. A request has no time limit. It is answered with an error if the promise is garbage-collected before it settles, if the
+ * host reports that a call was stopped ({@link #markStopped}), if the target is detached or if the state of the machine is reset. If the
+ * connection closes, its requests are removed without an answer.
  */
 final class InspectorPromises {
     /**
-     * The function that watches the promise it is called on and returns the state object.
+     * The function that is called on a promise, adds its handlers to the promise and returns the state object that the handlers update.
      */
     static final @NotNull String WATCH_FUNCTION = """
                                                   function () {
@@ -33,7 +32,7 @@ final class InspectorPromises {
                                                   }
                                                   """;
     /**
-     * The function that returns the value of the settled state object it is called on, or throws it when the promise was rejected.
+     * The function that returns the value of the settled state object it is called on, or throws it if the promise was rejected.
      */
     static final @NotNull String UNWRAP_FUNCTION = """
                                                    function () {
@@ -45,8 +44,8 @@ final class InspectorPromises {
                                                    """;
 
     /**
-     * The function that tells whether the promise of the state object it is called on settled: {@code true} or {@code false}, or {@code null}
-     * for a lost promise.
+     * The function that is called on a state object and returns whether its promise is settled: {@code true} or {@code false}, or {@code null}
+     * if the promise was garbage-collected.
      */
     private static final @NotNull String IS_SETTLED_FUNCTION = """
                                                                function () {
@@ -57,11 +56,11 @@ final class InspectorPromises {
                                                                }
                                                                """;
 
-    private static final @NotNull String LOST_MESSAGE = "The promise was lost: nothing can settle it";
+    private static final @NotNull String COLLECTED_MESSAGE = "The promise was garbage-collected before it settled";
     private static final @NotNull String RESET_MESSAGE = "The script machine was reset";
 
     /**
-     * A request that waits for a promise.
+     * Represents a request whose promise is pending.
      */
     private static final class Wait {
         private final @NotNull ScriptInspectorRequest request;
@@ -69,7 +68,7 @@ final class InspectorPromises {
         private final @NotNull ScriptDebugValue state;
 
         /**
-         * The error that ends the wait unless its promise settled, or {@code null} for none.
+         * The error message for the answer if the promise is not settled, or {@code null} if no call was stopped.
          */
         private @Nullable String stopMessage;
 
@@ -83,33 +82,24 @@ final class InspectorPromises {
     }
 
 
-    /**
-     * Reads whether the promise of a wait settled: {@code true} or {@code false}, or {@code null} for a lost promise.
-     */
-    private static @Nullable Object readSettled(@NotNull ScriptDebugger debugger, @NotNull Wait wait) throws ScriptException {
-        ScriptInspectorContext context = wait.origin.getContext().getContext();
-        ScriptDebugResult result = context.run(debugger, true, scope -> debugger.callFunction(IS_SETTLED_FUNCTION, wait.state));
-
-        return Objects.requireNonNull(result).getValue().findPrimitive();
-    }
-
-
     private final @NotNull ScriptInspector inspector;
+
     private final @NotNull List<@NotNull Wait> waits;
 
     /**
-     * The usage of the machine's last call when the waits were looked at, which marks that call.
+     * The usage object of the last machine call before the last complete {@link #answerSettled}. The same object means that no call ran since.
      */
     private @Nullable ScriptCallUsage seenUsage;
 
     /**
-     * Creates an {@link InspectorPromises} instance without waits.
+     * Creates an {@link InspectorPromises} instance without requests.
      *
      * @param inspector the inspector of the requests
      */
     InspectorPromises(@NotNull ScriptInspector inspector) {
         this.inspector = inspector;
-        this.waits     = new ArrayList<>();
+
+        this.waits = new ArrayList<>();
 
         this.seenUsage = null;
     }
@@ -120,7 +110,7 @@ final class InspectorPromises {
 
 
     /**
-     * Adds a request that waits for a promise.
+     * Adds a request whose promise is pending.
      *
      * @param request the request
      * @param origin  the group and execution context of the result
@@ -135,7 +125,7 @@ final class InspectorPromises {
     }
 
     /**
-     * Ends the open waits with an error at the next {@link #answerSettled}, except those whose promises settled.
+     * Marks the requests that the next {@link #answerSettled} answers with an error, unless their promises are settled.
      *
      * @param message the message of the error
      */
@@ -146,8 +136,8 @@ final class InspectorPromises {
     }
 
     /**
-     * Answers the requests whose promises settled, on the host's thread between the calls of the machine; does nothing if the machine ran no
-     * call since the last time.
+     * Answers the requests whose promises are settled. Runs on the host's thread between the machine calls. Does nothing if the machine ran no
+     * call since the last invocation.
      *
      * @param target the attached target
      */
@@ -161,8 +151,11 @@ final class InspectorPromises {
         }
 
         for (Wait wait : open) {
+            ScriptInspectorContext context = wait.origin.getContext().getContext();
+
             try {
-                Object settled = readSettled(debugger, wait);
+                ScriptDebugResult result = context.run(debugger, true, scope -> debugger.callFunction(IS_SETTLED_FUNCTION, wait.state));
+                Object settled = Objects.requireNonNull(result).getValue().findPrimitive();
                 String stopMessage = wait.stopMessage;
 
                 if (Boolean.TRUE.equals(settled)) {
@@ -172,10 +165,10 @@ final class InspectorPromises {
                 } else if (stopMessage != null) {
                     this.end(debugger, wait, stopMessage);
                 } else if (settled == null) {
-                    this.end(debugger, wait, LOST_MESSAGE);
+                    this.end(debugger, wait, COLLECTED_MESSAGE);
                 }
             } catch (ScriptBudgetException exception) {
-                // The read itself is short: the call also ran a job that an earlier call left behind. The next call looks at the waits again.
+                // The call also ran a pending job, which exceeded the budget. The next invocation reads the state objects again.
                 this.inspector.sendException(target.getTarget(), String.valueOf(exception.getMessage()), exception.findScriptStack());
 
                 return;
@@ -190,7 +183,7 @@ final class InspectorPromises {
     }
 
     /**
-     * Ends a wait with an error and releases its state object, which a closed machine does not hold any more.
+     * Answers a request with an error and releases its state object, unless the machine is closed.
      */
     private void end(@NotNull ScriptDebugger debugger, @NotNull Wait wait, @NotNull String message) {
         this.fail(wait, message);
@@ -209,7 +202,7 @@ final class InspectorPromises {
     }
 
     /**
-     * Ends every wait with an error.
+     * Answers all requests with an error.
      *
      * @param message the message of the error
      */
@@ -220,7 +213,8 @@ final class InspectorPromises {
     }
 
     /**
-     * Drops the waits of a closed session without an answer, on the host's thread between the calls of the machine or within a pause.
+     * Removes the requests of a closed session without an answer and releases their state objects, on the host's thread between the calls of
+     * the machine or within a pause.
      *
      * @param target  the attached target
      * @param session the session

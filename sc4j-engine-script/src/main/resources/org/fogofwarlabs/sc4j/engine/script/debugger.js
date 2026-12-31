@@ -6,7 +6,7 @@
 // error, regexp, map, set, weakmap, weakset, typedarray, arraybuffer, dataview, promise, generator, or none) and its length or size (-1 for
 // none). Describing a value reads only own data properties and the intrinsic getters of the built-in kinds; it calls no getter of the value,
 // apart from the traps of a proxy. The helpers use the built-in functions as they were when the helper object was created, so that later
-// changes of the prototypes by a script do not reach them.
+// changes of the prototypes by a script do not affect them.
 //
 // Calls that run code (evaluateGlobal, evaluateConsole, evaluateFrame, callFunction) return [true, result] or [false, thrown value]; an error
 // that no catch stops passes through. The code runs in functions compiled as global code, so that only its scopes and the global object
@@ -447,7 +447,7 @@
             return evaluateConsole(scope, thisValue, source);
         }
 
-        // The generator keeps the array until the next source; without the value in it, the value lives no longer than its other references.
+        // The generator references the yielded array until the next source. Clearing the element removes that reference to the value.
         var result = [step.value[0], step.value[1]];
 
         step.value[1] = undefined;

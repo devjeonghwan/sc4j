@@ -7,17 +7,18 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Represents a request of a connection of a {@link ScriptInspector}: the method, its parameters and the answer.
  * <p>
- * The first answer counts ({@link #reply}, {@link #fail}, {@link #failUnknownMethod}); later ones do nothing. An answer to a closed connection
- * is dropped. The parameter readers throw a {@link ScriptInspectorParameterException}, which the inspector answers with an error. Any thread
- * may call the methods.
+ * Only the first call of {@link #reply}, {@link #fail} or {@link #failUnknownMethod} sends an answer; later calls have no effect. No answer is
+ * sent if the connection is closed. The parameter readers throw a {@link ScriptInspectorParameterException}, which the inspector answers with
+ * an error. Any thread may call the methods.
  */
-@OpenToMods("An answer reaches only the connection that sent the request.")
+@OpenToMods("An answer is sent only to the connection of the request.")
 public final class ScriptInspectorRequest {
     private static final int SERVER_ERROR = -32000;
     private static final int UNKNOWN_METHOD = -32601;
@@ -67,7 +68,7 @@ public final class ScriptInspectorRequest {
     }
 
     /**
-     * @return the name of the domain, empty if the method names none
+     * @return the name of the domain, empty if the method has none
      */
     @NotNull String getDomainName() {
         return this.qualifiedMethod.substring(0, Math.max(this.qualifiedMethod.indexOf(DOMAIN_SEPARATOR), 0));
@@ -81,8 +82,10 @@ public final class ScriptInspectorRequest {
     }
 
     /**
-     * @return the parameters as JSON values: {@link Map}, {@link java.util.List}, {@link String}, {@link Long}, {@link Double},
-     *         {@link Boolean} and {@code null}
+     * Returns the parameters. The values are {@link Map}, {@link List}, {@link String}, {@link Long}, {@link Double}, {@link Boolean} and
+     * {@code null}.
+     *
+     * @return the parameters as JSON values
      */
     public @NotNull Map<@NotNull String, @Nullable Object> getParameters() {
         return this.parameters;
@@ -96,7 +99,7 @@ public final class ScriptInspectorRequest {
     }
 
     /**
-     * @return {@code true} if the connection of the request is open, {@code false} once it closed
+     * @return {@code true} if the connection of the request is open, {@code false} otherwise
      */
     public boolean isConnected() {
         return !this.session.isClosed();
@@ -208,11 +211,11 @@ public final class ScriptInspectorRequest {
     }
 
     /**
-     * Answers the request with a result.
+     * Answers the request with a result. The values are {@link Map}, {@link List}, {@link String}, {@link Long}, {@link Integer}, finite
+     * {@link Double}, {@link Boolean} and {@code null}.
      *
-     * @param result the result, of JSON values: {@link Map}, {@link java.util.List}, {@link String}, {@link Long}, {@link Integer}, finite
-     *               {@link Double}, {@link Boolean} and {@code null}
-     * @throws IllegalArgumentException if the result holds another value
+     * @param result the result
+     * @throws IllegalArgumentException if the result contains another value
      */
     public void reply(@NotNull Map<@NotNull String, @Nullable Object> result) {
         this.answer("result", result);
@@ -228,16 +231,16 @@ public final class ScriptInspectorRequest {
     }
 
     /**
-     * Answers the request with the error of a method that the domain does not have.
+     * Answers the request with the error for an unknown method.
      */
     public void failUnknownMethod() {
         this.fail(UNKNOWN_METHOD, "'" + this.qualifiedMethod + "' wasn't found");
     }
 
     /**
-     * Answers the request with the error of a failure of its handling.
+     * Answers the request with an error that has the message of an exception.
      *
-     * @param failure the failure
+     * @param failure the exception
      */
     void fail(@NotNull RuntimeException failure) {
         this.fail(failure instanceof ScriptInspectorParameterException ? INVALID_PARAMETERS : SERVER_ERROR, String.valueOf(failure.getMessage()));

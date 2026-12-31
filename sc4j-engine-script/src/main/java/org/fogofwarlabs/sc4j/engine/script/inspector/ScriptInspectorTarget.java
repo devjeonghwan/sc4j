@@ -41,7 +41,7 @@ public interface ScriptInspectorTarget {
     }
 
     /**
-     * Tells whether a file belongs to the host's own code.
+     * Checks whether a file belongs to the host's own code.
      *
      * @param fileName the file name, as the machine evaluated the file
      * @return {@code true} if the file is of the host's own code, {@code false} otherwise; by default {@code false}

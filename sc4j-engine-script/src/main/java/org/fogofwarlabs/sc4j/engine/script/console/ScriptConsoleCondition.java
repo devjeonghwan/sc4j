@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.engine.script.ScriptException;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Represents a condition in the code of a {@link ScriptConsole}, which its owner tests as often as it needs.
+ * Represents a condition of a {@link ScriptConsole}: a script function whose result is read as a boolean.
  */
 public final class ScriptConsoleCondition implements AutoCloseable {
     private final @NotNull ScriptConsole console;
@@ -25,7 +25,7 @@ public final class ScriptConsoleCondition implements AutoCloseable {
     /**
      * Tests the condition.
      *
-     * @return {@code true} if its value is true for the script language, {@code false} otherwise
+     * @return {@code true} if the condition returns a truthy value, {@code false} otherwise
      * @throws ScriptException       if the condition throws, runs out of memory or budget, returns a promise or is closed
      * @throws IllegalStateException if the console is closed
      */

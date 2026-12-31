@@ -8,22 +8,22 @@ import java.util.Deque;
 import java.util.function.IntFunction;
 
 /**
- * Holds the messages of a session that wait for its writer, in their order. Of the log lines only the newest {@value #LOG_LINE_LIMIT} wait: an
- * older one is dropped, and one line that counts the dropped ones takes the place of the first of them. The other messages, the answers and
- * the other events, are never dropped; the output refuses one when {@value #MESSAGE_LIMIT} of them wait.
+ * Holds the outgoing messages of a session in the order in which they were added. The output holds at most {@value #LOG_LINE_LIMIT} log lines:
+ * a further one removes the oldest, and one line with the number of removed lines is returned at the position of the first removed line. Other
+ * messages are not removed; {@link #add} rejects a message if {@value #MESSAGE_LIMIT} are held.
  */
 final class InspectorOutput {
     /**
-     * The largest number of log lines that wait.
+     * The maximum number of queued log lines.
      */
     static final int LOG_LINE_LIMIT = 5_000;
     /**
-     * The largest number of other messages that wait.
+     * The maximum number of queued messages that are no log lines.
      */
     static final int MESSAGE_LIMIT = 10_000;
 
     /**
-     * A message with its place in the order.
+     * Represents a message and its sequence number.
      */
     private static final class Message {
         private final long place;
@@ -55,7 +55,7 @@ final class InspectorOutput {
     /**
      * Creates an {@link InspectorOutput} instance without messages.
      *
-     * @param droppedLines writes the log line that stands for a number of dropped log lines
+     * @param droppedLines creates the log line that contains the number of dropped log lines
      */
     InspectorOutput(@NotNull IntFunction<@NotNull String> droppedLines) {
         this.droppedLines = droppedLines;
@@ -71,7 +71,7 @@ final class InspectorOutput {
     }
 
     /**
-     * @return {@code true} if the output ended and no message waits, {@code false} otherwise
+     * @return {@code true} if the output has ended and is empty, {@code false} otherwise
      */
     synchronized boolean isFinished() {
         return this.ended && this.messages.isEmpty() && this.logLines.isEmpty() && this.droppedCount == 0;
@@ -79,10 +79,10 @@ final class InspectorOutput {
 
 
     /**
-     * Adds a message that is never dropped; does nothing after the end.
+     * Adds a message that is no log line. Does nothing if the output has ended.
      *
      * @param text the message
-     * @return {@code false} if too many messages wait, {@code true} otherwise
+     * @return {@code true} if the message was added or the output has ended, {@code false} otherwise
      */
     synchronized boolean add(@NotNull String text) {
         if (this.ended) {
@@ -100,7 +100,7 @@ final class InspectorOutput {
     }
 
     /**
-     * Adds a log line and drops the oldest one when too many wait; does nothing after the end.
+     * Adds a log line and removes the oldest one if more than {@value #LOG_LINE_LIMIT} are queued. Does nothing if the output has ended.
      *
      * @param text the log line
      */
@@ -122,10 +122,10 @@ final class InspectorOutput {
     }
 
     /**
-     * Takes the next message, waiting for one unless the output ended.
+     * Removes and returns the next message. If no message is queued and the output has not ended, waits up to the timeout.
      *
      * @param timeoutMilliseconds the longest wait
-     * @return the message, or {@code null} if none came
+     * @return the message, or {@code null} if no message is queued
      * @throws InterruptedException if the thread is interrupted while it waits
      */
     synchronized @Nullable String poll(long timeoutMilliseconds) throws InterruptedException {
@@ -151,7 +151,7 @@ final class InspectorOutput {
     }
 
     /**
-     * Ends the output: the waiting messages stay, later ones are ignored.
+     * Ends the output. Queued messages remain available; messages that are added later are ignored.
      */
     synchronized void end() {
         this.ended = true;

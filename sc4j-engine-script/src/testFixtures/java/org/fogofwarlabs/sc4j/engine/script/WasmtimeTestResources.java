@@ -12,10 +12,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Locates the full wasmtime library of this platform, which the repository does not hold, and opens the script runtime of the tests on it.
- * The library is read from {@code <folder>/lib}, the folder named by the system property {@value #WASMTIME_FOLDER_PROPERTY}, which the Gradle
- * task {@code wasmtimeTest} sets; the tests that need it ({@link RequiresWasmtime}) fail when it is not set. The runtime compiles the QuickJS
- * build once and stays open until the test JVM ends, as does the work service of the tests ({@link #getWork()}).
+ * Provides the wasmtime library of this platform and the script runtime of the tests. The library is read from {@code <folder>/lib}; the
+ * system property {@value #WASMTIME_FOLDER_PROPERTY}, set by the Gradle task {@code wasmtimeTest}, names the folder. Tests that need the
+ * library ({@link RequiresWasmtime}) fail if the property is not set. The shared runtime and the work service ({@link #getWork()}) are open
+ * until the test JVM ends.
  */
 public final class WasmtimeTestResources {
     /**
@@ -38,7 +38,7 @@ public final class WasmtimeTestResources {
     }
 
     /**
-     * Returns the file of the full wasmtime library, failing the calling test when the wasmtime folder is not set or holds no library of this
+     * Returns the file of the full wasmtime library, and fails the calling test if the wasmtime folder is not set or contains no library of this
      * platform.
      *
      * @return the file of the library
@@ -50,13 +50,13 @@ public final class WasmtimeTestResources {
 
         Path file = Path.of(folder).resolve(LIBRARY_FOLDER).resolve(System.mapLibraryName(LIBRARY_NAME));
 
-        Assertions.assertTrue(Files.isRegularFile(file), "The wasmtime folder holds no " + file);
+        Assertions.assertTrue(Files.isRegularFile(file), "The wasmtime folder does not contain " + file);
 
         return file;
     }
 
     /**
-     * Returns the script runtime that the tests share, failing the calling test when the wasmtime folder is not set or holds no library of
+     * Returns the script runtime that the tests share, and fails the calling test if the wasmtime folder is not set or contains no library of
      * this platform.
      *
      * @return the opened runtime
@@ -73,7 +73,7 @@ public final class WasmtimeTestResources {
     }
 
     /**
-     * Opens a script runtime of its own, failing the calling test when the wasmtime folder is not set or holds no library of this platform.
+     * Opens a separate script runtime, and fails the calling test if the wasmtime folder is not set or contains no library of this platform.
      *
      * @return the opened runtime, which the caller closes
      * @throws IOException if the library cannot load the QuickJS build

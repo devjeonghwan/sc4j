@@ -13,12 +13,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Mirrors script values as the remote objects of the Chrome DevTools Protocol for one DevTools session: describes a value, gives an object an
- * id in an object group, lists the properties of an object by id, and describes script errors.
+ * Creates the remote objects of the Chrome DevTools Protocol for the script values of one DevTools session: describes a value, assigns an object
+ * an id in an object group, lists the properties of an object by id, and describes script errors.
  * <p>
  * A host object ({@link ScriptInspectorTarget}) is described by its {@code toString}; its preview and its internal properties are the values
  * of its methods of the host's files. Any other object is described by the name of its constructor, and its preview holds its own
- * enumerable properties. The frames of the host's files are left out of the stacks of errors.
+ * enumerable properties. The stacks of errors do not contain the frames of the host's files.
  * <p>
  * The methods that read a script value operate the debugger: they run on the host's thread between the calls of the machine, or within a
  * pause of the debugger. The objects with ids are held until their release.
@@ -118,21 +118,21 @@ final class InspectorObjects {
                                                                         try {
                                                                             values.push(names[index] + '()', this[names[index]]());
                                                                         } catch (error) {
-                                                                            // A value that cannot be read, as of an object that is gone, is left out.
+                                                                            // A value that cannot be read, such as of a removed object, is skipped.
                                                                         }
                                                                     }
                                                                     return [description, values, overflow];
                                                                 }
                                                                 """;
     /**
-     * The function that gives the JSON text of its {@code this} value.
+     * The function that returns the JSON text of its {@code this} value.
      */
     private static final @NotNull String JSON_FUNCTION = "function () { return JSON.stringify(this); }";
     private static final @NotNull String NO_JSON_MESSAGE = "Object couldn't be returned by value";
 
     /**
-     * Where a mirrored object belongs: its object group, which gives it an id, and the execution context whose code reads its properties, for
-     * an inspection or not.
+     * Represents the origin of a remote object: its object group, without which it has no id, the execution context whose code reads its
+     * properties, and whether that code runs as an inspection.
      */
     static final class Origin {
         private final @Nullable String group;
@@ -142,7 +142,7 @@ final class InspectorObjects {
         /**
          * Creates an {@link Origin} instance.
          *
-         * @param group      the object group, or {@code null} to give the objects no id
+         * @param group      the object group, or {@code null} for objects without ids
          * @param context    the execution context
          * @param inspection whether the context reads the properties as an inspection
          */
@@ -208,7 +208,7 @@ final class InspectorObjects {
     }
 
     /**
-     * The description of a host object: its text and the values of its methods, which it holds until they are released or handed on.
+     * The description of a host object: its text and the values of its methods, which are released or moved to a remote object.
      */
     private static final class HostObject {
         private final @Nullable String description;
@@ -313,7 +313,7 @@ final class InspectorObjects {
     }
 
     /**
-     * Leaves the frames of the host's files out of the description of an error.
+     * Returns the description of an error without the frames of the host's files.
      */
     private static @NotNull String describeError(@NotNull InspectedTarget target, @NotNull String description) {
         String[] lines = description.split("\n");
@@ -337,7 +337,7 @@ final class InspectorObjects {
     }
 
     /**
-     * Reads the frames of the stack of an error description, those of the host's files left out, as the call frames of a {@code StackTrace}.
+     * Reads the frames of the stack of an error description, without those of the host's files, as the call frames of a {@code StackTrace}.
      */
     private static @NotNull List<Object> readCallFrames(@NotNull InspectedTarget target, @NotNull String description) {
         List<Object> callFrames = new ArrayList<>();
@@ -528,7 +528,7 @@ final class InspectorObjects {
     }
 
     /**
-     * Forgets every object, as when the target changes: the objects stay with the machine of the previous target.
+     * Removes every object without releasing it in the machine. Called when the target changes.
      */
     synchronized void clear() {
         this.entries.clear();
@@ -773,7 +773,7 @@ final class InspectorObjects {
      * @param entry                  the object's entry
      * @param ownProperties          whether only the object's own properties are listed, with its prototype and the values of a host object as internal properties
      * @param accessorPropertiesOnly whether only the accessor properties of the object's prototypes are listed
-     * @param nonIndexedOnly         whether the properties of array indices are left out
+     * @param nonIndexedOnly         whether the properties of array indices are excluded
      * @param preview                whether the objects of the values get previews
      * @return the result of {@code Runtime.getProperties}: {@code result} and {@code internalProperties}
      * @throws ScriptException if the memory or the budget runs out or a proxy trap throws
@@ -870,13 +870,13 @@ final class InspectorObjects {
     }
 
     /**
-     * Creates the remote object of a value given by value, as JSON, as {@code returnByValue} asks; the value is released.
+     * Creates the remote object of a value with its JSON value ({@code returnByValue}) and releases the value.
      *
      * @param debugger the debugger that holds the value
      * @param value    the value
      * @return the remote object, with the value as the JSON value of {@code JSON.stringify}
      * @throws ScriptException          if the memory or the budget runs out
-     * @throws IllegalArgumentException if JSON cannot hold the value, such as a cyclic object, a function or a symbol
+     * @throws IllegalArgumentException if {@code JSON.stringify} throws or returns no text for the value, such as for a cyclic object, a function or a symbol
      */
     @NotNull Map<String, Object> createValueObject(@NotNull ScriptDebugger debugger, @NotNull ScriptDebugValue value) throws ScriptException {
         Map<String, Object> primitive = createPrimitiveObject(value);

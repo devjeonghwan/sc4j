@@ -16,36 +16,41 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /**
- * Represents a script machine whose code comes from the connection of a {@link ScriptInspector}: the console is the inspector's target, so a
- * client declares functions, runs code and awaits promises in it. The {@link ScriptConsoleApi} of its owners give the code its functions.
+ * Represents a script machine that runs the code of the clients of a {@link ScriptInspector}. The console is a target of the inspector: a
+ * client evaluates code, declares functions and awaits promises in it. {@link ScriptConsoleApi} instances define the host functions of that
+ * code.
  * <p>
- * Owner's thread: one thread opens and closes the console, sends the events, tests the conditions, settles the promises and calls
- * {@link ScriptInspector#runRequests()}. It waits for each call of the machine; the functions of the APIs run on the machine's thread during
- * that wait, so they may read the owner's state. They call no method of the console that runs the machine.
+ * One thread, the owner's thread, opens and closes the console, sends the events, tests the conditions, settles the promises and calls
+ * {@link ScriptInspector#runRequests()}. Each machine call blocks that thread until the call returns. The functions of the APIs run on the
+ * machine's thread during the call and may read the owner's state. A function must not call a method of the console that runs the machine;
+ * {@link #sendEvent} and the settling of a promise throw an {@link IllegalStateException} in that case.
  * <p>
- * Errors: an error of a listener, or of the code after a settled promise, goes to the connection as an exception, and the owner goes on.
- * When a listener exceeds the budget or the memory, or the machine traps, the console removes every listener of the event, since the machine
- * cannot tell which one ran. When the code behind an await does, the requests that wait for a promise are answered with that error, since the
- * machine cannot tell which promise the code would have settled.
+ * An exception of a listener, or an error that ends the call that settles a promise, is sent to the clients as
+ * {@code Runtime.exceptionThrown}. If the call for an event exceeds the budget or the memory limit, or traps, the console removes all
+ * listeners of the event. Unless a listener itself exceeded the limit, the requests with a pending promise are also answered with the error.
+ * They are answered in the same way if the call that settles a promise fails.
  * <p>
- * Life: the machine keeps its state until the console closes. The names that the connection's code declared with {@code var} and
- * {@code function} stay for its later code and for the conditions, until that code exceeds a limit; properties of {@code globalThis} stay
- * longer. The names of {@code let}, {@code const} and {@code class} end with their evaluation. The machine is no part of a game's state.
+ * The state of the machine exists until the console is closed. Declarations with {@code var} and {@code function} are visible to later
+ * evaluations and to conditions until an evaluation exceeds the budget or the memory limit; {@code let}, {@code const} and {@code class}
+ * declarations are visible only within their evaluation. Properties of {@code globalThis} are not removed when an evaluation exceeds a limit.
+ * The state of the machine is not part of a game state.
  */
 public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable {
-    /**
-     * The file name of the console's own prelude.
-     */
-    static final @NotNull String PRELUDE_FILE_NAME = "sc4j:console.js";
-
     private static final @NotNull Logger LOGGER = Logger.of(ScriptConsole.class);
 
+    /**
+     * The file name of the prelude of the console.
+     */
+    static final @NotNull String PRELUDE_FILE_NAME = "sc4j:console.js";
     private static final @NotNull String PRELUDE_RESOURCE = "console.js";
+
     private static final long SEED = 1;
 
-    /**
-     * The global functions of the console's own prelude.
-     */
+    private static final @NotNull String WRITE_LINE_FUNCTION = "sc4j.writeLine";
+    private static final @NotNull String REPORT_ERROR_FUNCTION = "sc4j.reportError";
+    private static final @NotNull String REPORT_LISTENED_FUNCTION = "sc4j.reportListened";
+    private static final @NotNull String CREATE_CONDITION_ID_FUNCTION = "sc4j.createConditionId";
+
     private static final @NotNull String ADD_FUNCTION = "sc4j.addFunction";
     private static final @NotNull String REMOVE_FUNCTIONS = "sc4j.removeFunctions";
     private static final @NotNull String SEND_EVENT = "sc4j.sendEvent";
@@ -59,19 +64,21 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
 
     /**
      * Opens a console: starts the script runtime, defines the functions of the APIs, runs their preludes and attaches the console to the
-     * inspector, whose server runs.
+     * inspector. The server of the inspector must be running.
      *
-     * @param name      the name of the console, which the inspector shows for the target
+     * @param name      the name of the console, used as the name of the inspector target
      * @param work      the work scope of the script runtime
      * @param inspector the inspector
      * @param apis      the APIs, in the order of their definitions
-     * @return the opened {@link ScriptConsole} instance
-     * @throws IOException              if the script runtime does not start, as on a platform without the wasmtime library
+     * @return the created {@link ScriptConsole} instance
+     * @throws IOException              if the script runtime cannot be opened
      * @throws ScriptException          if a prelude fails; the message names its file
      * @throws IllegalArgumentException if the APIs define a name twice
      * @throws IllegalStateException    if the server of the inspector does not run
      */
-    public static @NotNull ScriptConsole open(@NotNull String name, @NotNull WorkScope work, @NotNull ScriptInspector inspector,
+    public static @NotNull ScriptConsole open(@NotNull String name,
+                                              @NotNull WorkScope work,
+                                              @NotNull ScriptInspector inspector,
                                               @NotNull List<? extends ScriptConsoleApi> apis) throws IOException, ScriptException {
         if (!inspector.isRunning()) {
             throw Exceptions.newIllegalStateException("The server of the inspector {0} does not run", inspector.getName());
@@ -128,21 +135,25 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
     private final @NotNull Set<@NotNull String> hostFiles;
 
     /**
-     * The events that code listens to, or listened to when the event was sent the last time; not the event that is sent now, unless code
-     * listened to it again meanwhile.
+     * The names of the events that had a listener when they were last sent, or got one since. {@link #sendEvent} removes the name before the
+     * machine call and adds it again if listeners remain.
      */
     private final @NotNull Set<@NotNull String> listenedEvents;
+
+    private final @NotNull Set<@NotNull Integer> conditionIds;
+    private int nextConditionId;
+
     private int nextPromiseId;
 
     /**
-     * The thread that runs a function of the console, or {@code null} while none runs.
+     * The thread that currently runs a host function of the console, or {@code null} if no function runs.
      */
     private volatile @Nullable Thread functionThread;
 
     private boolean closed;
 
-    private ScriptConsole(@NotNull String name, @NotNull ScriptInspector inspector, @NotNull ScriptRuntime runtime,
-                          @NotNull ScriptConsoleDefinition definition) throws ScriptException {
+    private ScriptConsole(@NotNull String name, @NotNull ScriptInspector inspector,
+                          @NotNull ScriptRuntime runtime, @NotNull ScriptConsoleDefinition definition) throws ScriptException {
         this.name      = name;
         this.inspector = inspector;
 
@@ -153,7 +164,11 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
         this.hostFiles = new HashSet<>(definition.getPreludes().keySet());
 
         this.listenedEvents = new HashSet<>();
-        this.nextPromiseId  = 1;
+
+        this.conditionIds    = new HashSet<>();
+        this.nextConditionId = 1;
+
+        this.nextPromiseId = 1;
 
         this.functionThread = null;
 
@@ -190,8 +205,7 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
     }
 
     /**
-     * @return the sources of the script files that DevTools lists and sets breakpoints in, by file name as the machine evaluated them: none,
-     *         since the code of the connection has no file
+     * @return an empty map; the code of the clients has no script files
      */
     @Override
     public @NotNull Map<String, String> getSources() {
@@ -199,10 +213,10 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
     }
 
     /**
-     * Tells whether a file belongs to the host's own code.
+     * Checks whether a file belongs to the host's own code.
      *
      * @param fileName the file name, as the machine evaluated the file
-     * @return {@code true} if the file is of the host's own code, {@code false} otherwise; by default {@code false}
+     * @return {@code true} if the file is of the host's own code, {@code false} otherwise
      */
     @Override
     public boolean isHostFile(@NotNull String fileName) {
@@ -210,10 +224,10 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
     }
 
     /**
-     * Tells whether code may listen to an event. An owner asks it before it builds the values of a frequent event.
+     * Checks whether an event may have listeners.
      *
      * @param event the name of the event
-     * @return {@code false} if no code listened to the event since it was sent the last time, {@code true} otherwise
+     * @return {@code true} if the event had a listener when it was last sent or got one since, {@code false} otherwise
      */
     public boolean isListened(@NotNull String event) {
         return this.listenedEvents.contains(event);
@@ -221,21 +235,29 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
 
 
     private void runPreludes(@NotNull ScriptConsoleDefinition definition) throws ScriptException {
-        this.defineFunction("sc4j.writeLine", 2, call -> {
+        this.defineFunction(WRITE_LINE_FUNCTION, 2, call -> {
             this.inspector.sendConsoleMessage(this, Objects.requireNonNull(LogLevel.parse(call.getString(0))), call.getString(1));
 
             return null;
         });
-        this.defineFunction("sc4j.reportError", 2, call -> {
+        this.defineFunction(REPORT_ERROR_FUNCTION, 2, call -> {
             this.inspector.sendException(this, call.getString(0), call.isNull(1) ? null : call.getString(1));
 
             return null;
         });
-        this.defineFunction("sc4j.reportListened", 1, call -> {
+        this.defineFunction(REPORT_LISTENED_FUNCTION, 1, call -> {
             this.listenedEvents.add(call.getString(0));
 
             return null;
         });
+        this.defineFunction(CREATE_CONDITION_ID_FUNCTION, 0, call -> {
+            int id = this.nextConditionId++;
+
+            this.conditionIds.add(id);
+
+            return id;
+        });
+
         this.runPrelude(PRELUDE_FILE_NAME, readPreludeSource());
 
         for (Map.Entry<String, ScriptConsoleDefinition.DefinedFunction> entry : definition.getFunctions().entrySet()) {
@@ -264,7 +286,8 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
     }
 
     /**
-     * Defines a host function whose exceptions become errors of the script; an {@link Error} traps the machine.
+     * Defines a host function. A {@link RuntimeException} of the function is thrown in the script as an error; an {@link Error} traps the
+     * machine.
      */
     private void defineFunction(@NotNull String functionName, int argumentCount, @NotNull ScriptFunction function) throws ScriptException {
         this.machine.defineFunction(functionName, argumentCount, call -> {
@@ -285,29 +308,29 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
     }
 
     /**
-     * Creates the host function that starts an operation and returns the id of its promise.
+     * Creates a {@link ScriptFunction} instance that starts an operation and returns the id of its promise.
      *
      * @param operation the operation
-     * @return the host function
+     * @return the created {@link ScriptFunction} instance
      */
     @NotNull ScriptFunction createStart(@NotNull ScriptConsoleOperation operation) {
         return call -> {
             int id = this.nextPromiseId++;
 
-            operation.start(call, new ScriptConsolePromise(this, id));
+            operation.start(new ScriptConsoleCall(this, call), new ScriptConsolePromise(this, id));
 
             return id;
         };
     }
 
     /**
-     * Calls the listeners of an event. An error of a listener goes to the connection and the next listener runs. Does nothing if no code
-     * listens or the console is closed.
+     * Calls the listeners of an event. An exception of a listener is sent to the clients and the remaining listeners run. Does nothing if the
+     * event has no listener or the console is closed.
      *
      * @param event  the name of the event
-     * @param values the values that the listeners get, plain values of {@link ScriptMachine}
+     * @param values the arguments of the listeners, plain values of {@link ScriptMachine}
      * @throws IllegalArgumentException if a value is no plain value
-     * @throws IllegalStateException    if a function of the console runs
+     * @throws IllegalStateException    if a host function of the console calls this method
      */
     public void sendEvent(@NotNull String event, @Nullable Object @NotNull ... values) {
         this.checkNoFunction();
@@ -324,7 +347,7 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
         this.listenedEvents.remove(event);
 
         try {
-            // The count is that before the code behind an await ran, whose new listeners report themselves.
+            // The count excludes listeners that pending jobs add after the listeners ran; sc4j.reportListened adds their event.
             if (!(this.machine.call(SEND_EVENT, arguments) instanceof Integer count) || count != 0) {
                 this.listenedEvents.add(event);
             }
@@ -338,8 +361,6 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
      * Removes the listeners of an event whose sending failed.
      */
     private void removeListeners(@NotNull String event, @NotNull ScriptException failure) {
-        String message = Exceptions.format("The listeners of the event {0} were removed, since one of them exceeded a limit", event);
-
         this.listenedEvents.remove(event);
 
         try {
@@ -351,6 +372,8 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
             this.inspector.failAwaited(this, exception);
         }
 
+        String message = Exceptions.format("The listeners of the event {0} were removed: the call for the event exceeded a limit or trapped", event);
+
         LOGGER.warning("SCRIPT CONSOLE: {0}", message);
         this.inspector.sendConsoleMessage(this, LogLevel.WARNING, message);
     }
@@ -360,13 +383,13 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
     }
 
     /**
-     * Settles a promise and runs the code that waits for it.
+     * Resolves or rejects a promise and runs the script jobs that depend on it.
      *
      * @param promiseId the id of the promise
      * @param failed    whether the promise is rejected
      * @param value     the value, or the message of the error
      * @throws IllegalArgumentException if the value is no plain value
-     * @throws IllegalStateException    if a function of the console runs
+     * @throws IllegalStateException    if a host function of the console calls this method
      */
     void settle(int promiseId, boolean failed, @Nullable Object value) {
         this.checkNoFunction();
@@ -385,12 +408,13 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
 
     private void checkNoFunction() {
         if (this.functionThread == Thread.currentThread()) {
-            throw Exceptions.newIllegalStateException("A function of the console {0} runs", this.name);
+            throw Exceptions.newIllegalStateException("A host function of the console {0} runs", this.name);
         }
     }
 
     /**
-     * Creates a condition from an expression, which sees the names that the connection's code declared.
+     * Creates a {@link ScriptConsoleCondition} instance from an expression. The expression can use the names that the code of the clients
+     * declared.
      *
      * @param expression the expression
      * @return the created {@link ScriptConsoleCondition} instance
@@ -406,7 +430,7 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
 
             ScriptDebugValue id = this.takeValue(this.debugger.callFunction(ADD_CONDITION_FUNCTION, null, condition));
 
-            return this.getCondition(((Number) Objects.requireNonNull(id.findPrimitive())).intValue());
+            return new ScriptConsoleCondition(this, ((Number) Objects.requireNonNull(id.findPrimitive())).intValue());
         } finally {
             if (condition != null) {
                 this.debugger.release(condition);
@@ -417,7 +441,8 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
     }
 
     /**
-     * Returns the value of a result, or throws the value that the code threw.
+     * Returns the value of a result. If the result is a thrown value, releases it and throws a {@link ScriptException} with the first line of
+     * its description.
      */
     private @NotNull ScriptDebugValue takeValue(@NotNull ScriptDebugResult result) throws ScriptException {
         ScriptDebugValue value = result.getValue();
@@ -432,20 +457,20 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
     }
 
     /**
-     * Returns a condition that a prelude added.
+     * Finds a condition that {@code sc4j.addCondition} added.
      *
-     * @param conditionId the id that {@code sc4j.addCondition} gave the prelude
-     * @return the condition
+     * @param conditionId the id that {@code sc4j.addCondition} returned
+     * @return the condition, or {@code null} if no condition has the id
      */
-    public @NotNull ScriptConsoleCondition getCondition(int conditionId) {
-        return new ScriptConsoleCondition(this, conditionId);
+    @Nullable ScriptConsoleCondition findCondition(int conditionId) {
+        return this.conditionIds.contains(conditionId) ? new ScriptConsoleCondition(this, conditionId) : null;
     }
 
     /**
      * Tests a condition.
      *
      * @param conditionId the id of the condition
-     * @return {@code true} if its value is true for the script language, {@code false} otherwise
+     * @return {@code true} if the condition returns a truthy value, {@code false} otherwise
      * @throws ScriptException       if the condition throws, runs out of memory or budget, returns a promise or was removed
      * @throws IllegalStateException if the console is closed
      */
@@ -463,6 +488,8 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
             return;
         }
 
+        this.conditionIds.remove(conditionId);
+
         try {
             this.machine.call(REMOVE_CONDITION, conditionId);
         } catch (ScriptException exception) {
@@ -472,7 +499,7 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
 
 
     /**
-     * Leaves the inspector and closes the script runtime. Closing again does nothing.
+     * Detaches the console from the inspector and closes the script machine and the script runtime. Does nothing if the console is closed.
      */
     @Override
     public void close() {

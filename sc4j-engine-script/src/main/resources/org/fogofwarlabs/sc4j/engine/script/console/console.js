@@ -1,6 +1,6 @@
-// The engine's own prelude of ScriptConsole: the object console, the object sc4j for the other preludes and the functions that Java calls by
-// their global names. A name with a dot is no identifier, so no name of other code meets it. The host functions are removed here; the
-// functions of the APIs stay until all preludes ran (sc4j.removeFunctions).
+// The prelude of ScriptConsole. Defines the global object console, the object sc4j for the preludes of the APIs and the functions that Java
+// calls. The global names with a dot are not identifiers and cannot collide with declared names. This prelude deletes its own host functions;
+// sc4j.removeFunctions deletes the functions of the APIs after all preludes ran.
 (function () {
     'use strict';
 
@@ -18,8 +18,10 @@
     const writeLine = takeFunction('sc4j.writeLine');
     const reportError = takeFunction('sc4j.reportError');
     const reportListened = takeFunction('sc4j.reportListened');
+    const createConditionId = takeFunction('sc4j.createConditionId');
 
-    // The text of a value: a string as it is, an error with its stack, anything else as JSON, or as String gives it when JSON cannot hold it.
+    // Returns the text of a value: a string unchanged, an error with its stack, any other value as JSON, or the result of String() if
+    // JSON.stringify throws or returns undefined.
     const describe = value => {
         if (typeof value === 'string') {
             return value;
@@ -67,14 +69,14 @@
         }
     };
 
-    // The listeners by event, each in an object of its own, so that a function may listen twice.
+    // The listeners by event name. Each registration has its own entry object; a function can be registered more than once.
     const listeners = new Map();
-    // Whether the listeners of an event run, which stays true when a limit stops one of them.
+    // True while sc4j.sendEvent calls listeners. Remains true if a limit ends the call in a listener.
     let delivering = false;
 
     const on = (event, listener) => {
         if (typeof listener !== 'function') {
-            throw new TypeError('The listener is no function');
+            throw new TypeError('The listener must be a function');
         }
 
         const name = String(event);
@@ -93,14 +95,13 @@
     };
 
     const conditions = new Map();
-    let nextConditionId = 1;
 
     const addCondition = condition => {
         if (typeof condition !== 'function') {
-            throw new TypeError('The condition is no function');
+            throw new TypeError('The condition must be a function');
         }
 
-        const id = nextConditionId++;
+        const id = createConditionId();
 
         conditions.set(id, condition);
 
@@ -109,7 +110,7 @@
 
     hideGlobal('sc4j', Object.freeze({on: on, addCondition: addCondition}));
 
-    // Calls the listeners of an event and returns the number that is left.
+    // Calls the listeners of an event and returns the number of listeners that remain registered.
     hideGlobal('sc4j.sendEvent', (event, ...values) => {
         delivering = true;
 
@@ -129,7 +130,8 @@
 
         return listeners.get(event)?.size ?? 0;
     });
-    // Removes the listeners of an event and returns whether a limit stopped one of them, not the code behind an await.
+    // Removes the listeners of an event. Returns true if a limit ended the last sc4j.sendEvent in a listener, false if it ended in a pending
+    // job.
     hideGlobal('sc4j.removeListeners', event => {
         const stopped = delivering;
 
@@ -158,7 +160,7 @@
         conditions.delete(id);
     });
 
-    // The promises of the running operations by the id that Java gave them.
+    // The resolve and reject functions of the pending promises, by promise id.
     const operations = new Map();
 
     hideGlobal('sc4j.settle', (id, failed, value) => {
@@ -173,7 +175,7 @@
         }
     });
 
-    // The functions of the APIs as they were defined, by name.
+    // The functions of the APIs by name, with the values that sc4j.addFunction registered.
     const functions = new Map();
 
     hideGlobal('sc4j.addFunction', (name, promised) => {

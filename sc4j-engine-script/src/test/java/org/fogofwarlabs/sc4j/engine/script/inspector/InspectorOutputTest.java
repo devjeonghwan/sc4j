@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the messages of a session that wait for its writer: the oldest log lines go first, the other messages never.
+ * Tests the message order, the limits and the end of {@link InspectorOutput}.
  */
 final class InspectorOutputTest {
     private static @NotNull InspectorOutput createOutput() {
@@ -41,7 +41,7 @@ final class InspectorOutputTest {
     }
 
     @Test
-    void the_oldest_log_lines_go_and_one_line_counts_them_in_their_place() throws InterruptedException {
+    void dropped_log_lines_are_replaced_by_one_line_with_their_count() throws InterruptedException {
         InspectorOutput output = createOutput();
 
         output.add("answer 1");
@@ -60,7 +60,7 @@ final class InspectorOutputTest {
     }
 
     @Test
-    void a_new_flood_after_the_count_is_counted_again() throws InterruptedException {
+    void log_lines_dropped_after_the_count_line_get_a_new_count_line() throws InterruptedException {
         InspectorOutput output = createOutput();
 
         for (int index = 0; index < InspectorOutput.LOG_LINE_LIMIT + 2; index++) {
@@ -76,7 +76,7 @@ final class InspectorOutputTest {
     }
 
     @Test
-    void too_many_waiting_messages_are_refused() {
+    void add_should_return_false_when_the_message_limit_is_reached() {
         InspectorOutput output = createOutput();
 
         for (int index = 0; index < InspectorOutput.MESSAGE_LIMIT; index++) {

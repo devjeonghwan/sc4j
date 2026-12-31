@@ -1,12 +1,13 @@
 package org.fogofwarlabs.sc4j.engine.script.console;
 
+import org.fogofwarlabs.sc4j.engine.script.ScriptMachine;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Represents the promise of one call of a promise function ({@link ScriptConsoleOperation}). The owner settles it once, on its thread and not
- * from within a function of the console. The code after the {@code await} runs within the settling call and may start the next operation; an
- * error that ends it goes to the connection.
+ * Represents the promise of one call of a promise function ({@link ScriptConsoleOperation}). It is settled on the owner's thread, outside the
+ * host functions of the console; only the first settling has an effect. The script jobs that depend on the promise run within the settling
+ * call. If they exceed a limit, the error is sent to the clients.
  */
 public final class ScriptConsolePromise {
     private final @NotNull ScriptConsole console;
@@ -38,10 +39,9 @@ public final class ScriptConsolePromise {
     /**
      * Resolves the promise; does nothing if it is settled or the console is closed.
      *
-     * @param value the value, a plain value of {@link org.fogofwarlabs.sc4j.engine.script.ScriptMachine}, or {@code null} for
-     *              {@code undefined}
+     * @param value the plain value of {@link ScriptMachine}, or {@code null} for {@code undefined}
      * @throws IllegalArgumentException if the value is no plain value
-     * @throws IllegalStateException    if a function of the console runs
+     * @throws IllegalStateException    if a host function of the console calls this method
      */
     public void resolve(@Nullable Object value) {
         this.settle(false, value);
@@ -51,7 +51,7 @@ public final class ScriptConsolePromise {
      * Rejects the promise with an error; does nothing if it is settled or the console is closed.
      *
      * @param message the message of the error
-     * @throws IllegalStateException if a function of the console runs
+     * @throws IllegalStateException if a host function of the console calls this method
      */
     public void reject(@NotNull String message) {
         this.settle(true, message);

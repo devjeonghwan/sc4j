@@ -1,12 +1,12 @@
 package org.fogofwarlabs.sc4j.engine.script.console;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.script.*;
 import org.fogofwarlabs.sc4j.engine.script.inspector.DevToolsClientScenario;
 import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -17,8 +17,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tests {@link ScriptConsole} with a client of the inspector: the functions, promises, events and conditions of the code, and what happens
- * after an error, a limit and a trap.
+ * Tests {@link ScriptConsole} with an inspector client: functions, promises, events, conditions, and the state after an exception, an exceeded
+ * limit and a trap.
  */
 @RequiresWasmtime
 final class ScriptConsoleTest {
@@ -33,7 +33,7 @@ final class ScriptConsoleTest {
                                                    })(hostAdd, hostWait, hostBreak, hostTrap);
                                                    """;
     /**
-     * The step limit of a call, low enough for a loop without end to stop soon.
+     * The step limit of a call.
      */
     private static final long STEP_LIMIT = 200_000L;
     private static final long HARD_FUEL_LIMIT = STEP_LIMIT * 40_000L;
@@ -54,27 +54,38 @@ final class ScriptConsoleTest {
 
 
     private final @NotNull ScriptInspector inspector;
-    private final @NotNull List<ScriptConsolePromise> waiting;
 
-    private ScriptConsole console;
-    private DevToolsClientScenario client;
+    private final @NotNull List<ScriptConsolePromise> pending;
+    private final @NotNull List<ScriptConsoleCondition> conditions;
 
-    ScriptConsoleTest() {
+    private @NotNull ScriptConsole console;
+    private final @NotNull DevToolsClientScenario client;
+
+    ScriptConsoleTest() throws Exception {
         this.inspector = new ScriptInspector("Test inspector", WasmtimeTestResources.getWork());
-        this.waiting   = new ArrayList<>();
+
+        this.pending    = new ArrayList<>();
+        this.conditions = new ArrayList<>();
+
+        int port = this.inspector.start(0);
+
+        this.console = this.open(this::define);
+        this.client  = DevToolsClientScenario.connect(port, this.inspector::runRequests);
+
+        this.client.call("Runtime.enable", Map.of());
     }
 
     private void define(@NotNull ScriptConsoleDefinition definition) {
         definition.defineFunction("hostAdd", 2, call -> call.getInt(0) + call.getInt(1))
                   .definePromiseFunction("hostWait", 1, (call, promise) -> {
-                      call.getString(0);
-                      this.waiting.add(promise);
+                      call.getArguments().getString(0);
+                      this.pending.add(promise);
                   })
                   .defineFunction("hostBreak", 0, call -> {
-                      throw new IllegalStateException("the clock is broken");
+                      throw Exceptions.newIllegalStateException("the clock is broken");
                   })
                   .defineFunction("hostTrap", 0, call -> {
-                      throw new AssertionError("The host failed.");
+                      throw Exceptions.newAssertionError("The host failed.");
                   })
                   .addPrelude(PRELUDE_NAME, PRELUDE)
                   .setBudget(ScriptBudget.of(STEP_LIMIT, ScriptBudget.UNLIMITED_FUEL, HARD_FUEL_LIMIT));
@@ -82,16 +93,6 @@ final class ScriptConsoleTest {
 
     private @NotNull ScriptConsole open(@NotNull ScriptConsoleApi @NotNull ... apis) throws IOException, ScriptException {
         return ScriptConsole.open("Test console", WasmtimeTestResources.getWork(), this.inspector, List.of(apis));
-    }
-
-    @BeforeEach
-    void openConsole() throws Exception {
-        int port = this.inspector.start(0);
-
-        this.console = this.open(this::define);
-        this.client  = DevToolsClientScenario.connect(port, this.inspector::runRequests);
-
-        this.client.call("Runtime.enable", Map.of());
     }
 
     @AfterEach
@@ -106,7 +107,7 @@ final class ScriptConsoleTest {
     }
 
     /**
-     * Runs statements, whose value may be any value.
+     * Runs statements and ignores their completion value.
      */
     private void run(@NotNull String statements) {
         this.evaluate(statements + "\ntrue");
@@ -121,16 +122,16 @@ final class ScriptConsoleTest {
     }
 
     /**
-     * Runs the requests until code called the promise function, without another evaluation.
+     * Runs the queued requests until {@code hostWait} was called, and checks that one promise is pending.
      */
     private void awaitOperation() {
         long deadline = System.nanoTime() + OPERATION_TIMEOUT_NANOSECONDS;
 
-        while (this.waiting.isEmpty() && System.nanoTime() < deadline) {
+        while (this.pending.isEmpty() && System.nanoTime() < deadline) {
             this.inspector.runRequests();
         }
 
-        Assertions.assertEquals(1, this.waiting.size());
+        Assertions.assertEquals(1, this.pending.size());
     }
 
     private @NotNull Object awaitError(long request) {
@@ -149,7 +150,7 @@ final class ScriptConsoleTest {
 
 
     @Test
-    void declared_names_are_seen_by_later_code_and_by_conditions() throws Exception {
+    void declared_names_are_visible_to_later_code_and_to_conditions() throws Exception {
         this.run("var count = 1; function twice(value) { return value * 2; }");
 
         Assertions.assertEquals(6L, this.evaluate("count = 3; twice(count)"));
@@ -175,26 +176,61 @@ final class ScriptConsoleTest {
     }
 
     @Test
-    void the_apis_share_one_machine_and_their_functions_stay_out_of_the_code() throws Exception {
+    void apis_share_one_machine_and_their_host_functions_are_not_global() throws Exception {
         this.console.close();
         this.console = this.open(this::define, definition -> {
             definition.defineFunction("hostName", 0, call -> "second")
                       .addPrelude("second.js", """
-                                                globalThis.sum = add(2, 3);
-                                                globalThis.readName = hostName;
-                                                globalThis.id = sc4j.addCondition(() => sum === 5);
-                                                """);
+                                               globalThis.sum = add(2, 3);
+                                               globalThis.readName = hostName;
+                                               """);
         });
 
         Assertions.assertEquals(5L, this.evaluate("sum"));
         Assertions.assertEquals("second", this.evaluate("readName()"));
         Assertions.assertEquals(List.of(), this.evaluate("['hostAdd', 'hostWait', 'hostName'].filter(name => name in globalThis)"));
         Assertions.assertEquals(List.of(), this.evaluate("Object.keys(globalThis).filter(name => /sc4j|console/.test(name))"));
-        Assertions.assertTrue(this.console.getCondition(((Number) this.evaluate("id")).intValue()).test());
     }
 
     @Test
-    void a_failing_prelude_and_a_taken_name_refuse_the_console() {
+    void find_condition_returns_the_condition_of_an_argument() throws Exception {
+        this.console.close();
+        this.console = this.open(definition -> {
+            definition.definePromiseFunction("hostTest", 1, (call, promise) -> {
+                this.conditions.add(call.findCondition(0));
+                this.pending.add(promise);
+            }).addPrelude("test.js", """
+                                     const hostStart = hostTest;
+                                     globalThis.add = sc4j.addCondition;
+                                     globalThis.start = id => { hostStart(id); };
+                                     globalThis.startAwaited = id => hostStart(id);
+                                     """);
+        });
+
+        this.run("globalThis.count = 5; globalThis.id = add(() => count === 5); start(id); start(null);");
+
+        ScriptConsoleCondition condition = this.conditions.getFirst();
+
+        Assertions.assertTrue(condition.test());
+        Assertions.assertNull(this.conditions.get(1));
+
+        this.run("count = 6;");
+
+        Assertions.assertFalse(condition.test());
+
+        condition.close();
+
+        for (String argument : List.of("id", "id + 1", "undefined")) {
+            Map<String, Object> result = this.awaitResult(this.postAwaited("startAwaited(" + argument + ")"));
+
+            Assertions.assertTrue(readDescription(DevToolsClientScenario.asObject(result.get("exceptionDetails"))).startsWith("TypeError: "), argument);
+        }
+
+        Assertions.assertEquals(2, this.pending.size());
+    }
+
+    @Test
+    void open_should_throw_when_a_prelude_fails_or_a_function_name_is_duplicate() {
         ScriptException failure = Assertions.assertThrows(ScriptException.class, () -> {
             this.open(definition -> definition.addPrelude("broken.js", "null.name;"));
         });
@@ -205,28 +241,28 @@ final class ScriptConsoleTest {
     }
 
     @Test
-    void a_promise_function_continues_the_code_when_it_is_settled() {
+    void code_after_an_await_runs_when_the_promise_is_settled() {
         long request = this.postAwaited("(async () => { const first = await wait('a'); const second = await wait('b'); return [first, second]; })()");
 
         this.evaluate("1");
 
         Assertions.assertFalse(this.client.isAnswered(request));
-        Assertions.assertEquals(1, this.waiting.size());
+        Assertions.assertEquals(1, this.pending.size());
 
-        this.waiting.getFirst().resolve(Map.of("ticks", 4));
+        this.pending.getFirst().resolve(Map.of("ticks", 4));
 
-        Assertions.assertTrue(this.waiting.getFirst().isSettled());
-        Assertions.assertEquals(2, this.waiting.size());
+        Assertions.assertTrue(this.pending.getFirst().isSettled());
+        Assertions.assertEquals(2, this.pending.size());
 
-        this.waiting.getFirst().resolve(5);
-        this.waiting.get(1).resolve("done");
+        this.pending.getFirst().resolve(5);
+        this.pending.get(1).resolve("done");
 
         Assertions.assertEquals(List.of(Map.of("ticks", 4L), "done"), readValue(this.awaitResult(request)));
 
         long rejected = this.postAwaited("wait('c')");
 
         this.evaluate("1");
-        this.waiting.get(2).reject("The clock stopped.");
+        this.pending.get(2).reject("The clock stopped.");
 
         Assertions.assertTrue(readDescription(DevToolsClientScenario.asObject(this.awaitResult(rejected).get("exceptionDetails")))
                                       .startsWith("Error: The clock stopped."));
@@ -245,7 +281,7 @@ final class ScriptConsoleTest {
         long request = this.postAwaited(expression);
 
         this.awaitOperation();
-        this.waiting.getFirst().resolve(null);
+        this.pending.getFirst().resolve(null);
 
         Assertions.assertFalse(this.awaitException().isEmpty());
         Assertions.assertEquals(LIMIT_MESSAGE, this.awaitError(request));
@@ -264,7 +300,7 @@ final class ScriptConsoleTest {
     }
 
     @Test
-    void a_listener_past_its_budget_leaves_the_awaited_code_waiting() {
+    void a_listener_that_exceeds_the_budget_does_not_end_awaited_requests() {
         this.run("onStrike(() => { for (;;) {} });");
 
         long request = this.postAwaited("(async () => await wait('a'))()");
@@ -275,19 +311,20 @@ final class ScriptConsoleTest {
         Assertions.assertFalse(this.awaitException().isEmpty());
         Assertions.assertFalse(this.client.isAnswered(request));
 
-        this.waiting.getFirst().resolve(5);
+        this.pending.getFirst().resolve(5);
 
         Assertions.assertEquals(5L, readValue(this.awaitResult(request)));
     }
 
     @Test
-    void a_job_that_other_code_left_behind_leaves_the_awaited_code_waiting() {
+    void a_pending_job_that_exceeds_the_budget_does_not_end_awaited_requests() {
         long request = this.postAwaited("new Promise(resolve => { globalThis.done = resolve; })");
-        Map<String, Object> stopped = this.client.call("Runtime.evaluate", Map.of("expression", """
-                for (let count = 0; count < 2; count++) {
-                    Promise.resolve().then(() => { for (;;) {} });
-                }
-                """));
+        String expression = """
+                            for (let count = 0; count < 2; count++) {
+                                Promise.resolve().then(() => { for (;;) {} });
+                            }
+                            """;
+        Map<String, Object> stopped = this.client.call("Runtime.evaluate", Map.of("expression", expression));
 
         Assertions.assertNotNull(stopped.get("exceptionDetails"), stopped::toString);
         Assertions.assertFalse(this.awaitException().isEmpty(), "the second job is stopped too");
@@ -307,7 +344,7 @@ final class ScriptConsoleTest {
     }
 
     @Test
-    void the_console_refuses_the_calls_of_a_function() throws Exception {
+    void send_event_should_throw_when_a_host_function_calls_it() throws Exception {
         List<ScriptConsole> opened = new ArrayList<>();
 
         this.console.close();
@@ -326,7 +363,7 @@ final class ScriptConsoleTest {
     }
 
     @Test
-    void events_reach_the_listeners_until_they_are_removed() {
+    void send_event_calls_the_listeners_until_they_are_removed() {
         this.run("var hours = []; var stop = onStrike(hour => hours.push(hour));");
         this.run("onStrike(hour => { if (hour === 2) { throw new RangeError('two'); } });");
         this.run("onStrike(async hour => { if (hour === 3) { throw new RangeError('three'); } }); onStrike(hour => hours.push(-hour));");
@@ -354,17 +391,17 @@ final class ScriptConsoleTest {
     }
 
     @Test
-    void a_listener_that_listens_again_after_an_await_hears_the_next_event() {
+    void a_listener_added_after_an_await_receives_the_next_event() {
         this.run("""
-                var seen = [];
-                (async () => {
-                    for (;;) {
-                        seen.push(await new Promise(resolve => {
-                            const stop = onStrike(hour => { stop(); resolve(hour); });
-                        }));
-                    }
-                })();
-                """);
+                 var seen = [];
+                 (async () => {
+                     for (;;) {
+                         seen.push(await new Promise(resolve => {
+                             const stop = onStrike(hour => { stop(); resolve(hour); });
+                         }));
+                     }
+                 })();
+                 """);
 
         this.console.sendEvent("strike", 1);
         this.console.sendEvent("strike", 2);
@@ -392,7 +429,7 @@ final class ScriptConsoleTest {
     }
 
     @Test
-    void a_listener_past_its_budget_is_removed_and_reported() {
+    void a_listener_that_exceeds_the_budget_is_removed_and_reported() {
         this.run("globalThis.calls = 0; onStrike(() => { calls++; }); onStrike(() => { for (;;) {} });");
 
         this.console.sendEvent("strike");
@@ -412,7 +449,7 @@ final class ScriptConsoleTest {
     }
 
     @Test
-    void log_lines_and_errors_reach_the_connection() {
+    void console_functions_send_log_lines_to_the_client() {
         this.run("""
                  const cyclic = {};
                  cyclic.self = cyclic;
@@ -451,7 +488,7 @@ final class ScriptConsoleTest {
         long request = this.postAwaited("wait('a')");
 
         this.evaluate("1");
-        this.waiting.getFirst().resolve("back");
+        this.pending.getFirst().resolve("back");
 
         Assertions.assertEquals("back", readValue(this.awaitResult(request)));
     }

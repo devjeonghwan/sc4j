@@ -20,27 +20,29 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
 
 /**
- * Gives Chrome and Edge DevTools a console and a debugger on a script machine: a server on {@code 127.0.0.1} that speaks the {@code Runtime}
- * and {@code Debugger} domains of the Chrome DevTools Protocol ({@link InspectorServer}, {@link InspectorSession}).
+ * Provides Chrome and Edge DevTools with a console and a debugger for a script machine: a server on {@code 127.0.0.1} that implements methods
+ * of the {@code Runtime} and {@code Debugger} domains of the Chrome DevTools Protocol ({@link InspectorServer}, {@link InspectorSession}).
+ * Any other method, except those of the added domains, is answered with an error.
  * <p>
- * Whoever reaches the port runs code in the machine and uses the added domains, so a mod starts the server ({@link #start}) only when the user
- * asks for it.
+ * A client that connects to the port can run code in the machine and call the added domains. A mod must start the server ({@link #start}) only
+ * on request of the user.
  * <p>
  * The host attaches the target it exposes ({@link #attach}): a debuggable machine with its script files and execution contexts
- * ({@link ScriptInspectorTarget}). The inspector serves one target at a time; attaching another one leaves the previous one. Console code of
- * DevTools waits in a queue until the host calls {@link #runRequests} on its thread between the calls of the machine, or until a pause of the
- * debugger ({@link InspectorDebugger}); it runs there and its answer goes back on the session's thread. The host sends the log messages and
- * uncaught errors of the target with {@link #sendConsoleMessage} and {@link #sendException}. A connection that reads too slowly loses the
- * oldest console messages; one line counts them. When {@value InspectorOutput#MESSAGE_LIMIT} answers and events wait for a connection, it is closed.
+ * ({@link ScriptInspectorTarget}). The inspector serves one target at a time; attaching another one detaches the previous one. Console code of
+ * DevTools is queued until the host calls {@link #runRequests} on its thread between the calls of the machine, or until a pause of the debugger
+ * ({@link InspectorDebugger}), and runs there. The host sends the log messages and uncaught errors of the target with
+ * {@link #sendConsoleMessage} and {@link #sendException}. For each connection at most {@value InspectorOutput#LOG_LINE_LIMIT} console messages
+ * are queued; further ones replace the oldest, and one message with their number is sent instead. A connection is closed if
+ * {@value InspectorOutput#MESSAGE_LIMIT} other messages are queued.
  * <p>
- * The host may add domains of its own to the protocol ({@link #addDomain}). Their requests run in {@link #runRequests} too, in one order with
- * the console code, also while no target is attached, but never within a pause of the debugger.
+ * The host may add domains to the protocol ({@link #addDomain}). {@link #runRequests} runs their requests and the console code in the order of
+ * arrival. Requests of added domains also run while no target is attached, but not within a pause of the debugger.
  * <p>
  * The host's thread calls {@link #attach}, {@link #detach}, {@link #runRequests}, {@link #failAwaited}, {@link #sendConsoleMessage} and
  * {@link #sendException}; any thread calls the other methods. The server's accept loop and connections run on the blocking lane of a
  * child scope of the inspector's work scope and the session writers on threads of that scope, which {@link #stop} closes.
  */
-@OpenToMods("Only this computer reaches the server. Script code runs in the script machine, and a domain does only what its owner offers.")
+@OpenToMods("The server accepts connections only from this computer. Script code runs only in the script machine; a domain has only its owner's methods.")
 public final class ScriptInspector {
     /**
      * The address the server listens on.
@@ -48,7 +50,7 @@ public final class ScriptInspector {
     public static final @NotNull String HOST = "127.0.0.1";
 
     /**
-     * The address of the DevTools frontend for Node.js, without the server's address, which follows it.
+     * The address of the DevTools frontend for Node.js up to the address of the server's target.
      */
     static final @NotNull String FRONTEND_URL = "devtools://devtools/bundled/js_app.html?experiments=true&v8only=true&ws=";
 
@@ -58,6 +60,7 @@ public final class ScriptInspector {
     private static final @NotNull Set<@NotNull String> OWN_DOMAINS = Set.of("Runtime", "Debugger");
 
     private static final @NotNull String WARNING_TYPE = "warning";
+
     private static final @NotNull String DETACHED_MESSAGE = "The script machine was detached";
 
     private static final @NotNull Logger LOGGER = Logger.of(ScriptInspector.class);
@@ -66,7 +69,7 @@ public final class ScriptInspector {
     private static final @NotNull Pattern ERROR_NAME = Pattern.compile("[A-Za-z_$][\\w$]*");
 
     /**
-     * A request of an added domain that waits for the host's thread.
+     * Represents a queued request of an added domain.
      */
     private static final class DomainTask implements InspectorTask {
         private final @NotNull ScriptInspectorDomain domain;
@@ -78,7 +81,7 @@ public final class ScriptInspector {
         }
 
         /**
-         * @return {@code true} if the task is one of the script machine, {@code false} if it is one of an added domain
+         * @return {@code true} if the task runs in the script machine, {@code false} otherwise
          */
         @Override
         public boolean isScriptTask() {
@@ -105,7 +108,7 @@ public final class ScriptInspector {
     }
 
     /**
-     * Releases what a closed session holds in the machine.
+     * Represents the release of the script objects of a closed session.
      */
     private static final class ReleaseTask implements InspectorTask {
         private final @NotNull InspectorSession session;
@@ -115,7 +118,7 @@ public final class ScriptInspector {
         }
 
         /**
-         * @return {@code true} if the task is one of the script machine, {@code false} if it is one of an added domain
+         * @return {@code true} if the task runs in the script machine, {@code false} otherwise
          */
         @Override
         public boolean isScriptTask() {
@@ -185,7 +188,7 @@ public final class ScriptInspector {
     private volatile long requestTimeoutNanoseconds;
 
     /**
-     * The objects of the console messages and exceptions, which give no object an id.
+     * The remote objects of the console messages and exceptions, which have no ids.
      */
     private final @NotNull InspectorObjects logObjects;
     private final @NotNull InspectorDebugger debugger;
@@ -199,7 +202,7 @@ public final class ScriptInspector {
      * Creates a {@link ScriptInspector} instance whose server does not run.
      *
      * @param name the name of the inspector, which DevTools shows for the server
-     * @param work the work scope the server's scope opens in, such as the script runtime's or the run's
+     * @param work the parent of the work scope of the server
      */
     public ScriptInspector(@NotNull String name, @NotNull WorkScope work) {
         this.name = name;
@@ -262,8 +265,7 @@ public final class ScriptInspector {
     }
 
     /**
-     * @return the address of the WebSocket of the server's target ({@code ws://}), or {@code null} if the server does not run; each start of
-     *         the server gives a new one
+     * @return the WebSocket address ({@code ws://}) of the server's target, which changes with each start, or {@code null} if the server does not run
      */
     public @Nullable String findSocketUrl() {
         InspectorServer current = this.server;
@@ -299,7 +301,7 @@ public final class ScriptInspector {
     }
 
     /**
-     * @return the requests that wait for a promise
+     * @return the requests whose promise is pending
      */
     @NotNull InspectorPromises getPromises() {
         return this.promises;
@@ -309,24 +311,24 @@ public final class ScriptInspector {
      * Finds an added domain.
      *
      * @param domainName the name of the domain
-     * @return the domain, or {@code null} if the host added none of the name
+     * @return the domain, or {@code null} if no added domain has the name
      */
     @Nullable ScriptInspectorDomain findDomain(@NotNull String domainName) {
         return this.domains.get(domainName);
     }
 
     /**
-     * @return the time in nanoseconds that a request to the script machine waits for the host or a pause
+     * @return the longest time in nanoseconds that a request to the script machine is queued
      */
     long getRequestTimeoutNanoseconds() {
         return this.requestTimeoutNanoseconds;
     }
 
     /**
-     * Sets how long a request to the script machine waits for the host or a pause before it is answered with an error; five seconds at the
-     * start. A request of an added domain waits without a limit.
+     * Sets how long a request to the script machine is queued before it is answered with an error. The default is five seconds. The limit does
+     * not apply to requests of added domains.
      *
-     * @param requestTimeout the longest wait, or {@code null} for no limit
+     * @param requestTimeout the longest time, or {@code null} for no limit
      */
     public void setRequestTimeout(@Nullable Duration requestTimeout) {
         this.requestTimeoutNanoseconds = requestTimeout == null ? Long.MAX_VALUE : requestTimeout.toNanos();
@@ -357,13 +359,13 @@ public final class ScriptInspector {
      * Adds a domain to every connection.
      *
      * @param domain the domain
-     * @throws IllegalArgumentException if the name of the domain is one of the inspector's own domains or of an added one
+     * @throws IllegalArgumentException if the name of the domain is {@code Runtime}, {@code Debugger} or that of an added domain
      */
     public void addDomain(@NotNull ScriptInspectorDomain domain) {
         String domainName = domain.getName();
 
         if (OWN_DOMAINS.contains(domainName) || this.domains.putIfAbsent(domainName, domain) != null) {
-            throw Exceptions.newIllegalArgumentException("The inspector has a domain {0} already.", domainName);
+            throw Exceptions.newIllegalArgumentException("The inspector already has a domain {0}", domainName);
         }
     }
 
@@ -404,8 +406,8 @@ public final class ScriptInspector {
     }
 
     /**
-     * Stops the server: stops listening, leaves the attached target, whose pause resumes, answers the open requests with an error, sends what
-     * waits to the connections, for one second at most, closes them, then closes the server's work scope.
+     * Stops the server: stops listening, detaches the target and resumes its pause, and answers the open requests with an error. Sends the
+     * queued messages for at most one second, closes the connections and closes the server's work scope.
      */
     public void stop() {
         InspectorServer stopped;
@@ -447,8 +449,8 @@ public final class ScriptInspector {
     }
 
     /**
-     * Attaches the inspector to a target while the server runs: leaves the previous target, creates the execution contexts, attaches the
-     * debugger and tells the sessions that the contexts and scripts changed. The target's machine must be debuggable.
+     * Attaches the inspector to a target while the server runs: detaches the previous target, creates the execution contexts, attaches the
+     * debugger and sends the new contexts and scripts to the sessions. The target's machine must be debuggable.
      *
      * @param target the target
      * @return {@code true} if the inspector attached to the target, {@code false} if the server does not run
@@ -481,7 +483,7 @@ public final class ScriptInspector {
     }
 
     /**
-     * Detaches the inspector from a target when it is attached to it: the sessions forget its contexts and objects, and its pause resumes.
+     * Detaches the inspector from a target if it is attached to it: the sessions remove its contexts and objects, and its pause resumes.
      *
      * @param target the target
      */
@@ -506,9 +508,9 @@ public final class ScriptInspector {
     }
 
     /**
-     * Runs the requests that wait, on the host's thread between the calls of the attached target's machine, and answers the ones whose awaited
-     * promises settled. While no target is attached, only the requests of the added domains run. A request that arrives meanwhile waits for
-     * the next call.
+     * Runs the queued requests on the host's thread between the calls of the attached target's machine, and answers the requests whose awaited
+     * promises are settled. Without an attached target only the requests of the added domains run. A request that arrives during the call runs
+     * in the next call.
      */
     public void runRequests() {
         for (InspectorTask task : List.copyOf(this.tasks)) {
@@ -527,9 +529,9 @@ public final class ScriptInspector {
     }
 
     /**
-     * Tells that a call of a target's machine stopped the code behind an await, for example since the code exceeded the budget, while the
-     * inspector is attached to the target. The requests that wait for a promise now ({@code awaitPromise}) are answered with the error at the
-     * next {@link #runRequests}, except those whose promises settled: the machine cannot tell which promise the code would have settled.
+     * Reports an error that ended a machine call of a target while code after an {@code await} ran. Does nothing if the inspector is not
+     * attached to the target. The next {@link #runRequests} answers all requests whose promise is pending ({@code awaitPromise}) with the
+     * error, except those whose promises are settled by then.
      *
      * @param target    the target
      * @param exception the error of the call
@@ -543,7 +545,7 @@ public final class ScriptInspector {
     }
 
     /**
-     * Runs the requests to the script machine that wait, within a pause of the debugger; the requests of the added domains keep their places.
+     * Runs the queued requests to the script machine within a pause of the debugger. The requests of the added domains remain in the queue.
      *
      * @param target the attached target
      */
@@ -556,8 +558,8 @@ public final class ScriptInspector {
     }
 
     /**
-     * Adds a request to the script machine, which runs when the host runs the requests, or at once within the pause when the debugger pauses
-     * the machine.
+     * Adds a request to the script machine, which runs when the host runs the requests, or at once within the pause if the machine is
+     * paused.
      *
      * @param task the request
      */
@@ -595,8 +597,8 @@ public final class ScriptInspector {
     }
 
     /**
-     * Removes a closed session with its breakpoints and, with the next requests, its objects in the machine; a pause resumes when no session
-     * debugs any more.
+     * Removes a closed session and its breakpoints, and queues the release of its script objects. A pause resumes if no session has the debugger
+     * enabled.
      *
      * @param session the session
      */
@@ -673,9 +675,9 @@ public final class ScriptInspector {
     }
 
     /**
-     * Creates the console message that stands for the console messages that a connection lost.
+     * Creates the console message with the number of console messages that were dropped for a connection.
      *
-     * @param count the number of the lost messages
+     * @param count the number of dropped messages
      * @return the event, as JSON
      */
     @NotNull String createDroppedLinesMessage(int count) {
@@ -686,7 +688,7 @@ public final class ScriptInspector {
 
     /**
      * Sends an uncaught script error of a target to the sessions as an exception, in its default execution context, while the inspector is
-     * attached to the target; frames in the host's files are left out.
+     * attached to the target. The stack is sent without the frames of the host's files.
      *
      * @param target    the target that the error comes from
      * @param errorText the error as text: its name and message
@@ -722,7 +724,7 @@ public final class ScriptInspector {
 
     /**
      * Describes a script error of the attached target for the answer of an added domain, in the form in which {@code Runtime.evaluate} describes
-     * an error ({@code exceptionDetails}); frames in the host's files are left out.
+     * an error ({@code exceptionDetails}), without the frames of the host's files.
      *
      * @param exception the script error
      * @return the exception details, of JSON values as in {@link ScriptInspectorRequest#reply}
@@ -744,14 +746,13 @@ public final class ScriptInspector {
      * @param domain     the domain
      * @param event      the name of the event without the domain
      * @param parameters the parameters of the event, of JSON values as in {@link ScriptInspectorRequest#reply}
-     * @throws IllegalArgumentException if the domain was not added or the parameters hold another value
+     * @throws IllegalArgumentException if the domain was not added or the parameters contain another value
      */
-    public void sendEvent(@NotNull ScriptInspectorDomain domain, @NotNull String event,
-                          @NotNull Map<@NotNull String, @Nullable Object> parameters) {
+    public void sendEvent(@NotNull ScriptInspectorDomain domain, @NotNull String event, @NotNull Map<@NotNull String, @Nullable Object> parameters) {
         String domainName = domain.getName();
 
         if (this.domains.get(domainName) != domain) {
-            throw Exceptions.newIllegalArgumentException("The domain {0} was not added to the inspector.", domainName);
+            throw Exceptions.newIllegalArgumentException("The domain {0} was not added to the inspector", domainName);
         }
 
         String message = createEvent(domainName + "." + event, parameters);

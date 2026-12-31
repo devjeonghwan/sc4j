@@ -11,19 +11,19 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * Collects what the code of a {@link ScriptConsole} sees, and its limits.
+ * Holds the functions, the preludes and the limits of a {@link ScriptConsole}.
  * <p>
- * The functions are global only while the preludes run: a prelude takes them and defines what the code of the connection uses, as globals of
- * its own. It also reaches the object {@code sc4j}, whose {@code on(event, listener)} listens to an event of the owner
- * ({@link ScriptConsole#sendEvent}) and returns a function that ends the listening, and whose {@code addCondition(function)} returns the id
- * of a condition ({@link ScriptConsole#getCondition}).
+ * The functions are global only while the preludes run. A prelude keeps references to them and defines the globals that the code of the clients
+ * uses. The global object {@code sc4j} has two functions: {@code on(event, listener)} adds a listener of an event
+ * ({@link ScriptConsole#sendEvent}) and returns a function that removes it; {@code addCondition(function)} adds a condition and returns its id,
+ * which a prelude passes to a promise function ({@link ScriptConsoleCall#findCondition}).
  */
 public final class ScriptConsoleDefinition {
     private static final long DEFAULT_STEP_LIMIT = 5_000_000L;
     private static final long HARD_FUEL_PER_STEP = 40_000L;
 
     /**
-     * A function of the console: its host function returns the result, or the id of the promise that the scripts create.
+     * Represents a function of the console. The host function returns the result, or the id of the promise if the function returns a promise.
      */
     static final class DefinedFunction {
         private final int argumentCount;
@@ -51,10 +51,10 @@ public final class ScriptConsoleDefinition {
         }
 
         /**
-         * Creates the host function for a console.
+         * Creates a {@link ScriptFunction} instance for a console.
          *
          * @param console the console
-         * @return the host function
+         * @return the created {@link ScriptFunction} instance
          */
         @NotNull ScriptFunction createFunction(@NotNull ScriptConsole console) {
             return this.factory.apply(console);
@@ -113,16 +113,16 @@ public final class ScriptConsoleDefinition {
     }
 
     /**
-     * @return the largest memory of the scripts in bytes
+     * @return the memory limit of the script machine in bytes
      */
     long getMemoryLimit() {
         return this.memoryLimit;
     }
 
     /**
-     * Sets the largest memory of the scripts; by default {@link ScriptMachineSettings#DEFAULT_MEMORY_LIMIT}.
+     * Sets the memory limit of the script machine; by default {@link ScriptMachineSettings#DEFAULT_MEMORY_LIMIT}.
      *
-     * @param memoryLimit the largest memory in bytes, at most {@link ScriptMachineSettings#MAXIMUM_MEMORY_LIMIT}
+     * @param memoryLimit the memory limit in bytes, at most {@link ScriptMachineSettings#MAXIMUM_MEMORY_LIMIT}
      * @return this instance for chaining
      */
     public @NotNull ScriptConsoleDefinition setMemoryLimit(long memoryLimit) {
@@ -133,8 +133,8 @@ public final class ScriptConsoleDefinition {
 
 
     /**
-     * Defines a function that returns at once. It runs while the owner's thread waits for the machine, so it may read the owner's state. An
-     * exception of it becomes an error of the script.
+     * Defines a function that returns its result directly. It runs on the machine's thread while the owner's thread is blocked in the machine
+     * call, and may read the owner's state. A {@link RuntimeException} of the function is thrown in the script as an error.
      *
      * @param name          the name of the function
      * @param argumentCount the number of arguments it expects
@@ -149,16 +149,15 @@ public final class ScriptConsoleDefinition {
     }
 
     /**
-     * Defines a function that returns a promise, which the owner settles later.
+     * Defines a function that returns a promise. The owner settles it with the {@link ScriptConsolePromise} that the operation receives.
      *
      * @param name          the name of the function
      * @param argumentCount the number of arguments it expects
-     * @param operation     starts the work of a call
+     * @param operation     the operation that a call starts
      * @return this instance for chaining
      * @throws IllegalArgumentException if the console has a function of the name
      */
-    public @NotNull ScriptConsoleDefinition definePromiseFunction(@NotNull String name, int argumentCount,
-                                                                  @NotNull ScriptConsoleOperation operation) {
+    public @NotNull ScriptConsoleDefinition definePromiseFunction(@NotNull String name, int argumentCount, @NotNull ScriptConsoleOperation operation) {
         this.addFunction(name, new DefinedFunction(argumentCount, true, console -> console.createStart(operation)));
 
         return this;
@@ -166,13 +165,13 @@ public final class ScriptConsoleDefinition {
 
     private void addFunction(@NotNull String name, @NotNull DefinedFunction function) {
         if (this.functions.putIfAbsent(name, function) != null) {
-            throw Exceptions.newIllegalArgumentException("The console has a function {0} already.", name);
+            throw Exceptions.newIllegalArgumentException("The console already has a function {0}", name);
         }
     }
 
     /**
-     * Adds code that runs once when the console opens, after the functions are defined, in the order of the calls. The file is one of the
-     * host's own code: the debugger skips it and the stacks of errors leave it out.
+     * Adds code that runs once when the console opens, after the functions are defined, in the order of the calls. The file counts as
+     * host code ({@link ScriptConsole#isHostFile}): the debugger does not pause in it and error stacks do not contain it.
      *
      * @param fileName the file name of the code
      * @param source   the code
@@ -181,7 +180,7 @@ public final class ScriptConsoleDefinition {
      */
     public @NotNull ScriptConsoleDefinition addPrelude(@NotNull String fileName, @NotNull String source) {
         if (fileName.equals(ScriptConsole.PRELUDE_FILE_NAME) || this.preludes.putIfAbsent(fileName, source) != null) {
-            throw Exceptions.newIllegalArgumentException("The console has a prelude {0} already.", fileName);
+            throw Exceptions.newIllegalArgumentException("The console already has a prelude {0}", fileName);
         }
 
         return this;

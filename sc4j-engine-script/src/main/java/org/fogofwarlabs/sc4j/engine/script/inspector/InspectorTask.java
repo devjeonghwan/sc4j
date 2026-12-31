@@ -8,7 +8,7 @@ import org.jetbrains.annotations.Nullable;
  */
 interface InspectorTask {
     /**
-     * @return {@code true} if the task is one of the script machine, {@code false} if it is one of an added domain
+     * @return {@code true} if the task runs in the script machine, {@code false} otherwise
      */
     boolean isScriptTask();
 

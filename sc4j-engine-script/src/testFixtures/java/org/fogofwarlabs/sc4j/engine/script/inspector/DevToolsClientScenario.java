@@ -21,8 +21,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
 /**
- * Plays DevTools against an inspector: finds the target through {@code /json/list}, opens its WebSocket with the JDK's client, sends Chrome
- * DevTools Protocol requests and waits for their answers and for events. While it waits it runs the host's part, a pump that the test gives.
+ * Represents a client of a script inspector for tests. It reads the target from {@code /json/list}, opens its WebSocket, sends Chrome DevTools
+ * Protocol requests and waits for answers and events. While it waits, it repeatedly runs the supplied {@code pump}, which executes the work of
+ * the host's thread.
  */
 public final class DevToolsClientScenario implements AutoCloseable {
     private static final long TIMEOUT_MILLISECONDS = 20_000;
@@ -53,11 +54,11 @@ public final class DevToolsClientScenario implements AutoCloseable {
     }
 
     /**
-     * Connects to the target of an inspector.
+     * Creates a {@link DevToolsClientScenario} instance that is connected to the target of an inspector.
      *
      * @param port the port of the inspector
-     * @param pump the host's part, run while the client waits
-     * @return the connected scenario
+     * @param pump the work of the host's thread, run while the client waits
+     * @return the created {@link DevToolsClientScenario} instance
      * @throws IOException          if the discovery list cannot be read
      * @throws InterruptedException if the thread is interrupted while it waits for the discovery list
      */
@@ -68,7 +69,7 @@ public final class DevToolsClientScenario implements AutoCloseable {
     }
 
     /**
-     * Reads a JSON value as an object, failing when it is none.
+     * Casts a JSON value to an object and fails if it has another type.
      *
      * @param value the value
      * @return the object
@@ -81,7 +82,7 @@ public final class DevToolsClientScenario implements AutoCloseable {
     }
 
     /**
-     * Reads a JSON value as an array, failing when it is none.
+     * Copies a JSON array into a list and fails if the value has another type.
      *
      * @param value the value
      * @return the elements
@@ -157,7 +158,7 @@ public final class DevToolsClientScenario implements AutoCloseable {
     }
 
     /**
-     * Waits for the answer to a sent request; an answer that came before counts too.
+     * Waits for the answer to a request. Returns immediately if the answer was already received.
      *
      * @param id the id of the request
      * @return the answer: {@code result} or {@code error}
@@ -169,10 +170,10 @@ public final class DevToolsClientScenario implements AutoCloseable {
     }
 
     /**
-     * Tells whether the answer to a sent request came, after one step of waiting.
+     * Runs the pump once, polls for one message and checks whether the answer to a request was received.
      *
      * @param id the id of the request
-     * @return {@code true} if the answer came, {@code false} otherwise
+     * @return {@code true} if the answer was received, {@code false} otherwise
      */
     public boolean isAnswered(long id) {
         Map<String, Object> message = this.poll();
@@ -222,7 +223,7 @@ public final class DevToolsClientScenario implements AutoCloseable {
     }
 
     /**
-     * Evaluates an expression in the default context and returns the remote object of its value, failing on an exception.
+     * Evaluates an expression in the default context and returns the remote object of its value, and fails if it threw.
      *
      * @param expression the expression
      * @return the remote object
@@ -236,7 +237,7 @@ public final class DevToolsClientScenario implements AutoCloseable {
     }
 
     /**
-     * Waits for an event; events that came before count too, each once.
+     * Waits for an event. Returns immediately if an event that no earlier call returned was already received.
      *
      * @param method the method of the event
      * @return the parameters of the event
@@ -256,7 +257,7 @@ public final class DevToolsClientScenario implements AutoCloseable {
     }
 
     /**
-     * Counts the events of a method that came and that {@link #awaitEvent} did not return yet.
+     * Counts the received events of a method that {@link #awaitEvent} has not returned.
      *
      * @param method the method of the events
      * @return the number of the events
@@ -266,7 +267,7 @@ public final class DevToolsClientScenario implements AutoCloseable {
     }
 
     /**
-     * Waits for a message that matches, keeping the messages before it.
+     * Waits for a message that matches and stores the messages before it.
      *
      * @param matching    tests whether a message is the awaited one
      * @param description the awaited message, for the failure message
@@ -293,7 +294,7 @@ public final class DevToolsClientScenario implements AutoCloseable {
     }
 
     /**
-     * Runs the pump, then waits a moment for a message.
+     * Runs the pump, then waits up to {@value #POLL_MILLISECONDS} milliseconds for a message.
      */
     private @Nullable Map<String, Object> poll() {
         this.pump.run();
@@ -317,7 +318,7 @@ public final class DevToolsClientScenario implements AutoCloseable {
 
 
     /**
-     * Sends the close frame, unless the server closed the connection.
+     * Sends the close frame and ignores a failure to send it.
      */
     @Override
     public void close() {

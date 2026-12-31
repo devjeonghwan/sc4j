@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.script.inspector;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.engine.script.RequiresWasmtime;
 import org.fogofwarlabs.sc4j.engine.script.ScriptDebugger;
@@ -82,6 +83,7 @@ final class ScriptInspectorTest {
                                                        """;
 
     private static final long SMALL_STEP_LIMIT = 200_000L;
+
     private static final int RELEASE_ATTEMPTS = 1_000;
 
     /**
@@ -488,7 +490,7 @@ final class ScriptInspectorTest {
     }
 
     @Test
-    void compile_script_tells_incomplete_text_from_errors() throws Exception {
+    void compile_script_distinguishes_incomplete_text_from_errors() throws Exception {
         try (InspectedMachineScenario scenario = start();
              DevToolsClientScenario client = scenario.connect()) {
             Assertions.assertEquals(Map.of(), client.call("Runtime.compileScript", Map.of("expression", "1 + 1", "sourceURL", "",
@@ -514,21 +516,10 @@ final class ScriptInspectorTest {
     }
 
     @Test
-    void other_domains_get_empty_results() throws Exception {
-        try (InspectedMachineScenario scenario = start();
-             DevToolsClientScenario client = scenario.connect()) {
-            Assertions.assertEquals(Map.of(), client.call("Profiler.enable", Map.of()));
-            Assertions.assertEquals(Map.of(), client.call("Page.getResourceTree", Map.of()));
-            Assertions.assertNotNull(client.call("Debugger.enable", Map.of()).get("debuggerId"));
-            Assertions.assertEquals(Map.of("names", List.of()), client.call("Runtime.globalLexicalScopeNames", Map.of()));
-        }
-    }
-
-    @Test
     void debugger_enable_lists_the_scripts_and_their_sources() throws Exception {
         try (InspectedMachineScenario scenario = start();
              DevToolsClientScenario client = scenario.connect()) {
-            client.call("Debugger.enable", Map.of());
+            Assertions.assertNotNull(client.call("Debugger.enable", Map.of()).get("debuggerId"));
 
             Map<String, Object> main = client.awaitEvent("Debugger.scriptParsed");
             Map<String, Object> util = client.awaitEvent("Debugger.scriptParsed");
@@ -539,8 +530,6 @@ final class ScriptInspectorTest {
             Assertions.assertEquals(UTIL_SCRIPT,
                                     client.call("Debugger.getScriptSource", Map.of("scriptId", util.get("scriptId"))).get("scriptSource"));
             Assertions.assertNotNull(client.send("Debugger.getScriptSource", Map.of("scriptId", "missing")).get("error"));
-            Assertions.assertNotNull(client.send("Debugger.setBreakpoint", Map.of("location", Map.of("scriptId", "1", "lineNumber", 1))).get("error"));
-            Assertions.assertEquals(Map.of("locations", List.of()), client.call("Debugger.getPossibleBreakpoints", Map.of()));
         }
     }
 
@@ -827,7 +816,7 @@ final class ScriptInspectorTest {
 
             client.evaluateValue("counter");
             scenario.getMachine().defineFunction("trap", 0, call -> {
-                throw new IllegalStateException("The host failed.");
+                throw Exceptions.newIllegalStateException("The host failed.");
             });
 
             Assertions.assertThrows(ScriptException.class, () -> scenario.getMachine().call("trap"));
@@ -837,18 +826,18 @@ final class ScriptInspectorTest {
     }
 
     @Test
-    void an_awaited_promise_that_nothing_can_settle_is_an_error() throws Exception {
+    void an_awaited_promise_that_is_garbage_collected_answers_an_error() throws Exception {
         try (InspectedMachineScenario scenario = start();
              DevToolsClientScenario client = scenario.connect()) {
             Map<String, Object> answer = client.send("Runtime.evaluate", Map.of("expression", "new Promise(() => {})", "awaitPromise", true));
 
-            Assertions.assertEquals("The promise was lost: nothing can settle it",
+            Assertions.assertEquals("The promise was garbage-collected before it settled",
                                     DevToolsClientScenario.asObject(answer.get("error")).get("message"));
         }
     }
 
     @Test
-    void a_value_that_json_cannot_hold_is_an_error() throws Exception {
+    void return_by_value_answers_an_error_for_values_without_json_text() throws Exception {
         try (InspectedMachineScenario scenario = start();
              DevToolsClientScenario client = scenario.connect()) {
             for (String expression : List.of("(() => { const value = {}; value.self = value; return value; })()", "helper", "Symbol('a')",
@@ -868,7 +857,7 @@ final class ScriptInspectorTest {
     }
 
     @Test
-    void domain_requests_wait_for_the_end_of_a_pause() throws Exception {
+    void domain_requests_run_after_the_end_of_a_pause() throws Exception {
         List<String> handled = new CopyOnWriteArrayList<>();
 
         try (InspectedMachineScenario scenario = InspectedMachineScenario.start(STEP_SCRIPT);

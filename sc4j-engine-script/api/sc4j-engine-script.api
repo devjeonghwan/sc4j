@@ -333,7 +333,6 @@ public final class org.fogofwarlabs.sc4j.engine.script.console.ScriptConsole imp
   public java.util.Map<java.lang.String, java.lang.String> getSources();
   public org.fogofwarlabs.sc4j.engine.script.ScriptDebugger getDebugger();
   public org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleCondition createCondition(java.lang.String) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
-  public org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleCondition getCondition(int);
   public static org.fogofwarlabs.sc4j.engine.script.console.ScriptConsole open(java.lang.String, org.fogofwarlabs.sc4j.base.work.WorkScope, org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector, java.util.List<? extends org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleApi>) throws java.io.IOException, org.fogofwarlabs.sc4j.engine.script.ScriptException;
   public void close();
   public void sendEvent(java.lang.String, java.lang.Object...);
@@ -341,6 +340,11 @@ public final class org.fogofwarlabs.sc4j.engine.script.console.ScriptConsole imp
 
 public interface org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleApi {
   public abstract void define(org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleCall {
+  public org.fogofwarlabs.sc4j.engine.script.ScriptCall getArguments();
+  public org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleCondition findCondition(int) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleCondition implements java.lang.AutoCloseable {
@@ -357,7 +361,7 @@ public final class org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefi
 }
 
 public interface org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleOperation {
-  public abstract void start(org.fogofwarlabs.sc4j.engine.script.ScriptCall, org.fogofwarlabs.sc4j.engine.script.console.ScriptConsolePromise) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+  public abstract void start(org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleCall, org.fogofwarlabs.sc4j.engine.script.console.ScriptConsolePromise) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.script.console.ScriptConsolePromise {

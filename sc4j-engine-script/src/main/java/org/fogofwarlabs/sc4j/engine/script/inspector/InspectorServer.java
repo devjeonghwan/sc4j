@@ -18,14 +18,14 @@ import java.util.*;
  * {@code GET /json/list} (also {@code /json}) that {@code chrome://inspect} sends, and opens a WebSocket session ({@link InspectorSession}) for
  * {@code GET /<target id>} with an upgrade.
  * <p>
- * The server refuses with status 403 a request whose {@code Host} header names no loopback host ({@code localhost}, {@code 127.0.0.1} or
+ * The server rejects with status 403 a request whose {@code Host} header names no loopback host ({@code localhost}, {@code 127.0.0.1} or
  * {@code [::1]}) and a request with an {@code Origin} header other than that of DevTools ({@code devtools://}) or of a page on this machine
  * ({@code http://127.0.0.1} or {@code http://localhost}, any port). The target id is random; a client reads it from the discovery.
  * <p>
- * The server opens a work scope of its own in a parent scope, which its close closes: one task of the scope's blocking lane accepts
- * connections, and each connection runs as a task of its own on that lane, a session with a writer thread beside it. The end of the accepting
- * task stops the listening; the close of the parent scope ends the tasks and threads and stops the listening, also before the accepting task
- * has started.
+ * The server opens a work scope in a parent scope and closes it in {@link #close}: one task of the scope's blocking lane accepts connections,
+ * and each connection runs as a separate task on that lane. A session also starts one writer thread in the scope. The server socket closes when
+ * the accepting task ends. Closing the parent scope ends the tasks and threads and closes the server socket, also if the accepting task has not
+ * started.
  */
 final class InspectorServer implements Closeable {
     private static final @NotNull String WORK_SCOPE_NAME = "devtools";
@@ -87,7 +87,7 @@ final class InspectorServer implements Closeable {
 
 
     /**
-     * Starts a server on a port of {@value ScriptInspector#HOST} in a work scope of its own, a child of a parent scope.
+     * Starts a server on a port of {@value ScriptInspector#HOST} in a new child scope of a parent scope.
      *
      * @param inspector the inspector of the sessions
      * @param port      the port, or {@code 0} for a free one
@@ -190,7 +190,7 @@ final class InspectorServer implements Closeable {
     }
 
     /**
-     * Tells whether a {@code Host} header names a loopback host, with or without a port.
+     * Checks whether a {@code Host} header names a loopback host, with or without a port.
      *
      * @param host the value of the header, or {@code null} if the request has none
      * @return {@code true} if the host is {@code localhost}, {@code 127.0.0.1} or {@code [::1]}, {@code false} otherwise
@@ -217,13 +217,13 @@ final class InspectorServer implements Closeable {
     }
 
     /**
-     * Tells whether an {@code Origin} header lets a request in: none, as from {@code chrome://inspect} and other clients that are no web page,
-     * that of DevTools ({@code devtools://...}), or that of a page on this machine: exactly {@code http://127.0.0.1} or
+     * Checks whether a request with an {@code Origin} header is accepted: none, as from {@code chrome://inspect} and other clients that are no
+     * web page, that of DevTools ({@code devtools://...}), or that of a page on this machine: exactly {@code http://127.0.0.1} or
      * {@code http://localhost}, with any port from 1 to {@value #LARGEST_PORT} written without a leading zero; no user name, no other host,
      * no path.
      *
      * @param origin the value of the header, or {@code null} if the request has none
-     * @return {@code true} if the request may reach the server, {@code false} otherwise
+     * @return {@code true} if the request is accepted, {@code false} otherwise
      */
     static boolean isAllowedOrigin(@Nullable String origin) {
         if (origin == null || origin.startsWith(DEVTOOLS_ORIGIN_PREFIX)) {
@@ -242,7 +242,7 @@ final class InspectorServer implements Closeable {
     }
 
     /**
-     * Tells whether a text is the port of an origin: digits without a leading zero, from 1 to {@value #LARGEST_PORT}.
+     * Checks whether a text is the port of an origin: digits without a leading zero, from 1 to {@value #LARGEST_PORT}.
      */
     private static boolean isPort(@NotNull String text) {
         if (text.isEmpty() || text.length() > LARGEST_PORT_DIGITS || text.charAt(0) == '0') {

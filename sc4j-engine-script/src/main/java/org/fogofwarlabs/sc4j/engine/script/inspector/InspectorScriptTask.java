@@ -6,8 +6,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Represents a request to the script machine that waits in the queue. The thread that runs it and the session's timeout each claim the task
- * before they answer it; exactly one claim succeeds.
+ * Represents a queued request to the script machine. The thread that runs it and the timeout of the session each claim the task before they
+ * answer it; exactly one claim succeeds.
  */
 final class InspectorScriptTask implements InspectorTask {
     private final @NotNull ScriptInspectorRequest request;
@@ -50,7 +50,7 @@ final class InspectorScriptTask implements InspectorTask {
     }
 
     /**
-     * @return {@code true} if the task is one of the script machine, {@code false} if it is one of an added domain
+     * @return {@code true} if the task runs in the script machine, {@code false} otherwise
      */
     @Override
     public boolean isScriptTask() {

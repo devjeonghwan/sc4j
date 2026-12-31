@@ -1,7 +1,6 @@
 plugins {
     id 'java-library'
-    // The parts that tests of other modules share: the annotation and the runtime of the wasmtime tests (RequiresWasmtime,
-    // WasmtimeTestResources) and a scripted client of the script inspector (DevToolsClientScenario).
+    // Test fixtures for other modules: RequiresWasmtime, WasmtimeTestResources and DevToolsClientScenario, a client of the script inspector.
     id 'java-test-fixtures'
     id 'org.fogofwarlabs.sc4j.java'
     // The task wasmtimeTest, which runs the tests with @RequiresWasmtime.
@@ -9,7 +8,7 @@ plugins {
 }
 
 // The engine script host: QuickJS compiled to WebAssembly (the own build of src/main/c, kept as the resource quickjs.wasm), run on wasmtime
-// through the Java FFM API. It knows no game; a script machine takes part in the state snapshots and state hashes of sc4j-engine-sim.
+// through the Java FFM API. It is independent of a game; the state snapshots and state hashes of sc4j-engine-sim include the script machines.
 dependencies {
     api project(':sc4j-base')
     api project(':sc4j-engine-sim')

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.script.inspector;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
 import org.fogofwarlabs.sc4j.engine.script.WasmtimeTestResources;
@@ -24,8 +25,8 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Tests the domains that a host adds to {@link ScriptInspector}, without a script machine: their requests, answers and events, and the end of
- * a connection and of the inspector.
+ * Tests added domains of {@link ScriptInspector} without a script machine: requests, answers, events, the closing of a connection and the stop
+ * of the inspector.
  */
 final class ScriptInspectorDomainTest {
     private static final @NotNull String INSPECTOR_NAME = "Test inspector";
@@ -33,7 +34,7 @@ final class ScriptInspectorDomainTest {
     private static final @NotNull Duration ANSWER_LIMIT = Duration.ofSeconds(20);
 
     /**
-     * A domain that keeps the requests of {@code hold} and answers the other ones at once.
+     * Represents a domain that stores the requests of {@code hold} and answers the other ones at once.
      */
     private static final class ClockDomain implements ScriptInspectorDomain {
         private final @NotNull List<ScriptInspectorRequest> held;
@@ -54,10 +55,10 @@ final class ScriptInspectorDomainTest {
 
         /**
          * Handles a request on the thread that calls {@link ScriptInspector#runRequests()}, never within a pause of the debugger. The requests
-         * of a connection come in the order it sent them; an answer may follow later and from any thread.
+         * of a connection are handled in the order in which they were sent. The request may be answered later and from any thread.
          *
          * @param request the request
-         * @throws ScriptInspectorParameterException if a parameter of the request is missing or has the wrong type
+         * @throws ScriptInspectorParameterException if a parameter of the request is missing or has a wrong type or value
          */
         @Override
         public void handleRequest(@NotNull ScriptInspectorRequest request) {
@@ -67,14 +68,14 @@ final class ScriptInspectorDomainTest {
                 case "add" -> request.reply(Map.of("ticks", request.getInt("ticks", 1) + 1, "label", request.getText("label")));
                 case "fill" -> request.reply(Map.of("text", "x".repeat(request.getInt("length", 0))));
                 case "hold" -> this.held.add(request);
-                case "break" -> throw new IllegalStateException("The clock is broken.");
+                case "break" -> throw Exceptions.newIllegalStateException("The clock is broken.");
                 default -> request.failUnknownMethod();
             }
         }
     }
 
     /**
-     * A DevTools connection that reads one part of the messages at a time and sends a request before each part.
+     * Represents a DevTools connection that reads one part of the messages at a time and sends a request before each part.
      */
     private static final class SlowClient implements WebSocket.Listener {
         private static final @NotNull String END_OF_MESSAGE = "\n";
@@ -92,11 +93,24 @@ final class ScriptInspectorDomainTest {
             this.requestCount = 0;
         }
 
+        /**
+         * Called when the {@link WebSocket} is connected.
+         *
+         * @param webSocket the {@link WebSocket} that is connected
+         */
         @Override
         public void onOpen(WebSocket webSocket) {
-            // The client asks for each part itself.
+            // readAnswers requests each part.
         }
 
+        /**
+         * Called when textual data is received.
+         *
+         * @param webSocket the {@link WebSocket} on which the data is received
+         * @param data      the data
+         * @param last      whether this is the last part of the message
+         * @return a {@link CompletionStage} that completes when the data may be reclaimed, or {@code null} if it may be reclaimed immediately
+         */
         @Override
         public @Nullable CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
             this.parts.add(last ? data + END_OF_MESSAGE : data.toString());
@@ -111,10 +125,10 @@ final class ScriptInspectorDomainTest {
         }
 
         /**
-         * Reads the answers to all requests and sends a small request before each part of the first ones.
+         * Reads the answers to all requests. Sends one more request before each part until the given number of answers is read.
          *
-         * @param busyAnswerCount the number of answers during which the client keeps sending requests
-         * @param pump            the host's part, run while the client waits
+         * @param busyAnswerCount the number of answers after which no further request is sent
+         * @param pump            the work of the host's thread, run while the client waits
          * @return the answers by the id of their request
          */
         private @NotNull Map<Object, Map<String, Object>> readAnswers(int busyAnswerCount, @NotNull Runnable pump) throws IOException, InterruptedException {
@@ -221,10 +235,13 @@ final class ScriptInspectorDomainTest {
     }
 
     @Test
-    void an_unknown_method_of_an_added_domain_is_an_error() throws Exception {
+    void unknown_methods_answer_an_error() throws Exception {
         try (DevToolsClientScenario client = this.connect()) {
             Assertions.assertEquals(List.of(-32601L, "'Clock.rewind' wasn't found"), readError(client.send("Clock.rewind", Map.of())));
-            Assertions.assertEquals(Map.of(), client.call("Profiler.enable", Map.of()));
+
+            for (String method : List.of("Profiler.enable", "Clok.add", "Runtime.runScript", "Debugger.setBreakpoint", "add")) {
+                Assertions.assertEquals(List.of(-32601L, "'" + method + "' wasn't found"), readError(client.send(method, Map.of())));
+            }
         } finally {
             this.inspector.stop();
         }
@@ -278,7 +295,7 @@ final class ScriptInspectorDomainTest {
     }
 
     @Test
-    void requests_of_a_closed_connection_say_so() throws Exception {
+    void is_connected_returns_false_after_the_connection_closed() throws Exception {
         try (DevToolsClientScenario client = this.connect()) {
             client.post("Clock.hold", Map.of());
             client.call("Clock.add", Map.of("label", "after"));
@@ -298,7 +315,7 @@ final class ScriptInspectorDomainTest {
     }
 
     @Test
-    void the_messages_before_the_stop_arrive() throws Exception {
+    void stop_sends_the_queued_messages() throws Exception {
         int count = 2_000;
 
         try (DevToolsClientScenario client = this.connect()) {
@@ -353,10 +370,10 @@ final class ScriptInspectorDomainTest {
     }
 
     @Test
-    void a_connection_that_does_not_read_holds_up_the_stop_for_a_limited_time() throws Exception {
+    void stop_ends_within_its_time_limit_when_a_connection_does_not_read() throws Exception {
         this.inspector.start(0);
 
-        // The listener asks for no message, so the client reads nothing.
+        // The listener requests no message; the client reads nothing.
         WebSocket silent = HttpClient.newHttpClient().newWebSocketBuilder()
                                      .buildAsync(URI.create(this.inspector.findSocketUrl()), new WebSocket.Listener() {
                                          @Override
@@ -387,7 +404,7 @@ final class ScriptInspectorDomainTest {
     }
 
     @Test
-    void the_own_domains_and_taken_names_are_refused() {
+    void add_domain_should_reject_built_in_and_duplicate_names() {
         ScriptInspectorDomain runtime = new ScriptInspectorDomain() {
             @Override
             public @NotNull String getName() {
@@ -401,6 +418,10 @@ final class ScriptInspectorDomainTest {
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> this.inspector.addDomain(runtime));
         Assertions.assertThrows(IllegalArgumentException.class, () -> this.inspector.addDomain(new ClockDomain()));
+    }
+
+    @Test
+    void send_event_should_reject_a_domain_that_was_not_added() {
         Assertions.assertThrows(IllegalArgumentException.class, () -> this.inspector.sendEvent(new ClockDomain(), "struck", Map.of()));
     }
 }

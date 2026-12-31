@@ -26,18 +26,18 @@ final class InspectorOutput {
      * Represents a message and its sequence number.
      */
     private static final class Message {
-        private final long place;
+        private final long sequenceNumber;
         private final @NotNull String text;
 
-        private Message(long place, @NotNull String text) {
-            this.place = place;
-            this.text  = text;
+        private Message(long sequenceNumber, @NotNull String text) {
+            this.sequenceNumber = sequenceNumber;
+            this.text           = text;
         }
     }
 
 
-    private static long getPlace(@Nullable Message message) {
-        return message == null ? Long.MAX_VALUE : message.place;
+    private static long getSequenceNumber(@Nullable Message message) {
+        return message == null ? Long.MAX_VALUE : message.sequenceNumber;
     }
 
 
@@ -45,9 +45,9 @@ final class InspectorOutput {
 
     private final @NotNull Deque<@NotNull Message> messages;
     private final @NotNull Deque<@NotNull Message> logLines;
-    private long nextPlace;
+    private long nextSequenceNumber;
 
-    private long droppedPlace;
+    private long droppedSequenceNumber;
     private int droppedCount;
 
     private boolean ended;
@@ -60,12 +60,12 @@ final class InspectorOutput {
     InspectorOutput(@NotNull IntFunction<@NotNull String> droppedLines) {
         this.droppedLines = droppedLines;
 
-        this.messages  = new ArrayDeque<>();
-        this.logLines  = new ArrayDeque<>();
-        this.nextPlace = 0;
+        this.messages           = new ArrayDeque<>();
+        this.logLines           = new ArrayDeque<>();
+        this.nextSequenceNumber = 0;
 
-        this.droppedPlace = Long.MAX_VALUE;
-        this.droppedCount = 0;
+        this.droppedSequenceNumber = Long.MAX_VALUE;
+        this.droppedCount          = 0;
 
         this.ended = false;
     }
@@ -93,7 +93,7 @@ final class InspectorOutput {
             return false;
         }
 
-        this.messages.addLast(new Message(this.nextPlace++, text));
+        this.messages.addLast(new Message(this.nextSequenceNumber++, text));
         this.notifyAll();
 
         return true;
@@ -109,12 +109,12 @@ final class InspectorOutput {
             return;
         }
 
-        this.logLines.addLast(new Message(this.nextPlace++, text));
+        this.logLines.addLast(new Message(this.nextSequenceNumber++, text));
 
         if (this.logLines.size() > LOG_LINE_LIMIT) {
             Message dropped = this.logLines.removeFirst();
 
-            this.droppedPlace = Math.min(this.droppedPlace, dropped.place);
+            this.droppedSequenceNumber = Math.min(this.droppedSequenceNumber, dropped.sequenceNumber);
             this.droppedCount++;
         }
 
@@ -133,19 +133,19 @@ final class InspectorOutput {
             this.wait(timeoutMilliseconds);
         }
 
-        long messagePlace = getPlace(this.messages.peekFirst());
-        long logPlace = getPlace(this.logLines.peekFirst());
+        long messageNumber = getSequenceNumber(this.messages.peekFirst());
+        long logLineNumber = getSequenceNumber(this.logLines.peekFirst());
 
-        if (this.droppedCount > 0 && this.droppedPlace < messagePlace) {
+        if (this.droppedCount > 0 && this.droppedSequenceNumber < messageNumber) {
             String line = this.droppedLines.apply(this.droppedCount);
 
-            this.droppedPlace = Long.MAX_VALUE;
-            this.droppedCount = 0;
+            this.droppedSequenceNumber = Long.MAX_VALUE;
+            this.droppedCount          = 0;
 
             return line;
         }
 
-        Message next = messagePlace < logPlace ? this.messages.pollFirst() : this.logLines.pollFirst();
+        Message next = messageNumber < logLineNumber ? this.messages.pollFirst() : this.logLines.pollFirst();
 
         return next == null ? null : next.text;
     }

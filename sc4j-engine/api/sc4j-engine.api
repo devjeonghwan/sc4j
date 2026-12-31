@@ -1119,7 +1119,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.ModRun {
   public org.fogofwarlabs.sc4j.engine.mod.ModGames requireGames() throws org.fogofwarlabs.sc4j.engine.mod.ModException;
   public org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames findPlaybackGames();
   public org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames requirePlaybackGames() throws org.fogofwarlabs.sc4j.engine.mod.ModException;
-  public org.fogofwarlabs.sc4j.engine.mod.ModRun(org.fogofwarlabs.sc4j.engine.mod.ModContext, org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity, org.fogofwarlabs.sc4j.engine.game.GameDefinition, org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames, org.fogofwarlabs.sc4j.engine.resource.ResourceProvider, java.util.List<org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>>, java.util.List<org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>>, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile, org.fogofwarlabs.sc4j.engine.mod.ModServices);
+  public org.fogofwarlabs.sc4j.engine.mod.ModRun(org.fogofwarlabs.sc4j.engine.mod.ModContext, org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity, org.fogofwarlabs.sc4j.engine.game.GameDefinition, org.fogofwarlabs.sc4j.engine.mod.ModPlaybackGames, org.fogofwarlabs.sc4j.engine.resource.ResourceProvider, java.util.List<org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>>, java.util.List<org.fogofwarlabs.sc4j.engine.file.GameFileFormat<?>>, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore, org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesFile, org.fogofwarlabs.sc4j.engine.mod.ModServices);
   public org.fogofwarlabs.sc4j.engine.mod.ModServices getServices();
   public org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity getIdentity();
   public org.fogofwarlabs.sc4j.engine.resource.ResourceProvider findResourceProvider();
@@ -1127,7 +1127,6 @@ public final class org.fogofwarlabs.sc4j.engine.mod.ModRun {
   public org.fogofwarlabs.sc4j.net.discovery.LanRoomNetwork createLanRooms();
   public void saveChangedSettings() throws java.io.IOException;
   public void saveSettings() throws java.io.IOException;
-  public void setSavedSettings(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.mod.ModServices {

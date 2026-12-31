@@ -583,6 +583,9 @@ public final class ScriptDebugger {
      * Evaluates code in a scope object, a console: names resolve in the scope, then in the code's earlier declarations, then in the global
      * object. The declarations of the code stay for the later code of the same scope until code of the scope runs out of memory or budget; an
      * assignment to a name that none of them has defines it on the scope. Code of a scope whose earlier code is paused throws an error.
+     * <p>
+     * Reading a name that does not exist throws a {@code ReferenceError}. {@code typeof} of such a name returns {@code "undefined"} if the scope is
+     * the global object ({@link #getGlobalObject}); in any other scope it throws a {@code ReferenceError}.
      *
      * @param scope     the scope object
      * @param thisValue the {@code this} value of the code, or {@code null} for {@code undefined}

@@ -75,7 +75,7 @@ final class InspectorScriptTask implements InspectorTask {
     @Override
     public void run(@Nullable InspectedTarget target) {
         if (target != null && this.claim()) {
-            this.request.getSession().runRequest(this.request, target);
+            this.request.getSession().getEvaluator().run(this.request, target);
         }
     }
 }

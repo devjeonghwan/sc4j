@@ -356,7 +356,7 @@ final class InspectorServer implements Closeable {
             }
 
             if (!isLoopbackHost(request.findHeader("Host")) || !isAllowedOrigin(request.findHeader("Origin"))) {
-                writeResponse(output, "403 Forbidden", TEXT_TYPE, "Only DevTools on this machine may connect.");
+                writeResponse(output, "403 Forbidden", TEXT_TYPE, "The Host or Origin header is not accepted.");
 
                 return;
             }

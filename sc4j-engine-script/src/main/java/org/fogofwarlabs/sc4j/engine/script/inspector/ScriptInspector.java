@@ -44,6 +44,8 @@ import java.util.regex.Pattern;
  */
 @OpenToMods("The server accepts connections only from this computer. Script code runs only in the script machine; a domain has only its owner's methods.")
 public final class ScriptInspector {
+    private static final @NotNull Logger LOGGER = Logger.of(ScriptInspector.class);
+
     /**
      * The address the server listens on.
      */
@@ -59,12 +61,9 @@ public final class ScriptInspector {
 
     private static final @NotNull Set<@NotNull String> OWN_DOMAINS = Set.of("Runtime", "Debugger");
 
+    private static final @NotNull String DETACHED_MESSAGE = "The script machine was detached.";
+
     private static final @NotNull String WARNING_TYPE = "warning";
-
-    private static final @NotNull String DETACHED_MESSAGE = "The script machine was detached";
-
-    private static final @NotNull Logger LOGGER = Logger.of(ScriptInspector.class);
-
     private static final @NotNull String ERROR_CLASS = "Error";
     private static final @NotNull Pattern ERROR_NAME = Pattern.compile("[A-Za-z_$][\\w$]*");
 
@@ -365,7 +364,7 @@ public final class ScriptInspector {
         String domainName = domain.getName();
 
         if (OWN_DOMAINS.contains(domainName) || this.domains.putIfAbsent(domainName, domain) != null) {
-            throw Exceptions.newIllegalArgumentException("The inspector already has a domain {0}", domainName);
+            throw Exceptions.newIllegalArgumentException("The inspector already has a domain {0}.", domainName);
         }
     }
 
@@ -734,7 +733,7 @@ public final class ScriptInspector {
         InspectedTarget current = this.inspected;
 
         if (current == null) {
-            throw Exceptions.newIllegalStateException("The inspector {0} is attached to no target", this.name);
+            throw Exceptions.newIllegalStateException("The inspector {0} is attached to no target.", this.name);
         }
 
         return this.logObjects.createExceptionDetails(current, exception);
@@ -752,7 +751,7 @@ public final class ScriptInspector {
         String domainName = domain.getName();
 
         if (this.domains.get(domainName) != domain) {
-            throw Exceptions.newIllegalArgumentException("The domain {0} was not added to the inspector", domainName);
+            throw Exceptions.newIllegalArgumentException("The domain {0} was not added to the inspector.", domainName);
         }
 
         String message = createEvent(domainName + "." + event, parameters);

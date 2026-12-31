@@ -34,7 +34,6 @@ public final class ControlledFrameDriver implements FrameDriver {
     private final @NotNull ControlConsole console;
 
     private final @NotNull SimulationControl simulation;
-    private final @NotNull GameEvents events;
     private final @NotNull GameDomain gameDomain;
 
     private final @NotNull ControlOperations operations;
@@ -61,23 +60,23 @@ public final class ControlledFrameDriver implements FrameDriver {
         this.console   = new ControlConsole(this.inspector, client.getWork());
 
         this.simulation = new SimulationControl();
-        this.events     = new GameEvents(this.simulation, this.inspector, this.console);
 
         this.operations = new ControlOperations(this.simulation);
         this.input      = new ControlInput(client.getInjectedInput());
         this.pictures   = new FramePictures(client);
 
-        ControlledGame game = new ControlledGame(client, this.simulation, this.events);
+        GameEvents events = new GameEvents(this.simulation, this.console);
+        ControlledGame game = new ControlledGame(client, this.simulation, events);
         PageDomain pageDomain = new PageDomain(this.inspector, this.operations, game, this.pictures);
 
-        this.gameDomain = new GameDomain(this.inspector, this.console, this.operations, game);
+        this.gameDomain = new GameDomain(this.inspector, this.console, this.operations, game, events);
 
         this.windowInputFilter = new WindowInputFilter(this.simulation);
         this.control           = new ClientControl(this.simulation, this.inspector, this.console);
 
         this.hostTime = 0L;
 
-        this.simulation.addListener(this.events);
+        this.simulation.addListener(events);
 
         // Requests have no time limit. A frame that loads a game can be longer than the default limit.
         this.inspector.setRequestTimeout(null);
@@ -233,7 +232,7 @@ public final class ControlledFrameDriver implements FrameDriver {
         this.cancelOnQuit();
 
         this.simulation.beginFrame(hostTime);
-        this.events.sendEnds(this.gameDomain);
+        this.gameDomain.sendEnds();
     }
 
     /**
@@ -265,7 +264,7 @@ public final class ControlledFrameDriver implements FrameDriver {
     public void endUpdate() {
         this.simulation.endUpdate();
         this.cancelOnQuit();
-        this.events.sendEnds(this.gameDomain);
+        this.gameDomain.sendEnds();
     }
 
     /**
@@ -295,7 +294,7 @@ public final class ControlledFrameDriver implements FrameDriver {
     @Override
     public void endFrame(boolean drawn) {
         this.simulation.endFrame();
-        this.events.sendEnds(this.gameDomain);
+        this.gameDomain.sendEnds();
         this.operations.endFrame(drawn);
     }
 
@@ -308,7 +307,7 @@ public final class ControlledFrameDriver implements FrameDriver {
     @Override
     public void close() {
         this.simulation.endOpening();
-        this.events.sendEnds(this.gameDomain);
+        this.gameDomain.sendEnds();
         this.operations.failAll(CLOSED_MESSAGE);
 
         this.console.close();

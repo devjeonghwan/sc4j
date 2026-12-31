@@ -40,8 +40,6 @@ import org.fogofwarlabs.sc4j.engine.mod.ModFiles;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.profile.Profile;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileSection;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PixelStorage;
-import org.fogofwarlabs.sc4j.engine.resource.graphics.PngCodec;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
@@ -50,7 +48,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -142,13 +139,6 @@ public final class SceneClient implements AutoCloseable {
     private static final float FULL = 1f;
 
     private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
-
-    private static final int WINDOW_COLOR_TARGET = 0;
-    private static final int RGBA_BYTES = 4;
-    private static final int GREEN_OFFSET = 1;
-    private static final int BLUE_OFFSET = 2;
-    private static final int OPAQUE_ARGB = 0xFF000000;
-    private static final @NotNull String CAPTURE_TASK_NAME = "save-frame";
 
     /**
      * The time of a frame after which no further task of the frame lane starts.
@@ -431,76 +421,6 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * Encodes one drawn frame as an opaque PNG picture with the rows from top to bottom and passes it to an output.
-     *
-     * @param <T> the type of the output's result
-     */
-    private static final class FrameCapture<T> {
-        /**
-         * Receives the encoded picture.
-         *
-         * @param <T> the type of the output's result
-         */
-        @FunctionalInterface
-        private interface Output<T> {
-            /**
-             * Writes the PNG bytes of the picture.
-             *
-             * @param picture the PNG bytes
-             * @return the result of the output, such as the written file
-             * @throws IOException if the picture cannot be written
-             */
-            @NotNull T write(byte @NotNull [] picture) throws IOException;
-        }
-
-        private static @NotNull PixelStorage toPicture(@NotNull ByteBuffer pixels, int width, int height) {
-            int[] colors = new int[width * height];
-
-            for (int pixel = 0; pixel < colors.length; pixel++) {
-                int offset = pixel * RGBA_BYTES;
-
-                colors[pixel] = OPAQUE_ARGB | Byte.toUnsignedInt(pixels.get(offset)) << Short.SIZE |
-                                Byte.toUnsignedInt(pixels.get(offset + GREEN_OFFSET)) << Byte.SIZE |
-                                Byte.toUnsignedInt(pixels.get(offset + BLUE_OFFSET));
-            }
-
-            return PixelStorage.ofRgba(width, height, colors);
-        }
-
-
-        private final @NotNull String target;
-        private final @NotNull Output<T> output;
-        private final @NotNull CompletableFuture<@NotNull T> written;
-
-        /**
-         * Creates a {@link FrameCapture} instance.
-         *
-         * @param target the name of the output in log messages
-         * @param output the output that receives the picture
-         */
-        private FrameCapture(@NotNull String target, @NotNull Output<T> output) {
-            this.target  = target;
-            this.output  = output;
-            this.written = new CompletableFuture<>();
-        }
-
-        private void write(@NotNull ByteBuffer pixels, int width, int height) {
-            T result;
-
-            try {
-                result = this.output.write(PngCodec.write(toPicture(pixels, width, height)));
-            } catch (IOException | RuntimeException exception) {
-                LOGGER.warning("FRAME NOT CAPTURED: {0}: {1}", this.target, exception.getMessage());
-                this.written.completeExceptionally(exception);
-
-                return;
-            }
-
-            this.written.complete(result);
-        }
-    }
-
-    /**
      * Cuts the clip of a drag to the window's own clip.
      *
      * @param dragClip   the clip of the drag in framebuffer pixels
@@ -547,7 +467,7 @@ public final class SceneClient implements AutoCloseable {
     private final @NotNull FrameDriver driver;
 
     private final @NotNull List<@NotNull FrameListener> frameListeners;
-    private final @NotNull List<@NotNull FrameCapture<?>> captures;
+    private final @NotNull FrameCaptures captures;
 
     private final @NotNull WorkQueue frameQueue;
     private final @NotNull WorkLane frameLane;
@@ -667,7 +587,7 @@ public final class SceneClient implements AutoCloseable {
         this.driver = controlPort != null ? new ControlledFrameDriver(this, controlPort) : new HostFrameDriver();
 
         this.frameListeners = new CopyOnWriteArrayList<>();
-        this.captures       = new ArrayList<>();
+        this.captures       = new FrameCaptures(this.device, this.work.getBlocking());
 
         this.frameQueue = new WorkQueue();
         this.frameLane  = this.frameQueue.getLane(this.work);
@@ -1212,7 +1132,7 @@ public final class SceneClient implements AutoCloseable {
      * @return the future of the PNG bytes, which is cancelled if the client closes before it draws a frame
      */
     public @NotNull CompletableFuture<byte @NotNull []> captureFrame() {
-        return this.capture("memory", picture -> picture);
+        return this.captures.add("memory", picture -> picture);
     }
 
     /**
@@ -1224,20 +1144,12 @@ public final class SceneClient implements AutoCloseable {
      *         before it draws a frame
      */
     public @NotNull CompletableFuture<@NotNull LocalFile> captureFrame(@NotNull LocalFile file) {
-        return this.capture(file.toString(), picture -> {
+        return this.captures.add(file.toString(), picture -> {
             file.write(picture);
             LOGGER.info("FRAME SAVED: {0}", file);
 
             return file;
         });
-    }
-
-    private <T> @NotNull CompletableFuture<@NotNull T> capture(@NotNull String target, FrameCapture.@NotNull Output<T> output) {
-        FrameCapture<T> capture = new FrameCapture<>(target, output);
-
-        this.captures.add(capture);
-
-        return capture.written;
     }
 
     /**
@@ -1388,7 +1300,7 @@ public final class SceneClient implements AutoCloseable {
 
         this.drawFrame(current);
         this.inputScriptFrame++;
-        this.writeCaptures(framebufferWidth, framebufferHeight);
+        this.captures.write(framebufferWidth, framebufferHeight);
 
         this.driver.endFrame(true);
         this.saveChangedSettings();
@@ -1622,26 +1534,6 @@ public final class SceneClient implements AutoCloseable {
         }
     }
 
-    /**
-     * Reads the pixels of the drawn frame and passes them to every pending capture.
-     */
-    private void writeCaptures(int framebufferWidth, int framebufferHeight) {
-        if (this.captures.isEmpty()) {
-            return;
-        }
-
-        List<FrameCapture<?>> drawn = List.copyOf(this.captures);
-        ByteBuffer pixels = ByteBuffer.allocateDirect(Math.multiplyExact(Math.multiplyExact(framebufferWidth, framebufferHeight), RGBA_BYTES));
-
-        this.captures.clear();
-        this.device.getWindowTarget().readPixels(WINDOW_COLOR_TARGET, 0, 0, framebufferWidth, framebufferHeight, pixels);
-
-        // The client's scope waits for durable tasks, so the last frame is saved too.
-        for (FrameCapture<?> capture : drawn) {
-            this.work.getBlocking().executeDurable(CAPTURE_TASK_NAME, () -> capture.write(pixels, framebufferWidth, framebufferHeight));
-        }
-    }
-
     private void saveChangedSettings() {
         try {
             this.run.saveChangedSettings();
@@ -1719,7 +1611,7 @@ public final class SceneClient implements AutoCloseable {
                 this.profile::endSession,
                 this.uploads::close,
                 this.music::close,
-                () -> this.captures.forEach(capture -> capture.written.cancel(false)),
+                this.captures::cancel,
                 this.work::close,
                 this::unbindVolumes,
                 () -> this.run.getContext().getSettings().removeListener(this.settingsListener)

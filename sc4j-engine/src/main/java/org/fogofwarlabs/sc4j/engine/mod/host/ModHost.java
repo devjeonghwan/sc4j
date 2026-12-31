@@ -156,9 +156,9 @@ public final class ModHost implements AutoCloseable {
         }
 
         ModRun run = new ModRun(context, identity, gameDefinition, games, registration.findResourceProvider(), replayFormats, saveFormats,
-                                optionValues, boot.getSettingsStore(), optionsFile, createServices(options, identity));
+                                optionValues, boot.getSettingsStore(), boot.getTypedSettings().getSavedSettings(), optionsFile,
+                                createServices(options, identity));
 
-        run.setSavedSettings(boot.getTypedSettings().getSavedSettings());
         boot.addShutdownStep(run::saveChangedSettings);
 
         return new ModHost(boot, run, registration, options.findClientPlatform(), options.getUserPrompt());

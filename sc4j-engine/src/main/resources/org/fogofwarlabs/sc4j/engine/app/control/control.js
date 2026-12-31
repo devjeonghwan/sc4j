@@ -15,7 +15,7 @@
 
     const readTicks = ticks => {
         if (!Number.isInteger(ticks) || ticks < 1 || ticks > MAXIMUM_TICKS) {
-            throw new RangeError("'ticks' must be a whole number, 1 or more");
+            throw new RangeError("'ticks' must be a whole number, 1 or more.");
         }
 
         return ticks;
@@ -27,7 +27,7 @@
         }
 
         if (!Number.isFinite(timeLimit) || timeLimit <= 0) {
-            throw new RangeError("'timeLimit' must be a number of milliseconds above 0");
+            throw new RangeError("'timeLimit' must be a number of milliseconds above 0.");
         }
 
         return timeLimit;

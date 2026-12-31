@@ -20,6 +20,6 @@ public final class ScriptInspectorParameterException extends RuntimeException {
      * @param expected what the parameter must be, such as {@code a string}
      */
     public ScriptInspectorParameterException(@NotNull String name, @NotNull String expected) {
-        super(Exceptions.format("'{0}' must be {1}", name, expected));
+        super(Exceptions.format("'{0}' must be {1}.", name, expected));
     }
 }

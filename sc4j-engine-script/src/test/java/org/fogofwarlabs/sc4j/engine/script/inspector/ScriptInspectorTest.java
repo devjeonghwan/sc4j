@@ -807,7 +807,7 @@ final class ScriptInspectorTest {
             client.evaluateValue("counter");
             scenario.getInspector().detach(scenario.getTarget());
 
-            Assertions.assertEquals("The script machine was detached",
+            Assertions.assertEquals("The script machine was detached.",
                                     DevToolsClientScenario.asObject(client.awaitAnswer(detached).get("error")).get("message"));
 
             scenario.getInspector().attach(scenario.getTarget());
@@ -820,7 +820,7 @@ final class ScriptInspectorTest {
             });
 
             Assertions.assertThrows(ScriptException.class, () -> scenario.getMachine().call("trap"));
-            Assertions.assertEquals("The script machine was reset",
+            Assertions.assertEquals("The script machine was reset.",
                                     DevToolsClientScenario.asObject(client.awaitAnswer(reset).get("error")).get("message"));
         }
     }
@@ -831,7 +831,7 @@ final class ScriptInspectorTest {
              DevToolsClientScenario client = scenario.connect()) {
             Map<String, Object> answer = client.send("Runtime.evaluate", Map.of("expression", "new Promise(() => {})", "awaitPromise", true));
 
-            Assertions.assertEquals("The promise was garbage-collected before it settled",
+            Assertions.assertEquals("The promise was garbage-collected before it settled.",
                                     DevToolsClientScenario.asObject(answer.get("error")).get("message"));
         }
     }

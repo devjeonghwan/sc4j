@@ -122,7 +122,7 @@ final class ClientControlScriptTest {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             scenario.startGame();
 
-            Assertions.assertEquals(List.of("RangeError", "RangeError", "RangeError", "No condition has the id 1"), runValue(scenario, """
+            Assertions.assertEquals(List.of("RangeError", "RangeError", "RangeError", "No condition has the id 1."), runValue(scenario, """
                     const errors = [];
                     for (const [ticks, options] of [[0, () => true], [1.5, () => true], [1, {until: () => true, timeLimit: 0}]]) {
                         await control.advance(ticks, options).catch(error => errors.push(error.name));

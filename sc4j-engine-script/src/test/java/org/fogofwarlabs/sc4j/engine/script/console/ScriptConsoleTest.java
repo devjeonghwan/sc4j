@@ -176,6 +176,15 @@ final class ScriptConsoleTest {
     }
 
     @Test
+    void typeof_of_an_absent_name_is_undefined_in_an_evaluation() {
+        Map<String, Object> read = this.client.call("Runtime.evaluate", Map.of("expression", "absent"));
+
+        Assertions.assertEquals("undefined", this.evaluate("typeof absent"));
+        Assertions.assertEquals("none", this.evaluate("typeof absent === 'undefined' ? 'none' : absent"));
+        Assertions.assertTrue(readDescription(DevToolsClientScenario.asObject(read.get("exceptionDetails"))).startsWith("ReferenceError"));
+    }
+
+    @Test
     void apis_share_one_machine_and_their_host_functions_are_not_global() throws Exception {
         this.console.close();
         this.console = this.open(this::define, definition -> {

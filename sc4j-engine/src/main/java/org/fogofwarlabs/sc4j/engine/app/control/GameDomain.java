@@ -15,10 +15,11 @@ import java.util.Map;
 
 /**
  * Handles the domain {@code Game}, which returns the state and the state hash of a client's games and holds, advances and resumes them
- * ({@link ControlledGame}). The event {@code Game.ended} is sent once for each game that ends ({@link GameEvents#sendEnds}).
+ * ({@link ControlledGame}). The event {@code Game.ended} is sent once for each game that ends ({@link #sendEnds()}).
  */
 final class GameDomain implements ScriptInspectorDomain {
     private static final @NotNull String NAME = "Game";
+    private static final @NotNull String ENDED_EVENT = "ended";
 
     private static double readTimeLimit(@NotNull ScriptInspectorRequest request) {
         if (request.getParameters().get("timeLimit") == null) {
@@ -40,22 +41,25 @@ final class GameDomain implements ScriptInspectorDomain {
 
     private final @NotNull ControlOperations operations;
     private final @NotNull ControlledGame game;
+    private final @NotNull GameEvents events;
 
     /**
      * Creates a {@link GameDomain} instance.
      *
      * @param inspector  the inspector of the requests
-     * @param console    the console that evaluates the conditions of advances
+     * @param console    the console that evaluates the conditions of advances and whose script code receives the ends
      * @param operations the operations of the client
      * @param game       the game operations
+     * @param events     the events of the games, which hold the ends that are not sent
      */
     GameDomain(@NotNull ScriptInspector inspector, @NotNull ControlConsole console,
-               @NotNull ControlOperations operations, @NotNull ControlledGame game) {
+               @NotNull ControlOperations operations, @NotNull ControlledGame game, @NotNull GameEvents events) {
         this.inspector = inspector;
         this.console   = console;
 
         this.operations = operations;
         this.game       = game;
+        this.events     = events;
     }
 
     /**
@@ -86,6 +90,17 @@ final class GameDomain implements ScriptInspectorDomain {
             case "resume" -> this.operations.start(this.game.createResume(reply));
             case "quit" -> this.operations.start(this.game.createQuit(reply));
             default -> request.failUnknownMethod();
+        }
+    }
+
+    /**
+     * Sends the ends that were reported since the last call to the connections that have the domain enabled, as the event {@code Game.ended}, and
+     * to the script code, as the event {@code ended}.
+     */
+    void sendEnds() {
+        for (Map<String, Object> end : this.events.removePendingEnds()) {
+            this.inspector.sendEvent(this, ENDED_EVENT, end);
+            this.console.sendEvent(ENDED_EVENT, end);
         }
     }
 

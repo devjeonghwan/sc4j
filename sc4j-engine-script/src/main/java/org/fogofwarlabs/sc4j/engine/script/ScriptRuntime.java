@@ -30,7 +30,7 @@ import java.util.Arrays;
  */
 public final class ScriptRuntime implements AutoCloseable {
     /**
-     * The system property that names the folder of the wasmtime library ({@link #open()}).
+     * The system property that names the folder of the wasmtime library ({@link #open(WorkScope)}).
      */
     private static final @NotNull String LIBRARY_PATH_PROPERTY = "org.fogofwarlabs.sc4j.wasmtime.librarypath";
     /**

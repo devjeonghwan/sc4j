@@ -165,7 +165,7 @@ public final class ScriptConsoleDefinition {
 
     private void addFunction(@NotNull String name, @NotNull DefinedFunction function) {
         if (this.functions.putIfAbsent(name, function) != null) {
-            throw Exceptions.newIllegalArgumentException("The console already has a function {0}", name);
+            throw Exceptions.newIllegalArgumentException("The console already has a function {0}.", name);
         }
     }
 
@@ -180,7 +180,7 @@ public final class ScriptConsoleDefinition {
      */
     public @NotNull ScriptConsoleDefinition addPrelude(@NotNull String fileName, @NotNull String source) {
         if (fileName.equals(ScriptConsole.PRELUDE_FILE_NAME) || this.preludes.putIfAbsent(fileName, source) != null) {
-            throw Exceptions.newIllegalArgumentException("The console already has a prelude {0}", fileName);
+            throw Exceptions.newIllegalArgumentException("The console already has a prelude {0}.", fileName);
         }
 
         return this;

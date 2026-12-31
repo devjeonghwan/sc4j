@@ -500,6 +500,37 @@ final class ScriptDebuggerTest {
     }
 
     @Test
+    void typeof_of_an_absent_name_is_undefined_in_the_global_scope() throws IOException, ScriptException {
+        try (ScriptMachine machine = createMachine()) {
+            ScriptDebugger debugger = requireDebugger(machine);
+            ScriptDebugValue global = debugger.getGlobalObject();
+            ScriptDebugResult read = debugger.evaluate(global, global, "absent");
+
+            Assertions.assertEquals("undefined", debugger.evaluate(global, global, "typeof absent").getValue().findPrimitive());
+            Assertions.assertTrue(read.isThrown());
+            Assertions.assertEquals("ReferenceError", read.getValue().getClassName());
+            Assertions.assertTrue(debugger.evaluate(global, global, "typeof absent.length").isThrown());
+
+            Assertions.assertFalse(debugger.evaluate(global, global, "assigned = 3").isThrown());
+            Assertions.assertEquals("number 3", debugger.evaluate(global, global, "typeof assigned + ' ' + assigned").getValue().findPrimitive());
+            Assertions.assertEquals(3.0, debugger.evaluate("assigned").getValue().findPrimitive());
+        }
+    }
+
+    @Test
+    void typeof_of_an_absent_name_throws_in_another_scope() throws IOException, ScriptException {
+        try (ScriptMachine machine = createMachine()) {
+            ScriptDebugger debugger = requireDebugger(machine);
+            ScriptDebugValue scope = debugger.evaluate("({ given: 2 })").getValue();
+            ScriptDebugResult result = debugger.evaluate(scope, null, "typeof absent");
+
+            Assertions.assertEquals("number", debugger.evaluate(scope, null, "typeof given").getValue().findPrimitive());
+            Assertions.assertTrue(result.isThrown());
+            Assertions.assertEquals("ReferenceError", result.getValue().getClassName());
+        }
+    }
+
+    @Test
     void a_restored_snapshot_drops_the_values() throws IOException, ScriptException {
         try (ScriptMachine machine = createMachine()) {
             ScriptDebugger debugger = requireDebugger(machine);

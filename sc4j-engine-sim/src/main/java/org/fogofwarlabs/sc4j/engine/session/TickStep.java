@@ -74,7 +74,7 @@ final class TickStep {
      *
      * @param game                the shown game, whose pacer is held
      * @param clock               the held client time
-     * @param maximumMicroseconds the most client time to add, in microseconds
+     * @param maximumMicroseconds the maximum client time to add, in microseconds
      */
     void advance(@NotNull ShownGame game, @NotNull ClientClock clock, long maximumMicroseconds) {
         SimulationPacer pacer = game.getPacer();

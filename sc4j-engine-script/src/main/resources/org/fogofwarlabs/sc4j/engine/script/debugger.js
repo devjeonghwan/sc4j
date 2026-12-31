@@ -389,7 +389,8 @@
                                         '})');
 
     // Creates the catch-all object of a console: it has every string name that the global object has not; reading one reads it from the scope
-    // or throws a ReferenceError, and assigning one defines it on the scope.
+    // or throws a ReferenceError, and assigning one defines it on the scope. The traps of typeof and of a read are the same, so that typeof of a
+    // name that does not exist throws a ReferenceError too.
     function createCatchAll(scope) {
         var handler = createObject(null);
 
@@ -422,8 +423,12 @@
         var console = reflectApply(weakMapGet, consoles, [scope]);
 
         if (console === undefined || console.done) {
+            // For the global object the catch-all object is empty. A name that does not exist is then unresolvable: reading it throws a
+            // ReferenceError, typeof returns 'undefined', and assigning it in sloppy code defines it on the global object.
+            var catchAll = scope === globalObject ? createObject(null) : createCatchAll(scope);
+
             console = createObject(null);
-            console.generator = reflectApply(createConsoleFunction(createCatchAll(scope)), thisValue, [directEval, scope]);
+            console.generator = reflectApply(createConsoleFunction(catchAll), thisValue, [directEval, scope]);
             console.done = false;
             reflectApply(generatorNext, console.generator, []);
             reflectApply(weakMapSet, consoles, [scope, console]);

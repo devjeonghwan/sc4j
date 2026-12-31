@@ -67,7 +67,7 @@ public final class SimulationAdvance {
         /**
          * Creates a {@link Builder} instance without condition and without time limit.
          *
-         * @param ticks the most ticks the advance runs, at least {@code 1}
+         * @param ticks the maximum number of ticks the advance runs, at least {@code 1}
          * @throws IllegalArgumentException if the ticks are below {@code 1}
          */
         public Builder(int ticks) {
@@ -149,7 +149,7 @@ public final class SimulationAdvance {
     }
 
     /**
-     * @return the most ticks the advance runs
+     * @return the maximum number of ticks the advance runs
      */
     public int getTicks() {
         return this.ticks;

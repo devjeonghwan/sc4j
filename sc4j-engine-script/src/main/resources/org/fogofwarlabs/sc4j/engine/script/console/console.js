@@ -76,7 +76,7 @@
 
     const on = (event, listener) => {
         if (typeof listener !== 'function') {
-            throw new TypeError('The listener must be a function');
+            throw new TypeError('The listener must be a function.');
         }
 
         const name = String(event);
@@ -98,7 +98,7 @@
 
     const addCondition = condition => {
         if (typeof condition !== 'function') {
-            throw new TypeError('The condition must be a function');
+            throw new TypeError('The condition must be a function.');
         }
 
         const id = createConditionId();
@@ -145,13 +145,13 @@
         const condition = conditions.get(id);
 
         if (condition === undefined) {
-            throw new Error(`No condition has the id ${id}`);
+            throw new Error(`No condition has the id ${id}.`);
         }
 
         const result = condition();
 
         if (result instanceof Promise) {
-            throw new TypeError('A condition returns a value, not a promise');
+            throw new TypeError('A condition returns a value, not a promise.');
         }
 
         return Boolean(result);

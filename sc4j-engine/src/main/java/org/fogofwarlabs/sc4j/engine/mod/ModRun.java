@@ -50,7 +50,7 @@ public final class ModRun {
 
     private final @NotNull SettingValues options;
     private final @NotNull SettingValueStore settingsStore;
-    private @NotNull SettingsSchema savedSettings;
+    private final @NotNull SettingsSchema savedSettings;
     private final @NotNull SettingValuesFile optionsFile;
 
     private final @NotNull ModServices services;
@@ -70,6 +70,7 @@ public final class ModRun {
      * @param saveFormats      the formats of the mod's saved games in registration order, copied
      * @param options          the values of the mod's in-game options
      * @param settingsStore    where the run's settings are saved: the mod's settings file and the shared one
+     * @param savedSettings    the settings whose values are saved; the settings files keep their stored values of all other settings
      * @param optionsFile      where the run's options are saved
      * @param services         the services of the run
      */
@@ -77,7 +78,8 @@ public final class ModRun {
     public ModRun(@NotNull ModContext context, @NotNull ModIdentity identity,
                   @NotNull GameDefinition gameDefinition, @Nullable ModPlaybackGames games, @Nullable ResourceProvider resourceProvider,
                   @NotNull List<@NotNull GameFileFormat<?>> replayFormats, @NotNull List<@NotNull GameFileFormat<?>> saveFormats,
-                  @NotNull SettingValues options, @NotNull SettingValueStore settingsStore, @NotNull SettingValuesFile optionsFile,
+                  @NotNull SettingValues options, @NotNull SettingValueStore settingsStore, @NotNull SettingsSchema savedSettings,
+                  @NotNull SettingValuesFile optionsFile,
                   @NotNull ModServices services) {
         this.context  = context;
         this.identity = identity;
@@ -91,7 +93,7 @@ public final class ModRun {
 
         this.options       = options;
         this.settingsStore = settingsStore;
-        this.savedSettings = settingsStore.getSchema();
+        this.savedSettings = savedSettings;
         this.optionsFile   = optionsFile;
 
         this.services = services;
@@ -193,16 +195,6 @@ public final class ModRun {
      */
     public @NotNull SettingValues getOptions() {
         return this.options;
-    }
-
-    /**
-     * Sets the settings whose values are saved. The settings files keep their stored values of all other settings.
-     *
-     * @param savedSettings the settings that are saved, by default all
-     */
-    @ApiStatus.Internal
-    public void setSavedSettings(@NotNull SettingsSchema savedSettings) {
-        this.savedSettings = savedSettings;
     }
 
     /**

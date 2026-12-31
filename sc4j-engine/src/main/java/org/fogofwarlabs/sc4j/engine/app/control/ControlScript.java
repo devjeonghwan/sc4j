@@ -74,7 +74,7 @@ final class ControlScript implements ScriptConsoleApi {
         int ticks = arguments.getInt(index);
 
         if (ticks < 1) {
-            throw new ScriptException(ScriptErrorType.RANGE_ERROR, "'ticks' must be 1 or more");
+            throw new ScriptException(ScriptErrorType.RANGE_ERROR, "'ticks' must be 1 or more.");
         }
 
         return ticks;
@@ -84,7 +84,7 @@ final class ControlScript implements ScriptConsoleApi {
         double number = arguments.getDouble(index);
 
         if (!Double.isFinite(number)) {
-            throw new ScriptException(ScriptErrorType.RANGE_ERROR, Exceptions.format("'{0}' must be a finite number", name));
+            throw new ScriptException(ScriptErrorType.RANGE_ERROR, Exceptions.format("'{0}' must be a finite number.", name));
         }
 
         return number;
@@ -114,7 +114,7 @@ final class ControlScript implements ScriptConsoleApi {
 
     private static int readModifiers(@NotNull ScriptCall arguments, int index) throws ScriptException {
         if (!(arguments.findPlainValue(index) instanceof List<?> names)) {
-            throw new ScriptException(ScriptErrorType.TYPE_ERROR, "'modifiers' must be an array");
+            throw new ScriptException(ScriptErrorType.TYPE_ERROR, "'modifiers' must be an array.");
         }
 
         int modifiers = 0;

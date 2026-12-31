@@ -1,14 +1,10 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
-import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -82,8 +78,7 @@ public final class SimulationControl implements GameStage {
         ENDED
     }
 
-    private final @NotNull List<@NotNull SimulationControlListener> listeners;
-    private final @NotNull TickListener tickListener;
+    private final @NotNull GameReporter reporter;
 
     private final @NotNull ClientClock clock;
     private final @NotNull TickStep step;
@@ -94,16 +89,6 @@ public final class SimulationControl implements GameStage {
     private @Nullable SimulationEnd end;
     private int lastTick;
 
-    private boolean opening;
-    /**
-     * Whether the shown game, or the last one, was shown during the current opening.
-     */
-    private boolean shownInOpening;
-    /**
-     * The end of a game that was shown and left during the current opening, while the listeners were not called for it.
-     */
-    private @Nullable SimulationEnd unreportedEnd;
-
     private @Nullable SimulationAdvance advance;
     private boolean drawSkippable;
 
@@ -112,8 +97,7 @@ public final class SimulationControl implements GameStage {
      * {@link #release} is called while no game is shown.
      */
     public SimulationControl() {
-        this.listeners    = new ArrayList<>();
-        this.tickListener = (game, tick) -> this.notifyTick(game);
+        this.reporter = new GameReporter();
 
         this.clock                    = new ClientClock();
         this.step                     = new TickStep();
@@ -123,10 +107,6 @@ public final class SimulationControl implements GameStage {
         this.holding  = true;
         this.end      = null;
         this.lastTick = 0;
-
-        this.opening        = false;
-        this.shownInOpening = false;
-        this.unreportedEnd  = null;
 
         this.advance       = null;
         this.drawSkippable = false;
@@ -209,7 +189,7 @@ public final class SimulationControl implements GameStage {
     }
 
     /**
-     * Sets the most client time that one frame of an advance adds. The length of a longer tick is added in several frames, and the tick runs in
+     * Sets the maximum client time that one frame of an advance adds. The length of a longer tick is added in several frames, and the tick runs in
      * the last of them. Without a limit, which is the default, the length of a tick is added in the frame that runs it. The value applies to the
      * shown game and to all later ones.
      *
@@ -241,7 +221,7 @@ public final class SimulationControl implements GameStage {
      * @param listener the listener
      */
     public void addListener(@NotNull SimulationControlListener listener) {
-        this.listeners.add(listener);
+        this.reporter.addListener(listener);
     }
 
     /**
@@ -250,7 +230,7 @@ public final class SimulationControl implements GameStage {
      * @param listener the listener; a listener that was not added changes nothing
      */
     public void removeListener(@NotNull SimulationControlListener listener) {
-        this.listeners.remove(listener);
+        this.reporter.removeListener(listener);
     }
 
     /**
@@ -292,13 +272,12 @@ public final class SimulationControl implements GameStage {
         }
 
         this.leave();
-        this.reportLeftEnd();
+        this.reporter.beginGame();
 
-        ShownGame game = new ShownGame(this.tickListener, session, pacer);
+        ShownGame game = new ShownGame(this.reporter, session, pacer);
 
-        this.shown          = game;
-        this.end            = null;
-        this.shownInOpening = this.opening;
+        this.shown = game;
+        this.end   = null;
 
         if (game.isNetwork()) {
             this.stopAdvance(SimulationAdvance.Stop.BLOCKED);
@@ -362,7 +341,10 @@ public final class SimulationControl implements GameStage {
             if (found != null) {
                 this.end(found);
             } else {
-                this.endLeftGame(game);
+                SimulationEnd left = new SimulationEnd.Builder(SimulationEnd.LEFT_REASON).setMessage("The game was left.").build();
+
+                this.setEnd(game, left);
+                this.reporter.reportLeftGame(left);
             }
         }
 
@@ -372,22 +354,6 @@ public final class SimulationControl implements GameStage {
         game.release();
 
         this.clock.release();
-    }
-
-    /**
-     * Sets the end of a game that is left without another end. The listeners are called for a game that was shown during the current opening only
-     * when the opening ends.
-     */
-    private void endLeftGame(@NotNull ShownGame game) {
-        SimulationEnd left = new SimulationEnd.Builder(SimulationEnd.LEFT_REASON).setMessage("The game was left.").build();
-
-        this.setEnd(game, left);
-
-        if (this.shownInOpening) {
-            this.unreportedEnd = left;
-        } else {
-            this.notifyEnded(left);
-        }
     }
 
     /**
@@ -408,14 +374,14 @@ public final class SimulationControl implements GameStage {
             return;
         }
 
-        this.reportLeftEnd();
+        this.reporter.reportDelayedEnd();
         this.setEnd(game, end);
 
         if (game == null) {
             this.lastTick = 0;
         }
 
-        this.notifyEnded(end);
+        this.reporter.reportEnd(end);
     }
 
     private void setEnd(@Nullable ShownGame game, @NotNull SimulationEnd end) {
@@ -440,9 +406,7 @@ public final class SimulationControl implements GameStage {
      * returns it immediately.
      */
     public void beginOpening() {
-        this.endOpening();
-
-        this.opening = true;
+        this.reporter.beginOpening();
     }
 
     /**
@@ -450,10 +414,7 @@ public final class SimulationControl implements GameStage {
      * were not called yet. Does nothing without an opening.
      */
     public void endOpening() {
-        this.opening        = false;
-        this.shownInOpening = false;
-
-        this.reportLeftEnd();
+        this.reporter.endOpening();
     }
 
     /**
@@ -468,29 +429,17 @@ public final class SimulationControl implements GameStage {
      * @param end the end, for example of a failure ({@link SimulationEnd#ofFailure})
      */
     public void failOpening(@NotNull SimulationEnd end) {
-        boolean sceneGame = this.shownInOpening;
-        boolean replaced = this.unreportedEnd != null;
+        boolean sceneGame = this.reporter.isShownInOpening();
+        boolean replaced = this.reporter.discardDelayedEnd();
 
-        this.unreportedEnd = null;
-
-        this.endOpening();
+        this.reporter.endOpening();
 
         if (replaced) {
             this.setEnd(null, end);
-            this.notifyEnded(end);
+            this.reporter.reportEnd(end);
         } else if (sceneGame == (this.shown != null)) {
             this.end(end);
             this.leave();
-        }
-    }
-
-    private void reportLeftEnd() {
-        SimulationEnd left = this.unreportedEnd;
-
-        if (left != null) {
-            this.unreportedEnd = null;
-
-            this.notifyEnded(left);
         }
     }
 
@@ -678,20 +627,6 @@ public final class SimulationControl implements GameStage {
             running.stop(reason);
 
             this.step.cancel(this.shown);
-        }
-    }
-
-    private void notifyTick(@NotNull Game game) {
-        int ran = game.getClock().getTick();
-
-        for (int index = 0; index < this.listeners.size(); index++) {
-            this.listeners.get(index).onTick(ran);
-        }
-    }
-
-    private void notifyEnded(@NotNull SimulationEnd end) {
-        for (int index = 0; index < this.listeners.size(); index++) {
-            this.listeners.get(index).onEnded(end);
         }
     }
 }

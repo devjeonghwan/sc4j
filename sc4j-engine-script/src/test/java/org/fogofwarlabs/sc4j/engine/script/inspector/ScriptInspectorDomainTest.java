@@ -251,11 +251,11 @@ final class ScriptInspectorDomainTest {
     void a_wrong_parameter_is_an_error_that_names_it() throws Exception {
         try (DevToolsClientScenario client = this.connect()) {
             for (Object ticks : List.of("5", 1.5, 1e12)) {
-                Assertions.assertEquals(List.of(-32602L, "'ticks' must be a whole number"),
+                Assertions.assertEquals(List.of(-32602L, "'ticks' must be a whole number."),
                                         readError(client.send("Clock.add", Map.of("ticks", ticks, "label", "a"))));
             }
 
-            Assertions.assertEquals(List.of(-32602L, "'label' must be a string"), readError(client.send("Clock.add", Map.of("ticks", 5))));
+            Assertions.assertEquals(List.of(-32602L, "'label' must be a string."), readError(client.send("Clock.add", Map.of("ticks", 5))));
         } finally {
             this.inspector.stop();
         }

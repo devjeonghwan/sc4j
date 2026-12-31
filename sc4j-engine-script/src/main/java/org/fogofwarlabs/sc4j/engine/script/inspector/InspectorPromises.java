@@ -56,13 +56,13 @@ final class InspectorPromises {
                                                                }
                                                                """;
 
-    private static final @NotNull String COLLECTED_MESSAGE = "The promise was garbage-collected before it settled";
-    private static final @NotNull String RESET_MESSAGE = "The script machine was reset";
+    private static final @NotNull String COLLECTED_MESSAGE = "The promise was garbage-collected before it settled.";
+    private static final @NotNull String RESET_MESSAGE = "The script machine was reset.";
 
     /**
      * Represents a request whose promise is pending.
      */
-    private static final class Wait {
+    private static final class PendingRequest {
         private final @NotNull ScriptInspectorRequest request;
         private final @NotNull InspectorObjects.Origin origin;
         private final @NotNull ScriptDebugValue state;
@@ -72,7 +72,7 @@ final class InspectorPromises {
          */
         private @Nullable String stopMessage;
 
-        private Wait(@NotNull ScriptInspectorRequest request, @NotNull InspectorObjects.Origin origin, @NotNull ScriptDebugValue state) {
+        private PendingRequest(@NotNull ScriptInspectorRequest request, @NotNull InspectorObjects.Origin origin, @NotNull ScriptDebugValue state) {
             this.request = request;
             this.origin  = origin;
             this.state   = state;
@@ -84,7 +84,7 @@ final class InspectorPromises {
 
     private final @NotNull ScriptInspector inspector;
 
-    private final @NotNull List<@NotNull Wait> waits;
+    private final @NotNull List<@NotNull PendingRequest> pendingRequests;
 
     /**
      * The usage object of the last machine call before the last complete {@link #answerSettled}. The same object means that no call ran since.
@@ -99,13 +99,13 @@ final class InspectorPromises {
     InspectorPromises(@NotNull ScriptInspector inspector) {
         this.inspector = inspector;
 
-        this.waits = new ArrayList<>();
+        this.pendingRequests = new ArrayList<>();
 
         this.seenUsage = null;
     }
 
-    private synchronized @NotNull List<@NotNull Wait> copyWaits() {
-        return List.copyOf(this.waits);
+    private synchronized @NotNull List<@NotNull PendingRequest> copyPendingRequests() {
+        return List.copyOf(this.pendingRequests);
     }
 
 
@@ -117,11 +117,11 @@ final class InspectorPromises {
      * @param state   the state object of {@link #WATCH_FUNCTION}
      */
     synchronized void add(@NotNull ScriptInspectorRequest request, @NotNull InspectorObjects.Origin origin, @NotNull ScriptDebugValue state) {
-        this.waits.add(new Wait(request, origin, state));
+        this.pendingRequests.add(new PendingRequest(request, origin, state));
     }
 
-    private synchronized boolean remove(@NotNull Wait wait) {
-        return this.waits.remove(wait);
+    private synchronized boolean remove(@NotNull PendingRequest pending) {
+        return this.pendingRequests.remove(pending);
     }
 
     /**
@@ -130,8 +130,8 @@ final class InspectorPromises {
      * @param message the message of the error
      */
     void markStopped(@NotNull String message) {
-        for (Wait wait : this.copyWaits()) {
-            wait.stopMessage = message;
+        for (PendingRequest pending : this.copyPendingRequests()) {
+            pending.stopMessage = message;
         }
     }
 
@@ -144,28 +144,28 @@ final class InspectorPromises {
     void answerSettled(@NotNull InspectedTarget target) {
         ScriptDebugger debugger = target.getDebugger();
         ScriptMachine machine = debugger.getMachine();
-        List<Wait> open = this.copyWaits();
+        List<PendingRequest> open = this.copyPendingRequests();
 
         if (open.isEmpty() || machine.getLastCallUsage() == this.seenUsage) {
             return;
         }
 
-        for (Wait wait : open) {
-            ScriptInspectorContext context = wait.origin.getContext().getContext();
+        for (PendingRequest pending : open) {
+            ScriptInspectorContext context = pending.origin.getContext().getContext();
 
             try {
-                ScriptDebugResult result = context.run(debugger, true, scope -> debugger.callFunction(IS_SETTLED_FUNCTION, wait.state));
+                ScriptDebugResult result = context.run(debugger, true, scope -> debugger.callFunction(IS_SETTLED_FUNCTION, pending.state));
                 Object settled = Objects.requireNonNull(result).getValue().findPrimitive();
-                String stopMessage = wait.stopMessage;
+                String stopMessage = pending.stopMessage;
 
                 if (Boolean.TRUE.equals(settled)) {
-                    if (this.remove(wait)) {
-                        wait.request.getSession().answerSettled(wait.request, target, wait.origin, wait.state);
+                    if (this.remove(pending)) {
+                        pending.request.getSession().getEvaluator().answerSettled(pending.request, target, pending.origin, pending.state);
                     }
                 } else if (stopMessage != null) {
-                    this.end(debugger, wait, stopMessage);
+                    this.end(debugger, pending, stopMessage);
                 } else if (settled == null) {
-                    this.end(debugger, wait, COLLECTED_MESSAGE);
+                    this.end(debugger, pending, COLLECTED_MESSAGE);
                 }
             } catch (ScriptBudgetException exception) {
                 // The call also ran a pending job, which exceeded the budget. The next invocation reads the state objects again.
@@ -173,9 +173,9 @@ final class InspectorPromises {
 
                 return;
             } catch (IllegalArgumentException exception) {
-                this.fail(wait, RESET_MESSAGE);
+                this.fail(pending, RESET_MESSAGE);
             } catch (ScriptException | IllegalStateException exception) {
-                this.end(debugger, wait, String.valueOf(exception.getMessage()));
+                this.end(debugger, pending, String.valueOf(exception.getMessage()));
             }
         }
 
@@ -185,19 +185,19 @@ final class InspectorPromises {
     /**
      * Answers a request with an error and releases its state object, unless the machine is closed.
      */
-    private void end(@NotNull ScriptDebugger debugger, @NotNull Wait wait, @NotNull String message) {
-        this.fail(wait, message);
+    private void end(@NotNull ScriptDebugger debugger, @NotNull PendingRequest pending, @NotNull String message) {
+        this.fail(pending, message);
 
         try {
-            debugger.release(wait.state);
+            debugger.release(pending.state);
         } catch (IllegalStateException exception) {
             // The machine is closed.
         }
     }
 
-    private void fail(@NotNull Wait wait, @NotNull String message) {
-        if (this.remove(wait)) {
-            wait.request.fail(message);
+    private void fail(@NotNull PendingRequest pending, @NotNull String message) {
+        if (this.remove(pending)) {
+            pending.request.fail(message);
         }
     }
 
@@ -207,8 +207,8 @@ final class InspectorPromises {
      * @param message the message of the error
      */
     void failAll(@NotNull String message) {
-        for (Wait wait : this.copyWaits()) {
-            this.fail(wait, message);
+        for (PendingRequest pending : this.copyPendingRequests()) {
+            this.fail(pending, message);
         }
     }
 
@@ -220,9 +220,9 @@ final class InspectorPromises {
      * @param session the session
      */
     void drop(@NotNull InspectedTarget target, @NotNull InspectorSession session) {
-        for (Wait wait : this.copyWaits()) {
-            if (wait.request.getSession() == session && this.remove(wait)) {
-                target.getDebugger().release(wait.state);
+        for (PendingRequest pending : this.copyPendingRequests()) {
+            if (pending.request.getSession() == session && this.remove(pending)) {
+                target.getDebugger().release(pending.state);
             }
         }
     }

@@ -81,7 +81,7 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
                                               @NotNull ScriptInspector inspector,
                                               @NotNull List<? extends ScriptConsoleApi> apis) throws IOException, ScriptException {
         if (!inspector.isRunning()) {
-            throw Exceptions.newIllegalStateException("The server of the inspector {0} does not run", inspector.getName());
+            throw Exceptions.newIllegalStateException("The server of the inspector {0} does not run.", inspector.getName());
         }
 
         ScriptConsoleDefinition definition = new ScriptConsoleDefinition();
@@ -115,7 +115,7 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
     private static @NotNull String readPreludeSource() {
         try (InputStream input = ScriptConsole.class.getResourceAsStream(PRELUDE_RESOURCE)) {
             if (input == null) {
-                throw Exceptions.newIllegalStateException("The resource {0} is missing", PRELUDE_RESOURCE);
+                throw Exceptions.newIllegalStateException("The resource {0} is missing.", PRELUDE_RESOURCE);
             }
 
             return new String(input.readAllBytes(), StandardCharsets.UTF_8);
@@ -408,7 +408,7 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
 
     private void checkNoFunction() {
         if (this.functionThread == Thread.currentThread()) {
-            throw Exceptions.newIllegalStateException("A host function of the console {0} runs", this.name);
+            throw Exceptions.newIllegalStateException("A host function of the console {0} runs.", this.name);
         }
     }
 

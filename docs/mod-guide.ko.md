@@ -1571,7 +1571,7 @@ machine.run("main.js", "log('hello');");
 - 모드는 한 번에 대상 하나를 붙입니다(`attach(ScriptInspectorTarget)`, `detach(target)`):
   - 대상의 이름과 디버거;
   - 스크립트 파일의 소스(DevTools가 나열하고 거기에 중단점을 둠);
-  - 선택적으로 실행 컨텍스트(`ScriptInspectorContext`: 콘솔 코드의 범위와 규칙. 콘솔의 입력 미리 보기 같은 검사를 다른 코드와 구별함. 기본값은 전역의 컨텍스트 하나);
+  - 선택적으로 실행 컨텍스트(`ScriptInspectorContext`: 콘솔 코드의 범위와 규칙. 콘솔의 입력 미리 보기 같은 검사를 다른 코드와 구별함. 기본값은 전역의 컨텍스트 하나. 범위가 전역 객체가 아닌 컨텍스트에서는 존재하지 않는 이름의 `typeof`가 `ReferenceError`를 던짐);
   - 모드 자신의 코드 파일(`isHostFile`). 오류 스택에서 빠지며, 그 `toString`과 `get`/`is`/`has` 메서드가 호스트 객체를 설명합니다.
 - 콘솔 요청은 모드가 자기 스레드에서 머신의 호출 사이에 `runRequests()`를 부를 때까지 기다리거나, 디버거의 일시 정지 안에서 돕니다. `sendConsoleMessage`와 `sendException`은 머신의 로그 줄과 잡히지 않은 오류를 보냅니다.
 - 5초 넘게 대기한 콘솔 요청은 실패합니다. `setRequestTimeout(duration)`으로 제한을 정하고, `null`이면 제한이 없습니다.

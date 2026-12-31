@@ -34,7 +34,7 @@ public interface GameStage {
     boolean isClockHeld();
 
     /**
-     * Sets the most client time that one frame of an advance adds. The length of a longer tick is added in several frames, and the tick runs in
+     * Sets the maximum client time that one frame of an advance adds. The length of a longer tick is added in several frames, and the tick runs in
      * the last of them. Without a limit, which is the default, the length of a tick is added in the frame that runs it. The value applies to the
      * shown game and to all later ones.
      *

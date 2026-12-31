@@ -67,7 +67,7 @@
 
 ```json
 {"id": 1, "result": {"ticksRun": 100, "tick": 100, "stoppedBy": "ticks"}}
-{"id": 1, "error": {"code": -32602, "message": "'ticks' must be a whole number of 1 or more"}}
+{"id": 1, "error": {"code": -32602, "message": "'ticks' must be a whole number of 1 or more."}}
 ```
 
 이벤트에는 `id`가 없습니다:

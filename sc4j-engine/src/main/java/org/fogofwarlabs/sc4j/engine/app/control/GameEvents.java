@@ -1,7 +1,5 @@
 package org.fogofwarlabs.sc4j.engine.app.control;
 
-import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector;
-import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorDomain;
 import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
 import org.fogofwarlabs.sc4j.engine.session.SimulationControlListener;
 import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
@@ -14,12 +12,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Sends the ticks and the ends of the games to the connections and to the script code. A tick is sent when it is reported. An end is stored until
- * the frame loop calls {@link #sendEnds}, and the last end is available after that ({@link #describeLastEnd()}).
+ * Receives the ticks and the ends of the games. A tick is sent to the script code when it is reported. An end is stored until
+ * {@link GameDomain#sendEnds()} sends it, and the last end is available after that ({@link #describeLastEnd()}).
  */
 final class GameEvents implements SimulationControlListener {
     private static final @NotNull String TICK_EVENT = "tick";
-    private static final @NotNull String ENDED_EVENT = "ended";
 
     /**
      * Holds an end and the number of ticks that its game ran.
@@ -54,7 +51,6 @@ final class GameEvents implements SimulationControlListener {
 
 
     private final @NotNull SimulationControl simulation;
-    private final @NotNull ScriptInspector inspector;
     private final @NotNull ControlConsole console;
 
     private final @NotNull List<@NotNull ReportedEnd> pendingEnds;
@@ -64,12 +60,10 @@ final class GameEvents implements SimulationControlListener {
      * Creates a {@link GameEvents} instance without ends.
      *
      * @param simulation the simulation control of the client
-     * @param inspector  the inspector whose connections receive the events of the domain
-     * @param console    the console whose script code receives the events
+     * @param console    the console whose script code receives the ticks
      */
-    GameEvents(@NotNull SimulationControl simulation, @NotNull ScriptInspector inspector, @NotNull ControlConsole console) {
+    GameEvents(@NotNull SimulationControl simulation, @NotNull ControlConsole console) {
         this.simulation = simulation;
-        this.inspector  = inspector;
         this.console    = console;
 
         this.pendingEnds = new ArrayList<>();
@@ -85,6 +79,13 @@ final class GameEvents implements SimulationControlListener {
      */
     @Override
     public void onTick(int tick) {
+        ReportedEnd last = this.lastEnd;
+
+        // An end that is reported during a tick has the tick count before that tick.
+        if (last != null && this.simulation.findEnd() == last.end) {
+            last.tick = tick;
+        }
+
         this.console.sendEvent(TICK_EVENT, tick);
     }
 
@@ -107,21 +108,20 @@ final class GameEvents implements SimulationControlListener {
     }
 
     /**
-     * Sends the stored ends as the event {@code ended} of a domain and of the script code.
+     * Removes the stored ends that were not sent.
      *
-     * @param domain the domain {@code Game}
+     * @return the ends in the order of their reports, each as {@link #describeEnd} describes it
      */
-    void sendEnds(@NotNull ScriptInspectorDomain domain) {
-        List<ReportedEnd> ends = List.copyOf(this.pendingEnds);
+    @NotNull List<@NotNull Map<@NotNull String, @Nullable Object>> removePendingEnds() {
+        List<Map<String, Object>> described = new ArrayList<>();
+
+        for (ReportedEnd reported : this.pendingEnds) {
+            described.add(describeEnd(reported.end, reported.tick));
+        }
 
         this.pendingEnds.clear();
 
-        for (ReportedEnd reported : ends) {
-            Map<String, Object> described = this.describe(reported);
-
-            this.inspector.sendEvent(domain, ENDED_EVENT, described);
-            this.console.sendEvent(ENDED_EVENT, described);
-        }
+        return described;
     }
 
     /**
@@ -130,15 +130,6 @@ final class GameEvents implements SimulationControlListener {
     @Nullable Map<@NotNull String, @Nullable Object> describeLastEnd() {
         ReportedEnd reported = this.lastEnd;
 
-        return reported != null ? this.describe(reported) : null;
-    }
-
-    private @NotNull Map<@NotNull String, @Nullable Object> describe(@NotNull ReportedEnd reported) {
-        // While the end is the current one, the current tick count includes a tick that was running when the end was reported.
-        if (this.simulation.findEnd() == reported.end) {
-            reported.tick = this.simulation.getTick();
-        }
-
-        return describeEnd(reported.end, reported.tick);
+        return reported != null ? describeEnd(reported.end, reported.tick) : null;
     }
 }

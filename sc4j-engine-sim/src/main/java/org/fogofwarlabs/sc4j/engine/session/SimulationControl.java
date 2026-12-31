@@ -34,8 +34,8 @@ import java.util.concurrent.TimeUnit;
  *     </ol></li>
  * </ul>
  * <p>
- * <b>Client time.</b> The client time follows the host time at a constant offset, or it stands ({@link #isClockHeld}). It stands while a game is
- * held and after an end, and never goes back. {@link #show} of a held game sets it to the next multiple of
+ * <b>Client time.</b> The client time follows the host time at a constant offset, or it stands ({@link #isClockHeld}). It stands while a shown
+ * game is held or ended, runs on once the game is left, and never goes back. {@link #show} of a held game sets it to the next multiple of
  * {@value #CLOCK_START_MILLISECONDS} ms, where it stays until the scene asked the pacer for the first time; from then on an advance moves it by
  * the length of each tick, in slices of at most {@value #MAXIMUM_SLICE_MILLISECONDS} ms per frame. The tick runs in the frame of its last
  * slice, so a frame runs at most one tick of an advance. An untimed tick takes {@value #UNTIMED_TICK_MILLISECONDS} ms.
@@ -48,8 +48,9 @@ import java.util.concurrent.TimeUnit;
  * <b>Ends.</b> Each shown game ends once and the first end wins. {@link #endUpdate} and {@link #leave} find these ends themselves:
  * {@link SimulationEnd#ERROR_REASON} for a failed simulation, {@link SimulationEnd#OUTCOME_REASON} for a decided local game with participants,
  * {@link SimulationEnd#FINISHED_REASON} for a replay whose {@link ReplayPlayer} reached the replay's end. A network game's outcome counts only
- * when the game is left, since late inputs may still change it. An end holds the game and the client time; the next shown game is held
- * again, also if the ended one ran freely.
+ * when the game is left, since late inputs may still change it. An end holds the shown game and the client time; the next shown game is held
+ * again, also if the ended one ran freely. A game that was merely left ({@link SimulationEnd#LEFT_REASON}) leads back to {@link State#LOADING},
+ * so an advance waits for the next game.
  * <p>
  * A network game ({@link GameSession.Kind#NETWORK}) is shown but never held: its pacer and the client time run until it is left.
  */
@@ -72,7 +73,7 @@ public final class SimulationControl {
      */
     public enum State {
         /**
-         * No game was shown yet, for example in the menus before the first game.
+         * No game is shown and none ended but by being left, for example in the menus and while a game loads.
          */
         LOADING,
         /**
@@ -88,7 +89,7 @@ public final class SimulationControl {
          */
         RUNNING,
         /**
-         * An end is known ({@link SimulationControl#findEnd}), until the next game is shown.
+         * The shown game ended, or the last one did before it was left; until the next game is shown.
          */
         ENDED
     }
@@ -250,7 +251,7 @@ public final class SimulationControl {
     public @NotNull State getState() {
         ShownGame game = this.shown;
 
-        if (this.end != null) {
+        if (this.isEnded()) {
             return State.ENDED;
         }
 
@@ -345,6 +346,15 @@ public final class SimulationControl {
         this.listeners.remove(listener);
     }
 
+    /**
+     * Checks whether an end keeps the control from running ticks. The end of a game that was merely left does not once no game is shown.
+     */
+    private boolean isEnded() {
+        SimulationEnd known = this.end;
+
+        return known != null && (this.shown != null || !known.getReason().equals(SimulationEnd.LEFT_REASON));
+    }
+
     private @Nullable SimulationAdvance findRunningAdvance() {
         SimulationAdvance current = this.advance;
 
@@ -427,8 +437,8 @@ public final class SimulationControl {
 
     /**
      * Tells that the shown game is left, before its session closes. A game without an end ends now: with the end it reached by itself, or with
-     * {@link SimulationEnd#LEFT_REASON}. The pacer is let go and the end is kept. The client time stands, unless it was released after the end.
-     * Does nothing while no game is shown.
+     * {@link SimulationEnd#LEFT_REASON}, and an advance stops with {@link SimulationAdvance.Stop#ENDED}. The pacer is let go, the end is kept and
+     * the client time follows the host time from where it stands. Does nothing while no game is shown.
      */
     public void leave() {
         ShownGame game = this.shown;
@@ -451,16 +461,14 @@ public final class SimulationControl {
 
         game.release();
 
-        if (game.isNetwork()) {
-            this.holdClock();
-        }
+        this.releaseClock();
     }
 
     /**
      * Tells an end the control does not find itself. The end of a shown game counts if the game has none yet. Without a shown game, as for a
      * game that could not start, the end replaces the kept one.
      * <p>
-     * An end holds the game, unless it is a network game, lets the client time stand and stops an advance with
+     * An end holds the shown game and the client time, unless it is a network game, and stops an advance with
      * {@link SimulationAdvance.Stop#ENDED}; a tick that runs meanwhile still counts. Then the listeners hear it
      * ({@link SimulationControlListener#onEnded}).
      *
@@ -482,12 +490,12 @@ public final class SimulationControl {
             this.lastTick = 0;
         }
 
-        if (game == null || !game.isNetwork()) {
+        if (game != null && !game.isNetwork()) {
             this.holdClock();
-        }
 
-        if (game != null && !game.isNetwork() && !game.pacer.isHeld()) {
-            game.pacer.setHeld(true);
+            if (!game.pacer.isHeld()) {
+                game.pacer.setHeld(true);
+            }
         }
 
         for (int index = 0; index < this.listeners.size(); index++) {
@@ -498,15 +506,15 @@ public final class SimulationControl {
 
     /**
      * Holds the game: a game that runs freely stops between two ticks and the client time stands where it is. An advance stops with
-     * {@link SimulationAdvance.Stop#CANCELED}, also one that waits for a game. Before the first game, the first game will be held. A held or
-     * ended game stays as it is.
+     * {@link SimulationAdvance.Stop#CANCELED}, also one that waits for a game. While the control waits for a game ({@link State#LOADING}), that
+     * game will be held. A held or ended game stays as it is.
      *
      * @throws IllegalStateException if the shown game is a network game that did not end
      */
     public void hold() {
         ShownGame game = this.shown;
 
-        if (this.end != null) {
+        if (this.isEnded()) {
             return;
         }
 
@@ -526,15 +534,16 @@ public final class SimulationControl {
 
     /**
      * Lets the held game run freely: its pacer runs the ticks from no owed time, and the client time follows the host time from where it stands.
-     * An advance stops with {@link SimulationAdvance.Stop#CANCELED}. Before the first game, the first game will not be held. After an end only
-     * the client time runs on; the ended game stays held and the next game will be held. A game that runs stays as it is.
+     * An advance stops with {@link SimulationAdvance.Stop#CANCELED}. While the control waits for a game ({@link State#LOADING}), that game will not
+     * be held. For an ended game only the client time runs on; the game stays held and the next one will be held. A game that runs stays as it
+     * is.
      */
     public void release() {
         ShownGame game = this.shown;
 
         this.stopAdvance(SimulationAdvance.Stop.CANCELED);
 
-        if (this.end == null) {
+        if (!this.isEnded()) {
             this.holding = false;
 
             if (game != null && game.pacer.isHeld()) {
@@ -547,8 +556,9 @@ public final class SimulationControl {
 
     /**
      * Runs ticks of the held game from the next frame on, until the advance stops ({@link SimulationAdvance#findStop}); the game is held again
-     * then. An advance asked for before the first game waits for it. After an end the advance stops at once with
-     * {@link SimulationAdvance.Stop#ENDED} and no tick. In each case the advance is done only at the end of a frame ({@link #endFrame}).
+     * then. An advance asked for while the control waits for a game ({@link State#LOADING}) waits for it. After an end ({@link State#ENDED}) the
+     * advance stops at once with {@link SimulationAdvance.Stop#ENDED} and no tick. In each case the advance is done only at the end of a frame
+     * ({@link #endFrame}).
      *
      * @param advance the advance, not used before
      * @throws IllegalStateException if another advance is not done yet, the advance was used before, or the game runs freely or will when shown
@@ -566,7 +576,7 @@ public final class SimulationControl {
 
         this.advance = advance;
 
-        if (this.end != null) {
+        if (this.isEnded()) {
             advance.stop(SimulationAdvance.Stop.ENDED);
         }
     }

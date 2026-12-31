@@ -575,7 +575,8 @@ final class SimulationControlTest {
 
         Assertions.assertNotNull(end);
         Assertions.assertEquals(SimulationEnd.OUTCOME_REASON, end.getReason());
-        Assertions.assertTrue(loop.control.isClockHeld());
+        Assertions.assertEquals(SimulationControl.State.ENDED, loop.control.getState());
+        Assertions.assertFalse(loop.control.isClockHeld());
     }
 
     @Test
@@ -622,7 +623,7 @@ final class SimulationControlTest {
         loop.control.leave();
 
         Assertions.assertSame(end, loop.control.findEnd());
-        Assertions.assertFalse(loop.control.isClockHeld(), "leaving the ended game keeps the released time");
+        Assertions.assertFalse(loop.control.isClockHeld());
         Assertions.assertEquals(1, loop.control.getTick());
         Assertions.assertEquals(List.of(SimulationEnd.OUTCOME_REASON), log.ends);
     }
@@ -656,8 +657,82 @@ final class SimulationControlTest {
             Assertions.assertTrue(advance.isDone());
             Assertions.assertNull(loop.control.findSession());
             Assertions.assertEquals(1, loop.control.getTick());
-            Assertions.assertTrue(loop.control.isClockHeld());
+            Assertions.assertEquals(decided ? SimulationControl.State.ENDED : SimulationControl.State.LOADING, loop.control.getState());
+
+            long leftTime = loop.time;
+
+            loop.session = null;
+            loop.runFrame();
+
+            Assertions.assertEquals(leftTime + FRAME_MILLISECONDS, loop.time, "the time runs on once the game is left");
         }
+    }
+
+    @Test
+    void an_advance_after_a_left_game_should_wait_for_the_next_one() {
+        FrameLoop loop = startLocal(createPacer());
+        SimulationAdvance advance = new SimulationAdvance.Builder(1).build();
+
+        loop.control.leave();
+        loop.session = null;
+        loop.control.advance(advance);
+        loop.runFrame();
+
+        SimulationEnd end = loop.control.findEnd();
+
+        Assertions.assertNotNull(end);
+        Assertions.assertEquals(SimulationEnd.LEFT_REASON, end.getReason());
+        Assertions.assertNull(advance.findStop());
+        Assertions.assertEquals(SimulationControl.State.LOADING, loop.control.getState());
+
+        loop.play(createLocal(), createPacer());
+
+        while (!advance.isDone()) {
+            loop.runFrame();
+        }
+
+        Assertions.assertEquals(SimulationAdvance.Stop.TICKS, advance.findStop());
+        Assertions.assertEquals(SimulationControl.State.HELD, loop.control.getState());
+        Assertions.assertNull(loop.control.findEnd());
+        Assertions.assertEquals(2 * CLOCK_START + TICK_MILLISECONDS, loop.time);
+    }
+
+    @Test
+    void release_after_a_left_game_should_let_the_next_one_run() {
+        FrameLoop loop = startLocal(createPacer());
+
+        loop.control.leave();
+        loop.control.release();
+        loop.play(createLocal(), createPacer());
+
+        Assertions.assertEquals(SimulationControl.State.RUNNING, loop.control.getState());
+
+        loop.control.leave();
+        loop.play(createLocal(), createPacer());
+
+        Assertions.assertEquals(SimulationControl.State.HELD, loop.control.getState(), "a release counts for one game");
+    }
+
+    @Test
+    void an_advance_after_an_ended_game_was_left_should_end_without_a_tick() {
+        FrameLoop loop = startLocal(createPacer());
+        GameSession session = loop.control.findSession();
+
+        Assertions.assertNotNull(session);
+
+        decide(session, PlayerOutcome.VICTORY);
+        loop.control.leave();
+        loop.session = null;
+        loop.control.release();
+
+        SimulationAdvance advance = loop.advance(TICKS);
+
+        Assertions.assertEquals(SimulationAdvance.Stop.ENDED, advance.findStop());
+        Assertions.assertEquals(0, advance.getTicksRun());
+
+        loop.play(createLocal(), createPacer());
+
+        Assertions.assertEquals(SimulationControl.State.HELD, loop.control.getState());
     }
 
     @Test
@@ -706,6 +781,7 @@ final class SimulationControlTest {
         Assertions.assertTrue(advance.isDone());
         Assertions.assertEquals(SimulationAdvance.Stop.ENDED, advance.findStop());
         Assertions.assertEquals(SimulationControl.State.ENDED, loop.control.getState());
+        Assertions.assertEquals(loop.hostTime, loop.time, "the time runs while no game is shown");
     }
 
     @Test

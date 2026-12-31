@@ -368,12 +368,14 @@ public final class org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleProm
 
 public final class org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector {
   public boolean attach(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget);
+  public boolean isConnected();
   public boolean isRunning();
   public int getPort();
   public int start(int) throws java.io.IOException;
   public java.lang.String findFrontendUrl();
   public java.lang.String findSocketUrl();
   public java.lang.String getName();
+  public java.util.Map<java.lang.String, java.lang.Object> createExceptionDetails(org.fogofwarlabs.sc4j.engine.script.ScriptException);
   public org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector(java.lang.String, org.fogofwarlabs.sc4j.base.work.WorkScope);
   public org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget findTarget();
   public static final java.lang.String HOST = "127.0.0.1";
@@ -403,6 +405,7 @@ public interface org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorDo
 }
 
 public final class org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorParameterException extends java.lang.RuntimeException {
+  public org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorParameterException(java.lang.String, java.lang.String);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorRequest {

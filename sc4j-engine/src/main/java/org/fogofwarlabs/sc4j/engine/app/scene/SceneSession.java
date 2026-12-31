@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.app.control.ClientControl;
 import org.fogofwarlabs.sc4j.engine.profile.SessionProfile;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
@@ -15,8 +16,12 @@ import org.jetbrains.annotations.Nullable;
  * closes ({@link #openShared}), such as the session of a network game's room, is only held. Each opened session goes on in the same session of
  * the profile until {@link #endProfile()} or {@link #close()} ends it with the report of the whole session. The holder is used from the thread of
  * the client.
+ * <p>
+ * If a program controls the client ({@link SceneClient#findControl()}), the holder shows each opened session to the control and tells it when
+ * the game is left.
  */
 public final class SceneSession implements AutoCloseable {
+    private final @NotNull SceneClient client;
     private final @NotNull SessionProfile profile;
 
     private @Nullable GameSession session;
@@ -28,6 +33,7 @@ public final class SceneSession implements AutoCloseable {
      * @param client the client whose profile measures the sessions
      */
     public SceneSession(@NotNull SceneClient client) {
+        this.client  = client;
         this.profile = new SessionProfile(client.getProfile(), client.getUpdateSection());
 
         this.session = null;
@@ -70,10 +76,12 @@ public final class SceneSession implements AutoCloseable {
     }
 
     /**
-     * Ends the profile's session with the report of the whole session, then stops measuring the held session; the session stays held.
+     * Ends the profile's session with the report of the whole session, then stops measuring the held session; the session stays held. A control
+     * that shows the session is told that the game is left.
      */
     public void endProfile() {
         this.profile.end();
+        this.leave();
     }
 
     /**
@@ -85,7 +93,7 @@ public final class SceneSession implements AutoCloseable {
 
         this.owned = null;
 
-        this.profile.end();
+        this.endProfile();
 
         if (current != null) {
             current.close();
@@ -96,7 +104,14 @@ public final class SceneSession implements AutoCloseable {
      * Holds a session, the scene's own or not, closes the session the scene owned before unless it is the new one, and measures the session.
      */
     private void replace(@NotNull GameSession opened, @Nullable GameSession ownedSession, @NotNull SimulationPacer pacer) {
+        ClientControl control = this.client.findControl();
+        GameSession held = this.session;
         GameSession previous = this.owned;
+
+        // A session over the same driver goes on with the same game.
+        if (held != null && held.getDriver() != opened.getDriver()) {
+            this.leave();
+        }
 
         this.session = opened;
         this.owned   = ownedSession;
@@ -106,5 +121,20 @@ public final class SceneSession implements AutoCloseable {
         }
 
         this.profile.start(opened, pacer);
+
+        if (control != null) {
+            control.getSimulation().show(opened, pacer);
+        }
+    }
+
+    /**
+     * Tells the control that the game of the held session is left, unless it shows the session of another holder.
+     */
+    private void leave() {
+        ClientControl control = this.client.findControl();
+
+        if (control != null && this.session != null && control.getSimulation().findSession() == this.session) {
+            control.getSimulation().leave();
+        }
     }
 }

@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
+import org.fogofwarlabs.sc4j.engine.script.ScriptException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -233,6 +234,13 @@ public final class ScriptInspector {
      */
     public boolean isRunning() {
         return this.server != null;
+    }
+
+    /**
+     * @return {@code true} if a client is connected to the server, {@code false} otherwise
+     */
+    public boolean isConnected() {
+        return !this.sessions.isEmpty();
     }
 
     /**
@@ -694,6 +702,24 @@ public final class ScriptInspector {
                 session.sendText(event);
             }
         }
+    }
+
+    /**
+     * Describes a script error of the attached target for the answer of an added domain, in the form in which {@code Runtime.evaluate} describes
+     * an error ({@code exceptionDetails}); frames in the host's files are left out.
+     *
+     * @param exception the script error
+     * @return the exception details, of JSON values as in {@link ScriptInspectorRequest#reply}
+     * @throws IllegalStateException if no target is attached
+     */
+    public @NotNull Map<@NotNull String, @Nullable Object> createExceptionDetails(@NotNull ScriptException exception) {
+        InspectedTarget current = this.inspected;
+
+        if (current == null) {
+            throw Exceptions.newIllegalStateException("The inspector {0} is attached to no target", this.name);
+        }
+
+        return this.logObjects.createExceptionDetails(current, exception);
     }
 
     /**

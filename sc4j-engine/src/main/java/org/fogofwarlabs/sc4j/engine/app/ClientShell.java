@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.app;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.permission.ClosedToMods;
 import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
+import org.fogofwarlabs.sc4j.engine.app.control.ClientControl;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioDevice;
 import org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer;
 import org.fogofwarlabs.sc4j.engine.client.audio.SilentAudioDevice;
@@ -47,6 +48,10 @@ import java.util.concurrent.TimeUnit;
  * The host measures each pass in the client's profile ({@link SceneClient#getProfile()}); the shell times the present in its
  * {@value #PRESENT_SECTION} section and sets the profile's budget to the frame time of the frame limit in effect, none without a limit. A pass
  * that draws no frame (minimized) is not counted; it updates the scenes and waits a short time for window events.
+ * <p>
+ * The shell of a client that a program controls ({@link SceneClient#findControl()}) prints the address of the control once the client started.
+ * While the control works, for example while it advances the game, no frame waits; while it only waits for a request, each frame waits a short
+ * time for window events.
  */
 public final class ClientShell implements HostApplication {
     /**
@@ -61,6 +66,12 @@ public final class ClientShell implements HostApplication {
      * The longest wait for a window event in seconds between two frames while the window has no framebuffer (minimized).
      */
     private static final double MINIMIZED_WAIT_SECONDS = 0.01;
+    /**
+     * The longest wait for a window event in seconds between two frames while a control waits for a request.
+     */
+    private static final double IDLE_WAIT_SECONDS = 0.01;
+
+    private static final @NotNull String CONTROL_LINE_PREFIX = "SC4J control: ";
 
     /**
      * Runs the client until the window is closed or a scene asks it to end.
@@ -71,7 +82,8 @@ public final class ClientShell implements HostApplication {
      * @param factory  the mod's factory of the first scene
      * @param prompt   the prompt of the run, over which the window steps aside
      * @throws ModException             if the mod refuses the launch request
-     * @throws IOException              if a scene cannot read a resource it opens or draws, or the input script cannot be read
+     * @throws IOException              if a scene cannot read a resource it opens or draws, the input script cannot be read or the control port cannot
+     *                                  be opened
      * @throws IllegalArgumentException if a step of the input script is malformed
      * @throws IllegalStateException    if the window cannot be opened
      */
@@ -99,11 +111,12 @@ public final class ClientShell implements HostApplication {
                  AudioMixer audio = new AudioMixer(openAudio(platform, request));
                  CursorSurface cursor = window.createCursorSurface();
                  SceneClient client = new SceneClient(platform, run, request, display, canvas, audio, cursor)) {
-                WindowInput input = window.createInput(client::handleInput, client.getDoublePresses(), client::readInputTime);
+                WindowInput input = window.createInput(client::handleWindowInput, client.getDoublePresses(), client::readInputTime);
                 ClientShell shell = new ClientShell(host, display, input, client, prompt);
 
                 client.setDisplayScale(DisplayScale.of(window.getContentScale(), client.getDisplayScale().getUserScale()));
                 client.start(factory);
+                printControlAddress(client);
 
                 if (display.getDisplayMode() == DisplayMode.WINDOWED) {
                     window.center();
@@ -112,6 +125,18 @@ public final class ClientShell implements HostApplication {
                 window.show();
                 host.run(window, shell);
             }
+        }
+    }
+
+    /**
+     * Prints the address of the client's control, a line of the standard output that a program reads to connect.
+     */
+    private static void printControlAddress(@NotNull SceneClient client) {
+        ClientControl control = client.findControl();
+
+        if (control != null) {
+            System.out.println(CONTROL_LINE_PREFIX + control.getSocketUrl());
+            System.out.flush();
         }
     }
 
@@ -154,11 +179,14 @@ public final class ClientShell implements HostApplication {
     /**
      * Returns the frame rate limit of the frame just run; the host reads it after a presented frame.
      *
-     * @return the frame limit in effect ({@link ClientDisplay#getAppliedFrameLimit}), {@code 0} while only the vertical sync paces the frames
+     * @return the frame limit in effect ({@link ClientDisplay#getAppliedFrameLimit}), {@code 0} while only the vertical sync paces the frames or a
+     *         control works
      */
     @Override
     public int getFrameRateLimit() {
-        return this.display.getAppliedFrameLimit();
+        ClientControl control = this.client.findControl();
+
+        return control != null && control.isBusy() ? 0 : this.display.getAppliedFrameLimit();
     }
 
     /**
@@ -190,7 +218,7 @@ public final class ClientShell implements HostApplication {
      * The window first steps aside for a waiting question of the mod or comes back after its answer ({@link ClientUserPrompt#update}). The window
      * events were polled before; the client runs its frame on the framebuffer, which the window presents unless the scene skipped the frame
      * ({@link SceneClient#skipFrame}). While the window has no framebuffer (minimized) the client runs its frame without drawing, and the frame then
-     * waits shortly for window events.
+     * waits shortly for window events. A frame after which a control only waits for a request does so too.
      *
      * @return what the frame did
      * @throws IOException if the frame cannot read or write a file it needs
@@ -199,6 +227,7 @@ public final class ClientShell implements HostApplication {
     @Override
     public @NotNull FrameResult runFrame() throws IOException {
         HostWindow window = this.display.getWindow();
+        ClientControl control = this.client.findControl();
         int width = window.getFramebufferWidth();
         int height = window.getFramebufferHeight();
 
@@ -207,7 +236,10 @@ public final class ClientShell implements HostApplication {
         if (width <= 0 || height <= 0) {
             FrameResult result = this.client.runFrame(this.readTime(), width, height);
 
-            this.host.waitEvents(MINIMIZED_WAIT_SECONDS);
+            if (control == null || !control.isBusy()) {
+                this.host.waitEvents(MINIMIZED_WAIT_SECONDS);
+            }
+
             this.client.getProfile().cancelFrame();
 
             return result;
@@ -234,6 +266,8 @@ public final class ClientShell implements HostApplication {
 
         if (result == FrameResult.LAST) {
             window.requestClose();
+        } else if (control != null && control.isIdle()) {
+            this.host.waitEvents(IDLE_WAIT_SECONDS);
         }
 
         return result;

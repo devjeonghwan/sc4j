@@ -29,14 +29,16 @@ API 요소의 Javadoc은 계약의 일부입니다. 모든 API 요소에 Javadoc
 | `sc4j-engine-client` | 클라이언트 플랫폼 계약과 헤드리스 플랫폼, 호스트, 씬, 입력, 렌더 API, 투영, 텍스트, UI 툴킷(위젯, 레이어, 테마, 대화 상자 정의), HUD, 커맨드 카드, 콘솔, 커서, 카메라, 월드 뷰, 오디오, 동영상 | `sc4j-engine-client/api/sc4j-engine-client.api` |
 | `sc4j-engine-client-lwjgl` | 데스크톱 클라이언트 플랫폼 `LwjglPlatform`(GLFW, OpenGL, OpenAL, Ogg Vorbis, Windows 부가 기능). 구현은 내부 요소입니다 | `sc4j-engine-client-lwjgl/api/sc4j-engine-client-lwjgl.api` |
 | `sc4j-engine-client-ffmpeg` | FFmpeg 동영상 디코더 `FfmpegVideoDecoder` | `sc4j-engine-client-ffmpeg/api/sc4j-engine-client-ffmpeg.api` |
-| `sc4j-engine-script` | 스크립트 호스트(WebAssembly로 빌드한 QuickJS)와 그 인스펙터, 스크립트 콘솔. wasmtime 바인딩은 내부 요소입니다 | `sc4j-engine-script/api/sc4j-engine-script.api` |
-| `sc4j-engine` | 모드 API(`engine.mod`), 모드 호스트(`engine.mod.host`), 기본 태스크(`engine.mod.task`), 모드 정체성(`engine.mod.identity`), 클라이언트 셸과 저장된 게임 목록(`engine.app`), 설정 폼(`engine.app.form`), 엔진 기본 클라이언트와 씬(`engine.app.scene`), 위젯 없는 로비 부품(`engine.app.lobby`) | `sc4j-engine/api/sc4j-engine.api` |
+| `sc4j-engine-script` | 스크립트 호스트(WebAssembly로 빌드한 QuickJS)와 그 인스펙터(`engine.script.inspector`), 스크립트 콘솔(`engine.script.console`). wasmtime 바인딩은 내부 요소입니다 | `sc4j-engine-script/api/sc4j-engine-script.api` |
+| `sc4j-engine` | 모드 API(`engine.mod`), 모드 호스트(`engine.mod.host`), 기본 태스크(`engine.mod.task`), 모드 정체성(`engine.mod.identity`), 클라이언트 셸과 저장된 게임 목록(`engine.app`), 프로그램이 클라이언트를 조종하는 기능(`engine.app.control`), 설정 폼(`engine.app.form`), 엔진 기본 클라이언트와 씬(`engine.app.scene`), 위젯 없는 로비 부품(`engine.app.lobby`) | `sc4j-engine/api/sc4j-engine.api` |
 | `sc4j-catalog` | GitHub 릴리즈, 릴리즈 버전, 새 릴리즈 확인, 모드 카탈로그 | `sc4j-catalog/api/sc4j-catalog.api` |
 | `sc4j-translate` | `ModContext.getTranslator()`의 번역 계약: 번역기, 요청, 맥락과 용어집 항목, 번역, 상태, 우선순위 | `sc4j-translate/api/sc4j-translate.api` |
 
 모드 플러그인이 `sc4j-engine`을 더하고, 이것이 모드가 쓸 수 있는 모든 모듈을 노출합니다([모드 제작 가이드 4.2절](mod-guide.ko.md#42-모드-플러그인-태스크와-설정)). 모드는 `sc4j-base`, `sc4j-mod-manifest`, `sc4j-engine-core`, `sc4j-engine-asset`, `sc4j-engine-sim`, `sc4j-engine-net`, `sc4j-engine-client`, `sc4j-engine-script`, `sc4j-engine`, `sc4j-net`, `sc4j-beaconlink-api`, `sc4j-beaconlink-chat`, `sc4j-translate`를 쓸 수 있습니다. 표의 다른 모듈은 런처, 런타임, Beacon.Link 노드, 도구, 테스트를 위한 API이며 모드에는 닫혀 있습니다(2.2절).
 
 런타임은 이 표의 모든 모듈의 패키지를 자기에게서만 불러오므로, 모드 jar는 그 클래스를 바꾸거나 넓힐 수 없습니다(`ModClassLoader`). 모드의 클래스를 불러오기 전에 모듈 `sc4j-mod-check`의 모드 검사가 jar의 클래스 파일을 읽고, 모드에 닫힌 것을 쓰면 모드를 거부합니다. 이 모듈 자체는 API가 아닙니다.
+
+프로그램이 클라이언트를 조종하는 메서드와 이벤트([모드 제작 가이드 2.13.1절](mod-guide.ko.md#2131-밖에서-클라이언트-조종하기))는 `sc4j-engine` API의 일부이며 엔진 버전과 함께 바뀝니다. 별도의 버전 번호는 없습니다.
 
 ### 1.2 배포되는 테스트 픽스처
 

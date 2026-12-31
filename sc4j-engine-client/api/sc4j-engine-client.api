@@ -2134,6 +2134,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.input.Key extends java.la
   public static final org.fogofwarlabs.sc4j.engine.client.input.Key Z;
   public static org.fogofwarlabs.sc4j.engine.client.input.Key findOfCharacter(int);
   public static org.fogofwarlabs.sc4j.engine.client.input.Key findOfCode(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.client.input.Key findOfName(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.client.input.Key ofDigit(int);
   public static org.fogofwarlabs.sc4j.engine.client.input.Key ofLetter(char);
   public static org.fogofwarlabs.sc4j.engine.client.input.Key valueOf(java.lang.String);

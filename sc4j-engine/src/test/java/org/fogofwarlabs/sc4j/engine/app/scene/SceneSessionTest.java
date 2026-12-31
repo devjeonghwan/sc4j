@@ -7,10 +7,13 @@ import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
+import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
+import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -20,12 +23,15 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Objects;
 
 /**
- * Tests that a {@link SceneSession} measures the session it holds and closes the sessions it owns, but not a shared session.
+ * Tests that a {@link SceneSession} measures the session it holds, shows it to the control of the client and closes the sessions it owns, but not a
+ * shared session.
  */
 final class SceneSessionTest {
     private static final int TICK_MILLISECONDS = 10;
+    private static final @NotNull LaunchRequest CONTROLLED = new LaunchRequest.Builder().setControlPort(0).build();
 
     private static @NotNull GameSession createSession(@NotNull WorkScope parent) {
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
@@ -90,6 +96,56 @@ final class SceneSessionTest {
             held.close();
 
             Assertions.assertFalse(shared.getWork().isClosed(), "the owner of the shared session closes it");
+        }
+    }
+
+    @Test
+    void open_should_show_the_session_to_the_control(@TempDir @NotNull Path storage) throws IOException, ModException {
+        ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+        SimulationPacer pacer = new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS));
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, CONTROLLED, canvas)) {
+            SimulationControl control = Objects.requireNonNull(client.findControl()).getSimulation();
+            SceneSession held = new SceneSession(client);
+            GameSession session = createSession(client.getWork());
+
+            held.open(session, pacer);
+
+            Assertions.assertSame(session, control.findSession());
+            Assertions.assertTrue(pacer.isHeld(), "the game starts held");
+
+            held.endProfile();
+
+            Assertions.assertNull(control.findSession());
+            Assertions.assertFalse(pacer.isHeld(), "a left game is let go");
+            Assertions.assertEquals(SimulationEnd.LEFT_REASON, Objects.requireNonNull(control.findEnd()).getReason());
+
+            held.close();
+        }
+    }
+
+    @Test
+    void leave_should_not_end_the_session_another_holder_shows(@TempDir @NotNull Path storage) throws IOException, ModException {
+        ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, CONTROLLED, canvas)) {
+            SimulationControl control = Objects.requireNonNull(client.findControl()).getSimulation();
+            SceneSession previous = new SceneSession(client);
+            SceneSession next = new SceneSession(client);
+            GameSession shown = createSession(client.getWork());
+
+            previous.open(createSession(client.getWork()), new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS)));
+            next.open(shown, new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS)));
+            previous.close();
+
+            Assertions.assertSame(shown, control.findSession());
+            Assertions.assertNull(control.findEnd());
+
+            next.close();
+
+            Assertions.assertNull(control.findSession());
         }
     }
 }

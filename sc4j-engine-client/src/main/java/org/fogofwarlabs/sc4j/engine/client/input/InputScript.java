@@ -19,8 +19,7 @@ import java.util.Locale;
  * <ul>
  * <li>{@code wait N}: the next steps run after {@code N} more drawn client frames;</li>
  * <li>{@code pause MS}: the next steps run {@code MS} milliseconds later;</li>
- * <li>{@code key NAME [mods]}: press and release a key, named as its {@link Key} (for example {@code F5}, {@code ENTER}); a digit names its main
- * keyboard key ({@code 0} is {@link Key#DIGIT_0}) and {@code KP_} stands for {@code KEYPAD_}; {@code mods} is a {@code +}-separated list of
+ * <li>{@code key NAME [mods]}: press and release a key by its name ({@link Key#findOfName}); {@code mods} is a {@code +}-separated list of
  * {@code shift}, {@code ctrl} and {@code alt}. A letter or digit without Ctrl or Alt also types its character between the press and the
  * release;</li>
  * <li>{@code keydown NAME [mods]}, {@code keyup NAME [mods]}: only the press or only the release of a key;</li>
@@ -41,10 +40,7 @@ public final class InputScript {
     private static final int MODIFIERS_PART_INDEX = 2;
 
     private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
-    private static final int DECIMAL_RADIX = 10;
 
-    private static final @NotNull String KEYPAD_SHORT_PREFIX = "KP_";
-    private static final @NotNull String KEYPAD_PREFIX = "KEYPAD_";
     private static final @NotNull String COMMENT_PREFIX = "#";
     private static final @NotNull String WORD_SEPARATOR_PATTERN = "\\s+";
     private static final @NotNull String MODIFIER_SEPARATOR_PATTERN = "\\+";
@@ -230,27 +226,13 @@ public final class InputScript {
     }
 
     private static @NotNull Key parseKey(@NotNull String name) {
-        String upperCase = name.toUpperCase(Locale.ROOT);
+        Key key = Key.findOfName(name);
 
-        if (upperCase.length() == 1 && Character.isDigit(upperCase.charAt(0))) {
-            return Key.ofDigit(Character.digit(upperCase.charAt(0), DECIMAL_RADIX));
+        if (key == null) {
+            throw Exceptions.newIllegalArgumentException("Unknown key: {0}", name);
         }
 
-        if (upperCase.startsWith(KEYPAD_SHORT_PREFIX)) {
-            upperCase = KEYPAD_PREFIX + upperCase.substring(KEYPAD_SHORT_PREFIX.length());
-        }
-
-        try {
-            Key key = Key.valueOf(upperCase);
-
-            if (key != Key.UNKNOWN) {
-                return key;
-            }
-        } catch (IllegalArgumentException exception) {
-            throw Exceptions.newIllegalArgumentException(exception, "Unknown key: {0}", name);
-        }
-
-        throw Exceptions.newIllegalArgumentException("Unknown key: {0}", name);
+        return key;
     }
 
     private static int parseModifiers(@NotNull String names) {

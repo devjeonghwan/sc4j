@@ -53,6 +53,14 @@ public final class InjectedInput {
         return this.heldKeys.contains(key);
     }
 
+    /**
+     * @param button the button
+     * @return {@code true} if the button was pressed and not released since, {@code false} otherwise
+     */
+    public boolean isButtonDown(@NotNull PointerButton button) {
+        return this.heldButtons.contains(button);
+    }
+
 
     /**
      * Presses a key and holds it down.

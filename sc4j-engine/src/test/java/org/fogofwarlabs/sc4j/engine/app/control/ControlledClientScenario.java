@@ -1,0 +1,409 @@
+package org.fogofwarlabs.sc4j.engine.app.control;
+
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
+import org.fogofwarlabs.sc4j.engine.app.ClientLaunchScenario;
+import org.fogofwarlabs.sc4j.engine.app.ClientScene;
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.app.scene.SceneSession;
+import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
+import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.map.MapModel;
+import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
+import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
+import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
+import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
+import org.fogofwarlabs.sc4j.engine.rules.StandardCommands;
+import org.fogofwarlabs.sc4j.engine.script.inspector.DevToolsClientScenario;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
+import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Assertions;
+
+import java.io.IOException;
+import java.net.URI;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * Runs an offscreen client with a control port and a program connected to it: each wait of the program runs frames of the client, whose host
+ * time moves by {@value #FRAME_MILLISECONDS} milliseconds a frame. The scenes play the skirmish content on Twin Rocks with computer players.
+ */
+final class ControlledClientScenario implements AutoCloseable {
+    /**
+     * The host time between two frames in milliseconds.
+     */
+    static final long FRAME_MILLISECONDS = 16;
+    /**
+     * The duration of one tick of the games in milliseconds.
+     */
+    static final long TICK_MILLISECONDS = 50;
+
+    private static final long SEED = 0x5C4A_2026_1230L;
+    private static final int WARDEN_SLOT = 0;
+    private static final int RAIDER_SLOT = 1;
+    private static final int NEUTRAL_SLOT = 2;
+
+    /**
+     * A scene without a game, which records the times of its updates and the input.
+     */
+    static class RecordingScene implements ClientScene {
+        private final @NotNull List<@NotNull Long> times;
+        private final @NotNull List<@NotNull InputEvent> events;
+
+        private int drawnFrames;
+
+        RecordingScene() {
+            this.times  = new ArrayList<>();
+            this.events = new ArrayList<>();
+
+            this.drawnFrames = 0;
+        }
+
+        /**
+         * @return the client time of each update in milliseconds
+         */
+        final @NotNull List<@NotNull Long> getTimes() {
+            return this.times;
+        }
+
+        /**
+         * @return the input events the scene got
+         */
+        final @NotNull List<@NotNull InputEvent> getEvents() {
+            return this.events;
+        }
+
+        /**
+         * @return the frames the scene drew
+         */
+        final int getDrawnFrames() {
+            return this.drawnFrames;
+        }
+
+        @Override
+        public void open(@NotNull SceneClient context) throws IOException {
+        }
+
+        @Override
+        public void update(long time) {
+            this.times.add(time);
+        }
+
+        @Override
+        public void draw(@NotNull Canvas surface) {
+            this.drawnFrames++;
+        }
+
+        @Override
+        public boolean handleInput(@NotNull InputEvent event) {
+            this.events.add(event);
+
+            return true;
+        }
+
+        @Override
+        public void close() {
+        }
+    }
+
+    /**
+     * A scene that plays a game of computer players.
+     */
+    static final class GameScene extends RecordingScene {
+        private final @NotNull Game game;
+        private final @NotNull CommandRegistry<CommandType<?>> commands;
+        private final @NotNull SimulationPacer pacer;
+        private final @NotNull List<@NotNull Long> elapsedTimes;
+        private final @NotNull List<@NotNull Long> tickTimes;
+
+        private @Nullable SceneSession held;
+
+        private GameScene(@NotNull Game game) {
+            this.game         = game;
+            this.commands     = new StandardCommands.Builder().build().getRegistry();
+            this.pacer        = new SimulationPacer(game.getDefinition().getTickRate());
+            this.elapsedTimes = new ArrayList<>();
+            this.tickTimes    = new ArrayList<>();
+
+            this.held = null;
+        }
+
+        /**
+         * @return the game
+         */
+        @NotNull Game getGame() {
+            return this.game;
+        }
+
+        /**
+         * @return the elapsed time of each update in milliseconds
+         */
+        @NotNull List<@NotNull Long> getElapsedTimes() {
+            return this.elapsedTimes;
+        }
+
+        /**
+         * @return the client time of each tick in milliseconds
+         */
+        @NotNull List<@NotNull Long> getTickTimes() {
+            return this.tickTimes;
+        }
+
+        /**
+         * Decides the game for the first player.
+         */
+        void decide() {
+            this.game.getOutcome().decide(this.game.getPlayer(WARDEN_SLOT), PlayerOutcome.VICTORY);
+            this.game.getOutcome().decide(this.game.getPlayer(RAIDER_SLOT), PlayerOutcome.DEFEAT);
+        }
+
+        @Override
+        public void open(@NotNull SceneClient context) {
+            SceneSession opened = new SceneSession(context);
+
+            this.held = opened;
+
+            this.pacer.setGameClock(this.game.getClock());
+            opened.open(SessionFactory.createLocal(context.getWork(), this.game, this.commands), this.pacer);
+        }
+
+        @Override
+        public void update(long time) {
+            GameSession session = Objects.requireNonNull(Objects.requireNonNull(this.held).findSession());
+            long elapsed = this.getTimes().isEmpty() ? 0 : time - this.getTimes().getLast();
+
+            super.update(time);
+
+            this.elapsedTimes.add(elapsed);
+            this.pacer.update(elapsed, () -> {
+                this.tickTimes.add(time);
+
+                return !this.game.getOutcome().isGameOver() && session.runTick();
+            });
+        }
+
+        @Override
+        public void close() {
+            SceneSession opened = this.held;
+
+            if (opened != null) {
+                opened.close();
+            }
+
+            this.game.close();
+        }
+    }
+
+
+    private final @NotNull ModHost host;
+    private final @NotNull SceneClient client;
+
+    private @Nullable DevToolsClientScenario program;
+
+    private long hostTime;
+    private int width;
+    private int height;
+
+    /**
+     * Creates a {@link ControlledClientScenario} instance whose client did not start.
+     *
+     * @param storage the folder of the test install
+     * @throws IOException  if the storage folder cannot be created
+     * @throws ModException if the mod cannot be booted
+     */
+    ControlledClientScenario(@NotNull Path storage) throws IOException, ModException {
+        ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+
+        this.host   = ClientLaunchScenario.openHost(storage, List.of());
+        this.client = ClientLaunchScenario.createClient(this.host, new LaunchRequest.Builder().setControlPort(0).build(), canvas);
+
+        this.program = null;
+
+        this.hostTime = 0L;
+        this.width    = ClientLaunchScenario.WIDTH;
+        this.height   = ClientLaunchScenario.HEIGHT;
+    }
+
+    /**
+     * @return the client
+     */
+    @NotNull SceneClient getClient() {
+        return this.client;
+    }
+
+    /**
+     * @return the control of the client
+     */
+    @NotNull ClientControl getControl() {
+        return Objects.requireNonNull(this.client.findControl());
+    }
+
+    /**
+     * @return the connected program
+     */
+    @NotNull DevToolsClientScenario getProgram() {
+        return Objects.requireNonNull(this.program);
+    }
+
+    /**
+     * @return the host time of the last frame in milliseconds
+     */
+    long getHostTime() {
+        return this.hostTime;
+    }
+
+    /**
+     * Minimizes the window or restores it.
+     *
+     * @param minimized whether the window has no framebuffer
+     */
+    void setMinimized(boolean minimized) {
+        this.width  = minimized ? 0 : ClientLaunchScenario.WIDTH;
+        this.height = minimized ? 0 : ClientLaunchScenario.HEIGHT;
+    }
+
+
+    /**
+     * Creates a scene of a new game, always of the same seed.
+     *
+     * @return the scene
+     * @throws IOException if the map cannot be read
+     */
+    @NotNull GameScene createGameScene() throws IOException {
+        byte[] contents = MapTestResources.read(MapTestResources.TWIN_ROCKS);
+        SkirmishScenario content = new SkirmishScenario();
+        MapModel map = new JsonMapLoader(content.createSchema()).read(contents, MapTestResources.TWIN_ROCKS);
+        GameSetup setup = new GameSetup.Builder(MapReference.create(map.getName(), contents))
+                .addPlayer(new PlayerSlot(WARDEN_SLOT, ControllerKind.COMPUTER, Team.of(WARDEN_SLOT), WARDEN_SLOT, content.getWardens()))
+                .addPlayer(new PlayerSlot(RAIDER_SLOT, ControllerKind.COMPUTER, Team.of(RAIDER_SLOT), RAIDER_SLOT, content.getRaiders()))
+                .addPlayer(new PlayerSlot(NEUTRAL_SLOT, ControllerKind.NEUTRAL, Team.of(NEUTRAL_SLOT), NEUTRAL_SLOT, null))
+                .setSeed(SEED)
+                .build();
+
+        return new GameScene(Game.create(content.createDefinition(map).build(), setup));
+    }
+
+    /**
+     * Starts the client on a scene and connects the program, which enables the events of the control.
+     *
+     * @param scene the first scene
+     */
+    void start(@NotNull ClientScene scene) throws IOException, ModException, InterruptedException {
+        this.client.start(started -> scene);
+        this.program = this.connect();
+
+        for (String domain : List.of("Game", "Page", "Input")) {
+            this.program.call(domain + ".enable", Map.of());
+        }
+    }
+
+    /**
+     * Starts the client on the scene of a new game and connects the program.
+     *
+     * @return the scene
+     */
+    @NotNull GameScene startGame() throws IOException, ModException, InterruptedException {
+        GameScene scene = this.createGameScene();
+
+        this.start(scene);
+
+        return scene;
+    }
+
+    /**
+     * Connects a program to the control.
+     *
+     * @return the program
+     */
+    @NotNull DevToolsClientScenario connect() throws IOException, InterruptedException {
+        return DevToolsClientScenario.connect(URI.create(this.getControl().getSocketUrl()).getPort(), this::runFrame);
+    }
+
+    /**
+     * Runs a frame of the client.
+     */
+    void runFrame() {
+        this.hostTime += FRAME_MILLISECONDS;
+
+        try {
+            this.client.runFrame(this.hostTime, this.width, this.height);
+        } catch (IOException exception) {
+            throw Exceptions.newUncheckedIOException(exception);
+        }
+    }
+
+    /**
+     * Runs frames of the client.
+     *
+     * @param frames the number of frames
+     */
+    void runFrames(int frames) {
+        for (int frame = 0; frame < frames; frame++) {
+            this.runFrame();
+        }
+    }
+
+    /**
+     * Calls a method of the control and returns its result.
+     *
+     * @param method the method with its domain
+     * @return the result
+     */
+    @NotNull Map<String, Object> call(@NotNull String method) {
+        return this.getProgram().call(method, Map.of());
+    }
+
+    /**
+     * Advances the game and returns the result.
+     *
+     * @param ticks the ticks
+     * @return the result
+     */
+    @NotNull Map<String, Object> advance(int ticks) {
+        return this.getProgram().call("Game.advance", Map.of("ticks", ticks));
+    }
+
+    /**
+     * Sends a request that must fail.
+     *
+     * @param method     the method with its domain
+     * @param parameters the parameters
+     * @return the error
+     */
+    @NotNull Map<String, Object> callFailing(@NotNull String method, @NotNull Map<String, Object> parameters) {
+        Map<String, Object> answer = this.getProgram().send(method, parameters);
+
+        Assertions.assertNotNull(answer.get("error"), () -> method + " did not fail: " + answer);
+
+        return DevToolsClientScenario.asObject(answer.get("error"));
+    }
+
+    /**
+     * Closes the connection, the client with its scenes and the mod's host.
+     */
+    @Override
+    public void close() {
+        DevToolsClientScenario connected = this.program;
+
+        IgnoreException.execute(
+                () -> {
+                    if (connected != null) {
+                        connected.close();
+                    }
+                },
+                this.client::close,
+                this.host::close
+        );
+    }
+}

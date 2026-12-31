@@ -5,8 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import java.io.Serial;
 
 /**
- * Signals that a parameter of a request is missing or has another type than the domain reads ({@link ScriptInspectorRequest}). The inspector
- * answers the request with an error that names the parameter.
+ * Signals that a parameter of a request is missing or has a type or value that the domain does not take ({@link ScriptInspectorRequest}). The
+ * inspector answers the request with an error that names the parameter.
  */
 public final class ScriptInspectorParameterException extends RuntimeException {
     @Serial
@@ -15,9 +15,10 @@ public final class ScriptInspectorParameterException extends RuntimeException {
     /**
      * Creates a {@link ScriptInspectorParameterException} instance.
      *
-     * @param message the message, which names the parameter
+     * @param name     the name of the parameter
+     * @param expected what the parameter must be, such as {@code a string}
      */
-    ScriptInspectorParameterException(@NotNull String message) {
-        super(message);
+    public ScriptInspectorParameterException(@NotNull String name, @NotNull String expected) {
+        super("'" + name + "' must be " + expected);
     }
 }

@@ -35,6 +35,7 @@ import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
 import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
+import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModGames;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
@@ -464,6 +465,18 @@ final class GameSceneScenario implements AutoCloseable {
      * @throws ModException if the mod cannot be booted
      */
     GameSceneScenario(@NotNull Path storage) throws IOException, ModException {
+        this(storage, LaunchRequest.CLIENT);
+    }
+
+    /**
+     * Creates a {@link GameSceneScenario} instance whose client has a launch request, for example one with a control port.
+     *
+     * @param storage the folder of the test install; the replays of its games and the map of its rooms are stored in it
+     * @param request the launch request
+     * @throws IOException  if the map cannot be read or the storage folder cannot be created
+     * @throws ModException if the mod cannot be booted
+     */
+    GameSceneScenario(@NotNull Path storage, @NotNull LaunchRequest request) throws IOException, ModException {
         byte[] contents = MapTestResources.read(MapTestResources.TWIN_ROCKS);
         Path mapFolder = Files.createDirectories(storage.resolve(MAP_FOLDER));
         SkirmishScenario skirmish = new SkirmishScenario();
@@ -481,7 +494,7 @@ final class GameSceneScenario implements AutoCloseable {
         this.host     = ClientLaunchScenario.openHost(storage, List.of(new EngineReplayFormat(createdIdentity, created.commands, created.setupCodec)),
                                                       List.of(new EngineSaveFormat(createdIdentity, created.setupCodec)));
         this.font     = ClientLaunchScenario.createFont(canvas);
-        this.client   = ClientLaunchScenario.createClient(this.host, canvas);
+        this.client   = ClientLaunchScenario.createClient(this.host, request, canvas);
         this.look     = new RecordingLook(this.font, skirmish.getKeeper());
         this.standard = new StandardClient(this.client, created, this.look);
         this.rooms    = new ArrayList<>();

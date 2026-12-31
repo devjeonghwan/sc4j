@@ -4,6 +4,8 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Locale;
+
 /**
  * Names the keys of a keyboard by their position on a US layout, independent of the platform's key codes. A key the client host cannot
  * name is {@link #UNKNOWN}. Typed text arrives as characters ({@link InputEvent.Type#CHARACTER_TYPED}), not as keys.
@@ -499,6 +501,9 @@ public enum Key {
      */
     public static final int DIGIT_COUNT = 10;
 
+    private static final @NotNull String KEYPAD_SHORT_PREFIX = "KP_";
+    private static final @NotNull String KEYPAD_PREFIX = "KEYPAD_";
+
     /**
      * Returns the letter key of a Latin letter.
      *
@@ -542,6 +547,33 @@ public enum Key {
 
         for (Key key : values()) {
             if (key.getDefaultCharacter() == folded && folded != 0) {
+                return key;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Finds a key by the name that a person writes in an input script: the name of the constant in either case, such as {@code Q}, {@code F5} or
+     * {@code enter}. A digit names its key of the main keyboard ({@code 0} is {@link #DIGIT_0}) and {@code KP_} stands for {@code KEYPAD_}.
+     *
+     * @param name the name
+     * @return the key, or {@code null} if no key has the name; {@link #UNKNOWN} is never found
+     */
+    public static @Nullable Key findOfName(@NotNull String name) {
+        String constant = name.toUpperCase(Locale.ROOT);
+
+        if (constant.length() == 1 && Character.isDigit(constant.charAt(0))) {
+            return ofDigit(Character.digit(constant.charAt(0), DIGIT_COUNT));
+        }
+
+        if (constant.startsWith(KEYPAD_SHORT_PREFIX)) {
+            constant = KEYPAD_PREFIX + constant.substring(KEYPAD_SHORT_PREFIX.length());
+        }
+
+        for (Key key : values()) {
+            if (key != UNKNOWN && key.name().equals(constant)) {
                 return key;
             }
         }

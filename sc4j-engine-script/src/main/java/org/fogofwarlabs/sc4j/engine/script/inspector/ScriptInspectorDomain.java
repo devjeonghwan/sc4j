@@ -20,7 +20,7 @@ public interface ScriptInspectorDomain {
      * a connection come in the order it sent them; an answer may follow later and from any thread.
      *
      * @param request the request
-     * @throws ScriptInspectorParameterException if a parameter of the request is missing or has the wrong type
+     * @throws ScriptInspectorParameterException if a parameter of the request is missing or has a wrong type or value
      */
     void handleRequest(@NotNull ScriptInspectorRequest request);
 }

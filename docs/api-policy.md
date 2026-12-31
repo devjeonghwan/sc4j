@@ -29,14 +29,16 @@ The Javadoc of an API element is part of its contract. Every API element has Jav
 | `sc4j-engine-client` | client platform contracts and the headless platform, host, scenes, input, render API, projections, text, UI toolkit (widgets, layers, themes, dialog definitions), HUD, command card, console, cursors, camera, world view, audio, video | `sc4j-engine-client/api/sc4j-engine-client.api` |
 | `sc4j-engine-client-lwjgl` | desktop client platform `LwjglPlatform` (GLFW, OpenGL, OpenAL, Ogg Vorbis, Windows extras); its implementations are internal | `sc4j-engine-client-lwjgl/api/sc4j-engine-client-lwjgl.api` |
 | `sc4j-engine-client-ffmpeg` | FFmpeg video decoder `FfmpegVideoDecoder` | `sc4j-engine-client-ffmpeg/api/sc4j-engine-client-ffmpeg.api` |
-| `sc4j-engine-script` | script host (QuickJS built to WebAssembly), its inspector and the script console; its wasmtime binding is internal | `sc4j-engine-script/api/sc4j-engine-script.api` |
-| `sc4j-engine` | mod API (`engine.mod`), mod host (`engine.mod.host`), default tasks (`engine.mod.task`), mod identity (`engine.mod.identity`), client shell and stored game lists (`engine.app`), settings forms (`engine.app.form`), engine default client and scenes (`engine.app.scene`), lobby parts without widgets (`engine.app.lobby`) | `sc4j-engine/api/sc4j-engine.api` |
+| `sc4j-engine-script` | script host (QuickJS built to WebAssembly), its inspector (`engine.script.inspector`) and the script console (`engine.script.console`); its wasmtime binding is internal | `sc4j-engine-script/api/sc4j-engine-script.api` |
+| `sc4j-engine` | mod API (`engine.mod`), mod host (`engine.mod.host`), default tasks (`engine.mod.task`), mod identity (`engine.mod.identity`), client shell and stored game lists (`engine.app`), control of a client by a program (`engine.app.control`), settings forms (`engine.app.form`), engine default client and scenes (`engine.app.scene`), lobby parts without widgets (`engine.app.lobby`) | `sc4j-engine/api/sc4j-engine.api` |
 | `sc4j-catalog` | GitHub releases, release versions, the check for a newer release, the mod catalog | `sc4j-catalog/api/sc4j-catalog.api` |
 | `sc4j-translate` | translation contract of `ModContext.getTranslator()`: translator, request, context and glossary entry, translation, status, priority | `sc4j-translate/api/sc4j-translate.api` |
 
 The mod plugin adds `sc4j-engine`, which exposes every module a mod may use ([mod author guide, section 4.2](mod-guide.md#42-mod-plugin-tasks-and-settings)). A mod may use `sc4j-base`, `sc4j-mod-manifest`, `sc4j-engine-core`, `sc4j-engine-asset`, `sc4j-engine-sim`, `sc4j-engine-net`, `sc4j-engine-client`, `sc4j-engine-script`, `sc4j-engine`, `sc4j-net`, `sc4j-beaconlink-api`, `sc4j-beaconlink-chat` and `sc4j-translate`; the other modules of the table are API for the launcher, the runtime, the Beacon.Link node, tools and tests, and closed to mods (section 2.2).
 
 The runtime loads the packages of every module of this table only from itself, so a mod jar cannot replace or extend their classes (`ModClassLoader`). Before it loads a class of a mod, the mod check of the module `sc4j-mod-check` reads the class files of its jar and refuses the mod if it uses something that is closed to mods. The module itself is not API.
+
+The methods and events with which a program controls a client ([mod author guide, section 2.13.1](mod-guide.md#2131-control-a-client-from-outside)) are part of the API of `sc4j-engine` and change with its version; they have no number of their own.
 
 ### 1.2 Published test fixtures
 

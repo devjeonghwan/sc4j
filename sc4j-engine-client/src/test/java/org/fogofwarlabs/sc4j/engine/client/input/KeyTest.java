@@ -91,4 +91,17 @@ final class KeyTest {
         Assertions.assertNull(Key.findOfCode("keyq"));
         Assertions.assertNull(Key.findOfCode(""));
     }
+
+    @Test
+    void find_of_name_should_read_the_names_of_an_input_script() {
+        for (Key key : Key.values()) {
+            Assertions.assertEquals(key == Key.UNKNOWN ? null : key, Key.findOfName(key.name()), key::name);
+        }
+
+        Assertions.assertEquals(Key.Q, Key.findOfName("q"));
+        Assertions.assertEquals(Key.DIGIT_0, Key.findOfName("0"));
+        Assertions.assertEquals(Key.KEYPAD_1, Key.findOfName("kp_1"));
+        Assertions.assertNull(Key.findOfName(""));
+        Assertions.assertNull(Key.findOfName("KeyQ"));
+    }
 }

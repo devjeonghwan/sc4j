@@ -1247,6 +1247,9 @@ Sessions:
 - A session is paced by `SimulationPacer`, which follows the current tick rate of a game's clock after `setGameClock(game.getClock())` (the engine's game and replay scenes do so) or runs at the rate of `setTickRate`, each tick using its share of the rate's period in whole microseconds, so 60 ticks per second pace exactly.
 - A game's own schedule sets its `OwedTimePolicy` (`ONE_TICK` by default, `withinLagLimit` keeps owed time), `setUnpaced`, `setMaximumTicksPerUpdate` and `reset`.
 - Draw from a `GameView` of the game; send commands to the session's `CommandSink`.
+- In a client with a control port ([section 2.13.1](#2131-control-a-client-from-outside)) the pacer is held: its `update` runs a tick only when the control grants one, whatever time passed.
+- A `SceneSession` tells the control which session is shown and when it is left.
+- A scene without one calls `show(session, pacer)` before the first update of the pacer, `leave()` before the session closes, and `end(end)` for an end that the session does not show itself, on `ClientControl.getSimulation()`.
 
 Camera:
 
@@ -1613,7 +1616,7 @@ ScriptConsoleApi clockApi = definition -> definition.defineFunction("hostReadTim
 - `console.log` and its relatives send log lines to the connection only, not to the log file.
 - An error of a listener reaches the connection as an exception, and the other listeners run. When a listener exceeds a limit, the console removes all listeners of that event and says so in a log line.
 - Names declared with `var` and `function` stay for later code and for conditions until the code exceeds a limit; those of `let`, `const` and `class` end with their evaluation. Properties of `globalThis` stay longer.
-- Set `awaitPromise` when code calls an async function; without it an error of the function is lost. A file with an `await` outside of a function is sent as `(async () => {`, a new line, the file, a new line and `})()`, also with `awaitPromise`.
+- Set `awaitPromise` when code calls an async function; without it an error of the function is lost. A file with an `await` outside of a function is sent as `(async () => {`, the file, a new line and `})()`, also with `awaitPromise`; without a line break before the file the line numbers of errors stay those of the file.
 
 ### 2.8 Replays and saved games
 
@@ -2286,6 +2289,7 @@ Input scripts:
 - `shot FILE` saves the next drawn frame; the following steps run once the file is written.
 - The events take the window input's route, keys held by the script count as down for `SceneClient.isKeyDown`, and a malformed script ends the run with exit code 2.
 - In a test, `SceneClient.runInputScript(InputScript.parse(lines))` runs a script on an offscreen client.
+- A program that decides its input while the game runs uses `--control` instead ([section 2.13.1](#2131-control-a-client-from-outside)).
 
 Outside the test's process:
 
@@ -2294,6 +2298,80 @@ Outside the test's process:
 - [`tools/determinism-check`](../tools/determinism-check/) does all of this in separate JVMs ([section 2.15](#215-a-mod-inside-this-repository)).
 
 The published test fixtures are listed in the [API policy](api-policy.md#1-what-the-api-is).
+
+#### 2.13.1 Control a client from outside
+
+Goal: a program outside, such as a test tool, starts the mod's client, runs its game tick by tick, sends input, takes pictures and evaluates script code.
+
+1. Start the runtime with `--control <port>`, usually `--control 0` for a free port, and `--hidden` for no window and no sound.
+2. Read the line `SC4J control: ws://127.0.0.1:<port>/<id>` from its standard output, and connect a WebSocket to the address. The line comes once the first scene and the script code are ready, so connect after it.
+3. Send requests of the [Chrome DevTools Protocol](https://chromedevtools.github.io/devtools-protocol/): `{"id": 1, "method": "Game.advance", "params": {"ticks": 100}}`.
+
+Result: the client runs as with the launcher, but each game starts held before its first tick and runs only when it is asked to.
+
+- The port listens on `127.0.0.1` only. Whoever reaches it runs code in the client, so start it only for a program of your own. A port in use ends the run with a message.
+- The client runs until `Game.quit` or until its window is closed. When a connection closes, its advance stops, the game stays held, and the client lets go of the keys and buttons the program held once no connection is left.
+- `<domain>.enable` sends the events of a domain to the connection; the methods work without it.
+
+| Method | Parameters | Answer |
+|---|---|---|
+| `Game.getState` | - | `state` (`loading`, `held`, `running` or `ended`), `tick`, `kind` (`local`, `replay` or `network`), `end` (as the event `Game.ended`), `engineVersion`, `modId`, `modVersion` |
+| `Game.advance` | `ticks` (1 or more), `until` (a JavaScript expression), `timeLimit` (milliseconds) | `ticksRun`, `tick`, `stoppedBy` (`ticks`, `until`, `ended`, `timeLimit`, `error`, `blocked` or `canceled`), `exceptionDetails` when the expression threw |
+| `Game.hold` | - | `tick`; stops an advance or a game that runs freely |
+| `Game.resume` | - | nothing; the game runs at its own speed |
+| `Game.quit` | - | nothing; the client ends |
+| `Page.captureScreenshot` | `format` (`png` only) | `data` (Base64), `width`, `height`, `tick` |
+| `Input.dispatchMouseEvent` | `type` (`mousePressed`, `mouseReleased`, `mouseMoved` or `mouseWheel`), `x`, `y`, `button`, `modifiers`, `deltaX`, `deltaY` | nothing |
+| `Input.dispatchKeyEvent` | `type` (`keyDown`, `rawKeyDown`, `keyUp` or `char`), `code` or `key`, `text`, `modifiers`, `autoRepeat` | nothing |
+| `Input.insertText` | `text` | nothing |
+
+| Event | Parameters |
+|---|---|
+| `Game.ended` | `reason` (`outcome`, `finished`, `error`, `left` or a reason of the mod), `message`, `tick`, `details`; once per game, before the answer of the advance it stopped |
+| `Page.screenshotTaken` | `name`, `data`, `width`, `height`, `tick`; for a picture of the script code |
+
+- An advance sent while a game loads starts with the game. A second advance while one runs is an error, and a network game cannot be held.
+- `until` is evaluated after each tick, and the advance stops when it is true. `timeLimit` counts the time of the computer, so where it stops differs from run to run.
+- `stoppedBy` is `blocked` when the game did not run its next tick, for example while a menu pauses it.
+- Positions are pixels of the picture, from its top left corner. A key or button stays down until its release.
+- While a game is held or advances, the client drops the input of the person at the window. In menus, and after `Game.resume`, it takes it.
+
+The frames: requests run at the start of a frame, then the client time moves and the scene updates, and the answers go out at the end. During an advance each frame runs at most one tick and is not drawn; the last one is drawn before the answer. The client time stands while a game is held and moves by the length of each tick while it advances, so the same requests give the same game on any computer; without a shown game it follows the time of the computer.
+
+Script code (`Runtime.evaluate`) runs in a [script console](#276-script-console) with the object `control`, whose functions return promises:
+
+| Function | Effect |
+|---|---|
+| `control.advance(ticks, until)` | runs ticks until the function `until`, if given, returns true, and gives `{ticksRun, tick, stoppedBy}`. `{until, timeLimit}` may stand in place of the function. An error of `until` rejects the promise |
+| `control.press(key, {modifiers, ticks})` | holds a key for 2 ticks, or for `ticks`. The key names are those of the input script; `modifiers` is an array of `"shift"`, `"control"` and `"alt"` |
+| `control.click(x, y, {button, modifiers, ticks})` | holds a button (`"left"`, `"right"` or `"middle"`) at a position, just as long |
+| `control.screenshot(name)` | sends a picture as the event `Page.screenshotTaken` |
+| `control.on(event, listener)` | calls a function after every tick (`"tick"`, with the tick), at the end of a game (`"ended"`, with the parameters of `Game.ended`) and at the events of the mod; returns a function that ends the listening |
+
+```js
+(async () => {
+    let ticks = 0;
+    control.on("tick", tick => { ticks = tick; });
+    await control.click(400, 300);
+    const result = await control.advance(1000, () => ticks >= 500);
+    await control.screenshot("tick-500");
+    return result;
+})()
+```
+
+- Send such code with `awaitPromise: true`, and with `returnByValue: true` to get the value as JSON.
+- Wrap a file of test code as `(async () => {`, the file, a new line and `})()`, with no line break before the file, so that the line numbers of errors stay those of the file.
+- While no game is held, `press` and `click` count frames in place of ticks.
+- The types of `control` are in `control.d.ts` beside `ClientControl` in the engine jar.
+- Without the wasmtime library the client logs a warning; the domains work, and script code and `until` are errors.
+
+The mod's part:
+
+- `SceneClient.findControl()` gives the `ClientControl` of a client with a control port, else `null`.
+- A scene that shows its game with `SceneSession` needs nothing more; the engine's game and replay scenes do so. Another scene calls `show`, `leave` and `end` of `ClientControl.getSimulation()` itself ([section 2.5.10](#2510-showing-a-game)).
+- `addConsoleApi(api)` gives the script code functions of the mod. Call it while the `ClientFactory` creates the first scene.
+- `sendScriptEvent(event, values...)` calls the listeners of `control.on`.
+- `addDomain(domain)` adds methods to the protocol, and `sendEvent(domain, event, parameters)` sends its events.
 
 ### 2.14 Tasks and tools
 
@@ -3106,7 +3184,7 @@ A mod that registers its games has these tasks; a mod that registers only its pl
 | `--replay <file>` | play a replay (passed to the client or the task) |
 | `--join <host:port>\|beaconlink:<room id>` | join a game (passed to the client or the task) |
 | `--input-script <file>` | feed the client's input from an input script ([section 2.13](#213-write-tests)) |
-| `--control <port>` | let a program on this computer drive the client through a port, `0` for a free one; not with `--input-script`, `--task` or `--tool` |
+| `--control <port>` | let a program on this computer drive the client through a port, `0` for a free one; not with `--input-script`, `--task` or `--tool` ([section 2.13.1](#2131-control-a-client-from-outside)) |
 | `--hidden` | run the client without showing its window and without sound |
 | `--tool <id>` | run a tool of the mod with the arguments after `--`, without loading the mod ([section 2.14.2](#2142-tools)) |
 | `-- <arguments>` | mod arguments (`ModContext.getArguments()`), or the tool's arguments; a path in them is a permission |

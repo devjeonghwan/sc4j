@@ -25,11 +25,6 @@ public final class ScriptInspectorRequest {
 
     private static final char DOMAIN_SEPARATOR = '.';
 
-    private static @NotNull ScriptInspectorParameterException newParameterException(@NotNull String name, @NotNull String expected) {
-        return new ScriptInspectorParameterException("'" + name + "' must be " + expected);
-    }
-
-
     private final @NotNull InspectorSession session;
     private final long requestId;
 
@@ -123,7 +118,7 @@ public final class ScriptInspectorRequest {
         }
 
         if (!(value instanceof String text)) {
-            throw newParameterException(name, "a string");
+            throw new ScriptInspectorParameterException(name, "a string");
         }
 
         return text;
@@ -140,7 +135,7 @@ public final class ScriptInspectorRequest {
         String text = this.findText(name);
 
         if (text == null) {
-            throw newParameterException(name, "a string");
+            throw new ScriptInspectorParameterException(name, "a string");
         }
 
         return text;
@@ -162,7 +157,7 @@ public final class ScriptInspectorRequest {
         }
 
         if (!(value instanceof Number number) || number.doubleValue() != number.intValue()) {
-            throw newParameterException(name, "a whole number");
+            throw new ScriptInspectorParameterException(name, "a whole number");
         }
 
         return number.intValue();
@@ -184,7 +179,7 @@ public final class ScriptInspectorRequest {
         }
 
         if (!(value instanceof Number number)) {
-            throw newParameterException(name, "a number");
+            throw new ScriptInspectorParameterException(name, "a number");
         }
 
         return number.doubleValue();
@@ -206,7 +201,7 @@ public final class ScriptInspectorRequest {
         }
 
         if (!(value instanceof Boolean flag)) {
-            throw newParameterException(name, "true or false");
+            throw new ScriptInspectorParameterException(name, "true or false");
         }
 
         return flag;

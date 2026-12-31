@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
  * Of the {@code Debugger} domain ({@link InspectorDebugger}) it answers {@code enable}, which sends a {@code Debugger.scriptParsed} event for
  * each script file of the target, {@code disable}, {@code getScriptSource}, {@code setBreakpointByUrl}, {@code removeBreakpoint},
  * {@code setBreakpointsActive}, {@code setPauseOnExceptions}, {@code pause}, {@code resume}, {@code stepOver}, {@code stepInto} and
- * {@code stepOut} at once, and {@code evaluateOnCallFrame} within the pause.
+ * {@code stepOut} at once, and {@code evaluateOnCallFrame} within the pause. {@code getPossibleBreakpoints} is answered with an empty list.
  * <p>
  * The methods of an added domain ({@link ScriptInspectorDomain}) are handled by the domain, except {@code enable} and {@code disable}, which
  * the session answers. Any other method is answered with the error for an unknown method ({@link ScriptInspectorRequest#failUnknownMethod}).
@@ -349,6 +349,7 @@ final class InspectorSession {
 
                 request.reply(Map.of("scriptSource", source));
             }
+            case "Debugger.getPossibleBreakpoints" -> request.reply(Map.of("locations", List.of()));
             case "Debugger.setBreakpointByUrl" -> request.reply(this.setBreakpointByUrl(request));
             case "Debugger.removeBreakpoint" -> {
                 debugger.removeBreakpoint(request.getText("breakpointId"));

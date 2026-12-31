@@ -530,6 +530,7 @@ final class ScriptInspectorTest {
             Assertions.assertEquals(UTIL_SCRIPT,
                                     client.call("Debugger.getScriptSource", Map.of("scriptId", util.get("scriptId"))).get("scriptSource"));
             Assertions.assertNotNull(client.send("Debugger.getScriptSource", Map.of("scriptId", "missing")).get("error"));
+            Assertions.assertEquals(Map.of("locations", List.of()), client.call("Debugger.getPossibleBreakpoints", Map.of()));
         }
     }
 

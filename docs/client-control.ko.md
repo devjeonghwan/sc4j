@@ -227,7 +227,7 @@
 | 도메인 | 메서드 |
 |---|---|
 | `Runtime` | `enable`, `disable`, `evaluate`, `callFunctionOn`, `getProperties`, `releaseObject`, `releaseObjectGroup`, `compileScript`, `getIsolateId` |
-| `Debugger` | `enable`, `disable`, `getScriptSource`, `setBreakpointByUrl`, `removeBreakpoint`, `setBreakpointsActive`, `setPauseOnExceptions`, `pause`, `resume`, `stepOver`, `stepInto`, `stepOut`, `evaluateOnCallFrame` |
+| `Debugger` | `enable`, `disable`, `getScriptSource`, `getPossibleBreakpoints`(목록은 항상 비어 있음), `setBreakpointByUrl`, `removeBreakpoint`, `setBreakpointsActive`, `setPauseOnExceptions`, `pause`, `resume`, `stepOver`, `stepInto`, `stepOut`, `evaluateOnCallFrame` |
 
 `Runtime.evaluate`는 스크립트 코드(9절)를 실행합니다:
 

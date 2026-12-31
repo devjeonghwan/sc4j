@@ -1571,7 +1571,7 @@ Budgets:
 - The mod attaches one target at a time (`attach(ScriptInspectorTarget)`, `detach(target)`):
   - its name and its debugger;
   - the sources of its script files (DevTools lists them and sets breakpoints in them);
-  - optionally its execution contexts (`ScriptInspectorContext`: the scope and rules of console code, which also tells an inspection, such as the console's typing preview, from other code; by default one context of the globals. In a context whose scope is not the global object, `typeof` of a name that does not exist throws a `ReferenceError`);
+  - optionally its execution contexts (`ScriptInspectorContext`: the scope and rules of console code, which also distinguishes an inspection, such as the typing preview of the console, from other code; by default one context of the globals. In a context whose scope is not the global object, `typeof` of a name that does not exist throws a `ReferenceError`);
   - the files of the mod's own code (`isHostFile`), which stay out of error stacks and whose `toString` and `get`/`is`/`has` methods describe host objects.
 - Console requests wait until the mod calls `runRequests()` on its thread between the machine's calls, or run within a pause of the debugger; `sendConsoleMessage` and `sendException` send the machine's log lines and uncaught errors.
 - A console request that is pending for more than five seconds fails; `setRequestTimeout(duration)` sets the limit, `null` removes it.

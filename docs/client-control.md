@@ -227,7 +227,7 @@ These methods work as in the Chrome DevTools Protocol. Every other method of the
 | Domain | Methods |
 |---|---|
 | `Runtime` | `enable`, `disable`, `evaluate`, `callFunctionOn`, `getProperties`, `releaseObject`, `releaseObjectGroup`, `compileScript`, `getIsolateId` |
-| `Debugger` | `enable`, `disable`, `getScriptSource`, `setBreakpointByUrl`, `removeBreakpoint`, `setBreakpointsActive`, `setPauseOnExceptions`, `pause`, `resume`, `stepOver`, `stepInto`, `stepOut`, `evaluateOnCallFrame` |
+| `Debugger` | `enable`, `disable`, `getScriptSource`, `getPossibleBreakpoints` (its list is always empty), `setBreakpointByUrl`, `removeBreakpoint`, `setBreakpointsActive`, `setPauseOnExceptions`, `pause`, `resume`, `stepOver`, `stepInto`, `stepOut`, `evaluateOnCallFrame` |
 
 `Runtime.evaluate` runs script code (section 9):
 

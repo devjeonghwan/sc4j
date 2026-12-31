@@ -88,7 +88,8 @@ public class ScriptException extends Exception {
     }
 
     /**
-     * @return the script stack of the thrown error (its {@code stack} property), or {@code null} if it has none
+     * @return the script stack of the thrown error (its {@code stack} property), whose frames {@link ScriptStackFrame#parse} reads, or
+     *         {@code null} if it has none
      */
     public @Nullable String findScriptStack() {
         return this.scriptStack;

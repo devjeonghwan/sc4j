@@ -9,7 +9,6 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -38,10 +37,6 @@ final class InspectorObjects {
     private static final @NotNull String ERROR_CLASS = "Error";
     private static final @NotNull String STACK_LINE_PREFIX = "at ";
     private static final @NotNull String STACK_LINE_INDENT = "\n    ";
-    /**
-     * A frame of a QuickJS stack: {@code at name (file:line:column)} or {@code at file:line:column}.
-     */
-    private static final @NotNull Pattern STACK_FRAME = Pattern.compile("at (?:(.*?) \\()?([^()]*?):(\\d+):(\\d+)\\)?");
 
     private static final int ALL_HOST_VALUES = Integer.MAX_VALUE;
     /**
@@ -330,10 +325,8 @@ final class InspectorObjects {
         return text.toString();
     }
 
-    private static boolean isHostFrame(@NotNull InspectedTarget target, @NotNull String frame) {
-        Matcher matcher = STACK_FRAME.matcher(frame);
-
-        return matcher.matches() && target.isHostFile(matcher.group(2));
+    private static boolean isHostFrame(@NotNull InspectedTarget target, @NotNull String stackLine) {
+        return ScriptStackFrame.parse(stackLine).stream().anyMatch(frame -> target.isHostFile(frame.getFileName()));
     }
 
     /**
@@ -342,21 +335,19 @@ final class InspectorObjects {
     private static @NotNull List<Object> readCallFrames(@NotNull InspectedTarget target, @NotNull String description) {
         List<Object> callFrames = new ArrayList<>();
 
-        for (String line : description.split("\n")) {
-            Matcher matcher = STACK_FRAME.matcher(line.strip());
-
-            if (!matcher.matches() || target.isHostFile(matcher.group(2))) {
+        for (ScriptStackFrame frame : ScriptStackFrame.parse(description)) {
+            if (target.isHostFile(frame.getFileName())) {
                 continue;
             }
 
-            Map<String, Object> frame = new LinkedHashMap<>();
+            Map<String, Object> callFrame = new LinkedHashMap<>();
 
-            frame.put("functionName", Objects.requireNonNullElse(matcher.group(1), ""));
-            frame.put("scriptId", "0");
-            frame.put("url", matcher.group(2));
-            frame.put("lineNumber", Math.max(Integer.parseInt(matcher.group(3)) - 1, 0));
-            frame.put("columnNumber", Math.max(Integer.parseInt(matcher.group(4)) - 1, 0));
-            callFrames.add(frame);
+            callFrame.put("functionName", Objects.requireNonNullElse(frame.findFunctionName(), ""));
+            callFrame.put("scriptId", "0");
+            callFrame.put("url", frame.getFileName());
+            callFrame.put("lineNumber", Math.max(frame.getLine() - 1, 0));
+            callFrame.put("columnNumber", Math.max(frame.getColumn() - 1, 0));
+            callFrames.add(callFrame);
         }
 
         return callFrames;

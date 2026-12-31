@@ -1,5 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.script.inspector;
 
+import org.fogofwarlabs.sc4j.base.json.JsonReader;
+import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
 import org.fogofwarlabs.sc4j.engine.script.WasmtimeTestResources;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -10,10 +12,16 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Tests the domains that a host adds to {@link ScriptInspector}, without a script machine: their requests, answers and events, and the end of
@@ -22,6 +30,7 @@ import java.util.Map;
 final class ScriptInspectorDomainTest {
     private static final @NotNull String INSPECTOR_NAME = "Test inspector";
     private static final @NotNull Duration STOP_LIMIT = Duration.ofSeconds(10);
+    private static final @NotNull Duration ANSWER_LIMIT = Duration.ofSeconds(20);
 
     /**
      * A domain that keeps the requests of {@code hold} and answers the other ones at once.
@@ -56,10 +65,93 @@ final class ScriptInspectorDomainTest {
 
             switch (request.getMethod()) {
                 case "add" -> request.reply(Map.of("ticks", request.getInt("ticks", 1) + 1, "label", request.getText("label")));
+                case "fill" -> request.reply(Map.of("text", "x".repeat(request.getInt("length", 0))));
                 case "hold" -> this.held.add(request);
                 case "break" -> throw new IllegalStateException("The clock is broken.");
                 default -> request.failUnknownMethod();
             }
+        }
+    }
+
+    /**
+     * A DevTools connection that reads one part of the messages at a time and sends a request before each part.
+     */
+    private static final class SlowClient implements WebSocket.Listener {
+        private static final @NotNull String END_OF_MESSAGE = "\n";
+        private static final long POLL_MILLISECONDS = 5;
+
+        private final @NotNull BlockingQueue<@NotNull String> parts;
+        private final @NotNull WebSocket webSocket;
+
+        private long requestCount;
+
+        private SlowClient(@NotNull String url) {
+            this.parts     = new LinkedBlockingQueue<>();
+            this.webSocket = HttpClient.newHttpClient().newWebSocketBuilder().buildAsync(URI.create(url), this).join();
+
+            this.requestCount = 0;
+        }
+
+        @Override
+        public void onOpen(WebSocket webSocket) {
+            // The client asks for each part itself.
+        }
+
+        @Override
+        public @Nullable CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
+            this.parts.add(last ? data + END_OF_MESSAGE : data.toString());
+
+            return null;
+        }
+
+        private void post(@NotNull String method, @NotNull Map<String, Object> parameters) {
+            this.requestCount++;
+
+            this.webSocket.sendText(JsonWriterUtils.write(Map.of("id", this.requestCount, "method", method, "params", parameters)), true).join();
+        }
+
+        /**
+         * Reads the answers to all requests and sends a small request before each part of the first ones.
+         *
+         * @param busyAnswerCount the number of answers during which the client keeps sending requests
+         * @param pump            the host's part, run while the client waits
+         * @return the answers by the id of their request
+         */
+        private @NotNull Map<Object, Map<String, Object>> readAnswers(int busyAnswerCount, @NotNull Runnable pump) throws IOException, InterruptedException {
+            Map<Object, Map<String, Object>> answers = new HashMap<>();
+            StringBuilder message = new StringBuilder();
+
+            while (answers.size() < this.requestCount) {
+                if (answers.size() < busyAnswerCount) {
+                    this.post("Clock.add", Map.of("label", "small"));
+                }
+
+                this.webSocket.request(1);
+
+                String part = this.awaitPart(pump);
+
+                message.append(part);
+
+                if (part.endsWith(END_OF_MESSAGE)) {
+                    Map<String, Object> answer = DevToolsClientScenario.asObject(JsonReader.parse(message.toString().getBytes(StandardCharsets.UTF_8)));
+
+                    answers.put(answer.get("id"), answer);
+                    message.setLength(0);
+                }
+            }
+
+            return answers;
+        }
+
+        private @NotNull String awaitPart(@NotNull Runnable pump) throws InterruptedException {
+            String part = null;
+
+            while (part == null) {
+                pump.run();
+                part = this.parts.poll(POLL_MILLISECONDS, TimeUnit.MILLISECONDS);
+            }
+
+            return part;
         }
     }
 
@@ -228,6 +320,35 @@ final class ScriptInspectorDomainTest {
 
             Assertions.assertEquals(List.of(-32000L, "The inspector stopped."), readError(client.awaitAnswer(held)));
             Assertions.assertTrue(this.clock.held.getFirst().isAnswered());
+        }
+    }
+
+    @Test
+    void large_answers_arrive_while_a_slow_connection_keeps_sending_requests() throws IOException {
+        int count = 4;
+        int length = 3_000_000;
+
+        this.inspector.start(0);
+
+        SlowClient client = new SlowClient(this.inspector.findSocketUrl());
+
+        try {
+            Assertions.assertTimeoutPreemptively(ANSWER_LIMIT, () -> {
+                for (int index = 0; index < count; index++) {
+                    client.post("Clock.fill", Map.of("length", length));
+                }
+
+                Map<Object, Map<String, Object>> answers = client.readAnswers(count, this.inspector::runRequests);
+
+                for (long id = 1; id <= client.requestCount; id++) {
+                    Map<String, Object> result = DevToolsClientScenario.asObject(answers.get(id).get("result"));
+
+                    Assertions.assertEquals(id <= count ? length : "small".length(), ((String) result.get(id <= count ? "text" : "label")).length());
+                }
+            });
+        } finally {
+            client.webSocket.abort();
+            this.inspector.stop();
         }
     }
 

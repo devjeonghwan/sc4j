@@ -3,7 +3,8 @@ package org.fogofwarlabs.sc4j.engine.script.inspector;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
-import org.fogofwarlabs.sc4j.base.work.WorkLane;
+import org.fogofwarlabs.sc4j.base.work.ThreadSpec;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.script.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -37,8 +38,9 @@ import java.util.regex.Pattern;
  * reads, as an inspection; any other text is refused. A request that waits longer than the timeout, while the host runs no requests and the
  * debugger does not pause, is answered with an error.
  * <p>
- * One task of the server's lane reads the connection and one writes it; the host's thread or the pause runs the tasks. When the inspector
- * stops, the session answers its open requests with an error and sends what waits before the close frame.
+ * A task of the server's blocking lane reads the connection and a dedicated platform thread writes it, so two virtual threads never wait for
+ * the socket at the same time; the host's thread or the pause runs the tasks. When the inspector stops, the session answers its open requests
+ * with an error and sends what waits before the close frame.
  */
 final class InspectorSession {
     /**
@@ -47,7 +49,7 @@ final class InspectorSession {
     static final int MAXIMUM_MESSAGE_LENGTH = 16 * 1024 * 1024;
 
     private static final long WRITER_POLL_MILLISECONDS = 250;
-    private static final @NotNull String WRITER_LABEL = "devtools-writer";
+    private static final @NotNull String WRITER_THREAD_NAME = "devtools-writer";
 
     private static final @NotNull String ENABLE_METHOD = "enable";
     private static final @NotNull String DISABLE_METHOD = "disable";
@@ -165,7 +167,7 @@ final class InspectorSession {
     private final @NotNull WebSocketConnection connection;
 
     private final @NotNull String targetId;
-    private final @NotNull WorkLane lane;
+    private final @NotNull WorkScope work;
 
     private final @NotNull InspectorOutput output;
     private final @NotNull Set<@NotNull ScriptInspectorRequest> openRequests;
@@ -188,17 +190,17 @@ final class InspectorSession {
      * @param socket     the socket of the connection
      * @param connection the WebSocket connection over the socket
      * @param targetId   the id of the inspector's target
-     * @param lane       the lane of the session's writer
+     * @param work       the work scope of the session's writer thread
      */
     InspectorSession(@NotNull ScriptInspector inspector, @NotNull Socket socket, @NotNull WebSocketConnection connection,
-                     @NotNull String targetId, @NotNull WorkLane lane) {
+                     @NotNull String targetId, @NotNull WorkScope work) {
         this.inspector = inspector;
 
         this.socket     = socket;
         this.connection = connection;
 
         this.targetId = targetId;
-        this.lane     = lane;
+        this.work     = work;
 
         this.output       = new InspectorOutput(inspector::createDroppedLinesMessage);
         this.openRequests = ConcurrentHashMap.newKeySet();
@@ -266,12 +268,12 @@ final class InspectorSession {
 
 
     /**
-     * Reads and answers the requests on the calling thread until the connection ends, with a writer task of its own on the session's lane;
-     * then closes the session.
+     * Reads and answers the requests on the calling thread until the connection ends, with a writer thread of its own in the session's
+     * work scope; then closes the session.
      */
     void run() {
         try {
-            this.lane.execute(WRITER_LABEL, this::writeMessages);
+            this.work.startThread(ThreadSpec.named(WRITER_THREAD_NAME), this::writeMessages);
         } catch (IllegalStateException exception) {
             this.close();
 

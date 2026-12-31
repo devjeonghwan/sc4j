@@ -37,8 +37,8 @@ import java.util.regex.Pattern;
  * the console code, also while no target is attached, but never within a pause of the debugger.
  * <p>
  * The host's thread calls {@link #attach}, {@link #detach}, {@link #runRequests}, {@link #failAwaited}, {@link #sendConsoleMessage} and
- * {@link #sendException}; any thread calls the other methods. The server's accept loop, connections and session writers run on the blocking lane
- * of a child scope of the inspector's work scope, which {@link #stop} closes.
+ * {@link #sendException}; any thread calls the other methods. The server's accept loop and connections run on the blocking lane of a
+ * child scope of the inspector's work scope and the session writers on threads of that scope, which {@link #stop} closes.
  */
 @OpenToMods("Only this computer reaches the server. Script code runs in the script machine, and a domain does only what its owner offers.")
 public final class ScriptInspector {

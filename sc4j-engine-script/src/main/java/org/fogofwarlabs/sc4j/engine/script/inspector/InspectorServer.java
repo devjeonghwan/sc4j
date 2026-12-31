@@ -23,8 +23,9 @@ import java.util.*;
  * ({@code http://127.0.0.1} or {@code http://localhost}, any port). The target id is random; a client reads it from the discovery.
  * <p>
  * The server opens a work scope of its own in a parent scope, which its close closes: one task of the scope's blocking lane accepts
- * connections, and each connection runs as a task of its own on that lane. The end of the accepting task stops the listening; the close of
- * the parent scope ends the tasks and stops the listening, also before the accepting task has started.
+ * connections, and each connection runs as a task of its own on that lane, a session with a writer thread beside it. The end of the accepting
+ * task stops the listening; the close of the parent scope ends the tasks and threads and stops the listening, also before the accepting task
+ * has started.
  */
 final class InspectorServer implements Closeable {
     private static final @NotNull String WORK_SCOPE_NAME = "devtools";
@@ -404,7 +405,7 @@ final class InspectorServer implements Closeable {
         socket.setSoTimeout(0);
 
         WebSocketConnection connection = new WebSocketConnection(input, output, InspectorSession.MAXIMUM_MESSAGE_LENGTH);
-        InspectorSession session = new InspectorSession(this.inspector, socket, connection, this.targetId, this.work.getBlocking());
+        InspectorSession session = new InspectorSession(this.inspector, socket, connection, this.targetId, this.work);
 
         this.inspector.addSession(session);
         session.run();

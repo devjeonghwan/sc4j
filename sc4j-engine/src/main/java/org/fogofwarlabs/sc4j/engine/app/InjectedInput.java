@@ -10,12 +10,12 @@ import java.util.Set;
 import java.util.function.LongSupplier;
 
 /**
- * Makes the input events of a program that drives a client, such as an input script, and hands them on as window input. It keeps the pointer, where
- * the button and wheel events happen, and the keys and buttons the program holds down. Positions are framebuffer pixels and may lie outside the
- * picture, as a pointer can leave the window.
+ * Creates the input events of an input script or a client control and passes them to an input listener. It stores the pointer position, which the
+ * button and wheel events use, and the keys and buttons that were pressed and not released. Positions are framebuffer pixels and may lie outside the
+ * framebuffer.
  * <p>
- * Its button presses are paired into double presses together with those of the window, or apart from them so that the presses of the person do
- * not change those of the program.
+ * Double presses are detected with the detector of the window, or with a separate detector that has the same interval and distance and ignores the
+ * presses of the window.
  */
 @ApiStatus.Internal
 public final class InjectedInput {
@@ -31,17 +31,18 @@ public final class InjectedInput {
     private float pointerY;
 
     /**
-     * Creates an {@link InjectedInput} instance with the pointer in the top left corner and nothing held down.
+     * Creates an {@link InjectedInput} instance with the pointer at (0, 0) and without pressed keys and buttons.
      *
-     * @param listener      receives the events, their positions in framebuffer pixels
-     * @param windowPresses pairs the button presses of the window; its interval and distance hold here too
-     * @param pairedApart   {@code true} to pair the presses of the program apart from those of the window, {@code false} to pair them together
-     * @param clock         the clock of the button presses in milliseconds
+     * @param listener         receives the events, their positions in framebuffer pixels
+     * @param windowPresses    the double-press detector of the window, whose interval and distance are used
+     * @param separateDetector {@code true} to use a separate double-press detector, {@code false} to use the detector of the window
+     * @param clock            the clock of the button presses in milliseconds
      */
-    InjectedInput(@NotNull InputListener listener, @NotNull DoublePressDetector windowPresses, boolean pairedApart, @NotNull LongSupplier clock) {
+    InjectedInput(@NotNull InputListener listener, @NotNull DoublePressDetector windowPresses, boolean separateDetector,
+                  @NotNull LongSupplier clock) {
         this.listener      = listener;
         this.windowPresses = windowPresses;
-        this.doublePresses = pairedApart ? new DoublePressDetector() : windowPresses;
+        this.doublePresses = separateDetector ? new DoublePressDetector() : windowPresses;
         this.clock         = clock;
 
         this.heldKeys    = EnumSet.noneOf(Key.class);
@@ -80,7 +81,7 @@ public final class InjectedInput {
     }
 
     /**
-     * Repeats a key, as a keyboard does while the key is held.
+     * Sends a repeat event of a key.
      *
      * @param key       the key
      * @param modifiers the modifier mask ({@link KeyModifier#getMask()} bits)
@@ -123,7 +124,8 @@ public final class InjectedInput {
     }
 
     /**
-     * Presses a pointer button at the pointer and holds it down; a second press in time and near the first is a double press.
+     * Presses a pointer button at the pointer position and holds it down. The press is a double press if it is within the interval and distance of
+     * the previous press ({@link DoublePressDetector#press}).
      *
      * @param button    the button
      * @param modifiers the modifier mask ({@link KeyModifier#getMask()} bits)
@@ -140,7 +142,7 @@ public final class InjectedInput {
     }
 
     /**
-     * Releases a pointer button at the pointer.
+     * Releases a pointer button at the pointer position.
      *
      * @param button    the button
      * @param modifiers the modifier mask ({@link KeyModifier#getMask()} bits)
@@ -151,7 +153,7 @@ public final class InjectedInput {
     }
 
     /**
-     * Turns the wheel at the pointer.
+     * Scrolls the wheel at the pointer position.
      *
      * @param horizontalOffset the horizontal wheel offset
      * @param verticalOffset   the vertical wheel offset

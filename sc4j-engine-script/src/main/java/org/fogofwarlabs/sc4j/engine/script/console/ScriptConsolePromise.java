@@ -39,7 +39,7 @@ public final class ScriptConsolePromise {
     /**
      * Resolves the promise; does nothing if it is settled or the console is closed.
      *
-     * @param value the plain value of {@link ScriptMachine}, or {@code null} for {@code undefined}
+     * @param value the value, a plain value of {@link ScriptMachine}, or {@code null} for {@code undefined}
      * @throws IllegalArgumentException if the value is no plain value
      * @throws IllegalStateException    if a host function of the console calls this method
      */

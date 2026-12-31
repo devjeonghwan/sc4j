@@ -28,7 +28,7 @@ final class RequestReply implements ControlReply {
     }
 
     /**
-     * @return {@code true} if somebody still waits for the answer, {@code false} once the connection that asked closed
+     * @return {@code true} if the answer can still be delivered, {@code false} otherwise
      */
     @Override
     public boolean isConnected() {
@@ -39,7 +39,7 @@ final class RequestReply implements ControlReply {
     /**
      * Answers with a result.
      *
-     * @param result the result, of texts, whole numbers and maps of them
+     * @param result the result, whose values are strings, booleans, numbers or maps of such values
      */
     @Override
     public void succeed(@NotNull Map<@NotNull String, @Nullable Object> result) {
@@ -57,10 +57,12 @@ final class RequestReply implements ControlReply {
     }
 
     /**
-     * Answers an advance whose condition threw: with its result and the exception details.
+     * Answers with the exception that the condition of an advance threw.
+     * <p>
+     * The answer contains the result of the advance and the details of the exception.
      *
-     * @param failure what the condition threw
-     * @param result  the result of the advance until then
+     * @param failure the exception that the condition threw
+     * @param result  the result of the advance up to the exception
      */
     @Override
     public void failCondition(@NotNull ScriptException failure, @NotNull Map<@NotNull String, @Nullable Object> result) {

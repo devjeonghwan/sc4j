@@ -11,8 +11,9 @@ import java.io.IOException;
 /**
  * Switches the scenes of a client: it holds the current scene and the scene requested next.
  * <p>
- * A switch opens the next scene first. If it fails to open, the current scene stays and the listener is called with the failure; otherwise the left
- * scene is closed unless it is the retained scene, the next one becomes current and the running drag of the {@link PointerCapture} is cancelled.
+ * A switch opens the next scene first. If it fails to open, the current scene stays and the listener is called with the failure; otherwise the
+ * left scene is closed unless it is the retained scene, the next one becomes current and the running drag of the {@link PointerCapture} is
+ * cancelled.
  * A requested scene ({@link #replace}) is switched to when the client applies it ({@link #applyPendingScene}), after its transition if it has one.
  * <p>
  * A covering scene ({@link #cover}) is the current scene until it is taken off ({@link #uncover}). The covered scene stays open, keeps the running
@@ -32,7 +33,9 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
      */
     public interface Listener<T> {
         /**
-         * Called before the switcher opens a scene, which becomes current or covers the current one if it opens. The default does nothing.
+         * Called before the switcher opens a scene. {@link #onSwitched} or {@link #onCoveredSwitched} follows if the scene opens, and
+         * {@link #onOpenFailed} if it does not; a first scene that does not open is only reported by the exception of
+         * {@link SceneSwitcher#start}. The default does nothing.
          *
          * @param scene the scene that is opened next
          */

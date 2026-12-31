@@ -515,8 +515,8 @@ public final class SimulationPacer {
     }
 
     /**
-     * Runs the granted tick of a held pacer and removes the grant, also if the tick does not run. A tick that ran takes its share of the tick
-     * rate's period, as a paced one does.
+     * Runs the granted tick of a held pacer and removes the grant, also if the tick does not run. A tick that ran uses its share of the tick
+     * rate's period, like a tick of a pacer that is not held.
      *
      * @param tick runs one tick: {@code true} if it ran, {@code false} if it could not run
      * @return the number of ticks that ran, {@code 0} or {@code 1}
@@ -625,7 +625,7 @@ public final class SimulationPacer {
 
     /**
      * Uses the time of the next tick without running it, as a tick that ran would: the owed time drops by the next tick's time, at least to
-     * none, and the tick after it takes the next share of the tick rate's period. A game that holds a tick back while the other participants
+     * none, and the tick after it uses the next share of the tick rate's period. A game that holds a tick back while the other participants
      * catch up runs its later ticks one tick duration later.
      */
     public void skipTick() {

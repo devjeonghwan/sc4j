@@ -67,6 +67,7 @@ The launcher of the development install lists every jar in `build/dev-install/mo
 |---|---|
 | [Mod author guide](docs/mod-guide.md) | making a mod |
 | [Mod template](https://github.com/fogofwarlabs/sc4j-mod-template) | a mod to start from that builds, runs and installs |
+| [Client control](docs/client-control.md) | controlling a mod's client from an external program |
 | [Engine API policy](docs/api-policy.md) | API scope, versions, internal elements |
 | [Beacon.Link protocol](docs/beaconlink/protocol.md) | wire protocol and files |
 | [Beacon.Link operator guide](docs/beaconlink/operator.md) | running a node for other players |

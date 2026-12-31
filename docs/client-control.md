@@ -1,0 +1,490 @@
+# Client control
+
+**English** | [한국어](client-control.ko.md)
+
+How an external program, such as a test tool, a bot, a recording tool or a map checker, controls the client of a mod: it advances the game by ticks, sends input, captures screenshots and runs script code. The program can be written in any language that has WebSocket and JSON. The part of the mod: [mod author guide, section 2.13.1](mod-guide.md#2131-control-a-client-from-an-external-program).
+
+The control port uses the message format and a part of the methods of the [Chrome DevTools Protocol](https://chromedevtools.github.io/devtools-protocol/). This document names every method and event that the engine provides. A mod can add domains and script functions; the documentation of the mod describes them.
+
+## 1. Terms
+
+| Term | Meaning |
+|---|---|
+| tick | one step of the game simulation |
+| advance | the ticks that a `Game.advance` request, `control.advance`, `control.press` or `control.click` runs |
+| shown game | the game that the client shows: a local game, a replay or a network game |
+| held | the shown game runs no tick until an advance or `Game.resume` |
+| leave | to close the shown game and show something else, for example the main menu |
+| client time | the time that the client uses for its animations, its menus and the pace of the ticks (section 5) |
+| host time | the time of the computer |
+| domain | the part of a method or event name before the dot, for example `Game` |
+
+## 2. Start a run
+
+1. Start the runtime of the SC4J install with the mod and `--control`:
+
+   ```
+   <install>\runtime\bin\sc4j-runtime.bat --mod <install>\mods\my-mod.jar --control 0 --hidden
+   ```
+
+   On Linux and macOS the start script is `<install>/runtime/bin/sc4j-runtime`.
+2. Read the standard output of the runtime until the line `SC4J control: ws://127.0.0.1:<port>/<id>`.
+3. Connect a WebSocket to this address.
+
+Result: the client runs, and each game is held before its first tick.
+
+| Option | Effect |
+|---|---|
+| `--control <port>` | opens the control port on `127.0.0.1`; `0` uses a free port. Not with `--input-script`, `--task` or `--tool` |
+| `--hidden` | shows no window and plays no sound. Screenshots and input work as with a window |
+| `--replay <file>` | opens a replay in place of the main menu, if the mod plays replays |
+| `--allow <permission>` | allows the mod a permission for this run. In a run without the launcher every other permission that the user did not always allow is refused |
+| `-- <arguments>` | arguments of the mod |
+
+All options: [mod author guide, section 4.4](mod-guide.md#44-runtime-command-line).
+
+- The address line is printed once, after the client opened its first scene and the script machine is ready. `<id>` is different in each run.
+- The standard output also contains log lines before and after the address line; warnings and errors go to the standard error. The program must read both streams until the client ends; a full pipe blocks the client.
+- A program that did not start the client itself and knows the port reads the address from `http://127.0.0.1:<port>/json/version`, in the property `webSocketDebuggerUrl`. The port opens before the first scene; requests sent before the first frame are handled in the first frame.
+- The client ends on `Game.quit`, when its window is closed or when the mod ends it. It does not end when a connection closes.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | normal end |
+| 1 | the run failed, for example because the port is in use (`The control port 9222 cannot be opened: ...`) |
+| 2 | error of the command line or the settings |
+| 3 | the mod could not be loaded |
+
+## 3. Requests and responses
+
+A request is a text message with a JSON object. `id` is a number that the program chooses and `method` is the name of a method. `params` can be absent if no parameter is required.
+
+```json
+{"id": 1, "method": "Game.advance", "params": {"ticks": 100}}
+```
+
+The response has the same `id` and either `result` or `error`:
+
+```json
+{"id": 1, "result": {"ticksRun": 100, "tick": 100, "stoppedBy": "ticks"}}
+{"id": 1, "error": {"code": -32602, "message": "'ticks' must be a whole number of 1 or more"}}
+```
+
+An event has no `id`:
+
+```json
+{"method": "Game.ended", "params": {"reason": "finished", "message": "", "tick": 5000, "details": {}}}
+```
+
+- Requests start in the order in which they arrive. Responses can arrive in another order, for example the response to `Game.getState` before the response to an earlier `Game.advance`. Match a response to its request by `id`.
+- A program can send a request before the response to the previous one. A `Game.hold` sent during an advance cancels the advance.
+- There is no time limit for a request. A request that is pending when the client ends gets an error or no response before the connection closes.
+- Unknown parameters are ignored. A parameter with the value `null` counts as absent.
+- A message that is no JSON object, has no number as `id` or has no text as `method` gets no response.
+- A message to the client can have at most 16 MiB. A longer or binary message closes the connection.
+
+## 4. Order within a frame
+
+The client handles requests only at the start of a frame. In each frame it
+
+1. handles the requests in the order of their arrival and sends the responses of those that are complete: `Game.getState`, `Game.getStateHash`, `Game.hold`, `Game.resume`, `Game.quit`, all methods of `Input`, and `Runtime.evaluate` without `awaitPromise`;
+2. sets the client time;
+3. updates the scene, which runs the ticks of the game and handles the input of this frame;
+4. draws the frame;
+5. sends the responses to `Game.advance` requests that stopped in this frame and to `Page.captureScreenshot`.
+
+- An advance runs at most one tick per frame. Its frames are not drawn, except the last one, also if a screenshot is pending. The frame of the last tick is therefore drawn before the response to `Game.advance`; a minimized window draws no frame.
+- A `Game.getState` sent together with `Game.advance` can be handled before the first tick of the advance. Wait for the response to `Game.advance` to read the state after its ticks.
+- Input that is sent while the game is held arrives in the next frame. A command to the game that results from it runs in a tick, so advance the game to see its effect.
+
+## 5. States and client time
+
+`Game.getState` returns one of these states:
+
+| `state` | Meaning | `Game.advance` |
+|---|---|---|
+| `loading` | no game is shown, for example in a menu, while a game loads or after a game was left | is pending until a game is shown, then runs its ticks |
+| `held` | the shown game is held | runs its ticks |
+| `running` | an advance runs, the game follows the host time after `Game.resume`, or the game is a network game | error |
+| `ended` | the shown game ended, or no game is shown and the last one had an end other than `left` (section 7), for example because it could not start | returns at once with `ticksRun` 0 and `stoppedBy` `ended` |
+
+- Each game is held before its first tick, unless `Game.resume` was called while no game was shown. After an end the next game is held again.
+- A network game cannot be held. It always follows the host time.
+- To wait in the state `loading` for a game that a menu starts, send `Game.advance`: its response arrives after the game was shown and the ticks ran.
+- The state stays `ended` until the next game is shown, also in the menus after the ended game was left. To wait for the next game, repeat `Game.getState` until the state is `held`.
+- While the end of a game is shown, the client time does not change. After `Game.resume` it follows the host time again, for example for the animations of a result screen.
+
+| Situation | Client time | Keyboard and mouse input of the window |
+|---|---|---|
+| no game is shown | follows the host time | accepted |
+| the game is held, or its end is shown | does not change | ignored |
+| an advance runs | increases with each tick by the length of the tick | ignored |
+| the game runs after `Game.resume`, or is a network game | follows the host time | accepted |
+
+- When a held game is shown, the client time is set to the next multiple of 10 minutes.
+- The ticks of a held game do not depend on the host time. The same start (map, settings, random seed) and the same requests at the same ticks give the same state hashes. `timeLimit` is measured in host time; the tick at which it stops an advance can differ between runs.
+
+## 6. Methods
+
+Parameters without "required" are optional. A method without a listed result returns an empty object.
+
+### 6.1 `Game`
+
+| Method | Parameters | Result |
+|---|---|---|
+| `Game.getState` | - | `state` (section 5); `tick`; `kind`: `local`, `replay` or `network`, absent while no game is shown; `end`: the end as in the event `Game.ended`, absent if there is none; `engineVersion`, `modId`, `modVersion` |
+| `Game.getStateHash` | - | `tick`; `stateHash`: 16 hexadecimal digits in lower case. Equal game states have equal hashes. Error if no game is shown |
+| `Game.advance` | `ticks` (required), `until`, `timeLimit` | `ticksRun`, `tick`, `stoppedBy`, `end`, `exceptionDetails` |
+| `Game.hold` | - | `tick`. Holds the game and cancels an advance of any connection. If no game is shown, the next one is held. No effect after the end of a game; error for a network game |
+| `Game.resume` | - | The game follows the host time; cancels an advance. If no game is shown, the next one is not held. After the end of a game only the client time follows the host time again |
+| `Game.quit` | - | The client ends after the current frame; cancels an advance |
+
+`tick` is the number of ticks that the shown game ran, or the last game while none is shown; `0` before the first game.
+
+Parameters of `Game.advance`:
+
+| Parameter | Type and unit | Default |
+|---|---|---|
+| `ticks` | whole number of ticks, 1 to 2147483647 | required |
+| `until` | JavaScript expression as text. It is evaluated after each tick, and the advance stops when its value is true. The value must not be a promise | no condition |
+| `timeLimit` | milliseconds of host time, above 0. It is measured from the first frame after the request, includes the time until a game is shown, and is checked between two ticks | no limit |
+
+| `stoppedBy` | Reason |
+|---|---|
+| `ticks` | all ticks ran |
+| `until` | the condition was true |
+| `ended` | the game ended; `end` contains the end as in the event `Game.ended` |
+| `timeLimit` | the time limit elapsed |
+| `error` | the condition threw an error or its value was a promise; `exceptionDetails` describes the error |
+| `blocked` | the game did not run a requested tick, for example while a menu pauses it, or a network game was shown |
+| `canceled` | `Game.hold`, `Game.resume` or `Game.quit` stopped the advance |
+
+- If several reasons apply after a tick, the order is `ended`, `error`, `until`, `ticks`. The condition is not evaluated before the first tick and not after a tick that ended the game.
+- Only one advance can run or be pending. Another one is an error, also from another connection or from script code.
+- An expression in `until` that does not compile is an error, and no tick runs.
+
+### 6.2 `Page`
+
+| Method | Parameters | Result |
+|---|---|---|
+| `Page.captureScreenshot` | `format`: only `png`, the default | `data`: the PNG file as Base64; `width`, `height` in pixels; `tick`: the ticks that the game had run when the frame was drawn |
+
+- The screenshot shows the next drawn frame. During an advance it shows the frame after the last tick. For a screenshot of each tick, advance the game by single ticks.
+- The parameters `clip` and `quality` of the Chrome DevTools Protocol are errors.
+- A minimized window cannot be captured. A client with `--hidden` can.
+
+### 6.3 `Input`
+
+Positions are in pixels of the framebuffer, which is the size of a screenshot. The origin is the upper left corner. A position can be outside the picture.
+
+`Input.dispatchMouseEvent` moves the pointer to the position and then handles the event:
+
+| Parameter | Value | Default |
+|---|---|---|
+| `type` | `mousePressed`, `mouseReleased`, `mouseMoved` or `mouseWheel` | required |
+| `x`, `y` | position in pixels | required |
+| `button` | `left`, `middle`, `right`, `back` or `forward`; only for `mousePressed` and `mouseReleased` | required for these |
+| `modifiers` | sum of 1 (Alt), 2 (Control), 4 (Windows or Command key) and 8 (Shift); only for `mousePressed` and `mouseReleased` | 0 |
+| `deltaX`, `deltaY` | distance of the wheel in pixels, 100 for one notch, positive to the right and downwards; only for `mouseWheel` | 0 |
+
+`Input.dispatchKeyEvent`:
+
+| Parameter | Value | Default |
+|---|---|---|
+| `type` | `keyDown`, `rawKeyDown`, `keyUp` or `char` | required |
+| `code`, `key` | the key (section 6.4). `key` is used if `code` is absent or unknown | one of them required, except for `char` |
+| `text` | the text that the event types. `keyDown` types it after the press; without `text` no character is typed. `rawKeyDown` and `keyUp` ignore it | required for `char` |
+| `modifiers` | as for the mouse event | 0 |
+| `autoRepeat` | `true` for the repetition of a key that is down | `false` |
+
+`Input.insertText` types a text without key presses. `text` is required; control characters, for example a line break, are omitted.
+
+- A key or button stays down until its release, or until the last connection closes. A press of a key that is already down is a repetition.
+- `modifiers` sets only the modifiers that the event reports. It does not press a modifier key.
+- Two presses of the left, middle or right button are a double press if their interval in client time and their distance are within the limits of the client, by default 500 ms and 4 pixels. The client time does not change while the game is held, so two presses without an advance between them are a double press.
+- Other parameters of the Chrome DevTools Protocol, for example `clickCount`, have no effect.
+
+### 6.4 Key names
+
+A key is named by the `KeyboardEvent.code` of a web browser. The names are case-sensitive.
+
+| Group | Names |
+|---|---|
+| Letters and digits | `KeyA` to `KeyZ`, `Digit0` to `Digit9` |
+| Function keys | `F1` to `F25` |
+| Punctuation | `Space`, `Quote`, `Comma`, `Minus`, `Period`, `Slash`, `Semicolon`, `Equal`, `BracketLeft`, `Backslash`, `BracketRight`, `Backquote`, `World1`, `IntlBackslash` |
+| Editing and navigation | `Escape`, `Enter`, `Tab`, `Backspace`, `Insert`, `Delete`, `ArrowLeft`, `ArrowRight`, `ArrowUp`, `ArrowDown`, `PageUp`, `PageDown`, `Home`, `End` |
+| Locks and system | `CapsLock`, `ScrollLock`, `NumLock`, `PrintScreen`, `Pause`, `ContextMenu` |
+| Keypad | `Numpad0` to `Numpad9`, `NumpadDecimal`, `NumpadDivide`, `NumpadMultiply`, `NumpadSubtract`, `NumpadAdd`, `NumpadEnter`, `NumpadEqual` |
+| Modifiers | `ShiftLeft`, `ShiftRight`, `ControlLeft`, `ControlRight`, `AltLeft`, `AltRight`, `MetaLeft`, `MetaRight` |
+
+A key can also be named by the character that it types without modifiers on a US keyboard, for example `q`, `1` or a space; a letter can have either case. `Shift`, `Control`, `Alt` and `Meta` name the left key.
+
+### 6.5 `Runtime` and `Debugger`
+
+These methods work as in the Chrome DevTools Protocol. Every other method of the two domains is an error (`-32601`).
+
+| Domain | Methods |
+|---|---|
+| `Runtime` | `enable`, `disable`, `evaluate`, `callFunctionOn`, `getProperties`, `releaseObject`, `releaseObjectGroup`, `compileScript`, `getIsolateId` |
+| `Debugger` | `enable`, `disable`, `getScriptSource`, `setBreakpointByUrl`, `removeBreakpoint`, `setBreakpointsActive`, `setPauseOnExceptions`, `pause`, `resume`, `stepOver`, `stepInto`, `stepOut`, `evaluateOnCallFrame` |
+
+`Runtime.evaluate` runs script code (section 9):
+
+| Parameter | Value | Default |
+|---|---|---|
+| `expression` | the code as text | required |
+| `awaitPromise` | `true` sends the response when the promise that the code returns is settled, with the value of the promise | `false` |
+| `returnByValue` | `true` returns the value as JSON. A value that JSON cannot represent is an error | `false` |
+
+- The result has `result` with `type` and, for a value, `value`. If the code throws an error or exceeds a limit, the response is still a `result`, with `exceptionDetails`; `exceptionDetails.exception.description` contains the error with its stack.
+- While a breakpoint pauses script code, no other script code runs and requests of `Game`, `Page`, `Input` and the domains of a mod are not handled.
+
+## 7. Events
+
+`<domain>.enable` sends the events of the domain to the connection that called it, `<domain>.disable` ends this. The methods of a domain work without `enable`.
+
+| Event | Required call | Parameters |
+|---|---|---|
+| `Game.ended` | `Game.enable` | `reason`, `message`, `tick`, `details` |
+| `Page.screenshotTaken` | `Page.enable` | `name`, `data` (PNG file as Base64), `width`, `height`, `tick`; for a screenshot of `control.screenshot` |
+| `Runtime.consoleAPICalled` | `Runtime.enable` | output of `console.log` and the other console functions, as in the Chrome DevTools Protocol |
+| `Runtime.exceptionThrown` | `Runtime.enable` | an error in a listener of `control.on`, as in the Chrome DevTools Protocol |
+
+Parameters of `Game.ended`:
+
+| Parameter | Value |
+|---|---|
+| `reason` | `outcome`: the game is decided; `finished`: a replay reached its end; `error`: the game failed or could not start; `left`: the game was left before another end; or a reason that the mod defines |
+| `message` | a readable description; can be empty |
+| `tick` | the number of ticks that the game ran; `0` for a game that could not start |
+| `details` | an object with texts, numbers and booleans. A decided game with a local player has `result`: `victory`, `defeat` or `draw`. The mod can add values |
+
+`Game.ended` is sent once per game, before the response to the advance that it stopped. The outcome of a network game is sent when the game is left.
+
+## 8. Errors
+
+| Code | Message | Cause |
+|---|---|---|
+| -32602 | `'ticks' must be ...` | a parameter is missing or has a wrong type or value |
+| -32601 | `'Game.start' wasn't found` | unknown method |
+| -32000 | `Another advance is not done yet.` | an advance runs or is pending |
+| -32000 | `The game is not held.` | `Game.advance` after `Game.resume`, also before a game is shown, or in a network game |
+| -32000 | `A network game cannot be held.` | `Game.hold` in a network game |
+| -32000 | `No game is shown.` | `Game.getStateHash` without a game |
+| -32000 | `The window is minimized.` | `Page.captureScreenshot` with a minimized window |
+| -32000 | `The picture was not captured: ...` | the frame could not be read or encoded |
+| -32000 | `No script machine is attached.` | `until` without the script runtime (section 9.3) |
+| -32000 | `The operation failed: ...` | an unexpected error of the client; the log contains the details |
+| -32000 | `The client closed.` | the client ended before the request was complete |
+
+- Other messages with -32000 come from the script code, for example the syntax error of `until`, or from the domains of a mod.
+- An advance that is refused with an error runs no tick. An advance that ends with `The client closed.` can have run ticks.
+
+## 9. Script code
+
+`Runtime.evaluate` runs JavaScript in a script machine inside the client. Script code can run after each tick without a request per tick. It is separate from the game: saved games, replays and state hashes do not contain it. The script machine has no timers (`setTimeout`), modules, files or network. It can access the client only through `control` and the functions of the mod.
+
+### 9.1 The object `control`
+
+These functions return their value directly:
+
+| Function | Result |
+|---|---|
+| `control.getState()` | the result of `Game.getState` |
+| `control.getTick()` | the number of ticks, as `getState().tick` |
+| `control.getStateHash()` | the state hash as text; throws an error if no game is shown |
+| `control.on(event, listener)` | adds a listener and returns a function that removes it |
+
+These functions return a promise:
+
+| Function | Effect and value of the promise |
+|---|---|
+| `control.advance(ticks, options)` | as `Game.advance`. `options` is a function, the condition, or `{until, timeLimit}` with the function `until`. Value: the result of `Game.advance`. An error of the condition rejects the promise |
+| `control.hold()`, `control.resume()`, `control.quit()` | as the methods of `Game`; `hold` gives `{tick}` |
+| `control.press(key, {modifiers, ticks})` | presses a key and releases it after `ticks` ticks, by default 2 |
+| `control.click(x, y, {button, modifiers, ticks})` | moves the pointer, presses a button, by default `"left"`, and releases it after `ticks` ticks, by default 2 |
+| `control.pressKey(key, {modifiers})`, `control.releaseKey(key, {modifiers})` | a single key event |
+| `control.pressButton(x, y, {button, modifiers})`, `control.releaseButton(x, y, {button, modifiers})` | a single button event |
+| `control.movePointer(x, y)` | moves the pointer |
+| `control.scroll(x, y, deltaX, deltaY)` | moves the pointer and scrolls; units as in section 6.3 |
+| `control.typeText(text)` | as `Input.insertText` |
+| `control.screenshot(name)` | captures a screenshot and sends it as the event `Page.screenshotTaken`. Value: `{width, height, tick}`, without the picture |
+
+- `press` and `click` advance a held game by their ticks; the value is the result of this advance. If no game is held, they count frames of the client in place of ticks, and the value is `undefined`. The promise is rejected if an advance, a press or a click runs, and with `The press was canceled.` if `hold`, `resume` or `quit` cancels the operation.
+- `press` and `pressKey` type the character of the key unless `modifiers` contains `"control"` or `"alt"`; `"shift"` changes a letter to upper case.
+- Keys are named as in section 6.4, buttons as in section 6.3. `modifiers` is an array of `"shift"`, `"control"`, `"alt"`, `"super"` (the Windows or Command key), `"caps_lock"` and `"num_lock"`.
+- Operations start at the start of a frame in the order of their calls, never while script code runs.
+- An invalid argument rejects the promise with a `TypeError` or `RangeError`.
+
+| Event of `control.on` | Arguments of the listener | Time |
+|---|---|---|
+| `"tick"` | the number of ticks | after each tick, before the condition of an advance, also after `resume`. A tick that a replay repeats is reported again |
+| `"ended"` | the parameters of `Game.ended` | once per game |
+| event of the mod | defined by the mod | defined by the mod |
+
+The TypeScript declarations of `control` are in the file `org/fogofwarlabs/sc4j/engine/app/control/control.d.ts` of the engine jar.
+
+### 9.2 Rules for script code
+
+```js
+(async () => {
+    let ticks = 0;
+    control.on("tick", tick => { ticks = tick; });
+    await control.click(400, 300);
+    const result = await control.advance(1000, () => ticks >= 500);
+    await control.screenshot("tick-500");
+    return result;
+})()
+```
+
+- Send code that calls an async function with `awaitPromise: true`, and with `returnByValue: true` to receive the value as JSON. Without `awaitPromise` an error of the function is not reported.
+- To run a file with `await` outside of a function, send `(async () => {`, the file, a line break and `})()` as one text. Without a line break before the file, the line numbers in errors are those of the file.
+- Names declared with `var` and `function` are visible to later evaluations and to `until`, also in the next game, until code exceeds a limit. Names declared with `let`, `const` and `class` are visible only in their own evaluation. Properties of `globalThis` stay until the client ends.
+- `console.log`, `console.info`, `console.debug`, `console.warn`, `console.error`, `console.assert` and `console.trace` send at most 10,000 characters per call to the connections that called `Runtime.enable`. The output is not in the log of the client.
+
+### 9.3 Limits
+
+| Limit | Default | Effect when exceeded |
+|---|---|---|
+| steps of one call (an evaluation, an event, a condition) | 5,000,000 | the call ends with an error |
+| memory of the script machine | 64 MiB | the call ends with an error |
+
+- The mod can set other limits.
+- If a listener exceeds a limit, all listeners of this event are removed, and a line in the console output reports it.
+- If code after an `await` exceeds a limit, all pending requests with `awaitPromise` get this error.
+- If the script runtime is not available, the client logs a warning. The methods of `Game`, `Page` and `Input` work, `until` is an error, and `Runtime.evaluate` returns `exceptionDetails`.
+
+## 10. Connections
+
+- Several programs can be connected at the same time. All of them control the same client and use the same script machine. Chrome and Edge DevTools can connect too, with the address in the property `devtoolsFrontendUrl` of `http://127.0.0.1:<port>/json/list`.
+- When a connection closes, the advance that it requested stops and the game stays held. Its pending requests get no response.
+- When the last connection closes, the operations of script code stop too, and the client releases all keys and buttons that were pressed through the port. The client continues to run, and a program can connect again to the same address.
+- Read the messages of the connection continuously. If a program reads too slowly, the oldest lines of the console output are dropped above 5,000 queued lines and replaced by one line with their number. Above 10,000 other queued messages the client closes the connection.
+
+## 11. Security
+
+- The port listens only on `127.0.0.1`, so only programs on the same computer can connect. It has no password: any program of the computer that connects can run script code in the client and use the domains of the mod. Open the port only for a run that a program controls.
+- The port refuses a web page of another host (`Origin`) and a request with another host name (`Host`) with the HTTP status 403. A program that sends the header `Origin` must send `http://127.0.0.1` or `http://localhost`; without the header it can connect.
+
+## 12. Not available
+
+- Methods to start or leave a game, to load a map or to choose a menu entry. Use the command line, the input of section 6.3 or the domains and script functions of the mod.
+- The content of the game, for example units or resources. The engine provides only screenshots and the state hash. A mod can provide the content with its own domains and script functions.
+- To hold a network game, or to run ticks backwards.
+- Sound and video recording, and screenshots in formats other than PNG.
+- Connections from another computer.
+
+## 13. Example
+
+The program plays a replay to its end without a window, prints the state hash of the last tick and saves a screenshot. It requires Node 22 or later and no packages. The mod must play replays (`--replay`).
+
+```
+node play-replay.mjs <install>\runtime\bin\sc4j-runtime.bat <install>\mods\my-mod.jar my-replay.sc4r
+```
+
+```js
+import {spawn} from "node:child_process";
+import {writeFile} from "node:fs/promises";
+import {createInterface} from "node:readline";
+
+const ADDRESS_PREFIX = "SC4J control: ";
+
+function startClient(commandLine) {
+    const child = spawn(commandLine, {shell: true, stdio: ["ignore", "pipe", "inherit"]});
+    const exitCode = new Promise((resolve, reject) => {
+        child.once("error", reject);
+        child.once("exit", resolve);
+    });
+    const address = new Promise((resolve, reject) => {
+        createInterface({input: child.stdout}).on("line", line => {
+            if (line.startsWith(ADDRESS_PREFIX)) {
+                resolve(line.slice(ADDRESS_PREFIX.length));
+            }
+        });
+        exitCode.then(code => reject(new Error(`The client ended with exit code ${code}.`)), reject);
+    });
+
+    return {address, exitCode};
+}
+
+async function connect(address, onEvent) {
+    const socket = new WebSocket(address);
+    const requests = new Map();
+    let lastId = 0;
+
+    await new Promise((resolve, reject) => {
+        socket.onopen = resolve;
+        socket.onerror = () => reject(new Error(`No connection to ${address}.`));
+    });
+
+    socket.onmessage = event => {
+        const message = JSON.parse(event.data);
+
+        if (message.id === undefined) {
+            onEvent(message.method, message.params);
+            return;
+        }
+
+        const request = requests.get(message.id);
+        requests.delete(message.id);
+
+        if (message.error) {
+            request.reject(new Error(`${request.method}: ${message.error.message} (${message.error.code})`));
+        } else {
+            request.resolve(message.result);
+        }
+    };
+    socket.onclose = () => {
+        for (const request of requests.values()) {
+            request.reject(new Error(`${request.method}: the connection closed.`));
+        }
+        requests.clear();
+    };
+
+    return (method, params = {}) => new Promise((resolve, reject) => {
+        if (socket.readyState !== WebSocket.OPEN) {
+            reject(new Error(`${method}: the connection is closed.`));
+            return;
+        }
+
+        const id = ++lastId;
+        requests.set(id, {method, resolve, reject});
+        socket.send(JSON.stringify({id, method, params}));
+    });
+}
+
+const [runtime, mod, replay] = process.argv.slice(2);
+const client = startClient(`"${runtime}" --mod "${mod}" --replay "${replay}" --control 0 --hidden`);
+const call = await connect(await client.address, (method, params) => console.log(method, params));
+
+try {
+    await call("Game.enable");
+
+    let result;
+
+    do {
+        result = await call("Game.advance", {ticks: 1000, timeLimit: 60000});
+        console.log(`tick ${result.tick}`);
+    } while (result.stoppedBy === "ticks");
+
+    if (result.stoppedBy !== "ended" || result.end.reason === "error") {
+        throw new Error(`Stopped by ${result.stoppedBy} at tick ${result.tick}: ${result.end?.message ?? ""}`);
+    }
+
+    const {tick, stateHash} = await call("Game.getStateHash");
+    const picture = await call("Page.captureScreenshot");
+
+    console.log(`state hash of tick ${tick}: ${stateHash}`);
+    await writeFile("last-tick.png", Buffer.from(picture.data, "base64"));
+} finally {
+    await call("Game.quit").catch(error => console.error(error.message));
+}
+
+console.log(`exit code ${await client.exitCode}`);
+```
+
+- `startClient` reads the standard output until the end of the client. The standard error goes to that of the program. The command line is one text for the shell, since Node starts a `.bat` file only through a shell.
+- `finally` ends the client also after an error; the client would otherwise continue to run without a connection.
+- `timeLimit` stops an advance that runs for longer than 60 seconds, or that is pending since the replay shows no game. The program treats this as an error.
+- If the mod requires a permission, add `--allow` to the command line (section 2).

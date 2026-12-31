@@ -30,7 +30,7 @@ The Javadoc of an API element is part of its contract. Every API element has Jav
 | `sc4j-engine-client-lwjgl` | desktop client platform `LwjglPlatform` (GLFW, OpenGL, OpenAL, Ogg Vorbis, Windows extras); its implementations are internal | `sc4j-engine-client-lwjgl/api/sc4j-engine-client-lwjgl.api` |
 | `sc4j-engine-client-ffmpeg` | FFmpeg video decoder `FfmpegVideoDecoder` | `sc4j-engine-client-ffmpeg/api/sc4j-engine-client-ffmpeg.api` |
 | `sc4j-engine-script` | script host (QuickJS built to WebAssembly), its inspector (`engine.script.inspector`) and the script console (`engine.script.console`); its wasmtime binding is internal | `sc4j-engine-script/api/sc4j-engine-script.api` |
-| `sc4j-engine` | mod API (`engine.mod`), mod host (`engine.mod.host`), default tasks (`engine.mod.task`), mod identity (`engine.mod.identity`), client shell and stored game lists (`engine.app`), control of a client by a program (`engine.app.control`), settings forms (`engine.app.form`), engine default client and scenes (`engine.app.scene`), lobby parts without widgets (`engine.app.lobby`) | `sc4j-engine/api/sc4j-engine.api` |
+| `sc4j-engine` | mod API (`engine.mod`), mod host (`engine.mod.host`), default tasks (`engine.mod.task`), mod identity (`engine.mod.identity`), client shell and stored game lists (`engine.app`), client control over the Chrome DevTools Protocol (`engine.app.control`), settings forms (`engine.app.form`), engine default client and scenes (`engine.app.scene`), lobby parts without widgets (`engine.app.lobby`) | `sc4j-engine/api/sc4j-engine.api` |
 | `sc4j-catalog` | GitHub releases, release versions, the check for a newer release, the mod catalog | `sc4j-catalog/api/sc4j-catalog.api` |
 | `sc4j-translate` | translation contract of `ModContext.getTranslator()`: translator, request, context and glossary entry, translation, status, priority | `sc4j-translate/api/sc4j-translate.api` |
 
@@ -38,7 +38,7 @@ The mod plugin adds `sc4j-engine`, which exposes every module a mod may use ([mo
 
 The runtime loads the packages of every module of this table only from itself, so a mod jar cannot replace or extend their classes (`ModClassLoader`). Before it loads a class of a mod, the mod check of the module `sc4j-mod-check` reads the class files of its jar and refuses the mod if it uses something that is closed to mods. The module itself is not API.
 
-The methods and events with which a program controls a client ([mod author guide, section 2.13.1](mod-guide.md#2131-control-a-client-from-outside)) are part of the API of `sc4j-engine` and change with its version; they have no number of their own.
+The methods, the events and the script object `control` of the [client control](client-control.md) are part of the API of `sc4j-engine` and change with its version; they have no separate version number.
 
 ### 1.2 Published test fixtures
 

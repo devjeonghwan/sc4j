@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the input a program injects into a client: the keys and buttons it holds, the pointer, the double presses and the release of everything.
+ * Tests the injected input of a client: held keys and buttons, the pointer position, double presses and the release of all held keys and buttons.
  */
 final class InjectedInputTest {
     private static final int TIME_LIMIT = 300;
@@ -54,7 +54,7 @@ final class InjectedInputTest {
     }
 
     @Test
-    void buttons_and_the_wheel_happen_at_the_pointer_also_outside_the_picture() {
+    void button_and_wheel_events_have_the_pointer_position_also_outside_the_framebuffer() {
         this.input.movePointer(-20, 5000);
         this.input.pressButton(PointerButton.RIGHT, CONTROL);
         this.input.releaseButton(PointerButton.RIGHT, 0);
@@ -70,21 +70,21 @@ final class InjectedInputTest {
     }
 
     @Test
-    void presses_paired_apart_follow_the_interval_and_distance_of_the_window_only() {
-        InjectedInput apart = new InjectedInput(this.events::add, this.windowPresses, true, () -> this.time);
+    void a_separate_detector_uses_the_interval_and_distance_of_the_window_and_ignores_its_presses() {
+        InjectedInput separate = new InjectedInput(this.events::add, this.windowPresses, true, () -> this.time);
 
-        apart.pressButton(PointerButton.LEFT, 0);
+        separate.pressButton(PointerButton.LEFT, 0);
         this.windowPresses.press(PointerButton.LEFT, this.time, 200, 200);
-        apart.pressButton(PointerButton.LEFT, 0);
+        separate.pressButton(PointerButton.LEFT, 0);
 
         this.windowPresses.setTimeLimit(1);
         this.time++;
-        apart.pressButton(PointerButton.LEFT, 0);
+        separate.pressButton(PointerButton.LEFT, 0);
 
         this.windowPresses.setTimeLimit(TIME_LIMIT);
         this.windowPresses.setDistanceLimit(0);
-        apart.movePointer(1, 0);
-        apart.pressButton(PointerButton.LEFT, 0);
+        separate.movePointer(1, 0);
+        separate.pressButton(PointerButton.LEFT, 0);
 
         List<InputEvent> presses = this.events.stream().filter(event -> event.getType() == InputEvent.Type.BUTTON_PRESSED).toList();
 

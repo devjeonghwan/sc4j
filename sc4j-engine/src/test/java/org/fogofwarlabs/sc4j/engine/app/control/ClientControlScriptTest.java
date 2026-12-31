@@ -2,9 +2,13 @@ package org.fogofwarlabs.sc4j.engine.app.control;
 
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
+import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.script.RequiresWasmtime;
 import org.fogofwarlabs.sc4j.engine.script.inspector.DevToolsClientScenario;
+import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -35,9 +39,9 @@ final class ClientControlScriptTest {
     }
 
     /**
-     * Evaluates an async function and returns the value it resolved to, failing on an exception.
+     * Evaluates an async function and returns its resolved value. Fails if the evaluation has an exception.
      */
-    private static Object runValue(@NotNull ControlledClientScenario scenario, @NotNull String body) {
+    private static @Nullable Object runValue(@NotNull ControlledClientScenario scenario, @NotNull String body) {
         Map<String, Object> result = run(scenario, body);
 
         Assertions.assertNull(result.get("exceptionDetails"), result::toString);
@@ -106,7 +110,6 @@ final class ClientControlScriptTest {
             Assertions.assertEquals("error", result.get("stoppedBy"));
             Assertions.assertEquals(1L, result.get("ticksRun"));
             Assertions.assertNotNull(result.get("exceptionDetails"));
-
             Assertions.assertNotNull(run(scenario, "await control.advance(100, () => missing.name);").get("exceptionDetails"));
             Assertions.assertEquals(2L, scenario.call("Game.getState").get("tick"));
             Assertions.assertNotNull(scenario.callFailing("Game.advance", Map.of("ticks", 1, "until", "1 +")).get("message"));
@@ -151,7 +154,167 @@ final class ClientControlScriptTest {
     }
 
     @Test
-    void functions_declared_before_the_game_survive_its_end(@TempDir @NotNull Path storage) throws Exception {
+    void a_script_reads_the_state_and_the_state_hash_of_the_shown_game(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            scenario.start(new ControlledClientScenario.RecordingScene());
+
+            Assertions.assertEquals(List.of("loading", "No game is shown."), runValue(scenario, """
+                    try {
+                        return control.getStateHash();
+                    } catch (error) {
+                        return [control.getState().state, error.message];
+                    }
+                    """));
+
+            scenario.getClient().getScenes().switchTo(scenario.createGameScene());
+            scenario.advance(STOP_TICK);
+
+            Object hash = scenario.call("Game.getStateHash").get("stateHash");
+
+            Assertions.assertEquals(List.of("held", (long) STOP_TICK, (long) STOP_TICK, hash), runValue(scenario, """
+                    const state = control.getState();
+                    return [state.state, state.tick, control.getTick(), control.getStateHash()];
+                    """));
+        }
+    }
+
+    @Test
+    void a_script_holds_and_resumes_the_game(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            scenario.startGame();
+
+            Assertions.assertEquals(List.of("running", "The game is not held.", "held"), runValue(scenario, """
+                    const values = [];
+                    await control.resume();
+                    values.push(control.getState().state);
+                    await control.advance(1).catch(error => values.push(error.message));
+                    await control.hold();
+                    values.push(control.getState().state);
+                    return values;
+                    """));
+        }
+    }
+
+    @Test
+    void a_script_quits_the_client(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            scenario.startGame();
+            runValue(scenario, "await control.quit();");
+
+            Assertions.assertTrue(scenario.getClient().isQuitRequested());
+        }
+    }
+
+    @Test
+    void a_script_sends_single_input_events(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            ControlledClientScenario.RecordingScene scene = new ControlledClientScenario.RecordingScene();
+
+            scenario.start(scene);
+            runValue(scenario, """
+                    await control.movePointer(10, 20);
+                    await control.pressButton(30, 40, {modifiers: ["alt"]});
+                    await control.releaseButton(50, 60);
+                    await control.scroll(50, 60, 100, -200);
+                    await control.pressKey("Shift");
+                    await control.pressKey("KeyQ");
+                    """);
+
+            Assertions.assertTrue(scenario.getClient().isKeyDown(Key.Q));
+
+            runValue(scenario, """
+                    await control.releaseKey("KeyQ");
+                    await control.releaseKey("ShiftLeft");
+                    await control.typeText("a");
+                    """);
+
+            List<InputEvent> events = scene.getEvents();
+            List<InputEvent.Type> types = events.stream().map(InputEvent::getType).filter(type -> type != InputEvent.Type.POINTER_MOVED).toList();
+            InputEvent pressed = events.stream().filter(event -> event.getType() == InputEvent.Type.BUTTON_PRESSED).findFirst().orElseThrow();
+            InputEvent scrolled = events.stream().filter(event -> event.getType() == InputEvent.Type.WHEEL_SCROLLED).findFirst().orElseThrow();
+
+            Assertions.assertEquals(InputEvent.Type.POINTER_MOVED, events.getFirst().getType());
+            Assertions.assertEquals(List.of(InputEvent.Type.BUTTON_PRESSED, InputEvent.Type.BUTTON_RELEASED, InputEvent.Type.WHEEL_SCROLLED,
+                                            InputEvent.Type.KEY_PRESSED, InputEvent.Type.KEY_PRESSED, InputEvent.Type.CHARACTER_TYPED,
+                                            InputEvent.Type.KEY_RELEASED, InputEvent.Type.KEY_RELEASED, InputEvent.Type.CHARACTER_TYPED), types);
+            Assertions.assertEquals(PointerButton.LEFT, pressed.findButton());
+            Assertions.assertEquals(KeyModifier.ALT.getMask(), pressed.getModifiers());
+            Assertions.assertEquals(1, scrolled.getHorizontalOffset());
+            Assertions.assertEquals(2, scrolled.getVerticalOffset());
+        }
+    }
+
+    @Test
+    void an_unknown_key_button_or_modifier_rejects_the_promise(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            ControlledClientScenario.GameScene scene = scenario.startGame();
+
+            Assertions.assertEquals(3L, runValue(scenario, """
+                    let errors = 0;
+                    await control.press("KeyNone").catch(() => errors++);
+                    await control.click(1, 1, {button: "none"}).catch(() => errors++);
+                    await control.pressKey("Q", {modifiers: ["none"]}).catch(() => errors++);
+                    return errors;
+                    """));
+            Assertions.assertTrue(scene.getEvents().isEmpty());
+        }
+    }
+
+    @Test
+    void a_press_returns_the_result_of_its_advance(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            ControlledClientScenario.GameScene scene = scenario.startGame();
+
+            Assertions.assertEquals(List.of(3L, 3L, "ticks"), runValue(scenario, """
+                    const result = await control.press("Q", {ticks: 3});
+                    return [result.tick, result.ticksRun, result.stoppedBy];
+                    """));
+
+            Assertions.assertFalse(scenario.getClient().isKeyDown(Key.Q));
+
+            ClientControl control = scenario.getControl();
+
+            scenario.getProgram().evaluateValue("var clicked; control.click(1, 1, {ticks: 1000000}).then(result => { clicked = result; }); 0");
+            scenario.runUntil(() -> control.getState() == SimulationControl.State.ADVANCING);
+            scene.decide();
+            scenario.runUntil(() -> control.getState() == SimulationControl.State.ENDED);
+
+            Assertions.assertEquals(List.of("ended", "outcome"), runValue(scenario, "return [clicked.stoppedBy, clicked.end.reason];"));
+        }
+    }
+
+    @Test
+    void a_press_whose_advance_is_canceled_rejects_the_promise(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            scenario.startGame();
+
+            Assertions.assertEquals("The press was canceled.", runValue(scenario, """
+                    const press = control.press("Q", {ticks: 1000000}).catch(error => error.message);
+                    await control.hold();
+                    return await press;
+                    """));
+            Assertions.assertFalse(scenario.getClient().isKeyDown(Key.Q));
+        }
+    }
+
+    @Test
+    void an_advance_of_a_script_stops_when_the_connection_closes(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            scenario.startGame();
+            scenario.getProgram().evaluateValue("control.advance(1000000); 0");
+
+            ClientControl control = scenario.getControl();
+
+            scenario.runUntil(() -> control.getState() == SimulationControl.State.ADVANCING);
+            scenario.getProgram().close();
+            scenario.runUntil(() -> control.getState() == SimulationControl.State.HELD);
+
+            Assertions.assertFalse(scenario.getClient().isQuitRequested());
+        }
+    }
+
+    @Test
+    void functions_declared_before_a_game_remain_defined_after_its_end(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             scenario.start(new ControlledClientScenario.RecordingScene());
             scenario.getProgram().evaluateValue("""

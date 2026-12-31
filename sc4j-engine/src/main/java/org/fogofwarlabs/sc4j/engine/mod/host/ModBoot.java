@@ -96,8 +96,7 @@ final class ModBoot implements AutoCloseable {
                                      new SettingValuesFile(install.getSharedSettingsFile()));
     }
 
-    private static @NotNull TypedSettings parseTypedSettings(@NotNull ModHostOptions options,
-                                                             @NotNull SettingsSchema schema) throws SettingValuesException {
+    private static @NotNull TypedSettings parseTypedSettings(@NotNull ModHostOptions options, @NotNull SettingsSchema schema) throws SettingValuesException {
         List<String> texts = options.findSettings() == null ? options.getTypedSettings() : List.of();
 
         try {
@@ -291,7 +290,7 @@ final class ModBoot implements AutoCloseable {
     }
 
     /**
-     * Reads the saved values of the settings the user typed no value for and adds the typed values; an empty directory setting that declares
+     * Reads the saved values of the settings without a typed value and adds the typed values; an empty directory setting that declares
      * {@code detect} is filled from the installation records and saved.
      *
      * @return the parsed values by setting key

@@ -227,7 +227,7 @@ public final class SimulationAdvance {
 
     /**
      * Sets the stop reason after a tick: evaluates the condition, then compares the number of ticks that ran with the requested number. The reason
-     * stays unset if the advance goes on.
+     * stays unset if the advance continues.
      */
     void checkTick() {
         BooleanSupplier condition = this.until;

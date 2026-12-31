@@ -23,13 +23,15 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Tests the control of a client over its port: a game starts held and runs the asked ticks, holds and runs freely, its end is told, the client
- * time stands and follows the host, and pictures show the asked tick.
+ * Tests the control of a client over its port: holding, advancing and resuming a game, the state hash, the event of its end, the client time and
+ * the pictures.
  */
 final class ClientControlTest {
     private static final int TICKS = 5;
@@ -42,7 +44,7 @@ final class ClientControlTest {
     private static final int INVALID_PARAMETERS = -32602;
 
     /**
-     * A scene that shows its game and then fails to open; it may close itself first.
+     * Opens a game scene and then fails to open. It closes the game scene before the failure if {@code closing} is set.
      */
     private static final class BrokenScene extends ControlledClientScenario.RecordingScene {
         private final @NotNull ControlledClientScenario.GameScene game;
@@ -101,7 +103,7 @@ final class ClientControlTest {
     }
 
     @Test
-    void a_controlled_game_starts_held_and_runs_the_asked_ticks(@TempDir @NotNull Path storage) throws Exception {
+    void a_controlled_game_starts_held_and_runs_the_requested_ticks(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             ControlledClientScenario.GameScene scene = scenario.startGame();
 
@@ -145,14 +147,14 @@ final class ClientControlTest {
     }
 
     @Test
-    void hold_cancels_an_advance_and_resume_lets_the_game_run(@TempDir @NotNull Path storage) throws Exception {
+    void hold_cancels_an_advance_and_resume_runs_the_game_in_host_time(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             ControlledClientScenario.GameScene scene = scenario.startGame();
             long advance = scenario.getProgram().post("Game.advance", Map.of("ticks", MANY_TICKS));
 
             scenario.runUntil(() -> scene.getTickTimes().size() >= TICKS);
 
-            Assertions.assertEquals("An advance already runs", scenario.callFailing("Game.advance", Map.of("ticks", 1)).get("message"));
+            Assertions.assertEquals("Another advance is not done yet.", scenario.callFailing("Game.advance", Map.of("ticks", 1)).get("message"));
             Assertions.assertEquals("running", scenario.call("Game.getState").get("state"));
 
             long heldTick = (Long) scenario.call("Game.hold").get("tick");
@@ -171,12 +173,12 @@ final class ClientControlTest {
             long expected = (scenario.getHostTime() - started) / ControlledClientScenario.TICK_MILLISECONDS;
 
             Assertions.assertEquals(expected, scene.getTickTimes().size() - ticksBefore, 1, "the ticks follow the host time");
-            Assertions.assertEquals("Only a held game advances", scenario.callFailing("Game.advance", Map.of("ticks", 1)).get("message"));
+            Assertions.assertEquals("The game is not held.", scenario.callFailing("Game.advance", Map.of("ticks", 1)).get("message"));
         }
     }
 
     @Test
-    void the_end_of_the_game_is_an_event_before_the_answer(@TempDir @NotNull Path storage) throws Exception {
+    void the_end_of_the_game_sends_an_event_before_the_answer_of_the_advance(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             ControlledClientScenario.GameScene scene = scenario.startGame();
 
@@ -191,12 +193,17 @@ final class ClientControlTest {
             Assertions.assertEquals("ended", result.get("stoppedBy"));
             Assertions.assertEquals("outcome", end.get("reason"));
             Assertions.assertEquals(result.get("tick"), end.get("tick"));
+            Assertions.assertEquals(end, result.get("end"));
 
             Map<String, Object> state = scenario.call("Game.getState");
 
             Assertions.assertEquals("ended", state.get("state"));
             Assertions.assertEquals(end, state.get("end"));
-            Assertions.assertEquals(0L, scenario.advance(1).get("ticksRun"));
+
+            Map<String, Object> resultAfterEnd = scenario.advance(1);
+
+            Assertions.assertEquals(0L, resultAfterEnd.get("ticksRun"));
+            Assertions.assertEquals(end, resultAfterEnd.get("end"));
         }
     }
 
@@ -236,7 +243,8 @@ final class ClientControlTest {
 
             long advance = scenario.getProgram().post("Game.advance", Map.of("ticks", TICKS));
 
-            scenario.runUntil(() -> scenario.getControl().isGameAwaited());
+            // The program's requests are handled in order, so the advance is pending after the answer.
+            scenario.call("Game.getState");
             scenario.getClient().getScenes().switchTo(new BrokenScene(game, closing));
 
             Map<String, Object> result = DevToolsClientScenario.asObject(scenario.getProgram().awaitAnswer(advance).get("result"));
@@ -250,7 +258,7 @@ final class ClientControlTest {
             Assertions.assertEquals("error", end.get("reason"));
             Assertions.assertEquals("no picture", end.get("message"));
             Assertions.assertSame(menu, scenario.getClient().getScenes().findScene());
-            Assertions.assertTrue(scenario.getControl().isPersonHeard(), "the menu takes the person's input again");
+            Assertions.assertFalse(scenario.getControl().getStage().isClockHeld(), "the client time follows the host time after the scene failed");
 
             if (!closing) {
                 game.close();
@@ -259,7 +267,7 @@ final class ClientControlTest {
     }
 
     @Test
-    void a_scene_that_fails_to_open_leaves_the_game_that_still_shows(@TempDir @NotNull Path storage) throws Exception {
+    void a_scene_that_fails_to_open_does_not_change_the_shown_game(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             scenario.startGame();
             scenario.advance(TICKS);
@@ -277,22 +285,6 @@ final class ClientControlTest {
     }
 
     @Test
-    void an_advance_waits_for_a_game_only_until_one_shows(@TempDir @NotNull Path storage) throws Exception {
-        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
-            scenario.start(new ControlledClientScenario.RecordingScene());
-
-            Assertions.assertFalse(scenario.getControl().isGameAwaited());
-
-            scenario.getProgram().post("Game.advance", Map.of("ticks", MANY_TICKS));
-            scenario.runUntil(() -> scenario.getControl().isGameAwaited());
-            scenario.getClient().getScenes().switchTo(scenario.createGameScene());
-
-            Assertions.assertFalse(scenario.getControl().isGameAwaited());
-            Assertions.assertTrue(scenario.getControl().isBusy());
-        }
-    }
-
-    @Test
     void a_key_pressed_by_a_request_of_a_closed_connection_is_released(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             ControlledClientScenario.GameScene scene = scenario.startGame();
@@ -300,7 +292,7 @@ final class ClientControlTest {
             scenario.getProgram().post("Input.dispatchKeyEvent", Map.of("type", "keyDown", "code", "KeyQ"));
             scenario.getProgram().close();
 
-            // No frame runs before the connection is gone, so the request runs after it.
+            // No frame runs until the connection is closed, so the request is handled after the connection closed.
             scenario.awaitDisconnected();
             scenario.runUntil(() -> scene.getEvents().size() >= 2);
 
@@ -311,7 +303,7 @@ final class ClientControlTest {
     }
 
     @Test
-    void a_closed_connection_leaves_the_game_held(@TempDir @NotNull Path storage) throws Exception {
+    void a_closed_connection_stops_its_advance_and_the_game_stays_held(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             scenario.startGame();
             scenario.getProgram().post("Game.advance", Map.of("ticks", MANY_TICKS));
@@ -321,12 +313,12 @@ final class ClientControlTest {
 
             scenario.getProgram().close();
 
-            SimulationControl simulation = scenario.getControl().getSimulation();
+            ClientControl control = scenario.getControl();
 
-            scenario.runUntil(() -> simulation.getState() != SimulationControl.State.ADVANCING && !scenario.getClient().isKeyDown(Key.Q));
+            scenario.runUntil(() -> control.getState() != SimulationControl.State.ADVANCING && !scenario.getClient().isKeyDown(Key.Q));
 
-            Assertions.assertEquals(SimulationControl.State.HELD, simulation.getState());
-            Assertions.assertFalse(scenario.getClient().isQuitRequested(), "the client goes on");
+            Assertions.assertEquals(SimulationControl.State.HELD, control.getState());
+            Assertions.assertFalse(scenario.getClient().isQuitRequested(), "a closed connection does not quit the client");
 
             try (DevToolsClientScenario second = scenario.connect()) {
                 Assertions.assertEquals("held", second.call("Game.getState", Map.of()).get("state"));
@@ -348,7 +340,7 @@ final class ClientControlTest {
     }
 
     @Test
-    void a_picture_shows_the_tick_after_the_advance(@TempDir @NotNull Path storage) throws Exception {
+    void a_picture_during_an_advance_shows_the_frame_after_the_last_tick(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             scenario.startGame();
 
@@ -367,9 +359,8 @@ final class ClientControlTest {
 
             scenario.setMinimized(true);
 
-            Assertions.assertEquals("The window is minimized", scenario.callFailing("Page.captureScreenshot", Map.of()).get("message"));
-            Assertions.assertEquals((long) INVALID_PARAMETERS,
-                                    scenario.callFailing("Page.captureScreenshot", Map.of("format", "jpeg")).get("code"));
+            Assertions.assertEquals("The window is minimized.", scenario.callFailing("Page.captureScreenshot", Map.of()).get("message"));
+            Assertions.assertEquals((long) INVALID_PARAMETERS, scenario.callFailing("Page.captureScreenshot", Map.of("format", "jpeg")).get("code"));
         }
     }
 
@@ -393,7 +384,7 @@ final class ClientControlTest {
             Map<String, Object> error = scenario.callFailing("Game.advance", Map.of("ticks", TICKS, "until", "true"));
 
             Assertions.assertEquals((long) SERVER_ERROR, error.get("code"));
-            Assertions.assertEquals("No script machine is attached", error.get("message"));
+            Assertions.assertEquals("No script machine is attached.", error.get("message"));
             Assertions.assertEquals((long) TICKS, scenario.advance(TICKS).get("tick"));
 
             scenario.getControl().sendScriptEvent("event", 1);
@@ -430,7 +421,7 @@ final class ClientControlTest {
     }
 
     @Test
-    void a_port_in_use_should_fail_the_start_with_its_number(@TempDir @NotNull Path storage) throws IOException, ModException {
+    void a_port_in_use_fails_the_start_with_its_number(@TempDir @NotNull Path storage) throws IOException, ModException {
         ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
 
         try (ServerSocket taken = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
@@ -438,7 +429,7 @@ final class ClientControlTest {
              SceneClient client = ClientLaunchScenario.createClient(host, new LaunchRequest.Builder().setControlPort(taken.getLocalPort()).build(),
                                                                     canvas)) {
             IOException failure = Assertions.assertThrows(IOException.class, () -> client.start(started -> {
-                throw new IllegalStateException("the scene is not created");
+                throw new IllegalStateException("the factory is called although the port is in use");
             }));
 
             Assertions.assertTrue(failure.getMessage().contains("control port " + taken.getLocalPort()), failure::getMessage);
@@ -446,7 +437,7 @@ final class ClientControlTest {
     }
 
     @Test
-    void the_client_should_start_held_before_the_first_tick(@TempDir @NotNull Path storage) throws Exception {
+    void a_first_scene_with_a_game_is_held_before_the_first_tick(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             ControlledClientScenario.GameScene scene = scenario.createGameScene();
 
@@ -454,26 +445,25 @@ final class ClientControlTest {
             scenario.runFrames(IDLE_FRAMES);
 
             Assertions.assertTrue(scene.getTickTimes().isEmpty());
-            Assertions.assertEquals(1, scene.getTimes().stream().distinct().count(), "the client time stands");
+            Assertions.assertEquals(1, scene.getTimes().stream().distinct().count(), "the client time does not change");
         }
     }
 
     @Test
-    void an_advance_should_draw_only_its_last_frame(@TempDir @NotNull Path storage) throws Exception {
+    void an_advance_draws_only_its_last_frame(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             ControlledClientScenario.GameScene scene = scenario.startGame();
 
             scenario.runFrame();
 
             long advance = scenario.getProgram().post("Game.advance", Map.of("ticks", TICKS));
+            ClientControl control = scenario.getControl();
 
-            SimulationControl simulation = scenario.getControl().getSimulation();
-
-            scenario.runUntil(() -> simulation.getState() == SimulationControl.State.ADVANCING);
+            scenario.runUntil(() -> control.getState() == SimulationControl.State.ADVANCING);
 
             int before = scene.getDrawnFrames();
 
-            scenario.runUntil(() -> simulation.findAdvance() == null);
+            scenario.runUntil(() -> control.getState() == SimulationControl.State.HELD);
 
             Assertions.assertEquals(1, scene.getDrawnFrames() - before);
             Assertions.assertNull(scenario.getProgram().awaitAnswer(advance).get("error"));
@@ -481,7 +471,7 @@ final class ClientControlTest {
     }
 
     @Test
-    void an_advance_should_be_done_without_drawing_when_minimised(@TempDir @NotNull Path storage) throws Exception {
+    void an_advance_ends_without_a_drawn_frame_in_a_minimized_window(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             ControlledClientScenario.GameScene scene = scenario.startGame();
 
@@ -495,7 +485,7 @@ final class ClientControlTest {
     }
 
     @Test
-    void the_menu_time_should_run_while_no_game_is_shown(@TempDir @NotNull Path storage) throws Exception {
+    void the_client_time_follows_the_host_time_while_no_game_is_shown(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             ControlledClientScenario.RecordingScene menu = new ControlledClientScenario.RecordingScene();
             ControlledClientScenario.RecordingScene next = new ControlledClientScenario.RecordingScene();
@@ -512,13 +502,14 @@ final class ClientControlTest {
 
             long elapsed = next.getTimes().getLast() - next.getTimes().getFirst();
 
-            Assertions.assertEquals((IDLE_FRAMES - 1) * ControlledClientScenario.FRAME_MILLISECONDS, elapsed, "a left game lets the time run");
+            Assertions.assertEquals((IDLE_FRAMES - 1) * ControlledClientScenario.FRAME_MILLISECONDS, elapsed,
+                                    "the client time follows the host time after the game is left");
             Assertions.assertEquals("loading", scenario.call("Game.getState").get("state"));
         }
     }
 
     @Test
-    void the_first_update_of_a_scene_should_not_see_the_clock_start_as_elapsed_time(@TempDir @NotNull Path storage) throws Exception {
+    void the_updates_of_a_held_game_scene_have_no_elapsed_time(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             ControlledClientScenario.GameScene scene = scenario.createGameScene();
 
@@ -532,30 +523,56 @@ final class ClientControlTest {
     }
 
     @Test
-    void the_first_tick_should_have_the_same_time_after_any_number_of_loading_frames(@TempDir @NotNull Path storage) throws Exception {
+    void the_first_tick_has_the_same_time_after_any_number_of_loading_frames(@TempDir @NotNull Path storage) throws Exception {
         Assertions.assertEquals(findFirstTickTime(storage.resolve("short"), 0), findFirstTickTime(storage.resolve("long"), LOADING_FRAMES));
     }
 
     @Test
-    void the_same_advances_should_give_the_same_state_hash(@TempDir @NotNull Path storage) throws Exception {
+    void the_same_advances_give_the_same_state_hash(@TempDir @NotNull Path storage) throws Exception {
         Assertions.assertEquals(runGame(storage.resolve("first"), 0, 0), runGame(storage.resolve("second"), IDLE_FRAMES, LOADING_FRAMES));
     }
 
     @Test
-    void the_input_of_the_window_should_reach_the_client_only_while_its_time_follows_the_host(@TempDir @NotNull Path storage) throws Exception {
+    void get_state_hash_returns_the_hash_of_the_shown_game(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
-            scenario.startGame();
+            ControlledClientScenario.GameScene scene = scenario.createGameScene();
 
-            Assertions.assertFalse(scenario.getControl().isPersonHeard());
+            scenario.start(new ControlledClientScenario.RecordingScene());
 
-            scenario.call("Game.resume");
+            Assertions.assertEquals("No game is shown.", scenario.callFailing("Game.getStateHash", Map.of()).get("message"));
 
-            Assertions.assertTrue(scenario.getControl().isPersonHeard());
+            scenario.getClient().getScenes().switchTo(scene);
+            scenario.advance(TICKS);
 
-            scenario.call("Game.hold");
+            String hash = HexFormat.of().toHexDigits(scene.getGame().computeStateHash());
 
-            Assertions.assertFalse(scenario.getControl().isPersonHeard());
-            Assertions.assertTrue(scenario.getControl().isIdle());
+            Assertions.assertEquals(Map.of("tick", (long) TICKS, "stateHash", hash), scenario.call("Game.getStateHash"));
+        }
+    }
+
+    @Test
+    void the_client_time_is_current_after_a_game_is_shown_within_an_update(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            ControlledClientScenario.GameScene game = scenario.createGameScene();
+            List<Long> times = new ArrayList<>();
+
+            scenario.start(new ControlledClientScenario.RecordingScene() {
+                @Override
+                public void update(long time) {
+                    SceneClient client = scenario.getClient();
+
+                    if (times.isEmpty()) {
+                        game.open(client);
+                        times.addAll(List.of(time, client.getTime()));
+                    }
+                }
+            });
+            scenario.runFrame();
+
+            Assertions.assertTrue(times.getLast() > times.getFirst(), times::toString);
+            Assertions.assertEquals(times.getLast(), scenario.getClient().getTime());
+
+            game.close();
         }
     }
 }

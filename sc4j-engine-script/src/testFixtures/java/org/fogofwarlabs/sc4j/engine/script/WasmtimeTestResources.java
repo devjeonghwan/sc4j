@@ -13,9 +13,9 @@ import java.nio.file.Path;
 
 /**
  * Provides the wasmtime library of this platform and the script runtime of the tests. The library is read from {@code <folder>/lib}; the
- * system property {@value #WASMTIME_FOLDER_PROPERTY}, set by the Gradle task {@code wasmtimeTest}, names the folder. Tests that need the
- * library ({@link RequiresWasmtime}) fail if the property is not set. The shared runtime and the work service ({@link #getWork()}) are open
- * until the test JVM ends.
+ * system property {@value #WASMTIME_FOLDER_PROPERTY} names the folder. The Gradle plugin {@code org.fogofwarlabs.sc4j.wasmtime-test} sets the
+ * property for the test tasks. Tests that need the library ({@link RequiresWasmtime}) fail if the property is empty or not set.
+ * The shared runtime and the work service ({@link #getWork()}) are open until the test JVM ends.
  */
 public final class WasmtimeTestResources {
     /**

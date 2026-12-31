@@ -8,10 +8,15 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Map;
 
 /**
- * Holds a key or a button down while the held game advances, or for as many client frames while no game is held, and lets it go. An advance
- * that stops early, for example at the end of the game, lets it go too.
+ * Presses a key or a button, advances the held game by a number of ticks, or counts the same number of client frames if no game is held, and then
+ * releases the key or button. If the advance stops earlier, for example at the end of the game, the key or button is released at that point. The
+ * result is that of the advance ({@link ControlledGame#describeAdvance}), empty if no game is held.
  */
 final class ControlPress extends ControlOperation {
+    private static final @NotNull String CANCELED_MESSAGE = "The press was canceled.";
+
+    private final @NotNull ControlledGame game;
+
     private final int ticks;
     private final @NotNull Runnable press;
     private final @NotNull Runnable release;
@@ -20,17 +25,18 @@ final class ControlPress extends ControlOperation {
     private int frames;
 
     /**
-     * Creates a {@link ControlPress} instance that did not start.
+     * Creates a {@link ControlPress} instance that is not started.
      *
-     * @param simulation the control of the client's games
-     * @param reply      takes the answer
-     * @param ticks      the ticks or frames between the press and the release, at least {@code 1}
-     * @param press      presses the key or button
-     * @param release    lets it go
+     * @param game    the game operations
+     * @param reply   the reply that receives the result
+     * @param ticks   the ticks or frames between the press and the release, at least {@code 1}
+     * @param press   presses the key or button
+     * @param release releases the key or button
      */
-    ControlPress(@NotNull SimulationControl simulation, @NotNull ControlReply reply, int ticks,
-                 @NotNull Runnable press, @NotNull Runnable release) {
-        super(simulation, reply);
+    ControlPress(@NotNull ControlledGame game, @NotNull ControlReply reply, int ticks, @NotNull Runnable press, @NotNull Runnable release) {
+        super(reply);
+
+        this.game = game;
 
         this.ticks   = ticks;
         this.press   = press;
@@ -40,43 +46,68 @@ final class ControlPress extends ControlOperation {
         this.frames  = 0;
     }
 
+    /**
+     * Returns whether the operation can advance the game. Such an operation does not start while a stopped advance is not done yet. The default is
+     * {@code false}.
+     *
+     * @return {@code true} if the operation can advance the game, {@code false} otherwise
+     */
+    @Override
+    boolean isAdvancing() {
+        return true;
+    }
+
 
     /**
-     * Starts the operation, on the client thread while no script code runs.
+     * Starts the operation. Called on the client thread while no script code runs.
      */
     @Override
     void start() {
-        SimulationControl simulation = this.getSimulation();
+        SimulationControl simulation = this.game.getSimulation();
 
-        if (simulation.findAdvance() != null) {
-            this.fail(ADVANCE_RUNS_MESSAGE);
+        if (simulation.getState() == SimulationControl.State.HELD || simulation.findAdvance() != null) {
+            SimulationAdvance started = new SimulationAdvance.Builder(this.ticks).build();
 
-            return;
+            try {
+                simulation.advance(started);
+            } catch (IllegalStateException exception) {
+                this.fail(String.valueOf(exception.getMessage()));
+
+                return;
+            }
+
+            this.advance = started;
         }
 
         this.press.run();
+    }
 
-        if (simulation.getState() == SimulationControl.State.HELD) {
-            SimulationAdvance started = new SimulationAdvance.Builder(this.ticks).build();
+    /**
+     * Cancels the operation before its start.
+     */
+    @Override
+    void cancel() {
+        this.fail(CANCELED_MESSAGE);
+    }
 
-            this.advance = started;
+    /**
+     * Aborts the started operation after its connection closed. The default does nothing.
+     * <p>
+     * Stops the advance and holds the game.
+     */
+    @Override
+    void abort() {
+        SimulationAdvance current = this.advance;
 
-            simulation.advance(started);
+        if (current != null && current.findStop() == null) {
+            this.game.getSimulation().hold();
         }
     }
 
     /**
-     * Cancels the operation before it started.
-     */
-    @Override
-    void cancel() {
-        this.succeed(Map.of());
-    }
-
-    /**
-     * Continues the operation at the end of a frame.
+     * Continues the started operation at the end of a frame. The default does nothing.
      *
-     * @param drawn whether the frame was drawn
+     * @param drawn {@code true} if the frame was drawn, {@code false} otherwise
      */
     @Override
     void endFrame(boolean drawn) {
@@ -84,9 +115,27 @@ final class ControlPress extends ControlOperation {
 
         this.frames++;
 
-        if (current != null ? current.isDone() : this.frames >= this.ticks) {
-            this.release.run();
-            this.succeed(Map.of());
+        if (current == null) {
+            if (this.frames >= this.ticks) {
+                this.release.run();
+                this.succeed(Map.of());
+            }
+
+            return;
+        }
+
+        SimulationAdvance.Stop stop = current.findStop();
+
+        if (stop == null || !current.isDone()) {
+            return;
+        }
+
+        this.release.run();
+
+        if (stop == SimulationAdvance.Stop.CANCELED) {
+            this.fail(CANCELED_MESSAGE);
+        } else {
+            this.succeed(this.game.describeAdvance(current, stop));
         }
     }
 }

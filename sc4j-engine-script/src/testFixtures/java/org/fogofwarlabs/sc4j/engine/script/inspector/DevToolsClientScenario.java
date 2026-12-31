@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.script.inspector;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
 import org.jetbrains.annotations.NotNull;
@@ -122,7 +123,7 @@ public final class DevToolsClientScenario implements AutoCloseable {
                     try {
                         DevToolsClientScenario.this.received.add(asObject(JsonReader.parse(message.toString().getBytes(StandardCharsets.UTF_8))));
                     } catch (IOException exception) {
-                        throw new IllegalStateException(exception);
+                        throw Exceptions.newUncheckedIOException(exception);
                     }
 
                     message.setLength(0);

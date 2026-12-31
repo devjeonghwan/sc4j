@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.app.scene;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.app.ClientLaunchScenario;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.app.control.ClientControl;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -12,7 +13,6 @@ import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
-import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
 import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.jetbrains.annotations.NotNull;
@@ -31,6 +31,7 @@ import java.util.Objects;
  */
 final class SceneSessionTest {
     private static final int TICK_MILLISECONDS = 10;
+
     private static final @NotNull LaunchRequest CONTROLLED = new LaunchRequest.Builder().setControlPort(0).build();
 
     private static @NotNull GameSession createSession(@NotNull WorkScope parent) {
@@ -106,19 +107,19 @@ final class SceneSessionTest {
 
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
              SceneClient client = ClientLaunchScenario.createClient(host, CONTROLLED, canvas)) {
-            SimulationControl control = Objects.requireNonNull(client.findControl()).getSimulation();
+            ClientControl control = Objects.requireNonNull(client.findControl());
             SceneSession held = new SceneSession(client);
             GameSession session = createSession(client.getWork());
 
             held.open(session, pacer);
 
-            Assertions.assertSame(session, control.findSession());
+            Assertions.assertSame(session, control.getStage().findSession());
             Assertions.assertTrue(pacer.isHeld(), "the game starts held");
 
-            held.endProfile();
+            held.leave();
 
-            Assertions.assertNull(control.findSession());
-            Assertions.assertFalse(pacer.isHeld(), "a left game is let go");
+            Assertions.assertNull(control.getStage().findSession());
+            Assertions.assertFalse(pacer.isHeld(), "the pacer is not held after the game is left");
             Assertions.assertEquals(SimulationEnd.LEFT_REASON, Objects.requireNonNull(control.findEnd()).getReason());
 
             held.close();
@@ -126,26 +127,52 @@ final class SceneSessionTest {
     }
 
     @Test
-    void leave_should_not_end_the_session_another_holder_shows(@TempDir @NotNull Path storage) throws IOException, ModException {
+    void end_should_end_the_shown_game_of_the_control(@TempDir @NotNull Path storage) throws IOException, ModException {
+        ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+        SimulationEnd end = new SimulationEnd.Builder(SimulationEnd.ERROR_REASON).build();
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, CONTROLLED, canvas)) {
+            ClientControl control = Objects.requireNonNull(client.findControl());
+            SceneSession held = new SceneSession(client);
+            GameSession session = createSession(client.getWork());
+
+            held.end(end);
+
+            Assertions.assertNull(control.findEnd(), "no session is held");
+
+            held.open(session, new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS)));
+            held.end(end);
+
+            Assertions.assertSame(end, control.findEnd());
+            Assertions.assertSame(session, control.getStage().findSession());
+
+            held.close();
+        }
+    }
+
+    @Test
+    void close_should_not_end_the_session_another_holder_shows(@TempDir @NotNull Path storage) throws IOException, ModException {
         ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
 
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
              SceneClient client = ClientLaunchScenario.createClient(host, CONTROLLED, canvas)) {
-            SimulationControl control = Objects.requireNonNull(client.findControl()).getSimulation();
+            ClientControl control = Objects.requireNonNull(client.findControl());
             SceneSession previous = new SceneSession(client);
             SceneSession next = new SceneSession(client);
             GameSession shown = createSession(client.getWork());
 
             previous.open(createSession(client.getWork()), new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS)));
             next.open(shown, new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS)));
+            previous.end(new SimulationEnd.Builder(SimulationEnd.ERROR_REASON).build());
             previous.close();
 
-            Assertions.assertSame(shown, control.findSession());
+            Assertions.assertSame(shown, control.getStage().findSession());
             Assertions.assertNull(control.findEnd());
 
             next.close();
 
-            Assertions.assertNull(control.findSession());
+            Assertions.assertNull(control.getStage().findSession());
         }
     }
 }

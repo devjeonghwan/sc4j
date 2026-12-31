@@ -90,8 +90,11 @@ final class SimulationControlTest {
         private void runFrame() {
             GameSession playing = this.session;
 
-            this.runFrame(playing == null ? () -> {
-            } : () -> this.update(playing));
+            this.runFrame(() -> {
+                if (playing != null) {
+                    this.update(playing);
+                }
+            });
         }
 
         /**
@@ -453,9 +456,9 @@ final class SimulationControlTest {
         Assertions.assertEquals(3, advance.getTicksRun());
 
         FrameLoop loading = new FrameLoop(new SimulationControl());
-        SimulationAdvance waiting = loading.advance(new SimulationAdvance.Builder(1).setTimeLimit(FRAME_MILLISECONDS).build());
+        SimulationAdvance pending = loading.advance(new SimulationAdvance.Builder(1).setTimeLimit(FRAME_MILLISECONDS).build());
 
-        Assertions.assertEquals(SimulationAdvance.Stop.TIME_LIMIT, waiting.findStop(), "the time limit counts while no game is shown");
+        Assertions.assertEquals(SimulationAdvance.Stop.TIME_LIMIT, pending.findStop(), "the time limit counts while no game is shown");
     }
 
     @Test
@@ -498,7 +501,7 @@ final class SimulationControlTest {
     }
 
     @Test
-    void advance_should_wait_for_the_game_and_start_at_the_same_time_regardless_of_the_loading_frames() {
+    void advance_should_start_at_the_same_client_time_after_any_number_of_loading_frames() {
         for (int loadingFrames : new int[]{1, LOADING_FRAMES}) {
             FrameLoop loop = new FrameLoop(new SimulationControl());
             SimulationAdvance advance = new SimulationAdvance.Builder(1).build();
@@ -720,7 +723,7 @@ final class SimulationControlTest {
     }
 
     @Test
-    void an_advance_after_a_left_game_waits_for_the_next_game() {
+    void an_advance_after_a_left_game_is_pending_until_the_next_game_is_shown() {
         FrameLoop loop = startLocal(createPacer());
         SimulationAdvance advance = new SimulationAdvance.Builder(1).build();
 
@@ -820,7 +823,7 @@ final class SimulationControlTest {
     }
 
     @Test
-    void an_end_without_a_game_stops_a_waiting_advance() {
+    void an_end_without_a_game_stops_a_pending_advance() {
         FrameLoop loop = new FrameLoop(new SimulationControl());
         SimulationAdvance advance = new SimulationAdvance.Builder(1).build();
 
@@ -1062,7 +1065,7 @@ final class SimulationControlTest {
     }
 
     @Test
-    void advance_should_wait_while_a_driver_moves_the_game_without_the_pacer() {
+    void advance_should_not_count_the_ticks_that_the_driver_runs_without_the_pacer() {
         OpenDriver driver = new OpenDriver(new Simulation(createGame()));
         FrameLoop loop = new FrameLoop(new SimulationControl());
         SimulationAdvance advance = new SimulationAdvance.Builder(1).build();

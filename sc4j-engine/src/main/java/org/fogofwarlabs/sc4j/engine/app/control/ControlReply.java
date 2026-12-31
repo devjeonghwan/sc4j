@@ -7,12 +7,12 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Map;
 
 /**
- * Takes the one answer of a {@link ControlOperation}: for a request of a connection ({@link RequestReply}) or for the promise of script code
- * ({@link PromiseReply}).
+ * Receives the single result or error of a {@link ControlOperation} and answers a request ({@link RequestReply}) or settles a promise of script
+ * code ({@link PromiseReply}) with it.
  */
 interface ControlReply {
     /**
-     * @return {@code true} if somebody still waits for the answer, {@code false} once the connection that asked closed
+     * @return {@code true} if the answer can still be delivered, {@code false} otherwise
      */
     boolean isConnected();
 
@@ -20,7 +20,7 @@ interface ControlReply {
     /**
      * Answers with a result.
      *
-     * @param result the result, of texts, whole numbers and maps of them
+     * @param result the result, whose values are strings, booleans, numbers or maps of such values
      */
     void succeed(@NotNull Map<@NotNull String, @Nullable Object> result);
 
@@ -32,10 +32,10 @@ interface ControlReply {
     void fail(@NotNull String message);
 
     /**
-     * Answers an advance whose condition threw.
+     * Answers with the exception that the condition of an advance threw.
      *
-     * @param failure what the condition threw
-     * @param result  the result of the advance until then
+     * @param failure the exception that the condition threw
+     * @param result  the result of the advance up to the exception
      */
     void failCondition(@NotNull ScriptException failure, @NotNull Map<@NotNull String, @Nullable Object> result);
 }

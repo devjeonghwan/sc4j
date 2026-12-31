@@ -121,6 +121,10 @@ final class ScriptConsoleTest {
         return DevToolsClientScenario.asObject(this.client.awaitAnswer(request).get("result"));
     }
 
+    private @NotNull Object awaitError(long request) {
+        return DevToolsClientScenario.asObject(this.client.awaitAnswer(request).get("error")).get("message");
+    }
+
     /**
      * Runs the queued requests until {@code hostWait} was called, and checks that one promise is pending.
      */
@@ -132,10 +136,6 @@ final class ScriptConsoleTest {
         }
 
         Assertions.assertEquals(1, this.pending.size());
-    }
-
-    private @NotNull Object awaitError(long request) {
-        return DevToolsClientScenario.asObject(this.client.awaitAnswer(request).get("error")).get("message");
     }
 
     private @NotNull String awaitLogLine() {

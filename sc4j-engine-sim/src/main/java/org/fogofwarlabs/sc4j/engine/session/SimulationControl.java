@@ -572,9 +572,10 @@ public final class SimulationControl implements GameStage {
 
 
     /**
-     * Begins a frame. Must be the first call of the frame. An advance whose time limit elapsed stops here if no tick is in progress. Otherwise
-     * the length of the next tick, or the next part of it, is added to the client time, and the pacer is granted the tick once its full length was
-     * added. No time is added and no tick is granted while no game is shown, before the first update of the pacer and during a seek of a replay.
+     * Begins a frame. Must be the first call of the frame. An advance whose time limit elapsed stops here, unless only a part of the length of its
+     * next tick was added; that tick still runs. If the advance does not stop, the length of the next tick, or the next part of it, is added to the
+     * client time, and the pacer is granted the tick once its full length was added. No time is added and no tick is granted while no game is
+     * shown, before the first update of the pacer and during a seek of a replay.
      *
      * @param hostTime the host time of the frame in milliseconds, not less than that of the previous frame
      * @return the client time of the frame in milliseconds, as {@link #getTime} returns it

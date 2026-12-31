@@ -34,7 +34,8 @@ import java.util.List;
  * The run's settings ({@link ModContext#getSettings()}: the mod's pre-run settings and the engine's) and its options may change while it runs,
  * for example on the mod's options screen. The engine saves what changed in the mod's files by itself ({@link #saveChangedSettings}): the
  * client after each frame and the mod host when the run ends, so a mod only changes the values; {@link #saveSettings} saves both files at once,
- * for a mod that needs them on disk before a step of its own. The value of a setting the user typed for this run is not saved.
+ * for a mod that needs them on disk before a step of its own. The values of typed settings
+ * ({@link org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions#getTypedSettings()}) are not saved.
  */
 public final class ModRun {
     private final @NotNull ModContext context;
@@ -195,8 +196,7 @@ public final class ModRun {
     }
 
     /**
-     * Sets which of the run's settings are saved; the settings files keep their values of the others. Only the mod host calls it, for the settings
-     * the user typed for this run.
+     * Sets the settings whose values are saved. The settings files keep their stored values of all other settings.
      *
      * @param savedSettings the settings that are saved, by default all
      */

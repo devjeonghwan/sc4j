@@ -1,17 +1,17 @@
 package org.fogofwarlabs.sc4j.engine.app.control;
 
+import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector;
 import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorDomain;
 import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorParameterException;
 import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorRequest;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Gives the pictures of a client: {@code Page.captureScreenshot}, and the event {@code Page.screenshotTaken} of the pictures that script code
- * takes.
+ * Handles the domain {@code Page}: {@code Page.captureScreenshot} returns a picture of the client, and the event {@code Page.screenshotTaken}
+ * sends a picture that script code captured.
  */
 final class PageDomain implements ScriptInspectorDomain {
     private static final @NotNull String NAME = "Page";
@@ -24,15 +24,27 @@ final class PageDomain implements ScriptInspectorDomain {
     }
 
 
-    private final @NotNull ClientControl control;
+    private final @NotNull ScriptInspector inspector;
+
+    private final @NotNull ControlOperations operations;
+    private final @NotNull ControlledGame game;
+    private final @NotNull FramePictures pictures;
 
     /**
      * Creates a {@link PageDomain} instance.
      *
-     * @param control the control of the client
+     * @param inspector  the inspector of the requests
+     * @param operations the operations of the client
+     * @param game       the game operations
+     * @param pictures   the pictures of the client
      */
-    PageDomain(@NotNull ClientControl control) {
-        this.control = control;
+    PageDomain(@NotNull ScriptInspector inspector, @NotNull ControlOperations operations, @NotNull ControlledGame game,
+               @NotNull FramePictures pictures) {
+        this.inspector = inspector;
+
+        this.operations = operations;
+        this.game       = game;
+        this.pictures   = pictures;
     }
 
     /**
@@ -45,7 +57,8 @@ final class PageDomain implements ScriptInspectorDomain {
 
 
     /**
-     * Handles a request on the client thread at the start of a frame.
+     * Handles a request on the thread that calls {@link ScriptInspector#runRequests()}, never within a pause of the debugger. The requests of
+     * a connection are handled in the order in which they were sent. The request may be answered later and from any thread.
      *
      * @param request the request
      * @throws ScriptInspectorParameterException if a parameter of the request is missing or has a wrong type or value
@@ -59,6 +72,29 @@ final class PageDomain implements ScriptInspectorDomain {
         }
     }
 
+    /**
+     * Creates the operation that captures a picture and sends it to the connections that have the domain enabled, as the event
+     * {@code Page.screenshotTaken}.
+     *
+     * @param reply the reply that receives the values {@code width}, {@code height} and {@code tick}
+     * @param name  the name of the picture in the event
+     * @return the created {@link ControlOperation} instance
+     */
+    @NotNull ControlOperation createNamedPicture(@NotNull ControlReply reply, @NotNull String name) {
+        return new ControlPicture(this.game, this.pictures, reply, picture -> {
+            Map<String, Object> parameters = new LinkedHashMap<>();
+            Map<String, Object> result = new LinkedHashMap<>(picture);
+
+            parameters.put("name", name);
+            parameters.putAll(picture);
+            result.remove("data");
+
+            this.inspector.sendEvent(this, "screenshotTaken", parameters);
+
+            return result;
+        });
+    }
+
     private void captureScreenshot(@NotNull ScriptInspectorRequest request) {
         String format = request.findText("format");
 
@@ -69,23 +105,6 @@ final class PageDomain implements ScriptInspectorDomain {
         refuseParameter(request, "clip");
         refuseParameter(request, "quality");
 
-        ControlReply reply = new RequestReply(this.control.getInspector(), request);
-
-        this.control.getOperations().start(new ControlPicture(this.control, reply, picture -> picture));
-    }
-
-    /**
-     * Sends a picture of the script code to the connections.
-     *
-     * @param name    the name that the code gave the picture
-     * @param picture the picture ({@link ControlPicture.Receiver#receive})
-     */
-    void sendPicture(@NotNull String name, @NotNull Map<@NotNull String, @Nullable Object> picture) {
-        Map<String, Object> parameters = new LinkedHashMap<>();
-
-        parameters.put("name", name);
-        parameters.putAll(picture);
-
-        this.control.sendEvent(this, "screenshotTaken", parameters);
+        this.operations.start(new ControlPicture(this.game, this.pictures, new RequestReply(this.inspector, request), picture -> picture));
     }
 }

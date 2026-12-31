@@ -20,6 +20,8 @@ import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.engine.rules.StandardCommands;
 import org.fogofwarlabs.sc4j.engine.script.inspector.DevToolsClientScenario;
+import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorDomain;
+import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorRequest;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
@@ -38,8 +40,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
- * Runs an offscreen client with a control port and a program connected to it: each wait of the program runs frames of the client, whose host
- * time moves by {@value #FRAME_MILLISECONDS} milliseconds a frame. The scenes play the skirmish content on Twin Rocks with computer players.
+ * Runs an offscreen client with a control port and a program connected to it: frames of the client run while the program waits for an answer, and
+ * each frame increases the host time by {@value #FRAME_MILLISECONDS} milliseconds. The scenes play the skirmish content on Twin Rocks with computer
+ * players.
  */
 final class ControlledClientScenario implements AutoCloseable {
     /**
@@ -59,7 +62,7 @@ final class ControlledClientScenario implements AutoCloseable {
     private static final long WAIT_SECONDS = 20L;
 
     /**
-     * A scene without a game, which records the times of its updates and the input.
+     * Records the times of its updates and the input, and shows no game.
      */
     static class RecordingScene implements ClientScene {
         private final @NotNull List<@NotNull Long> times;
@@ -82,14 +85,14 @@ final class ControlledClientScenario implements AutoCloseable {
         }
 
         /**
-         * @return the input events the scene got
+         * @return the input events that the scene received
          */
         final @NotNull List<@NotNull InputEvent> getEvents() {
             return this.events;
         }
 
         /**
-         * @return the frames the scene drew
+         * @return the number of frames that the scene drew
          */
         final int getDrawnFrames() {
             return this.drawnFrames;
@@ -122,21 +125,23 @@ final class ControlledClientScenario implements AutoCloseable {
     }
 
     /**
-     * A scene that plays a game of computer players.
+     * Plays a game of computer players and records the elapsed time of each update and the client time of each tick.
      */
     static final class GameScene extends RecordingScene {
         private final @NotNull Game game;
         private final @NotNull CommandRegistry<CommandType<?>> commands;
         private final @NotNull SimulationPacer pacer;
+
         private final @NotNull List<@NotNull Long> elapsedTimes;
         private final @NotNull List<@NotNull Long> tickTimes;
 
         private @Nullable SceneSession held;
 
         private GameScene(@NotNull Game game) {
-            this.game         = game;
-            this.commands     = new StandardCommands.Builder().build().getRegistry();
-            this.pacer        = new SimulationPacer(game.getDefinition().getTickRate());
+            this.game     = game;
+            this.commands = new StandardCommands.Builder().build().getRegistry();
+            this.pacer    = new SimulationPacer(game.getDefinition().getTickRate());
+
             this.elapsedTimes = new ArrayList<>();
             this.tickTimes    = new ArrayList<>();
 
@@ -209,10 +214,34 @@ final class ControlledClientScenario implements AutoCloseable {
         }
     }
 
+    /**
+     * Keeps the last request of the program without an answer, which reports whether its connection is open.
+     */
+    private static final class ConnectionDomain implements ScriptInspectorDomain {
+        private static final @NotNull String NAME = "Connection";
+
+        private @Nullable ScriptInspectorRequest request;
+
+        private ConnectionDomain() {
+            this.request = null;
+        }
+
+        @Override
+        public @NotNull String getName() {
+            return NAME;
+        }
+
+        @Override
+        public void handleRequest(@NotNull ScriptInspectorRequest request) {
+            this.request = request;
+        }
+    }
+
 
     private final @NotNull ModHost host;
     private final @NotNull SceneClient client;
 
+    private final @NotNull ConnectionDomain connection;
     private @Nullable DevToolsClientScenario program;
 
     private long hostTime;
@@ -232,11 +261,14 @@ final class ControlledClientScenario implements AutoCloseable {
         this.host   = ClientLaunchScenario.openHost(storage, List.of());
         this.client = ClientLaunchScenario.createClient(this.host, new LaunchRequest.Builder().setControlPort(0).build(), canvas);
 
-        this.program = null;
+        this.connection = new ConnectionDomain();
+        this.program    = null;
 
         this.hostTime = 0L;
         this.width    = ClientLaunchScenario.WIDTH;
         this.height   = ClientLaunchScenario.HEIGHT;
+
+        this.getControl().addDomain(this.connection);
     }
 
     /**
@@ -270,7 +302,7 @@ final class ControlledClientScenario implements AutoCloseable {
     /**
      * Minimizes the window or restores it.
      *
-     * @param minimized whether the window has no framebuffer
+     * @param minimized {@code true} to minimize the window, {@code false} to restore it
      */
     void setMinimized(boolean minimized) {
         this.width  = minimized ? 0 : ClientLaunchScenario.WIDTH;
@@ -302,10 +334,15 @@ final class ControlledClientScenario implements AutoCloseable {
      * Starts the client on a scene and connects the program, which enables the events of the control.
      *
      * @param scene the first scene
+     * @throws IOException          if the scene cannot be opened or the program cannot connect
+     * @throws ModException         if the mod refuses the launch request
+     * @throws InterruptedException if the thread is interrupted while the program connects
      */
     void start(@NotNull ClientScene scene) throws IOException, ModException, InterruptedException {
         this.client.start(started -> scene);
         this.program = this.connect();
+
+        this.program.post(ConnectionDomain.NAME + ".keep", Map.of());
 
         for (String domain : List.of("Game", "Page", "Input")) {
             this.program.call(domain + ".enable", Map.of());
@@ -316,6 +353,9 @@ final class ControlledClientScenario implements AutoCloseable {
      * Starts the client on the scene of a new game and connects the program.
      *
      * @return the scene
+     * @throws IOException          if the map cannot be read, the scene cannot be opened or the program cannot connect
+     * @throws ModException         if the mod refuses the launch request
+     * @throws InterruptedException if the thread is interrupted while the program connects
      */
     @NotNull GameScene startGame() throws IOException, ModException, InterruptedException {
         GameScene scene = this.createGameScene();
@@ -329,6 +369,8 @@ final class ControlledClientScenario implements AutoCloseable {
      * Connects a program to the control.
      *
      * @return the program
+     * @throws IOException          if the program cannot connect
+     * @throws InterruptedException if the thread is interrupted while the program connects
      */
     @NotNull DevToolsClientScenario connect() throws IOException, InterruptedException {
         return DevToolsClientScenario.connect(URI.create(this.getControl().getSocketUrl()).getPort(), this::runFrame);
@@ -359,8 +401,7 @@ final class ControlledClientScenario implements AutoCloseable {
     }
 
     /**
-     * Runs frames of the client until a condition holds, at most {@value #WAIT_SECONDS} seconds since a program may take part, and fails if it does
-     * not.
+     * Runs frames of the client until a condition is {@code true}. Fails if it is still {@code false} after {@value #WAIT_SECONDS} seconds.
      *
      * @param condition the condition, tested before each frame
      */
@@ -368,19 +409,20 @@ final class ControlledClientScenario implements AutoCloseable {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
 
         while (!condition.getAsBoolean()) {
-            Assertions.assertTrue(System.nanoTime() < deadline, "the client did not get there in time");
+            Assertions.assertTrue(System.nanoTime() < deadline, "the condition is still false after the time limit");
 
             this.runFrame();
         }
     }
 
     /**
-     * Waits, without a frame, until no program is connected, at most {@value #WAIT_SECONDS} seconds, and fails if one stays.
+     * Waits until the program is not connected and runs no frame meanwhile. Fails if it is still connected after {@value #WAIT_SECONDS} seconds.
      */
     void awaitDisconnected() {
+        ScriptInspectorRequest kept = Objects.requireNonNull(this.connection.request);
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
 
-        while (this.getControl().getInspector().isConnected()) {
+        while (kept.isConnected()) {
             Assertions.assertTrue(System.nanoTime() < deadline, "the program did not disconnect in time");
 
             Thread.onSpinWait();

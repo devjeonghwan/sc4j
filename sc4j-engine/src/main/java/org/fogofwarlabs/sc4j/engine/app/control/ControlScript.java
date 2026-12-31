@@ -1,14 +1,17 @@
 package org.fogofwarlabs.sc4j.engine.app.control;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.app.InjectedInput;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.script.ScriptCall;
 import org.fogofwarlabs.sc4j.engine.script.ScriptErrorType;
 import org.fogofwarlabs.sc4j.engine.script.ScriptException;
-import org.fogofwarlabs.sc4j.engine.script.console.*;
+import org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleApi;
+import org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleCall;
+import org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleCondition;
+import org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition;
+import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector;
 import org.fogofwarlabs.sc4j.engine.session.SimulationAdvance;
 import org.jetbrains.annotations.NotNull;
 
@@ -16,19 +19,49 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.Map;
 
 /**
- * Gives script code the object {@code control} ({@code control.js}, declared in {@code control.d.ts}), whose functions add
- * {@link ControlOperation}s.
+ * Defines the object {@code control} of the script code ({@code control.js}, declared in {@code control.d.ts}). The functions that return a
+ * promise add {@link ControlOperation} instances to the {@link ControlOperations} of the client; the other functions read the state of the game.
  */
 final class ControlScript implements ScriptConsoleApi {
     private static final @NotNull String PRELUDE_NAME = "control.js";
 
+    /**
+     * Creates the operation of a call from its arguments.
+     */
+    @FunctionalInterface
+    private interface OperationFactory {
+        /**
+         * Reads the arguments and creates the operation.
+         *
+         * @param call  the call
+         * @param reply the reply that receives the result
+         * @return the created {@link ControlOperation} instance
+         * @throws ScriptException if an argument is invalid
+         */
+        @NotNull ControlOperation create(@NotNull ScriptConsoleCall call, @NotNull ControlReply reply) throws ScriptException;
+    }
+
+    /**
+     * Reads the arguments of an input event.
+     */
+    @FunctionalInterface
+    private interface InputReader {
+        /**
+         * Reads the arguments and returns the action that passes the event to the client.
+         *
+         * @param arguments the arguments
+         * @return the action
+         * @throws ScriptException if an argument is invalid
+         */
+        @NotNull Runnable read(@NotNull ScriptCall arguments) throws ScriptException;
+    }
+
     private static @NotNull String readPrelude() {
         try (InputStream input = ControlScript.class.getResourceAsStream(PRELUDE_NAME)) {
             if (input == null) {
-                throw Exceptions.newIllegalStateException("The resource {0} is missing", PRELUDE_NAME);
+                throw Exceptions.newIllegalStateException("The resource {0} is missing.", PRELUDE_NAME);
             }
 
             return new String(input.readAllBytes(), StandardCharsets.UTF_8);
@@ -37,8 +70,8 @@ final class ControlScript implements ScriptConsoleApi {
         }
     }
 
-    private static int readTicks(@NotNull ScriptCall call, int index) throws ScriptException {
-        int ticks = call.getInt(index);
+    private static int readTicks(@NotNull ScriptCall arguments, int index) throws ScriptException {
+        int ticks = arguments.getInt(index);
 
         if (ticks < 1) {
             throw new ScriptException(ScriptErrorType.RANGE_ERROR, "'ticks' must be 1 or more");
@@ -47,9 +80,19 @@ final class ControlScript implements ScriptConsoleApi {
         return ticks;
     }
 
-    private static @NotNull Key readKey(@NotNull ScriptCall call, int index) throws ScriptException {
-        String name = call.getString(index);
-        Key key = Key.findOfName(name);
+    private static double readNumber(@NotNull ScriptCall arguments, int index, @NotNull String name) throws ScriptException {
+        double number = arguments.getDouble(index);
+
+        if (!Double.isFinite(number)) {
+            throw new ScriptException(ScriptErrorType.RANGE_ERROR, Exceptions.format("'{0}' must be a finite number", name));
+        }
+
+        return number;
+    }
+
+    private static @NotNull Key readKey(@NotNull ScriptCall arguments, int index) throws ScriptException {
+        String name = arguments.getString(index);
+        Key key = ControlInput.findKey(name);
 
         if (key == null) {
             throw new ScriptException(ScriptErrorType.RANGE_ERROR, Exceptions.format("Unknown key: {0}", name));
@@ -58,61 +101,62 @@ final class ControlScript implements ScriptConsoleApi {
         return key;
     }
 
-    private static @NotNull PointerButton readButton(@NotNull ScriptCall call, int index) throws ScriptException {
-        String name = call.getString(index);
+    private static @NotNull PointerButton readButton(@NotNull ScriptCall arguments, int index) throws ScriptException {
+        String name = arguments.getString(index);
+        PointerButton button = ControlInput.findButton(name);
 
-        return switch (name) {
-            case "left" -> PointerButton.LEFT;
-            case "right" -> PointerButton.RIGHT;
-            case "middle" -> PointerButton.MIDDLE;
-            default -> throw new ScriptException(ScriptErrorType.RANGE_ERROR, Exceptions.format("Unknown button: {0}", name));
-        };
+        if (button == null) {
+            throw new ScriptException(ScriptErrorType.RANGE_ERROR, Exceptions.format("Unknown button: {0}", name));
+        }
+
+        return button;
     }
 
-    private static int readModifiers(@NotNull ScriptCall call, int index) throws ScriptException {
-        if (!(call.findPlainValue(index) instanceof List<?> names)) {
+    private static int readModifiers(@NotNull ScriptCall arguments, int index) throws ScriptException {
+        if (!(arguments.findPlainValue(index) instanceof List<?> names)) {
             throw new ScriptException(ScriptErrorType.TYPE_ERROR, "'modifiers' must be an array");
         }
 
         int modifiers = 0;
 
         for (Object name : names) {
-            modifiers |= switch (String.valueOf(name)) {
-                case "shift" -> KeyModifier.SHIFT.getMask();
-                case "control" -> KeyModifier.CONTROL.getMask();
-                case "alt" -> KeyModifier.ALT.getMask();
-                default -> throw new ScriptException(ScriptErrorType.RANGE_ERROR, Exceptions.format("Unknown modifier: {0}", name));
-            };
+            KeyModifier modifier = KeyModifier.findOfName(String.valueOf(name));
+
+            if (modifier == null) {
+                throw new ScriptException(ScriptErrorType.RANGE_ERROR, Exceptions.format("Unknown modifier: {0}", name));
+            }
+
+            modifiers |= modifier.getMask();
         }
 
         return modifiers;
     }
 
-    /**
-     * Finds the character that a key types with modifiers, as an input script types it.
-     *
-     * @return the code point, or {@code 0} if the key types none
-     */
-    private static int findCharacter(@NotNull Key key, int modifiers) {
-        if (KeyModifier.CONTROL.isIn(modifiers) || KeyModifier.ALT.isIn(modifiers)) {
-            return 0;
-        }
 
-        int character = key.getDefaultCharacter();
+    private final @NotNull ScriptInspector inspector;
+    private final @NotNull PageDomain page;
 
-        return KeyModifier.SHIFT.isIn(modifiers) ? Character.toUpperCase(character) : character;
-    }
-
-
-    private final @NotNull ClientControl control;
+    private final @NotNull ControlOperations operations;
+    private final @NotNull ControlledGame game;
+    private final @NotNull ControlInput input;
 
     /**
      * Creates a {@link ControlScript} instance.
      *
-     * @param control the control of the client
+     * @param inspector  the inspector whose connections run the script code
+     * @param page       the domain that sends the pictures
+     * @param operations the operations of the client
+     * @param game       the game operations
+     * @param input      the input operations
      */
-    ControlScript(@NotNull ClientControl control) {
-        this.control = control;
+    ControlScript(@NotNull ScriptInspector inspector, @NotNull PageDomain page,
+                  @NotNull ControlOperations operations, @NotNull ControlledGame game, @NotNull ControlInput input) {
+        this.inspector = inspector;
+        this.page      = page;
+
+        this.operations = operations;
+        this.game       = game;
+        this.input      = input;
     }
 
 
@@ -123,85 +167,137 @@ final class ControlScript implements ScriptConsoleApi {
      */
     @Override
     public void define(@NotNull ScriptConsoleDefinition definition) {
-        definition.definePromiseFunction("advanceGame", 3, this::advance)
-                  .definePromiseFunction("pressKey", 3, this::press)
-                  .definePromiseFunction("clickButton", 5, this::click)
-                  .definePromiseFunction("takePicture", 1, this::takePicture)
-                  .addPrelude(PRELUDE_NAME, readPrelude());
+        definition.defineFunction("getGameState", 0, arguments -> this.game.describeState())
+                  .defineFunction("getGameTick", 0, arguments -> this.game.getTick())
+                  .defineFunction("getGameStateHash", 0, arguments -> this.computeStateHash());
+
+        this.defineOperation(definition, "holdGame", 0, (call, reply) -> this.game.createHold(reply));
+        this.defineOperation(definition, "resumeGame", 0, (call, reply) -> this.game.createResume(reply));
+        this.defineOperation(definition, "advanceGame", 3, this::createAdvance);
+        this.defineOperation(definition, "quitClient", 0, (call, reply) -> this.game.createQuit(reply));
+
+        this.defineInput(definition, "movePointer", 2, this::readPointerMove);
+        this.defineInput(definition, "pressButton", 4, this::readButtonPress);
+        this.defineInput(definition, "releaseButton", 4, this::readButtonRelease);
+        this.defineInput(definition, "scrollWheel", 4, this::readScroll);
+        this.defineInput(definition, "pressKey", 2, this::readKeyPress);
+        this.defineInput(definition, "releaseKey", 2, this::readKeyRelease);
+        this.defineInput(definition, "typeText", 1, this::readText);
+
+        this.defineOperation(definition, "holdKey", 3, this::createKeyPress);
+        this.defineOperation(definition, "holdButton", 5, this::createClick);
+
+        this.defineOperation(definition, "takePicture", 1, (call, reply) -> this.page.createNamedPicture(reply, call.getArguments().getString(0)));
+
+        definition.addPrelude(PRELUDE_NAME, readPrelude());
     }
 
-    /**
-     * Records an advance: the ticks, the id of the condition or {@code null}, and the time limit in milliseconds or {@code null}.
-     */
-    private void advance(@NotNull ScriptCall call, @NotNull ScriptConsolePromise promise) throws ScriptException {
-        int ticks = readTicks(call, 0);
-        double timeLimit = call.isNull(2) ? SimulationAdvance.NO_TIME_LIMIT : call.getDouble(2);
-        ScriptConsole console = this.control.findConsole();
+    private void defineOperation(@NotNull ScriptConsoleDefinition definition, @NotNull String name, int argumentCount,
+                                 @NotNull OperationFactory factory) {
+        definition.definePromiseFunction(name, argumentCount,
+                                         (call, promise) -> this.operations.add(factory.create(call, new PromiseReply(this.inspector, promise))));
+    }
 
-        if (console == null) {
-            throw new ScriptException("The console is not open yet");
+    private void defineInput(@NotNull ScriptConsoleDefinition definition, @NotNull String name, int argumentCount, @NotNull InputReader reader) {
+        this.defineOperation(definition, name, argumentCount, (call, reply) -> ControlAction.of(reply, reader.read(call.getArguments())));
+    }
+
+    private @NotNull String computeStateHash() throws ScriptException {
+        try {
+            return this.game.computeStateHash();
+        } catch (IllegalStateException exception) {
+            throw new ScriptException(String.valueOf(exception.getMessage()));
         }
-
-        ScriptConsoleCondition condition = call.isNull(1) ? null : console.getCondition(call.getInt(1));
-
-        this.control.getOperations().add(new ControlAdvance(this.control.getSimulation(), new PromiseReply(promise), ticks, condition,
-                                                            (long) Math.ceil(timeLimit)));
     }
 
     /**
-     * Records a press of a key: the name of the key, the names of the modifiers and the ticks.
+     * Creates an advance. The arguments are the ticks, the id of the condition or {@code null}, and the time limit in milliseconds or {@code null}.
      */
-    private void press(@NotNull ScriptCall call, @NotNull ScriptConsolePromise promise) throws ScriptException {
-        InjectedInput input = this.control.getClient().getInjectedInput();
-        Key key = readKey(call, 0);
-        int modifiers = readModifiers(call, 1);
-        int ticks = readTicks(call, 2);
-        int character = findCharacter(key, modifiers);
+    private @NotNull ControlOperation createAdvance(@NotNull ScriptConsoleCall call, @NotNull ControlReply reply) throws ScriptException {
+        ScriptCall arguments = call.getArguments();
+        int ticks = readTicks(arguments, 0);
+        double timeLimit = arguments.isNull(2) ? SimulationAdvance.NO_TIME_LIMIT : readNumber(arguments, 2, "timeLimit");
+        ScriptConsoleCondition condition = call.findCondition(1);
 
-        this.control.getOperations().add(new ControlPress(this.control.getSimulation(), new PromiseReply(promise), ticks, () -> {
-            input.pressKey(key, modifiers);
-
-            if (character != 0) {
-                input.typeCharacter(character);
-            }
-        }, () -> {
-            if (input.isKeyDown(key)) {
-                input.releaseKey(key, modifiers);
-            }
-        }));
+        return new ControlAdvance(this.game, reply, ticks, condition, timeLimit);
     }
 
     /**
-     * Records a click: the position in pixels of the picture, the name of the button, the names of the modifiers and the ticks.
+     * Creates a key press with its release. The arguments are the key, the names of the modifiers and the ticks.
      */
-    private void click(@NotNull ScriptCall call, @NotNull ScriptConsolePromise promise) throws ScriptException {
-        InjectedInput input = this.control.getClient().getInjectedInput();
-        float x = (float) call.getDouble(0);
-        float y = (float) call.getDouble(1);
-        PointerButton button = readButton(call, 2);
-        int modifiers = readModifiers(call, 3);
-        int ticks = readTicks(call, 4);
+    private @NotNull ControlOperation createKeyPress(@NotNull ScriptConsoleCall call, @NotNull ControlReply reply) throws ScriptException {
+        ScriptCall arguments = call.getArguments();
+        Key key = readKey(arguments, 0);
+        int modifiers = readModifiers(arguments, 1);
+        int ticks = readTicks(arguments, 2);
 
-        this.control.getOperations().add(new ControlPress(this.control.getSimulation(), new PromiseReply(promise), ticks, () -> {
-            input.movePointer(x, y);
-            input.pressButton(button, modifiers);
-        }, () -> {
-            if (input.isButtonDown(button)) {
-                input.releaseButton(button, modifiers);
-            }
-        }));
+        return new ControlPress(this.game, reply, ticks, () -> this.input.typeKey(key, modifiers), () -> this.input.releaseHeldKey(key, modifiers));
     }
 
     /**
-     * Records a picture of a name, which goes to the connections as an event.
+     * Creates a click. The arguments are the column and the row in framebuffer pixels, the name of the button, the names of the modifiers and the
+     * ticks.
      */
-    private void takePicture(@NotNull ScriptCall call, @NotNull ScriptConsolePromise promise) throws ScriptException {
-        String name = call.getString(0);
+    private @NotNull ControlOperation createClick(@NotNull ScriptConsoleCall call, @NotNull ControlReply reply) throws ScriptException {
+        ScriptCall arguments = call.getArguments();
+        PointerButton button = readButton(arguments, 2);
+        int modifiers = readModifiers(arguments, 3);
+        int ticks = readTicks(arguments, 4);
 
-        this.control.getOperations().add(new ControlPicture(this.control, new PromiseReply(promise), picture -> {
-            this.control.getPageDomain().sendPicture(name, picture);
+        return new ControlPress(this.game, reply, ticks, this.readButtonPress(arguments), () -> this.input.releaseHeldButton(button, modifiers));
+    }
 
-            return Map.of();
-        }));
+    private @NotNull Runnable readPointerMove(@NotNull ScriptCall arguments) throws ScriptException {
+        float x = (float) readNumber(arguments, 0, "x");
+        float y = (float) readNumber(arguments, 1, "y");
+
+        return () -> this.input.movePointer(x, y);
+    }
+
+    private @NotNull Runnable readButtonPress(@NotNull ScriptCall arguments) throws ScriptException {
+        float x = (float) readNumber(arguments, 0, "x");
+        float y = (float) readNumber(arguments, 1, "y");
+        PointerButton button = readButton(arguments, 2);
+        int modifiers = readModifiers(arguments, 3);
+
+        return () -> this.input.pressButton(x, y, button, modifiers);
+    }
+
+    private @NotNull Runnable readButtonRelease(@NotNull ScriptCall arguments) throws ScriptException {
+        float x = (float) readNumber(arguments, 0, "x");
+        float y = (float) readNumber(arguments, 1, "y");
+        PointerButton button = readButton(arguments, 2);
+        int modifiers = readModifiers(arguments, 3);
+
+        return () -> this.input.releaseButton(x, y, button, modifiers);
+    }
+
+    private @NotNull Runnable readScroll(@NotNull ScriptCall arguments) throws ScriptException {
+        float x = (float) readNumber(arguments, 0, "x");
+        float y = (float) readNumber(arguments, 1, "y");
+        double deltaX = readNumber(arguments, 2, "deltaX");
+        double deltaY = readNumber(arguments, 3, "deltaY");
+
+        return () -> this.input.scroll(x, y, deltaX, deltaY);
+    }
+
+    private @NotNull Runnable readKeyPress(@NotNull ScriptCall arguments) throws ScriptException {
+        Key key = readKey(arguments, 0);
+        int modifiers = readModifiers(arguments, 1);
+
+        return () -> this.input.typeKey(key, modifiers);
+    }
+
+    private @NotNull Runnable readKeyRelease(@NotNull ScriptCall arguments) throws ScriptException {
+        Key key = readKey(arguments, 0);
+        int modifiers = readModifiers(arguments, 1);
+
+        return () -> this.input.releaseKey(key, modifiers);
+    }
+
+    private @NotNull Runnable readText(@NotNull ScriptCall arguments) throws ScriptException {
+        String text = arguments.getString(0);
+
+        return () -> this.input.typeText(text);
     }
 }

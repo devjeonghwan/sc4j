@@ -1,111 +1,101 @@
 package org.fogofwarlabs.sc4j.engine.app.control;
 
-import org.fogofwarlabs.sc4j.engine.session.SimulationAdvance;
-import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
 
 /**
- * Represents one operation that a request or script code asked for and that takes client frames: an advance, a press or a picture.
- * {@link ControlOperations} starts it and tells it the end of each frame until it answered.
+ * Represents an operation of a request or of script code, such as an advance, a press or a picture. {@link ControlOperations} starts it and calls
+ * {@link #endFrame} at the end of each frame until the operation is done.
  */
 abstract class ControlOperation {
-    /**
-     * The error of an operation that needs an advance while another one runs.
-     */
-    protected static final @NotNull String ADVANCE_RUNS_MESSAGE = "An advance already runs";
-    /**
-     * The error of what holds or advances a network game.
-     */
-    static final @NotNull String NETWORK_MESSAGE = "A network game cannot be held";
-
-    private final @NotNull SimulationControl simulation;
     private final @NotNull ControlReply reply;
 
     private boolean done;
 
     /**
-     * Creates a {@link ControlOperation} instance that did not start.
+     * Creates a {@link ControlOperation} instance that is not started.
      *
-     * @param simulation the control of the client's games
-     * @param reply      takes the answer
+     * @param reply the reply that receives the result
      */
-    protected ControlOperation(@NotNull SimulationControl simulation, @NotNull ControlReply reply) {
-        this.simulation = simulation;
-        this.reply      = reply;
+    protected ControlOperation(@NotNull ControlReply reply) {
+        this.reply = reply;
 
         this.done = false;
     }
 
     /**
-     * @return the control of the client's games
-     */
-    protected final @NotNull SimulationControl getSimulation() {
-        return this.simulation;
-    }
-
-    /**
-     * @return what takes the answer
+     * @return the reply that receives the result
      */
     protected final @NotNull ControlReply getReply() {
         return this.reply;
     }
 
     /**
-     * @return {@code true} once the operation answered, {@code false} before
+     * @return {@code true} if the operation is done, {@code false} otherwise
      */
     final boolean isDone() {
         return this.done;
     }
 
     /**
-     * Tells whether the operation can start now. One that advances the game waits while a stopped advance is shown.
+     * Returns whether the operation can advance the game. Such an operation does not start while a stopped advance is not done yet. The default is
+     * {@code false}.
      *
-     * @return {@code true} if it can start, {@code false} if it waits for the next frame
+     * @return {@code true} if the operation can advance the game, {@code false} otherwise
      */
-    boolean isReady() {
-        SimulationAdvance current = this.simulation.findAdvance();
-
-        return current == null || current.findStop() == null;
+    boolean isAdvancing() {
+        return false;
     }
 
     /**
-     * @return {@code true} if the operation waits for a drawn frame, {@code false} otherwise
+     * Returns whether the start of the operation cancels the pending operations that were added before it. The default is {@code false}.
+     *
+     * @return {@code true} if the start cancels the pending operations, {@code false} otherwise
      */
-    boolean isPictureWanted() {
+    boolean isCanceling() {
+        return false;
+    }
+
+    /**
+     * Returns whether the operation requires a drawn frame. The default is {@code false}.
+     *
+     * @return {@code true} if the frame must be drawn, {@code false} otherwise
+     */
+    boolean isDrawRequired() {
         return false;
     }
 
 
     /**
-     * Starts the operation, on the client thread while no script code runs.
+     * Starts the operation. Called on the client thread while no script code runs.
      */
     abstract void start();
 
     /**
-     * Cancels the operation before it started.
+     * Cancels the operation before its start.
      */
     abstract void cancel();
 
     /**
-     * Gives the started operation up, since nobody waits for its answer. The default lets it go on.
+     * Aborts the started operation after its connection closed. The default does nothing.
      */
-    void giveUp() {
+    void abort() {
     }
 
     /**
-     * Continues the operation at the end of a frame.
+     * Continues the started operation at the end of a frame. The default does nothing.
      *
-     * @param drawn whether the frame was drawn
+     * @param drawn {@code true} if the frame was drawn, {@code false} otherwise
      */
-    abstract void endFrame(boolean drawn);
+    void endFrame(boolean drawn) {
+    }
 
     /**
-     * Answers with a result, which ends the operation.
+     * Sends a result to the reply and marks the operation as done.
      *
-     * @param result the result
+     * @param result the result, whose values are strings, booleans, numbers or maps of such values
      */
     protected final void succeed(@NotNull Map<@NotNull String, @Nullable Object> result) {
         this.done = true;
@@ -114,7 +104,7 @@ abstract class ControlOperation {
     }
 
     /**
-     * Answers with an error, which ends the operation.
+     * Sends an error to the reply and marks the operation as done.
      *
      * @param message the message
      */
@@ -125,7 +115,7 @@ abstract class ControlOperation {
     }
 
     /**
-     * Ends the operation after it answered through its reply.
+     * Marks the operation as done. The caller sends the answer to the reply itself ({@link #getReply()}).
      */
     protected final void finish() {
         this.done = true;

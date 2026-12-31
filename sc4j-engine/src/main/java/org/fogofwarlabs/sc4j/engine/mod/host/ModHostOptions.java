@@ -159,11 +159,13 @@ public final class ModHostOptions {
         }
 
         /**
-         * Sets values of single settings for this run, as the user typed them on a command line: they take the place of the saved values and are not
-         * saved. The mod may read a folder or file they name. They have no effect on settings the options give whole ({@link #setSettings}).
+         * Sets values of single settings for this run, given on a command line. They override the saved values and are not saved. The mod gets the
+         * permission to read the folders and files they name. They are ignored if the options contain all settings of the run ({@link #setSettings}).
+         * <p>
+         * A list setting is given once per element. A relative path of a {@code directory} or {@code file} setting is resolved against the working
+         * folder.
          *
-         * @param typedSettings the settings, each {@code key=value}, copied; a list setting is given once per element, and a relative path of a
-         *                      {@code directory} or {@code file} setting starts at the folder the program was started in
+         * @param typedSettings the settings, each {@code key=value}, copied
          * @return this instance for chaining
          */
         public @NotNull Builder setTypedSettings(@NotNull List<@NotNull String> typedSettings) {

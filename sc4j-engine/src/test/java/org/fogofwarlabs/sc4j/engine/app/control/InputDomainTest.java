@@ -19,6 +19,7 @@ import java.util.Map;
 final class InputDomainTest {
     private static final @NotNull String MOUSE = "Input.dispatchMouseEvent";
     private static final @NotNull String KEY = "Input.dispatchKeyEvent";
+
     private static final long INVALID_PARAMETERS = -32602;
 
     private static @NotNull List<InputEvent.@NotNull Type> getTypes(@NotNull List<@NotNull InputEvent> events) {
@@ -26,7 +27,7 @@ final class InputDomainTest {
     }
 
     @Test
-    void mouse_events_should_reach_the_scene_at_their_position(@TempDir @NotNull Path storage) throws Exception {
+    void mouse_events_reach_the_scene_at_their_position(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             ControlledClientScenario.RecordingScene scene = new ControlledClientScenario.RecordingScene();
 
@@ -51,12 +52,12 @@ final class InputDomainTest {
     }
 
     @Test
-    void a_click_of_the_person_should_not_change_the_double_press_of_the_program(@TempDir @NotNull Path storage) throws Exception {
+    void a_window_press_does_not_change_the_double_press_of_injected_input(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             ControlledClientScenario.GameScene scene = scenario.startGame();
             Map<String, Object> press = Map.of("type", "mousePressed", "x", 30, "y", 40, "button", "left");
 
-            // The client time stands while the game is held, so the presses are in time.
+            // The client time does not change while the game is held, so both presses are within the double-press interval.
             scenario.getProgram().call(MOUSE, press);
             scenario.getClient().getDoublePresses().press(PointerButton.LEFT, scenario.getClient().readInputTime(), 200, 200);
             scenario.getProgram().call(MOUSE, press);
@@ -68,7 +69,7 @@ final class InputDomainTest {
     }
 
     @Test
-    void keys_should_stay_down_until_they_are_released_and_type_their_text(@TempDir @NotNull Path storage) throws Exception {
+    void keys_stay_down_until_they_are_released_and_type_their_text(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             ControlledClientScenario.RecordingScene scene = new ControlledClientScenario.RecordingScene();
 
@@ -99,7 +100,7 @@ final class InputDomainTest {
     }
 
     @Test
-    void an_unknown_type_button_or_key_should_be_an_error(@TempDir @NotNull Path storage) throws Exception {
+    void an_unknown_type_button_or_key_is_an_error(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             ControlledClientScenario.RecordingScene scene = new ControlledClientScenario.RecordingScene();
             List<Map<String, Object>> wrongMouseEvents = List.of(Map.of("type", "mouseClicked", "x", 1, "y", 1),
@@ -115,5 +116,15 @@ final class InputDomainTest {
             Assertions.assertEquals(INVALID_PARAMETERS, scenario.callFailing(KEY, Map.of("type", "keyDown", "code", "KeyNone")).get("code"));
             Assertions.assertTrue(scene.getEvents().isEmpty());
         }
+    }
+
+    @Test
+    void find_key_should_accept_codes_characters_and_side_less_modifier_names() {
+        Assertions.assertEquals(Key.Q, ControlInput.findKey("KeyQ"));
+        Assertions.assertEquals(Key.Q, ControlInput.findKey("q"));
+        Assertions.assertEquals(Key.Q, ControlInput.findKey("Q"));
+        Assertions.assertEquals(Key.RIGHT_SHIFT, ControlInput.findKey("ShiftRight"));
+        Assertions.assertEquals(Key.LEFT_SHIFT, ControlInput.findKey("Shift"));
+        Assertions.assertNull(ControlInput.findKey("KeyNone"));
     }
 }

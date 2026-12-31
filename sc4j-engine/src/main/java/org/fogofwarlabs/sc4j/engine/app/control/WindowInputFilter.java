@@ -1,9 +1,9 @@
-package org.fogofwarlabs.sc4j.engine.app;
+package org.fogofwarlabs.sc4j.engine.app.control;
 
-import org.fogofwarlabs.sc4j.engine.app.control.ClientControl;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
+import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.EnumSet;
@@ -11,51 +11,59 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Decides which input of the person at the window reaches a client that a program controls: all of it while the control hears the person
- * ({@link ClientControl#isPersonHeard()}), none otherwise. A release passes only if its press passed, whatever the control does meanwhile.
+ * Filters the window input of a client with a control. Events pass while the client time follows the host time
+ * ({@link SimulationControl#isClockHeld()}) and are dropped otherwise. The release of a key or button passes only if its press passed, and the
+ * cancellation of a composition always passes.
  */
-final class PersonInputFilter {
-    private final @NotNull ClientControl control;
+final class WindowInputFilter {
+    private final @NotNull SimulationControl simulation;
 
     private final @NotNull Set<@NotNull Key> heldKeys;
     private final @NotNull Set<@NotNull PointerButton> heldButtons;
 
     /**
-     * Creates a {@link PersonInputFilter} instance without held keys and buttons.
+     * Creates a {@link WindowInputFilter} instance without held keys and buttons.
      *
-     * @param control the control of the client
+     * @param simulation the simulation control of the client
      */
-    PersonInputFilter(@NotNull ClientControl control) {
-        this.control = control;
+    WindowInputFilter(@NotNull SimulationControl simulation) {
+        this.simulation = simulation;
 
         this.heldKeys    = EnumSet.noneOf(Key.class);
         this.heldButtons = EnumSet.noneOf(PointerButton.class);
     }
 
+    /**
+     * @return {@code true} if the client time follows the host time and events pass, {@code false} otherwise
+     */
+    boolean isOpen() {
+        return !this.simulation.isClockHeld();
+    }
+
 
     /**
-     * Decides whether an event reaches the client, and keeps the keys and buttons whose press passed.
+     * Tests whether an event passes and stores the keys and buttons whose press passed.
      *
      * @param event the event of the window
-     * @return {@code true} if the event reaches the client, {@code false} if it is dropped
+     * @return {@code true} if the event passes, {@code false} otherwise
      */
     boolean accept(@NotNull InputEvent event) {
-        boolean heard = this.control.isPersonHeard();
+        boolean accepted = this.isOpen();
 
         switch (event.getType()) {
             case KEY_PRESSED -> {
-                if (heard) {
+                if (accepted) {
                     this.heldKeys.add(event.getKey());
                 }
 
-                return heard;
+                return accepted;
             }
             case BUTTON_PRESSED -> {
-                if (heard) {
+                if (accepted) {
                     this.heldButtons.add(Objects.requireNonNull(event.findButton()));
                 }
 
-                return heard;
+                return accepted;
             }
             case KEY_RELEASED -> {
                 return this.heldKeys.remove(event.getKey());
@@ -67,7 +75,7 @@ final class PersonInputFilter {
                 return true;
             }
             default -> {
-                return heard;
+                return accepted;
             }
         }
     }

@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.app.scene;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
+import org.fogofwarlabs.sc4j.engine.app.control.ClientControl;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
@@ -246,17 +247,17 @@ final class NetworkGameSceneTest {
         try (GameSceneScenario first = new GameSceneScenario(storage.resolve(HOST_NAME), controlled);
              GameSceneScenario second = new GameSceneScenario(storage.resolve(JOINER_NAME))) {
             StartedRooms rooms = startRooms(first, second);
-            SimulationControl simulation = Objects.requireNonNull(first.getClient().findControl()).getSimulation();
+            ClientControl control = Objects.requireNonNull(first.getClient().findControl());
 
             first.addMenu();
             first.startNetworkGame(rooms.host);
 
-            Assertions.assertEquals(SimulationControl.State.RUNNING, simulation.getState());
+            Assertions.assertEquals(SimulationControl.State.RUNNING, control.getState());
 
             rooms.hostEndpoint.close();
             first.runFrame(GameSceneScenario.TICK_MILLISECONDS);
 
-            SimulationEnd end = Objects.requireNonNull(simulation.findEnd());
+            SimulationEnd end = Objects.requireNonNull(control.findEnd());
 
             Assertions.assertEquals(SimulationEnd.ERROR_REASON, end.getReason());
             Assertions.assertFalse(end.getMessage().isEmpty());

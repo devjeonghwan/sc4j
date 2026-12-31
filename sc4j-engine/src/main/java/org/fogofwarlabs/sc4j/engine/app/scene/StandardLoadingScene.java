@@ -28,10 +28,10 @@ import java.util.List;
  * Shows that a game is loading, in text: the map's name and below it the players of the playing slots by their shown names
  * ({@link StandardClient#getPlayerName}), two of them as {@code A vs B}, over the look's loading picture ({@link ClientLook#drawLoadingPicture}).
  * <p>
- * Once a frame of it is drawn, or at its second update if none is, as in a minimized window, it prepares the scene of the game
+ * After its first drawn frame, or at its second update if no frame was drawn, for example in a minimized window, it prepares the scene of the game
  * ({@link Scene#prepare}) on its {@link LoadingService}. While the tasks the scene queued run, one advance a frame within about 12 ms, it shows
  * their progress ({@link LoadingService#getQueueProgress}) as a bar under the players with the title of the running task. Once they finished, or
- * at once for a scene that queued none, it hands over to the scene of the game, which opens with what its tasks loaded; the loading screen stays
+ * at once for a scene that queued none, it switches to the scene of the game, which opens with what its tasks loaded; the loading screen stays
  * until the game's first frame. If the scene of the game fails to open, the loading scene closes it and shows the main menu again
  * ({@link StandardClient#showMenu}).
  */
@@ -198,9 +198,9 @@ public class StandardLoadingScene extends LoadingScene {
     /**
      * Advances the tasks of the scene that loads by one frame. Called at each update while a scene loads.
      * <p>
-     * Prepares the scene of the game once, after a frame of the loading scene is drawn or at the second call if none is; a scene that queued
-     * tasks gets a frame that shows the empty bar before they run. Then advances the tasks within {@link #LOADING_BUDGET_NANOSECONDS} and ends
-     * the loading in the frame of the last step.
+     * Prepares the scene of the game once, after the first drawn frame of the loading scene, or at the second call if no frame was drawn; a scene
+     * that queued tasks gets a frame that shows the empty bar before they run. Then advances the tasks within {@link #LOADING_BUDGET_NANOSECONDS} and
+     * ends the loading in the frame of the last step.
      *
      * @param scene the scene that loads
      * @param time  the client time in milliseconds

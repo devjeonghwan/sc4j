@@ -67,6 +67,7 @@ SC4J는 사용자 파일을 설치 폴더의 `userdata/`에 둡니다. 이 폴�
 |---|---|
 | [모드 제작 가이드](docs/mod-guide.ko.md) | 모드 만들기 |
 | [모드 템플릿](https://github.com/fogofwarlabs/sc4j-mod-template) | 빌드, 실행, 설치가 되는 시작용 모드 |
+| [클라이언트 제어](docs/client-control.ko.md) | 외부 프로그램으로 모드의 클라이언트 제어하기 |
 | [엔진 API 정책](docs/api-policy.ko.md) | API 범위, 버전, 내부 요소 |
 | [Beacon.Link 프로토콜](docs/beaconlink/protocol.ko.md) | 와이어 프로토콜과 파일 |
 | [Beacon.Link 운영 가이드](docs/beaconlink/operator.ko.md) | 다른 플레이어를 위한 노드 운영 |

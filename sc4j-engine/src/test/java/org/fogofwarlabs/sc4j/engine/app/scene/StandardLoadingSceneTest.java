@@ -160,7 +160,7 @@ final class StandardLoadingSceneTest {
                 scenario.getClient().runFrame(frame * GameSceneScenario.TICK_MILLISECONDS, 0, 0);
             }
 
-            Assertions.assertSame(game, scenario.getScene(), "a minimized client loads the game too");
+            Assertions.assertSame(game, scenario.getScene(), "the game scene opens without a drawn frame");
         }
     }
 

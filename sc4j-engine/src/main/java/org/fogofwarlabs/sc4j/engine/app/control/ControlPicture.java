@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.app.control;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -10,100 +11,98 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
 /**
- * Takes the next drawn frame as a PNG picture. During an advance it is the frame after the last tick.
+ * Captures the next drawn frame as a PNG picture. During an advance this is the frame drawn after its last tick.
  */
 final class ControlPicture extends ControlOperation {
-    private static final @NotNull String MINIMIZED_MESSAGE = "The window is minimized";
+    private static final @NotNull String MINIMIZED_MESSAGE = "The window is minimized.";
+    private static final @NotNull String CANCELED_MESSAGE = "The picture was canceled.";
 
     /**
-     * Hands a taken picture on.
+     * Receives a captured picture.
      */
     @FunctionalInterface
     interface Receiver {
         /**
-         * Takes the picture.
+         * Receives the picture and returns the result of the operation.
          *
          * @param picture {@code data} (the PNG file as Base64), {@code width}, {@code height} and {@code tick}
-         * @return the answer of the operation
+         * @return the result of the operation
          */
         @NotNull Map<@NotNull String, @Nullable Object> receive(@NotNull Map<@NotNull String, @Nullable Object> picture);
     }
 
 
-    private final @NotNull ClientControl control;
+    private final @NotNull ControlledGame game;
+    private final @NotNull FramePictures pictures;
     private final @NotNull Receiver receiver;
 
     private @Nullable CompletableFuture<byte @NotNull []> picture;
 
-    private boolean taken;
+    private boolean drawn;
     private int width;
     private int height;
     private int tick;
 
     /**
-     * Creates a {@link ControlPicture} instance that did not start.
+     * Creates a {@link ControlPicture} instance that is not started.
      *
-     * @param control  the control of the client
-     * @param reply    takes the answer
-     * @param receiver takes the picture
+     * @param game     the game operations
+     * @param pictures the pictures of the client
+     * @param reply    the reply that receives the result
+     * @param receiver the receiver of the picture
      */
-    ControlPicture(@NotNull ClientControl control, @NotNull ControlReply reply, @NotNull Receiver receiver) {
-        super(control.getSimulation(), reply);
+    ControlPicture(@NotNull ControlledGame game, @NotNull FramePictures pictures, @NotNull ControlReply reply, @NotNull Receiver receiver) {
+        super(reply);
 
-        this.control  = control;
+        this.game     = game;
+        this.pictures = pictures;
         this.receiver = receiver;
 
         this.picture = null;
 
-        this.taken  = false;
+        this.drawn  = false;
         this.width  = 0;
         this.height = 0;
         this.tick   = 0;
     }
 
     /**
-     * @return {@code true}: a picture waits for no advance
+     * Returns whether the operation requires a drawn frame. The default is {@code false}.
+     *
+     * @return {@code true} if the frame must be drawn, {@code false} otherwise
      */
     @Override
-    boolean isReady() {
-        return true;
-    }
-
-    /**
-     * @return {@code true} if the operation waits for a drawn frame, {@code false} otherwise
-     */
-    @Override
-    boolean isPictureWanted() {
-        return !this.taken;
+    boolean isDrawRequired() {
+        return !this.drawn;
     }
 
 
     /**
-     * Starts the operation, on the client thread while no script code runs.
+     * Starts the operation. Called on the client thread while no script code runs.
      */
     @Override
     void start() {
-        if (this.control.isMinimized()) {
+        if (this.pictures.isMinimized()) {
             this.fail(MINIMIZED_MESSAGE);
 
             return;
         }
 
-        this.picture = this.control.getClient().captureFrame();
+        this.picture = this.pictures.capture();
     }
 
     /**
-     * Cancels the operation before it started.
+     * Cancels the operation before its start.
      */
     @Override
     void cancel() {
-        this.fail("The picture was canceled");
+        this.fail(CANCELED_MESSAGE);
     }
 
     /**
-     * Continues the operation at the end of a frame.
+     * Continues the started operation at the end of a frame. The default does nothing.
      *
-     * @param drawn whether the frame was drawn
+     * @param drawn {@code true} if the frame was drawn, {@code false} otherwise
      */
     @Override
     void endFrame(boolean drawn) {
@@ -113,21 +112,21 @@ final class ControlPicture extends ControlOperation {
             return;
         }
 
-        if (!this.taken && this.control.isMinimized()) {
+        if (!this.drawn && this.pictures.isMinimized()) {
             started.cancel(false);
             this.fail(MINIMIZED_MESSAGE);
 
             return;
         }
 
-        if (!this.taken && drawn) {
-            this.taken  = true;
-            this.width  = this.control.getFramebufferWidth();
-            this.height = this.control.getFramebufferHeight();
-            this.tick   = this.getSimulation().getTick();
+        if (!this.drawn && drawn) {
+            this.drawn  = true;
+            this.width  = this.pictures.getWidth();
+            this.height = this.pictures.getHeight();
+            this.tick   = this.game.getTick();
         }
 
-        if (this.taken && started.isDone()) {
+        if (this.drawn && started.isDone()) {
             this.answer(started);
         }
     }
@@ -138,7 +137,7 @@ final class ControlPicture extends ControlOperation {
         try {
             data = started.join();
         } catch (CompletionException exception) {
-            this.fail("The picture was not taken: " + exception.getCause().getMessage());
+            this.fail(Exceptions.format("The picture was not captured: {0}", exception.getCause().getMessage()));
 
             return;
         }

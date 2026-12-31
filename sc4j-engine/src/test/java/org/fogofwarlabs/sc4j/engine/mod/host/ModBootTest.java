@@ -28,8 +28,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tests the settings a run or a tool starts with when the user typed some of them: they go over the saved ones, are not saved, and may name a folder
- * from the working folder.
+ * Tests the typed settings of a run and of a tool: they override the saved values, are not saved, and resolve a relative folder against the working
+ * folder.
  */
 final class ModBootTest {
     private static final @NotNull String MANIFEST = """
@@ -48,7 +48,7 @@ final class ModBootTest {
     private static final @NotNull SettingKey<String> DATA = SettingKey.of("data", String.class);
 
     /**
-     * Fails the test when a program of the computer is looked up.
+     * Fails the test if the installation records are read.
      */
     private static final @NotNull InstallationRecords UNUSED_RECORDS = new InstallationRecords() {
         @Override
@@ -63,7 +63,7 @@ final class ModBootTest {
     };
 
     /**
-     * Does nothing.
+     * Registers nothing.
      */
     private static final class TypedMod implements Mod {
         @Override
@@ -132,7 +132,7 @@ final class ModBootTest {
 
 
     @Test
-    void a_typed_setting_should_go_over_the_saved_one_in_a_run_and_a_tool() throws Exception {
+    void a_typed_setting_overrides_the_saved_value_in_a_run_and_a_tool() throws Exception {
         this.modFile.write(Map.of("account", "saved", "volume", 2L));
 
         try (ModHost host = this.open(this.createOptions("volume=7", "music=false"))) {
@@ -148,7 +148,7 @@ final class ModBootTest {
     }
 
     @Test
-    void a_typed_setting_should_give_a_required_one_its_value() throws Exception {
+    void a_typed_setting_supplies_the_value_of_a_required_setting() throws Exception {
         try (ModHost host = this.open(this.createOptions("account=a=b"))) {
             Assertions.assertEquals("a=b", host.getRun().getContext().getSettings().get(ACCOUNT));
         }
@@ -157,7 +157,7 @@ final class ModBootTest {
     }
 
     @Test
-    void a_typed_setting_should_not_be_saved_with_another_one_that_changes() throws Exception {
+    void a_typed_setting_is_not_saved_with_a_changed_setting() throws Exception {
         this.modFile.write(Map.of("account", "saved", "volume", 2L));
         this.sharedFile.write(Map.of("typed-data", "/shared"));
 
@@ -172,7 +172,7 @@ final class ModBootTest {
     }
 
     @Test
-    void a_typed_folder_should_start_at_the_working_folder_and_be_readable() throws Exception {
+    void a_relative_typed_folder_resolves_against_the_working_folder_and_is_readable() throws Exception {
         Path workingFolder = Path.of("").toAbsolutePath();
         ModHostOptions options = TestModHost.createOptions(this.directory)
                                             .setInstallationRecords(UNUSED_RECORDS)

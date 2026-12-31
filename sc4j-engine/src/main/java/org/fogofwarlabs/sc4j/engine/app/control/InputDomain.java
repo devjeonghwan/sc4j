@@ -1,21 +1,18 @@
 package org.fogofwarlabs.sc4j.engine.app.control;
 
-import org.fogofwarlabs.sc4j.engine.app.InjectedInput;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
+import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector;
 import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorDomain;
 import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorParameterException;
 import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorRequest;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Map;
-import java.util.Set;
-
 /**
- * Hands mouse and key events of a program to a client, with the names and values of the Chrome DevTools Protocol. Positions are pixels of the
- * picture. A key or button that was pressed stays down until it is released ({@link #releaseHeld()}).
+ * Handles the domain {@code Input}, which passes mouse and key events to the client ({@link ControlInput}), with the method and parameter names
+ * of the Chrome DevTools Protocol. Positions are framebuffer pixels.
  */
 final class InputDomain implements ScriptInspectorDomain {
     private static final @NotNull String NAME = "Input";
@@ -24,17 +21,6 @@ final class InputDomain implements ScriptInspectorDomain {
     private static final int CONTROL_BIT = 2;
     private static final int META_BIT = 4;
     private static final int SHIFT_BIT = 8;
-
-    /**
-     * The wheel distance of one notch in pixels.
-     */
-    private static final double WHEEL_NOTCH_PIXELS = 100.0;
-
-    /**
-     * The names of the modifier keys that stand for the left and the right one.
-     */
-    private static final @NotNull Set<@NotNull String> SIDED_KEYS = Set.of("Shift", "Control", "Alt", "Meta");
-    private static final @NotNull String LEFT_SIDE = "Left";
 
     /**
      * Maps the modifiers of the protocol to the modifier mask of the engine.
@@ -71,59 +57,51 @@ final class InputDomain implements ScriptInspectorDomain {
     }
 
     private static @NotNull PointerButton readButton(@NotNull ScriptInspectorRequest request) {
-        String button = request.findText("button");
+        String name = request.findText("button");
+        PointerButton button = name != null ? ControlInput.findButton(name) : null;
 
-        return switch (button != null ? button : "none") {
-            case "left" -> PointerButton.LEFT;
-            case "middle" -> PointerButton.MIDDLE;
-            case "right" -> PointerButton.RIGHT;
-            case "back" -> PointerButton.BUTTON_4;
-            case "forward" -> PointerButton.BUTTON_5;
-            default -> throw new ScriptInspectorParameterException("button", "'left', 'middle', 'right', 'back' or 'forward'");
-        };
+        if (button == null) {
+            throw new ScriptInspectorParameterException("button", "'left', 'middle', 'right', 'back' or 'forward'");
+        }
+
+        return button;
     }
 
     /**
-     * Reads the key of a request: by its code, else by the character or name in {@code key}.
+     * Reads the key of a request from the parameter {@code code}, or from {@code key} if {@code code} is absent or names no key.
      */
     private static @NotNull Key readKey(@NotNull ScriptInspectorRequest request) {
         String code = request.findText("code");
-        String keyName = request.findText("key");
-        Key key = code != null ? Key.findOfCode(code) : null;
+        String name = request.findText("key");
+        Key key = code != null ? ControlInput.findKey(code) : null;
 
-        if (key == null && keyName != null) {
-            key = findOfKeyName(keyName);
+        if (key == null && name != null) {
+            key = ControlInput.findKey(name);
         }
 
         if (key == null) {
-            throw new ScriptInspectorParameterException("code", "the code of a key, such as 'KeyQ', or 'key' its name");
+            throw new ScriptInspectorParameterException("code", "the code of a key, such as 'KeyQ', if 'key' is not the name of a key");
         }
 
         return key;
     }
 
-    private static @Nullable Key findOfKeyName(@NotNull String keyName) {
-        if (keyName.codePointCount(0, keyName.length()) == 1) {
-            return Key.findOfCharacter(keyName.codePointAt(0));
-        }
 
-        return Key.findOfCode(SIDED_KEYS.contains(keyName) ? keyName + LEFT_SIDE : keyName);
-    }
-
-
-    private final @NotNull InjectedInput input;
-
-    private boolean pressed;
+    private final @NotNull ScriptInspector inspector;
+    private final @NotNull ControlOperations operations;
+    private final @NotNull ControlInput input;
 
     /**
      * Creates an {@link InputDomain} instance.
      *
-     * @param input takes the events
+     * @param inspector  the inspector of the requests
+     * @param operations the operations of the client
+     * @param input      the input operations
      */
-    InputDomain(@NotNull InjectedInput input) {
-        this.input = input;
-
-        this.pressed = false;
+    InputDomain(@NotNull ScriptInspector inspector, @NotNull ControlOperations operations, @NotNull ControlInput input) {
+        this.inspector  = inspector;
+        this.operations = operations;
+        this.input      = input;
     }
 
     /**
@@ -136,7 +114,8 @@ final class InputDomain implements ScriptInspectorDomain {
 
 
     /**
-     * Handles a request on the client thread at the start of a frame.
+     * Handles a request on the thread that calls {@link ScriptInspector#runRequests()}, never within a pause of the debugger. The requests of
+     * a connection are handled in the order in which they were sent. The request may be answered later and from any thread.
      *
      * @param request the request
      * @throws ScriptInspectorParameterException if a parameter of the request is missing or has a wrong type or value
@@ -144,96 +123,84 @@ final class InputDomain implements ScriptInspectorDomain {
     @Override
     public void handleRequest(@NotNull ScriptInspectorRequest request) {
         switch (request.getMethod()) {
-            case "dispatchMouseEvent" -> this.dispatchMouseEvent(request);
-            case "dispatchKeyEvent" -> this.dispatchKeyEvent(request);
-            case "insertText" -> this.typeText(request.getText("text"));
-            default -> {
-                request.failUnknownMethod();
+            case "dispatchMouseEvent" -> this.start(request, this.readMouseEvent(request));
+            case "dispatchKeyEvent" -> this.start(request, this.readKeyEvent(request));
+            case "insertText" -> {
+                String text = request.getText("text");
 
-                return;
+                this.start(request, () -> this.input.typeText(text));
             }
+            default -> request.failUnknownMethod();
         }
-
-        request.reply(Map.of());
     }
 
-    private void dispatchMouseEvent(@NotNull ScriptInspectorRequest request) {
+    private void start(@NotNull ScriptInspectorRequest request, @NotNull Runnable action) {
+        this.operations.start(ControlAction.of(new RequestReply(this.inspector, request), action));
+    }
+
+    private @NotNull Runnable readMouseEvent(@NotNull ScriptInspectorRequest request) {
         String type = request.getText("type");
         float x = readPosition(request, "x");
         float y = readPosition(request, "y");
         int modifiers = readModifiers(request);
 
-        switch (type) {
+        return switch (type) {
             case "mousePressed" -> {
                 PointerButton button = readButton(request);
 
-                this.pressed = true;
-
-                this.input.movePointer(x, y);
-                this.input.pressButton(button, modifiers);
+                yield () -> this.input.pressButton(x, y, button, modifiers);
             }
             case "mouseReleased" -> {
                 PointerButton button = readButton(request);
 
-                this.input.movePointer(x, y);
-                this.input.releaseButton(button, modifiers);
+                yield () -> this.input.releaseButton(x, y, button, modifiers);
             }
-            case "mouseMoved" -> this.input.movePointer(x, y);
+            case "mouseMoved" -> () -> this.input.movePointer(x, y);
             case "mouseWheel" -> {
-                double horizontalOffset = request.getNumber("deltaX", 0) / WHEEL_NOTCH_PIXELS;
-                double verticalOffset = -request.getNumber("deltaY", 0) / WHEEL_NOTCH_PIXELS;
+                double deltaX = request.getNumber("deltaX", 0);
+                double deltaY = request.getNumber("deltaY", 0);
 
-                this.input.movePointer(x, y);
-                this.input.scrollWheel(horizontalOffset, verticalOffset);
+                yield () -> this.input.scroll(x, y, deltaX, deltaY);
             }
             default -> throw new ScriptInspectorParameterException("type", "'mousePressed', 'mouseReleased', 'mouseMoved' or 'mouseWheel'");
-        }
+        };
     }
 
-    private void dispatchKeyEvent(@NotNull ScriptInspectorRequest request) {
+    private @NotNull Runnable readKeyEvent(@NotNull ScriptInspectorRequest request) {
         String type = request.getText("type");
 
-        switch (type) {
-            case "keyDown", "rawKeyDown" -> {
+        return switch (type) {
+            case "keyDown", "rawKeyDown" -> this.readKeyPress(request, type.equals("keyDown") ? request.findText("text") : null);
+            case "keyUp" -> {
                 Key key = readKey(request);
                 int modifiers = readModifiers(request);
-                String text = request.findText("text");
 
-                if (request.getFlag("autoRepeat", false) || this.input.isKeyDown(key)) {
-                    this.input.repeatKey(key, modifiers);
-                } else {
-                    this.pressed = true;
-
-                    this.input.pressKey(key, modifiers);
-                }
-
-                if (text != null && type.equals("keyDown")) {
-                    this.typeText(text);
-                }
+                yield () -> this.input.releaseKey(key, modifiers);
             }
-            case "keyUp" -> this.input.releaseKey(readKey(request), readModifiers(request));
-            case "char" -> this.typeText(request.getText("text"));
+            case "char" -> {
+                String text = request.getText("text");
+
+                yield () -> this.input.typeText(text);
+            }
             default -> throw new ScriptInspectorParameterException("type", "'keyDown', 'rawKeyDown', 'keyUp' or 'char'");
-        }
+        };
     }
 
-    /**
-     * Types a text without its control characters, which a keyboard gives as keys only.
-     */
-    private void typeText(@NotNull String text) {
-        text.codePoints().filter(codePoint -> !Character.isISOControl(codePoint)).forEach(this.input::typeCharacter);
-    }
+    private @NotNull Runnable readKeyPress(@NotNull ScriptInspectorRequest request, @Nullable String text) {
+        Key key = readKey(request);
+        int modifiers = readModifiers(request);
+        boolean repeated = request.getFlag("autoRepeat", false);
 
-    /**
-     * Releases what is held down if a request pressed a key or button since the last release.
-     */
-    void releaseHeld() {
-        if (!this.pressed) {
-            return;
-        }
+        return () -> {
+            if (repeated) {
+                this.input.repeatKey(key, modifiers);
+            } else {
+                this.input.pressKey(key, modifiers);
+            }
 
-        this.pressed = false;
-
-        this.input.releaseAll();
+            if (text != null) {
+                this.input.typeText(text);
+            }
+        };
     }
 }

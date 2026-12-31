@@ -9,8 +9,9 @@ import java.nio.file.Path;
 /**
  * Describes what a mod's run is asked to start: the mod's client on a window or a task ({@link ModTask}), a replay to play, a
  * game to join, the values of the launch options the mod declares for its client ({@link ModRegistration#registerLaunchOptions}), the input
- * script that feeds the client's input ({@link org.fogofwarlabs.sc4j.engine.client.input.InputScript}), the port through which a program
- * drives the client, and whether the client runs without showing its window and without sound. What the run is given is the separate {@link ModRun}.
+ * script that feeds the client's input ({@link org.fogofwarlabs.sc4j.engine.client.input.InputScript}), the port on which an external program can
+ * control the client, and whether the client runs without showing its window and without sound. What the run is given is the separate
+ * {@link ModRun}.
  */
 public final class LaunchRequest {
     /**
@@ -106,9 +107,10 @@ public final class LaunchRequest {
         }
 
         /**
-         * Sets the port of this computer through which a program drives the client; a task has no client and ignores it.
+         * Sets the local port on which an external program can control the client ({@link org.fogofwarlabs.sc4j.engine.app.control.ClientControl}); a
+         * task has no client and ignores it.
          *
-         * @param controlPort the port, {@code 0} for a free one, or {@code null} for a client no program drives
+         * @param controlPort the port, {@code 0} for a free port, or {@code null} for a client without a control
          * @return this instance for chaining
          */
         public @NotNull Builder setControlPort(@Nullable Integer controlPort) {
@@ -220,7 +222,7 @@ public final class LaunchRequest {
     }
 
     /**
-     * @return the port of this computer through which a program drives the client, {@code 0} for a free one, or {@code null} when none was requested
+     * @return the control port of the client, {@code 0} for a free port, or {@code null} if none was requested
      */
     public @Nullable Integer findControlPort() {
         return this.controlPort;

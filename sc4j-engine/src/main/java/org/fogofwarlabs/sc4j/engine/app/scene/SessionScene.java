@@ -42,6 +42,7 @@ import org.fogofwarlabs.sc4j.engine.profile.PacerProfile;
 import org.fogofwarlabs.sc4j.engine.profile.SessionProfileSource;
 import org.fogofwarlabs.sc4j.engine.profile.TimelineProfileSource;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.engine.visibility.SightingMemory;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
@@ -776,6 +777,16 @@ public abstract class SessionScene implements ClientScene {
     }
 
     /**
+     * Ends the game of the session for the control of the client ({@link SceneSession#end}), for an end that the engine does not detect, such as a
+     * network failure. The scene keeps the session. Does nothing if the client has no control.
+     *
+     * @param end the end
+     */
+    protected final void endGame(@NotNull SimulationEnd end) {
+        this.sceneSession.end(end);
+    }
+
+    /**
      * Leaves the session and shows the main menu; the replay is stored ({@link #storeReplay()}) and {@link #onLeft} runs first, once.
      *
      * @return the reply line of {@code /leave}
@@ -784,7 +795,7 @@ public abstract class SessionScene implements ClientScene {
         if (!this.left) {
             this.left = true;
 
-            this.sceneSession.endProfile();
+            this.sceneSession.leave();
             this.storeReplay();
             this.onLeft();
             this.standard.showMenu();
@@ -801,7 +812,7 @@ public abstract class SessionScene implements ClientScene {
         if (!this.left) {
             this.left = true;
 
-            this.sceneSession.endProfile();
+            this.sceneSession.leave();
             this.storeReplay();
             this.onLeft();
         }
@@ -839,7 +850,7 @@ public abstract class SessionScene implements ClientScene {
      */
     @Override
     public void close() {
-        this.sceneSession.endProfile();
+        this.sceneSession.leave();
         this.closeMenu();
         this.closeScreen();
         this.presentationEvents.detach();

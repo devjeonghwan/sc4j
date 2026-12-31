@@ -38,7 +38,7 @@ import java.util.*;
  * device are kept as written. {@code --task} runs a task of the mod instead of its client; {@code --input-script} feeds the client's input from a
  * script file. {@code --control} opens a port through which a program on this computer controls the client and cannot be combined with
  * {@code --input-script}, and {@code --hidden} runs the client without showing its window and without sound. None of the three can be combined with
- * {@code --task}. {@code --tool} runs a tool of the mod and cannot be combined with any of these options.
+ * {@code --task}. {@code --tool} runs a tool of the mod and cannot be combined with these three, {@code --task}, {@code --replay} or {@code --join}.
  */
 public final class RuntimeArguments {
     /**
@@ -564,11 +564,9 @@ public final class RuntimeArguments {
     }
 
     /**
-     * Parses the runtime's process arguments. Every option but {@code --setting}, {@code --seed} and {@code --allow} may be given once,
-     * {@code --mod} is required unless {@code --help} is given, {@code --tool} cannot be combined with a task, a replay, a game to join, an input
-     * script, {@code --control} or {@code --hidden}, {@code --task} not with an input script, {@code --control} or {@code --hidden}, and
-     * {@code --control} not with an input script.
-     * A relative path starts at the current folder; a path in a setting is kept as written.
+     * Parses the runtime's process arguments. Every option except {@code --setting}, {@code --seed} and {@code --allow} may be given once, and
+     * {@code --mod} is required unless {@code --help} is given. The options that cannot be combined are those of {@link Builder#build()}. A
+     * relative path starts at the current folder; a path in a setting is kept as written.
      *
      * @param arguments the process arguments
      * @return the created {@link RuntimeArguments} instance

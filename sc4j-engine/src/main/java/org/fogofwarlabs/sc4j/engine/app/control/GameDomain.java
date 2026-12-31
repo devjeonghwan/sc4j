@@ -1,63 +1,26 @@
 package org.fogofwarlabs.sc4j.engine.app.control;
 
-import org.fogofwarlabs.sc4j.engine.mod.ModContext;
 import org.fogofwarlabs.sc4j.engine.script.ScriptException;
-import org.fogofwarlabs.sc4j.engine.script.console.ScriptConsole;
 import org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleCondition;
+import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector;
 import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorDomain;
 import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorParameterException;
 import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorRequest;
-import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SimulationAdvance;
-import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
-import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
-import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
 
 /**
- * Holds, advances and resumes the games of a client and tells their state. Its event {@code Game.ended} tells the end of each game.
+ * Handles the domain {@code Game}, which returns the state and the state hash of a client's games and holds, advances and resumes them
+ * ({@link ControlledGame}). The event {@code Game.ended} is sent once for each game that ends ({@link GameEvents#sendEnds}).
  */
 final class GameDomain implements ScriptInspectorDomain {
     private static final @NotNull String NAME = "Game";
 
-    private static final @NotNull String NO_CONSOLE_MESSAGE = "No script machine is attached";
-
-    /**
-     * Describes an end for the event {@code Game.ended} and the state.
-     *
-     * @param end  the end
-     * @param tick the ticks the game ran
-     * @return the parameters
-     */
-    static @NotNull Map<@NotNull String, @Nullable Object> describeEnd(@NotNull SimulationEnd end, int tick) {
-        Map<String, Object> described = new LinkedHashMap<>();
-
-        described.put("reason", end.getReason());
-        described.put("message", end.getMessage());
-        described.put("tick", tick);
-        described.put("details", end.getDetails());
-
-        return described;
-    }
-
-    private static @NotNull String findStateName(SimulationControl.@NotNull State state) {
-        return switch (state) {
-            case LOADING -> "loading";
-            case HELD -> "held";
-            case ADVANCING, RUNNING -> "running";
-            case ENDED -> "ended";
-        };
-    }
-
-    /**
-     * Reads the time limit of an advance, rounded up to whole milliseconds.
-     */
-    private static long readTimeLimit(@NotNull ScriptInspectorRequest request) {
+    private static double readTimeLimit(@NotNull ScriptInspectorRequest request) {
         if (request.getParameters().get("timeLimit") == null) {
             return SimulationAdvance.NO_TIME_LIMIT;
         }
@@ -68,19 +31,31 @@ final class GameDomain implements ScriptInspectorDomain {
             throw new ScriptInspectorParameterException("timeLimit", "a number of milliseconds above 0");
         }
 
-        return (long) Math.ceil(timeLimit);
+        return timeLimit;
     }
 
 
-    private final @NotNull ClientControl control;
+    private final @NotNull ScriptInspector inspector;
+    private final @NotNull ControlConsole console;
+
+    private final @NotNull ControlOperations operations;
+    private final @NotNull ControlledGame game;
 
     /**
      * Creates a {@link GameDomain} instance.
      *
-     * @param control the control of the client
+     * @param inspector  the inspector of the requests
+     * @param console    the console that evaluates the conditions of advances
+     * @param operations the operations of the client
+     * @param game       the game operations
      */
-    GameDomain(@NotNull ClientControl control) {
-        this.control = control;
+    GameDomain(@NotNull ScriptInspector inspector, @NotNull ControlConsole console,
+               @NotNull ControlOperations operations, @NotNull ControlledGame game) {
+        this.inspector = inspector;
+        this.console   = console;
+
+        this.operations = operations;
+        this.game       = game;
     }
 
     /**
@@ -93,55 +68,40 @@ final class GameDomain implements ScriptInspectorDomain {
 
 
     /**
-     * Handles a request on the client thread at the start of a frame.
+     * Handles a request on the thread that calls {@link ScriptInspector#runRequests()}, never within a pause of the debugger. The requests of
+     * a connection are handled in the order in which they were sent. The request may be answered later and from any thread.
      *
      * @param request the request
      * @throws ScriptInspectorParameterException if a parameter of the request is missing or has a wrong type or value
      */
     @Override
     public void handleRequest(@NotNull ScriptInspectorRequest request) {
+        ControlReply reply = new RequestReply(this.inspector, request);
+
         switch (request.getMethod()) {
-            case "getState" -> request.reply(this.describeState());
-            case "advance" -> this.advance(request);
-            case "hold" -> this.hold(request);
-            case "resume" -> this.resume(request);
-            case "quit" -> {
-                request.reply(Map.of());
-                this.control.getClient().requestQuit();
-            }
+            case "getState" -> this.operations.start(new ControlAction(reply, false, this.game::describeState));
+            case "getStateHash" -> this.operations.start(new ControlAction(reply, false, this::describeStateHash));
+            case "advance" -> this.advance(request, reply);
+            case "hold" -> this.operations.start(this.game.createHold(reply));
+            case "resume" -> this.operations.start(this.game.createResume(reply));
+            case "quit" -> this.operations.start(this.game.createQuit(reply));
             default -> request.failUnknownMethod();
         }
     }
 
-    private @NotNull Map<@NotNull String, @Nullable Object> describeState() {
-        ModContext context = this.control.getClient().getRun().getContext();
-        SimulationControl simulation = this.control.getSimulation();
-        GameSession session = simulation.findSession();
-        SimulationEnd end = simulation.findEnd();
-        Map<String, Object> state = new LinkedHashMap<>();
+    private @NotNull Map<@NotNull String, @Nullable Object> describeStateHash() {
+        Map<String, Object> described = new LinkedHashMap<>();
 
-        state.put("state", findStateName(simulation.getState()));
-        state.put("tick", simulation.getTick());
+        described.put("tick", this.game.getTick());
+        described.put("stateHash", this.game.computeStateHash());
 
-        if (session != null) {
-            state.put("kind", session.getKind().name().toLowerCase(Locale.ROOT));
-        }
-
-        if (end != null) {
-            state.put("end", describeEnd(end, simulation.getTick()));
-        }
-
-        state.put("engineVersion", EngineVersion.CURRENT.toString());
-        state.put("modId", context.getManifest().getId());
-        state.put("modVersion", context.getManifest().getVersion().toString());
-
-        return state;
+        return described;
     }
 
-    private void advance(@NotNull ScriptInspectorRequest request) {
+    private void advance(@NotNull ScriptInspectorRequest request, @NotNull ControlReply reply) {
         int ticks = request.getInt("ticks", 0);
         String until = request.findText("until");
-        long timeLimit = readTimeLimit(request);
+        double timeLimit = readTimeLimit(request);
         ScriptConsoleCondition condition = null;
 
         if (ticks < 1) {
@@ -149,16 +109,8 @@ final class GameDomain implements ScriptInspectorDomain {
         }
 
         if (until != null) {
-            ScriptConsole console = this.control.findConsole();
-
-            if (console == null) {
-                request.fail(NO_CONSOLE_MESSAGE);
-
-                return;
-            }
-
             try {
-                condition = console.createCondition(until);
+                condition = this.console.createCondition(until);
             } catch (ScriptException exception) {
                 request.fail(String.valueOf(exception.getMessage()));
 
@@ -166,31 +118,6 @@ final class GameDomain implements ScriptInspectorDomain {
             }
         }
 
-        ControlReply reply = new RequestReply(this.control.getInspector(), request);
-
-        this.control.getOperations().start(new ControlAdvance(this.control.getSimulation(), reply, ticks, condition, timeLimit));
-    }
-
-    private void hold(@NotNull ScriptInspectorRequest request) {
-        SimulationControl simulation = this.control.getSimulation();
-        GameSession session = simulation.findSession();
-
-        if (session != null && session.getKind() == GameSession.Kind.NETWORK) {
-            request.fail(ControlOperation.NETWORK_MESSAGE);
-
-            return;
-        }
-
-        this.control.getOperations().cancelAdvance();
-        simulation.hold();
-
-        request.reply(Map.of("tick", simulation.getTick()));
-    }
-
-    private void resume(@NotNull ScriptInspectorRequest request) {
-        this.control.getOperations().cancelAdvance();
-        this.control.getSimulation().release();
-
-        request.reply(Map.of());
+        this.operations.start(new ControlAdvance(this.game, reply, ticks, condition, timeLimit));
     }
 }

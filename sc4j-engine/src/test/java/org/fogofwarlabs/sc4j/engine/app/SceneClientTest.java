@@ -1100,7 +1100,7 @@ final class SceneClientTest {
 
             client.runFrame(FRAME_TIME, 0, 0);
 
-            Assertions.assertFalse(saved.isDone() || denied.isDone(), "a frame without drawing is no picture");
+            Assertions.assertFalse(saved.isDone() || denied.isDone(), "a frame that is not drawn completes no capture");
 
             client.runFrame(FRAME_TIME * 2, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
 
@@ -1129,7 +1129,7 @@ final class SceneClientTest {
 
             client.runFrame(FRAME_TIME, 0, 0);
 
-            Assertions.assertFalse(captured.isDone(), "a frame without drawing is no picture");
+            Assertions.assertFalse(captured.isDone(), "a frame that is not drawn completes no capture");
 
             client.runFrame(FRAME_TIME * 2, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
 
@@ -1145,7 +1145,7 @@ final class SceneClientTest {
     }
 
     @Test
-    void the_input_script_and_the_injected_input_hold_the_same_keys(@TempDir @NotNull Path storage) throws ModException, IOException {
+    void the_input_script_and_the_injected_input_share_the_held_keys(@TempDir @NotNull Path storage) throws ModException, IOException {
         ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());

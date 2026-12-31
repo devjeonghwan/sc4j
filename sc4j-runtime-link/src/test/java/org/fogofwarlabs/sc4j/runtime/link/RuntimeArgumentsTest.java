@@ -153,7 +153,7 @@ final class RuntimeArgumentsTest {
     }
 
     @Test
-    void parse_should_reject_a_typed_setting_without_a_key_or_a_value() {
+    void parse_should_reject_a_typed_setting_without_a_key_or_an_equal_sign() {
         for (String setting : List.of("", "dataFolder", "=value")) {
             Assertions.assertThrows(IllegalArgumentException.class,
                                     () -> RuntimeArguments.parse(new String[]{"--mod", "a.jar", "--setting", setting}), setting);

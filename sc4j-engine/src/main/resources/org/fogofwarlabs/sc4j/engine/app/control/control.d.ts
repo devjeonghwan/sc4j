@@ -1,79 +1,306 @@
 /**
- * What an advance did.
+ * The state of the game that the client shows.
+ *
+ * - `"loading"`: no game is shown, for example in a menu or while a game loads. The next game is held before its first tick unless
+ *   `control.resume` was called.
+ * - `"held"`: the game is held and runs no tick.
+ * - `"running"`: an advance runs, or the game is not held and follows the host time. A network game is never held.
+ * - `"ended"`: the game ended, or it could not start.
  */
-interface AdvanceResult {
-    /** The ticks that ran. */
-    ticksRun: number;
-    /** The ticks that the game ran since its start. */
-    tick: number;
-    /**
-     * Why the advance stopped: the ticks ran, the condition was true, the game ended, the time limit passed, the game did not run a tick it was
-     * asked for (for example while a menu pauses it), or the advance was canceled.
-     */
-    stoppedBy: "ticks" | "until" | "ended" | "timeLimit" | "blocked" | "canceled";
-}
+type GameStateName = "loading" | "held" | "running" | "ended";
 
 /**
- * How a game ended.
+ * The end of a game.
  */
 interface GameEnd {
-    /** "outcome", "finished", "error", "left" or a reason of the mod. */
+    /**
+     * The reason of the end.
+     *
+     * - `"outcome"`: the game is decided.
+     * - `"finished"`: a replay reached its end.
+     * - `"error"`: the game failed or could not start.
+     * - `"left"`: the game was left before another end.
+     * - Another string: a reason that the mod defines.
+     */
     reason: string;
+    /** A readable description of the end. It can be empty. */
     message: string;
+    /** The number of ticks the game ran, `0` for a game that could not start. */
     tick: number;
+    /**
+     * Named values of the end. The engine sets `result` to `"victory"`, `"defeat"` or `"draw"` for a decided game with a local player. The mod can
+     * add other values.
+     */
     details: Record<string, string | number | boolean>;
 }
 
-type ControlModifier = "shift" | "control" | "alt";
+/**
+ * The state of the client.
+ */
+interface GameState {
+    /** The state of the game. */
+    state: GameStateName;
+    /** The number of ticks the shown game ran, or the number of the last game while none is shown. `0` before the first game. */
+    tick: number;
+    /** The kind of the shown game: a game on this computer, a replay or a network game. Absent while no game is shown. */
+    kind?: "local" | "replay" | "network";
+    /** The end of the shown game, or of the last game while none is shown. Absent if there is none. */
+    end?: GameEnd;
+    /** The version of the engine, for example `"1.2.3"`. */
+    engineVersion: string;
+    /** The id of the mod. */
+    modId: string;
+    /** The version of the mod, for example `"1.2.3"`. */
+    modVersion: string;
+}
 
 /**
- * Drives the client. A function that returns a promise resolves it after the frame that shows the result.
+ * The result of an advance.
+ */
+interface AdvanceResult {
+    /** The number of ticks that the advance ran. */
+    ticksRun: number;
+    /** The number of ticks that the game ran since its start. */
+    tick: number;
+    /**
+     * The reason the advance stopped.
+     *
+     * - `"ticks"`: all ticks ran.
+     * - `"until"`: the condition was true.
+     * - `"ended"`: the game ended. `end` describes the end.
+     * - `"timeLimit"`: the time limit elapsed.
+     * - `"blocked"`: the game did not run a requested tick, for example while a menu pauses it, or a network game was shown, which cannot be held.
+     * - `"canceled"`: `hold`, `resume` or `quit` stopped the advance.
+     */
+    stoppedBy: "ticks" | "until" | "ended" | "timeLimit" | "blocked" | "canceled";
+    /** The end of the game. Present if `stoppedBy` is `"ended"`. */
+    end?: GameEnd;
+}
+
+/**
+ * The options of an advance.
+ */
+interface AdvanceOptions {
+    /** A condition that is called after each tick. The advance stops if it returns a true value. It must not return a promise. */
+    until?: () => unknown;
+    /** The maximum real time of the advance in milliseconds, above `0`. It is checked between two ticks. The default is no limit. */
+    timeLimit?: number;
+}
+
+/**
+ * A picture that `control.screenshot` sent.
+ */
+interface ScreenshotResult {
+    /** The width of the picture in pixels. */
+    width: number;
+    /** The height of the picture in pixels. */
+    height: number;
+    /** The number of ticks the game had run when the frame was drawn. */
+    tick: number;
+}
+
+/**
+ * A key: a `KeyboardEvent.code` of a web browser, for example `"KeyQ"`, `"Digit1"`, `"Enter"`, `"F5"`, `"ArrowLeft"` or `"ShiftLeft"`, or the
+ * character that the key types without modifiers on a US keyboard, for example `"q"`, `"1"` or `" "`. A letter can have either case.
+ * `"Shift"`, `"Control"`, `"Alt"` and `"Meta"` select the left key.
+ */
+type ControlKey = string;
+
+type ControlButton = "left" | "middle" | "right" | "back" | "forward";
+
+/** A modifier key that an event reports as held, or a lock that it reports as on. `"super"` is the Windows or Command key. */
+type ControlModifier = "shift" | "control" | "alt" | "super" | "caps_lock" | "num_lock";
+
+/**
+ * Controls the client.
+ *
+ * A function that returns a promise adds an operation. The client starts the operations at the start of a frame, in the order they were added,
+ * and never while script code runs. The functions that return no promise read the current state, so they do not include operations that are not
+ * done. If all connections to the client close, pending operations are canceled and a running advance stops.
+ *
+ * Each function that returns a promise rejects it with a `TypeError` or `RangeError` if an argument is invalid, and with an `Error` if the client
+ * closes before the operation is done. Other causes are listed at the functions.
+ *
+ * Positions are in pixels of the framebuffer, which is the size of a screenshot. The origin is the upper left corner. A position can be outside the
+ * picture.
  */
 declare const control: {
     /**
-     * Runs ticks of the held game. While a game loads, the advance waits for it. The condition is tested after each tick; an error of it
-     * rejects the promise.
-     *
-     * @param ticks   the most ticks, 1 or more
-     * @param options the condition that stops the advance, or it with a time limit in milliseconds
+     * Returns the state of the client.
      */
-    advance(ticks: number, options?: (() => unknown) | { until?: () => unknown; timeLimit?: number }): Promise<AdvanceResult>;
+    getState(): GameState;
 
     /**
-     * Holds a key down for 2 ticks, or for `ticks`, and lets it go. With a held game the call runs these ticks itself, and it is an error while
-     * an advance, a press or a click runs. While no game is held, client frames count instead of ticks. The key types its character unless
-     * control or alt is held.
-     *
-     * @param key the name of the key: "Q", "1", "ENTER", "F5", "KP_1"
+     * Returns the number of ticks the game ran, the same value as `getState().tick`.
      */
-    press(key: string, options?: { modifiers?: ControlModifier[]; ticks?: number }): Promise<void>;
+    getTick(): number;
 
     /**
-     * Moves the pointer and holds a button down for 2 ticks, or for `ticks`, and lets it go. With a held game the call runs these ticks itself,
-     * and it is an error while an advance, a press or a click runs. While no game is held, client frames count instead of ticks.
+     * Returns the state hash of the shown game: 16 hexadecimal digits in lower case. Equal game states have equal hashes.
      *
-     * @param x the column in pixels of the picture, from the left
-     * @param y the row in pixels of the picture, from the top
+     * @throws Error if no game is shown
      */
-    click(x: number, y: number, options?: { button?: "left" | "right" | "middle"; modifiers?: ControlModifier[]; ticks?: number }): Promise<void>;
+    getStateHash(): string;
 
     /**
-     * Sends the next drawn frame to the connections as the event Page.screenshotTaken.
+     * Holds the game between two ticks. A running advance stops with `"canceled"`, and pending operations that were added before are canceled. If no
+     * game is shown, the next one is held before its first tick. Does nothing after the end of the game.
+     *
+     * @returns the number of ticks the game ran. The promise is settled at the start of a frame. It is rejected if the game is a network game.
      */
-    screenshot(name: string): Promise<void>;
+    hold(): Promise<{ tick: number }>;
 
     /**
-     * Calls a function after every tick, before the condition of an advance is tested.
+     * Ends the hold: the game runs its ticks and the client time follows the host time. A running advance stops with `"canceled"`, and pending
+     * operations that were added before are canceled. If no game is shown, the next one is not held. In the state `"ended"` only the client time
+     * follows the host time again, and the next game is held.
      *
-     * @returns a function that ends the listening
+     * @returns a promise that is resolved at the start of a frame
+     */
+    resume(): Promise<void>;
+
+    /**
+     * Runs ticks of the held game. If no game is shown, the advance starts when one is shown. After the end of a game the advance runs no tick and
+     * stops with `"ended"`.
+     *
+     * @param ticks   the maximum number of ticks, a whole number from 1 to 2147483647
+     * @param options the condition that stops the advance, or an object with the condition and a time limit
+     * @returns the result. The promise is resolved at the end of the frame that shows the last tick. It is rejected if the condition throws an error
+     *          or returns a promise, if the game is not held, or if another advance, a press or a click runs.
+     */
+    advance(ticks: number, options?: (() => unknown) | AdvanceOptions): Promise<AdvanceResult>;
+
+    /**
+     * Ends the client after the current frame. A running advance stops with `"canceled"`.
+     *
+     * @returns a promise that is resolved at the start of a frame
+     */
+    quit(): Promise<void>;
+
+    /**
+     * Moves the pointer.
+     *
+     * @param x the column in pixels
+     * @param y the row in pixels
+     * @returns a promise that is resolved at the start of the frame that receives the event
+     */
+    movePointer(x: number, y: number): Promise<void>;
+
+    /**
+     * Moves the pointer and presses a button. The button stays down until `releaseButton` is called or all connections are closed. Two presses within
+     * the double-press interval and distance of the client are a double press.
+     *
+     * @param x       the column in pixels
+     * @param y       the row in pixels
+     * @param options `button`: the button, by default `"left"`; `modifiers`: the modifiers of the event, by default none
+     * @returns a promise that is resolved at the start of the frame that receives the event
+     */
+    pressButton(x: number, y: number, options?: { button?: ControlButton; modifiers?: ControlModifier[] }): Promise<void>;
+
+    /**
+     * Moves the pointer and releases a button.
+     *
+     * @param x       the column in pixels
+     * @param y       the row in pixels
+     * @param options `button`: the button, by default `"left"`; `modifiers`: the modifiers of the event, by default none
+     * @returns a promise that is resolved at the start of the frame that receives the event
+     */
+    releaseButton(x: number, y: number, options?: { button?: ControlButton; modifiers?: ControlModifier[] }): Promise<void>;
+
+    /**
+     * Moves the pointer and scrolls the wheel. One notch of the wheel is 100 pixels.
+     *
+     * @param x      the column in pixels
+     * @param y      the row in pixels
+     * @param deltaX the horizontal distance in pixels, positive to the right
+     * @param deltaY the vertical distance in pixels, positive downwards
+     * @returns a promise that is resolved at the start of the frame that receives the event
+     */
+    scroll(x: number, y: number, deltaX: number, deltaY: number): Promise<void>;
+
+    /**
+     * Presses a key. The key stays down until `releaseKey` is called or all connections are closed. A key that is down already is repeated. The key
+     * types its character unless `modifiers` contains `"control"` or `"alt"`; `"shift"` changes a letter to upper case.
+     *
+     * @param key     the key
+     * @param options `modifiers`: the modifiers of the event, by default none
+     * @returns a promise that is resolved at the start of the frame that receives the event
+     */
+    pressKey(key: ControlKey, options?: { modifiers?: ControlModifier[] }): Promise<void>;
+
+    /**
+     * Releases a key.
+     *
+     * @param key     the key
+     * @param options `modifiers`: the modifiers of the event, by default none
+     * @returns a promise that is resolved at the start of the frame that receives the event
+     */
+    releaseKey(key: ControlKey, options?: { modifiers?: ControlModifier[] }): Promise<void>;
+
+    /**
+     * Types a text without key presses. Control characters, for example a line break, are omitted.
+     *
+     * @param text the text
+     * @returns a promise that is resolved at the start of the frame that receives the characters
+     */
+    typeText(text: string): Promise<void>;
+
+    /**
+     * Presses a key and releases it after a number of ticks. If a game is held, the call advances it by these ticks. If no game is held, frames of
+     * the client are counted instead of ticks. The key types its character as with `pressKey`.
+     *
+     * @param key     the key
+     * @param options `modifiers`: the modifiers of both events, by default none; `ticks`: the number of ticks, a whole number of 1 or more, by
+     *                default 2
+     * @returns the result of the advance, or `undefined` if no game was held. If the advance stops earlier, for example at the end of the game, the
+     *          key is released at that point. The promise is settled at the end of the frame of the release. It is rejected if another advance, a
+     *          press or a click runs, and if `hold`, `resume` or `quit` cancels the press.
+     */
+    press(key: ControlKey, options?: { modifiers?: ControlModifier[]; ticks?: number }): Promise<AdvanceResult | undefined>;
+
+    /**
+     * Moves the pointer, presses a button and releases it after a number of ticks. If a game is held, the call advances it by these ticks. If no
+     * game is held, frames of the client are counted instead of ticks.
+     *
+     * @param x       the column in pixels
+     * @param y       the row in pixels
+     * @param options `button`: the button, by default `"left"`; `modifiers`: the modifiers of both events, by default none; `ticks`: the number of
+     *                ticks, a whole number of 1 or more, by default 2
+     * @returns the result as for `press`, with the same rejections
+     */
+    click(x: number, y: number,
+          options?: { button?: ControlButton; modifiers?: ControlModifier[]; ticks?: number }): Promise<AdvanceResult | undefined>;
+
+    /**
+     * Captures the next drawn frame as a PNG picture and sends it as the event `Page.screenshotTaken` with the parameters `name`, `data` (the PNG
+     * file as Base64), `width`, `height` and `tick`. Each connection that called `Page.enable` receives the event. During an advance the picture
+     * shows the frame after the last tick.
+     *
+     * @param name the name of the picture in the event
+     * @returns the size and the tick of the picture. The promise is resolved after the event was sent. It is rejected if the window is minimized or
+     *          the picture cannot be captured.
+     */
+    screenshot(name: string): Promise<ScreenshotResult>;
+
+    /**
+     * Calls a function after each tick, before the condition of an advance is tested. A tick that a replay repeats is reported again.
+     *
+     * @param listener the function. It receives the number of ticks the game ran, this one included.
+     * @returns a function that removes the listener
      */
     on(event: "tick", listener: (tick: number) => unknown): () => void;
     /**
-     * Calls a function once for each game that ends.
+     * Calls a function once for each game that ends. Each connection that called `Game.enable` receives the same values as the event `Game.ended`.
+     *
+     * @param listener the function. It receives the end.
+     * @returns a function that removes the listener
      */
     on(event: "ended", listener: (end: GameEnd) => unknown): () => void;
     /**
-     * Calls a function for each event of the name that the mod sends.
+     * Calls a function for each event of the name that the mod sends to the script code.
+     *
+     * @param listener the function. It receives the values of the event.
+     * @returns a function that removes the listener
      */
     on(event: string, listener: (...values: any[]) => unknown): () => void;
 };

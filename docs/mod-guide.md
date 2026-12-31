@@ -1247,9 +1247,9 @@ Sessions:
 - A session is paced by `SimulationPacer`, which follows the current tick rate of a game's clock after `setGameClock(game.getClock())` (the engine's game and replay scenes do so) or runs at the rate of `setTickRate`, each tick using its share of the rate's period in whole microseconds, so 60 ticks per second pace exactly.
 - A game's own schedule sets its `OwedTimePolicy` (`ONE_TICK` by default, `withinLagLimit` keeps owed time), `setUnpaced`, `setMaximumTicksPerUpdate` and `reset`.
 - Draw from a `GameView` of the game; send commands to the session's `CommandSink`.
-- In a client with a control port ([section 2.13.1](#2131-control-a-client-from-outside)) the pacer is held: its `update` runs a tick only when the control grants one, whatever time passed.
-- A `SceneSession` tells the control which session is shown and when it is left.
-- A scene without one calls `show(session, pacer)` before the first update of the pacer, `leave()` before the session closes, and `end(end)` for an end that the session does not show itself, on `ClientControl.getSimulation()`.
+- In a client with a control port ([section 2.13.1](#2131-control-a-client-from-an-external-program)) the pacer of a held game is held: its `update` runs a tick only for an advance and does not use the elapsed time.
+- A `SceneSession` calls `show`, `leave` and `end` of the control's `GameStage` (`ClientControl.getStage()`) for its session.
+- A scene without a `SceneSession` calls these methods itself: `show(session, pacer)` before the first update of the pacer, `leave()` before the session closes, and `end(end)` for an end that the control cannot detect from the session, such as a network failure.
 
 Camera:
 
@@ -1566,39 +1566,40 @@ Budgets:
 - A script machine of `setDebuggable(true)` runs the debug build of QuickJS, whose memory, fuel and state hash differ from those of the release build.
 - `machine.findDebugger()` gives its `ScriptDebugger`: breakpoints, stepping, pauses with frames, scopes and values (`ScriptDebugValue`); their Javadoc describes them.
 - The DevTools inspector (`org.fogofwarlabs.sc4j.engine.script.inspector`): `ScriptInspector` gives Chrome and Edge DevTools a console and a debugger on a debuggable machine (`ScriptMachineSettings.Builder.setDebuggable(true)`) through the `Runtime` and `Debugger` domains of the Chrome DevTools Protocol.
-- The mod creates one with the run's work scope (`new ScriptInspector(name, context.getWork())`) and starts it on a port with `start(port)`, which throws an `IOException` if the port cannot be used. It needs no permission. Start it only when the user asks for it, such as with a launch option, since whoever reaches the port runs code in the script machine and uses the added domains.
-- It listens on `127.0.0.1` only until the run ends (port `0` picks a free one; the log and `findFrontendUrl()` give the `devtools://` address, `findSocketUrl()` the `ws://` address of the protocol for other programs) and accepts only loopback hosts and no origin, `devtools://` or `http://127.0.0.1`/`http://localhost` with a valid port.
+- The mod creates one with the run's work scope (`new ScriptInspector(name, context.getWork())`) and starts it on a port with `start(port)`, which throws an `IOException` if the port cannot be used. It needs no permission. Start it only when the user asks for it, such as with a launch option, since any program that connects to the port can run code in the script machine and call the added domains.
+- It listens on `127.0.0.1` only until the run ends (port `0` uses a free port; the log and `findFrontendUrl()` give the `devtools://` address, `findSocketUrl()` the `ws://` address of the protocol for other programs) and accepts only loopback hosts and no origin, `devtools://` or `http://127.0.0.1`/`http://localhost` with a valid port.
 - The mod attaches one target at a time (`attach(ScriptInspectorTarget)`, `detach(target)`):
   - its name and its debugger;
   - the sources of its script files (DevTools lists them and sets breakpoints in them);
   - optionally its execution contexts (`ScriptInspectorContext`: the scope and rules of console code, which also tells an inspection, such as the console's typing preview, from other code; by default one context of the globals);
   - the files of the mod's own code (`isHostFile`), which stay out of error stacks and whose `toString` and `get`/`is`/`has` methods describe host objects.
 - Console requests wait until the mod calls `runRequests()` on its thread between the machine's calls, or run within a pause of the debugger; `sendConsoleMessage` and `sendException` send the machine's log lines and uncaught errors.
-- A console request that waits longer than five seconds fails; `setRequestTimeout(duration)` changes the time, `null` removes the limit.
-- `Runtime.evaluate` and `Runtime.callFunctionOn` with `awaitPromise` answer when the promise of the code settles, however long it takes. Call `failAwaited(target, exception)` when a call of the machine stopped the code behind an await, such as by its budget: the open requests are then answered with that error. With `returnByValue`, a value that JSON cannot hold is an error.
-- A connection that reads too slowly loses the oldest log lines, and one line counts them; answers, errors and the events of the domains are never dropped, and when 10,000 of them wait, the connection is closed.
+- A console request that is pending for more than five seconds fails; `setRequestTimeout(duration)` sets the limit, `null` removes it.
+- The methods of `Runtime` and `Debugger` that the inspector answers are listed in [client control, section 6.5](client-control.md#65-runtime-and-debugger); any other method of the two domains is an error with the code -32601.
+- `Runtime.evaluate` and `Runtime.callFunctionOn` with `awaitPromise` send their response when the promise settles, without a time limit. If a call of the machine aborts code after an `await`, for example because it exceeded its budget, call `failAwaited(target, exception)`: the pending requests fail with that error. With `returnByValue`, a value that JSON cannot hold is an error.
+- If a client reads its connection too slowly, the oldest log lines are dropped above 5,000 queued lines and replaced by one line with their number. Responses, errors and domain events are not dropped; the connection is closed above 10,000 queued ones.
 - `addDomain(ScriptInspectorDomain)` adds a domain of the mod to the protocol. A client calls its methods as `<domain>.<method>`:
   - `handleRequest` gets each request (`ScriptInspectorRequest`) on the thread of `runRequests()`, also while no target is attached, but never within a pause of the debugger;
-  - `getText`, `getInt`, `getNumber` and `getFlag` read the parameters, and a wrong one answers the request with an error that names it;
-  - `reply(result)`, `fail(message)` or `failUnknownMethod()` answers it, at once or later and from any thread; `isConnected()` tells whether its connection is still open;
+  - `getText`, `getInt`, `getNumber` and `getFlag` read the parameters; a wrong parameter answers the request with an error that names it;
+  - `reply(result)`, `fail(message)` or `failUnknownMethod()` sends the response, during the call or later and from any thread; `isConnected()` returns whether the connection of the request is open;
   - `sendEvent(domain, event, parameters)` sends an event to the connections that called `<domain>.enable`.
 - Expose a machine only where console code cannot make participants differ (single-player games, replays), and use the debug build only while the inspector may attach.
 
 #### 2.7.6 Script console
 
-- A `ScriptConsole` (`org.fogofwarlabs.sc4j.engine.script.console`) is a script machine of its own whose code comes from the connection of a `ScriptInspector`, such as test code that drives the mod from outside.
+- A `ScriptConsole` (`org.fogofwarlabs.sc4j.engine.script.console`) is a separate script machine that runs the code sent over the connection of a `ScriptInspector`, for example test code of an external program.
 - `ScriptConsole.open(name, work, inspector, apis)` starts the script runtime and becomes the target of the inspector, whose server must run. Without the wasmtime library it throws an `IOException`.
-- The console is no part of a game: saves, replays, snapshots and state hashes do not hold it, and it lives until `close()`, over any number of games.
-- Each `ScriptConsoleApi` gives the code functions; its `define(definition)` calls the methods of `ScriptConsoleDefinition`:
-  - `defineFunction(name, argumentCount, function)`: a function that returns at once. It runs while the thread of the mod waits, so it may read the state of the mod. An exception of it becomes an error of the script;
-  - `definePromiseFunction(name, argumentCount, operation)`: a function that returns a promise. The operation only records the work; the mod does it later and calls `resolve(value)` or `reject(message)` of the `ScriptConsolePromise`;
+- The console is not part of a game: saved games, replays, snapshots and state hashes do not contain it. It stays open until `close()`, also when the game changes.
+- A `ScriptConsoleApi` defines functions for the script code. Its `define(definition)` calls the methods of `ScriptConsoleDefinition`:
+  - `defineFunction(name, argumentCount, function)`: a function that returns its result directly. It runs while the thread of the mod is blocked, so it may read the state of the mod. An exception of the function is thrown in the script as an error;
+  - `definePromiseFunction(name, argumentCount, operation)`: a function that returns a promise. The operation receives the call (`ScriptConsoleCall`, whose `getArguments()` gives the arguments) and a `ScriptConsolePromise`. It only stores the request; the mod completes it later and calls `resolve(value)` or `reject(message)` of the promise;
   - `addPrelude(fileName, source)`: script code that runs once at the start;
   - `setBudget` and `setMemoryLimit`: the limits, by default 5,000,000 steps per call and 64 MiB.
-- The functions are visible to the preludes only, and the code of the connection sees what the preludes put on `globalThis`:
+- The functions are visible only to the preludes. The code of the connection can use the properties that the preludes define on `globalThis`:
 
 ```java
 ScriptConsoleApi clockApi = definition -> definition.defineFunction("hostReadTime", 0, call -> clock.getTime())
-                                                    .definePromiseFunction("hostWait", 1, (call, promise) -> clock.addWait(call.getInt(0), promise))
+                                                    .definePromiseFunction("hostWait", 1, (call, promise) -> clock.addWait(call.getArguments().getInt(0), promise))
                                                     .addPrelude("clock.js", """
                                                                             (function (hostReadTime, hostWait) {
                                                                                 globalThis.clock = {
@@ -1610,14 +1611,14 @@ ScriptConsoleApi clockApi = definition -> definition.defineFunction("hostReadTim
                                                                             """);
 ```
 
-- Events: a prelude listens with `sc4j.on(event, listener)`, which returns a function that ends the listening, and the mod calls `console.sendEvent(event, values...)`. An event without a listener runs no script code; ask `isListened(event)` before building costly values.
-- Conditions: `console.createCondition(expression)` compiles an expression that `test()` evaluates; a prelude adds a function with `sc4j.addCondition(function)`, and the mod finds it by the returned id with `getCondition(id)`.
+- Events: a prelude adds a listener with `sc4j.on(event, listener)`, which returns a function that removes it, and the mod calls `console.sendEvent(event, values...)`. An event without a listener runs no script code; check `isListened(event)` before computing expensive values.
+- Conditions: `console.createCondition(expression)` compiles an expression that `test()` evaluates; a prelude adds a function with `sc4j.addCondition(function)` and passes the returned id to a promise function, whose operation finds the condition with `call.findCondition(index)`.
 - One thread of the mod opens and closes the console, calls `runRequests()`, sends the events, tests the conditions and settles the promises. The functions themselves cannot send an event or settle a promise.
-- `console.log` and its relatives send log lines to the connection only, not to the log file.
-- An error of a listener reaches the connection as an exception, and the other listeners run. When a listener exceeds a limit, the console removes all listeners of that event and says so in a log line.
-- When the code behind an `await` exceeds a limit, every open request with `awaitPromise` is answered with that error, since the machine cannot tell which promise the code would have settled.
-- Names declared with `var` and `function` stay for later code and for conditions until the code exceeds a limit; those of `let`, `const` and `class` end with their evaluation. Properties of `globalThis` stay longer.
-- Set `awaitPromise` when code calls an async function; without it an error of the function is lost. A file with an `await` outside of a function is sent as `(async () => {`, the file, a new line and `})()`, also with `awaitPromise`; without a line break before the file the line numbers of errors stay those of the file.
+- `console.log` and the other console functions send log lines to the connection only, not to the log file.
+- An error of a listener reaches the connection as an exception, and the other listeners run. When a listener exceeds a limit, the console removes all listeners of that event and reports the removal in a log line.
+- When code after an `await` exceeds a limit, all pending requests with `awaitPromise` fail with that error.
+- Names declared with `var` and `function` are visible to later code and to conditions until code exceeds a limit. Names declared with `let`, `const` and `class` are visible only in their own evaluation. Properties of `globalThis` stay until the console closes.
+- Set `awaitPromise` when code calls an async function; without it an error of the function is not reported. A file with an `await` outside of a function is sent as `(async () => {`, the file, a new line and `})()`, also with `awaitPromise`; without a line break before the file the line numbers of errors stay those of the file.
 
 ### 2.8 Replays and saved games
 
@@ -2286,11 +2287,12 @@ Input scripts:
 
 - The runtime's `--input-script <file>` feeds a client run window input from a text file, one step per line: `wait N`, `pause MS`, `key NAME [shift+ctrl+alt]`, `keydown`, `keyup`, `keyrepeat`, `type TEXT`, `move X,Y`, `click X,Y [left|right|middle]`, `press`, `release`, `scroll N`, `shot FILE`, `exit`. With `--hidden` the client shows no window and plays no sound.
 - Points are fractions of the framebuffer, and `#` starts a comment.
+- `key` also types the character of the key if the key has one. The modifiers are `shift`, `control` (or `ctrl`), `alt`, `super`, `caps_lock` and `num_lock`, in either case.
 - `wait N` holds the following steps until the client has drawn `N` more frames; a frame skipped with `skipFrame` does not count.
 - `shot FILE` saves the next drawn frame; the following steps run once the file is written.
 - The events take the window input's route, keys held by the script count as down for `SceneClient.isKeyDown`, and a malformed script ends the run with exit code 2.
 - In a test, `SceneClient.runInputScript(InputScript.parse(lines))` runs a script on an offscreen client.
-- A program that decides its input while the game runs uses `--control` instead ([section 2.13.1](#2131-control-a-client-from-outside)).
+- For input that depends on the state of the running game, use `--control` ([section 2.13.1](#2131-control-a-client-from-an-external-program)).
 
 Outside the test's process:
 
@@ -2300,79 +2302,40 @@ Outside the test's process:
 
 The published test fixtures are listed in the [API policy](api-policy.md#1-what-the-api-is).
 
-#### 2.13.1 Control a client from outside
+#### 2.13.1 Control a client from an external program
 
-Goal: a program outside, such as a test tool, starts the mod's client, runs its game tick by tick, sends input, takes pictures and evaluates script code.
+Goal: an external program, such as a test tool, starts the mod's client, advances its games by ticks, sends input, captures screenshots and runs script code.
 
-1. Start the runtime with `--control <port>`, usually `--control 0` for a free port, and `--hidden` for no window and no sound.
-2. Read the line `SC4J control: ws://127.0.0.1:<port>/<id>` from its standard output, and connect a WebSocket to the address. The line comes once the first scene and the script code are ready, so connect after it.
-3. Send requests of the [Chrome DevTools Protocol](https://chromedevtools.github.io/devtools-protocol/): `{"id": 1, "method": "Game.advance", "params": {"ticks": 100}}`.
+The runtime option `--control <port>` opens the port for the program. [Client control](client-control.md) describes the port for the author of the program: start, methods, events, errors, script code and an example. This section contains the part of the mod.
 
-Result: the client runs as with the launcher, but each game starts held before its first tick and runs only when it is asked to.
+1. Show each game with a `SceneSession`. The engine's game and replay scenes do so; a scene without one calls the `GameStage` itself ([section 2.5.10](#2510-showing-a-game)).
+2. Optional: define script functions for the program with `addConsoleApi`, and add methods to the protocol with `addDomain`.
 
-- The port listens on `127.0.0.1` only. Whoever reaches it runs code in the client, so start it only for a program of your own. A port in use ends the run with a message.
-- The client runs until `Game.quit` or until its window is closed. When a connection closes, its advance stops, the game stays held, and the client lets go of the keys and buttons the program held once no connection is left.
-- `<domain>.enable` sends the events of a domain to the connection; the methods work without it.
+```java
+ClientFactory factory = client -> {
+    ClientControl control = client.findControl();
 
-| Method | Parameters | Answer |
-|---|---|---|
-| `Game.getState` | - | `state` (`loading`, `held`, `running` or `ended`), `tick`, `kind` (`local`, `replay` or `network`), `end` (as the event `Game.ended`), `engineVersion`, `modId`, `modVersion` |
-| `Game.advance` | `ticks` (1 or more), `until` (a JavaScript expression), `timeLimit` (milliseconds) | `ticksRun`, `tick`, `stoppedBy` (`ticks`, `until`, `ended`, `timeLimit`, `error`, `blocked` or `canceled`), `exceptionDetails` when the expression threw |
-| `Game.hold` | - | `tick`; stops an advance or a game that runs freely |
-| `Game.resume` | - | nothing; the game runs at its own speed |
-| `Game.quit` | - | nothing; the client ends |
-| `Page.captureScreenshot` | `format` (`png` only) | `data` (Base64), `width`, `height`, `tick` |
-| `Input.dispatchMouseEvent` | `type` (`mousePressed`, `mouseReleased`, `mouseMoved` or `mouseWheel`), `x`, `y`, `button`, `modifiers`, `deltaX`, `deltaY` | nothing |
-| `Input.dispatchKeyEvent` | `type` (`keyDown`, `rawKeyDown`, `keyUp` or `char`), `code` or `key`, `text`, `modifiers`, `autoRepeat` | nothing |
-| `Input.insertText` | `text` | nothing |
+    if (control != null) {
+        control.addConsoleApi(clockApi);
+        control.addDomain(new ClockDomain(clock));
+    }
 
-| Event | Parameters |
-|---|---|
-| `Game.ended` | `reason` (`outcome`, `finished`, `error`, `left` or a reason of the mod), `message`, `tick`, `details`; once per game, before the answer of the advance it stopped |
-| `Page.screenshotTaken` | `name`, `data`, `width`, `height`, `tick`; for a picture of the script code |
-
-- An advance sent while a game loads starts with the game. A second advance while one runs is an error, and a network game cannot be held.
-- `until` is evaluated after each tick, and the advance stops when it is true. `timeLimit` counts the time of the computer, so where it stops differs from run to run.
-- `stoppedBy` is `blocked` when the game did not run its next tick, for example while a menu pauses it.
-- Positions are pixels of the picture, from its top left corner. A key or button stays down until its release.
-- While a game is held or advances, the client drops the input of the person at the window. In menus, and after `Game.resume`, it takes it.
-
-The frames: requests run at the start of a frame, then the client time moves and the scene updates, and the answers go out at the end. During an advance each frame runs at most one tick and is not drawn; the last one is drawn before the answer. The client time stands while a game is held and moves by the length of each tick while it advances, so the same requests give the same game on any computer; without a shown game it follows the time of the computer.
-
-Script code (`Runtime.evaluate`) runs in a [script console](#276-script-console) with the object `control`, whose functions return promises:
-
-| Function | Effect |
-|---|---|
-| `control.advance(ticks, until)` | runs ticks until the function `until`, if given, returns true, and gives `{ticksRun, tick, stoppedBy}`. `{until, timeLimit}` may stand in place of the function. An error of `until` rejects the promise |
-| `control.press(key, {modifiers, ticks})` | holds a key for 2 ticks, or for `ticks`. The key names are those of the input script; `modifiers` is an array of `"shift"`, `"control"` and `"alt"`. With a held game the call runs these ticks itself, and it is an error while an advance, a press or a click runs |
-| `control.click(x, y, {button, modifiers, ticks})` | holds a button (`"left"`, `"right"` or `"middle"`) at a position, just as long and under the same rules |
-| `control.screenshot(name)` | sends a picture as the event `Page.screenshotTaken` |
-| `control.on(event, listener)` | calls a function after every tick (`"tick"`, with the tick), at the end of a game (`"ended"`, with the parameters of `Game.ended`) and at the events of the mod; returns a function that ends the listening |
-
-```js
-(async () => {
-    let ticks = 0;
-    control.on("tick", tick => { ticks = tick; });
-    await control.click(400, 300);
-    const result = await control.advance(1000, () => ticks >= 500);
-    await control.screenshot("tick-500");
-    return result;
-})()
+    return new MenuScene(client);
+};
 ```
 
-- Send such code with `awaitPromise: true`, and with `returnByValue: true` to get the value as JSON.
-- Wrap a file of test code as `(async () => {`, the file, a new line and `})()`, with no line break before the file, so that the line numbers of errors stay those of the file.
-- While no game is held, `press` and `click` count frames in place of ticks.
-- The types of `control` are in `control.d.ts` beside `ClientControl` in the engine jar.
-- Without the wasmtime library the client logs a warning; the domains work, and script code and `until` are errors.
+Result: with `--control` each game of the mod is held before its first tick, and the program can call the functions and methods of the mod.
 
-The mod's part:
-
-- `SceneClient.findControl()` gives the `ClientControl` of a client with a control port, else `null`.
-- A scene that shows its game with `SceneSession` needs nothing more; the engine's game and replay scenes do so. Another scene calls `show`, `leave` and `end` of `ClientControl.getSimulation()` itself ([section 2.5.10](#2510-showing-a-game)).
-- `addConsoleApi(api)` gives the script code functions of the mod. Call it while the `ClientFactory` creates the first scene.
-- `sendScriptEvent(event, values...)` calls the listeners of `control.on`.
-- `addDomain(domain)` adds methods to the protocol, and `sendEvent(domain, event, parameters)` sends its events.
+- `SceneClient.findControl()` returns the `ClientControl` of a client with a control port, `null` without one.
+- `addConsoleApi(api)` adds the functions of a [`ScriptConsoleApi`](#276-script-console) to the script code. It can be called only while the `ClientFactory` creates the first scene.
+- `sendScriptEvent(event, values...)` calls the listeners that the script code added with `control.on(event, listener)`.
+- `addDomain(domain)` adds the methods of a `ScriptInspectorDomain` ([section 2.7.5](#275-debugging-and-devtools)), and `sendEvent(domain, event, parameters)` sends an event to the connections that enabled the domain. The names `Game`, `Page`, `Input`, `Runtime` and `Debugger` are used by the engine.
+- `getState()`, `getTick()` and `findEnd()` return the state of the shown game; a `SimulationControlListener` (`addListener`) is called after each tick and at the end of each game.
+- `SessionScene.endGame(end)` or `SceneSession.end(end)` reports an end that the engine does not detect. `SimulationEnd.ofFailure(exception)` creates the end for an error; a `SimulationEnd.Builder` creates an end with a reason and details of the mod.
+- `GameStage.setMaximumFrameTime(milliseconds)` limits the client time that one frame of an advance adds; the length of a longer tick is added in several frames. By default there is no limit.
+- A game with untimed ticks (`SimulationPacer.setUntimedTicks`) implements `UntimedTicks.getClientMicroseconds()` to define the client time that an advance adds for such a tick; the default is 0.
+- Use the client time (`SceneClient.getTime()`), not the clock of the computer, for everything the client shows. It does not change while a game is held.
+- Document the functions, methods and events of the mod for the authors of programs.
 
 ### 2.14 Tasks and tools
 
@@ -3168,7 +3131,7 @@ A mod that registers its games has these tasks; a mod that registers only its pl
 | `--mod <jar>` | the mod jar to run (required) |
 | `--install <dir>` | the SC4J install folder (default: found from the runtime location) |
 | `--settings <json>` | the settings value file (default: `<install>/userdata/mods/<id>/settings.json`) |
-| `--setting <key>=<value>` | a value of one of the mod's settings for this run (repeatable). It goes over the settings value file and is not saved; a relative path starts at the working folder, and the mod may read a folder or file named here without a question |
+| `--setting <key>=<value>` | a value of one of the mod's settings for this run (repeatable). It overrides the settings value file and is not saved; a relative path starts at the working folder, and the mod may read a folder or file named here without a permission request |
 | `--storage <dir>` | the mod's storage folder (default: `<install>/userdata/mods/<id>`) |
 | `--log <dir>` | the log folder (default: `<install>/userdata/logs/<id>`) |
 | `--account <dir>` | the Beacon.Link account folder (default: a guest account for this run only) |
@@ -3185,7 +3148,7 @@ A mod that registers its games has these tasks; a mod that registers only its pl
 | `--replay <file>` | play a replay (passed to the client or the task) |
 | `--join <host:port>\|beaconlink:<room id>` | join a game (passed to the client or the task) |
 | `--input-script <file>` | feed the client's input from an input script ([section 2.13](#213-write-tests)) |
-| `--control <port>` | let a program on this computer drive the client through a port, `0` for a free one; not with `--input-script`, `--task` or `--tool` ([section 2.13.1](#2131-control-a-client-from-outside)) |
+| `--control <port>` | open a port on `127.0.0.1` through which an external program controls the client; `0` uses a free port. Not with `--input-script`, `--task` or `--tool` ([client control](client-control.md)) |
 | `--hidden` | run the client without showing its window and without sound |
 | `--tool <id>` | run a tool of the mod with the arguments after `--`, without loading the mod ([section 2.14.2](#2142-tools)) |
 | `-- <arguments>` | mod arguments (`ModContext.getArguments()`), or the tool's arguments; a path in them is a permission |
@@ -3201,7 +3164,7 @@ A mod that registers its games has these tasks; a mod that registers only its pl
 | 2 | command line or settings error |
 | 3 | mod load or validation failure |
 
-A tool that runs to its end gives its own status.
+A tool that runs to its end sets its own exit code.
 
 ### 4.5 Launcher status
 

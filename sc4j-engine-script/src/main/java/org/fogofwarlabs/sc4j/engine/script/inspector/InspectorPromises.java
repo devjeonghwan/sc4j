@@ -10,8 +10,8 @@ import java.util.Objects;
 
 /**
  * Holds the requests of a {@link ScriptInspector} whose promise is pending ({@code awaitPromise}). For each request a state object in the
- * machine records whether the promise is settled, and its value or error. The host's thread reads the state objects between the machine calls,
- * after each call. A request has no time limit. It is answered with an error if the promise is garbage-collected before it settles, if the
+ * machine records whether the promise is settled, and its value or error. The host's thread reads the state objects between the machine calls
+ * ({@link #answerSettled}). A request has no time limit. It is answered with an error if the promise is garbage-collected before it settles, if the
  * host reports that a call was stopped ({@link #markStopped}), if the target is detached or if the state of the machine is reset. If the
  * connection closes, its requests are removed without an answer.
  */

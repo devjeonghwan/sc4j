@@ -7,7 +7,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Decides when the ticks of a {@link Simulation} run. The caller requests each tick with {@link #runTick()} at its own pace.
  * <p>
- * A driver stands for one game: two game sessions with the same driver play the same game. The simulation of the game can change, for example when
+ * A driver runs one game: two game sessions with the same driver play the same game. The simulation of the game can change, for example when
  * a replay restarts, so {@link #getSimulation()} is not constant.
  */
 public interface SimulationDriver {

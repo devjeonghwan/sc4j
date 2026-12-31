@@ -18,8 +18,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Holds the settings the user typed for one run ({@link ModHostOptions#getTypedSettings()}): their values, which take the place of the saved
- * ones, the settings that are left to the settings files, and the folders and files the typed values name, which the mod may read.
+ * Holds the typed settings of one run ({@link ModHostOptions#getTypedSettings()}): their values, which override the saved ones, the settings whose
+ * values come from the settings files, and the permissions to read the folders and files that the typed values name.
  */
 final class TypedSettings {
     private static final char VALUE_SEPARATOR = '=';
@@ -32,13 +32,11 @@ final class TypedSettings {
      *
      * @param schema        the settings of the run
      * @param texts         the settings, each {@code key=value}
-     * @param workingFolder the absolute folder that relative paths start at
+     * @param workingFolder the absolute folder against which relative paths are resolved
      * @return the created {@link TypedSettings} instance
-     * @throws SettingValuesException if a text names no setting of the schema, a value fails the checks of its setting, or a setting that is no list
-     *                                repeats
+     * @throws SettingValuesException if a text has no value or names no setting, a value is invalid, or a setting that is not a list repeats
      */
-    static @NotNull TypedSettings parse(@NotNull SettingsSchema schema, @NotNull List<@NotNull String> texts,
-                                        @NotNull Path workingFolder) throws SettingValuesException {
+    static @NotNull TypedSettings parse(@NotNull SettingsSchema schema, @NotNull List<@NotNull String> texts, @NotNull Path workingFolder) throws SettingValuesException {
         ValidationResult.Builder problems = new ValidationResult.Builder();
         List<String> arguments = new ArrayList<>();
         List<Permission> places = new ArrayList<>();
@@ -64,7 +62,7 @@ final class TypedSettings {
 
             SettingType type = definition instanceof ListSetting<?> list ? list.getElement().getType() : definition.getType();
 
-            // A flag without one of these values would take the next argument for its own.
+            // SettingArgumentsUtils reads a boolean option with another value as true and the value as a separate argument.
             if (type == SettingType.BOOLEAN && !value.equals(Boolean.toString(true)) && !value.equals(Boolean.toString(false))) {
                 problems.add(ProblemCode.VALUE_TYPE, key, "Expected {0}.", type.getExpectation());
 

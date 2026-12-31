@@ -690,9 +690,10 @@ public enum Key {
     }
 
     /**
-     * Returns the DOM key code of the key, the {@code KeyboardEvent.code} of a web browser, which names a position on a US layout too.
+     * Returns the DOM key code of the key, the {@code KeyboardEvent.code} of a web browser, which also names a position on a US layout.
+     * {@link #WORLD_1} and {@link #F25} have no DOM key code; their codes are {@code World1} and {@code F25}.
      *
-     * @return the code, such as {@code KeyQ} for {@link #Q}; {@code Unidentified} for {@link #UNKNOWN}, {@code World1} for {@link #WORLD_1} and {@code F25} for {@link #F25}
+     * @return the code, such as {@code KeyQ} for {@link #Q}, or {@code Unidentified} for {@link #UNKNOWN}
      */
     public @NotNull String getCode() {
         if (this.getLetterIndex() >= 0) {

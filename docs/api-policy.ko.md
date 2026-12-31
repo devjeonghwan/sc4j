@@ -55,6 +55,7 @@ API 요소의 Javadoc은 계약의 일부입니다. 모든 API 요소에 Javadoc
 | `sc4j-beaconlink-protocol` | `ManualProtocolClock` |
 | `sc4j-beaconlink` | `ClientScenario`와 루프백 NAT 에뮬레이터(`LoopbackNat`, `LoopbackHosts`, `NatEndpoint`, `NatType`) |
 | `sc4j-engine` | `TestModHost` |
+| `sc4j-engine-script` | `DevToolsClientScenario`, `RequiresWasmtime`, `WasmtimeTestResources` |
 
 `sc4j-beaconlink-protocol`과 `sc4j-beaconlink`는 테스트 픽스처만 API입니다. 다른 모듈은 테스트 픽스처를 배포하지 않습니다.
 

@@ -55,6 +55,7 @@ A mod's tests use them with `testImplementation testFixtures('org.fogofwarlabs.s
 | `sc4j-beaconlink-protocol` | `ManualProtocolClock` |
 | `sc4j-beaconlink` | `ClientScenario` and the loopback NAT emulator (`LoopbackNat`, `LoopbackHosts`, `NatEndpoint`, `NatType`) |
 | `sc4j-engine` | `TestModHost` |
+| `sc4j-engine-script` | `DevToolsClientScenario`, `RequiresWasmtime`, `WasmtimeTestResources` |
 
 Of `sc4j-beaconlink-protocol` and `sc4j-beaconlink` only the test fixtures are API. Other modules publish no test fixtures.
 

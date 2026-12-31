@@ -6162,6 +6162,16 @@ public final class org.fogofwarlabs.sc4j.engine.session.HashExchange {
   public void setHashListener(org.fogofwarlabs.sc4j.engine.simulation.TickHashListener);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.session.HeldTick extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.session.HeldTick> {
+  public static final org.fogofwarlabs.sc4j.engine.session.HeldTick GRANTED;
+  public static final org.fogofwarlabs.sc4j.engine.session.HeldTick NONE;
+  public static final org.fogofwarlabs.sc4j.engine.session.HeldTick RAN;
+  public static final org.fogofwarlabs.sc4j.engine.session.HeldTick REFUSED;
+  public static final org.fogofwarlabs.sc4j.engine.session.HeldTick WANTED;
+  public static org.fogofwarlabs.sc4j.engine.session.HeldTick valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.session.HeldTick[] values();
+}
+
 public final class org.fogofwarlabs.sc4j.engine.session.InputMode extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.session.InputMode> {
   public static final org.fogofwarlabs.sc4j.engine.session.InputMode DELAY;
   public static final org.fogofwarlabs.sc4j.engine.session.InputMode ROLLBACK;
@@ -6372,16 +6382,109 @@ public interface org.fogofwarlabs.sc4j.engine.session.SessionStatus {
   public default org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts findTimelineCosts();
 }
 
+public final class org.fogofwarlabs.sc4j.engine.session.SimulationAdvance {
+  public boolean isDone();
+  public int getTicks();
+  public int getTicksRun();
+  public java.lang.RuntimeException findFailure();
+  public long getTimeLimit();
+  public org.fogofwarlabs.sc4j.engine.session.SimulationAdvance$Stop findStop();
+  public static final long NO_TIME_LIMIT = 0l;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.session.SimulationAdvance$Builder {
+  public org.fogofwarlabs.sc4j.engine.session.SimulationAdvance build();
+  public org.fogofwarlabs.sc4j.engine.session.SimulationAdvance$Builder setTimeLimit(long);
+  public org.fogofwarlabs.sc4j.engine.session.SimulationAdvance$Builder setUntil(java.util.function.BooleanSupplier);
+  public org.fogofwarlabs.sc4j.engine.session.SimulationAdvance$Builder(int);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.session.SimulationAdvance$Stop extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.session.SimulationAdvance$Stop> {
+  public static final org.fogofwarlabs.sc4j.engine.session.SimulationAdvance$Stop BLOCKED;
+  public static final org.fogofwarlabs.sc4j.engine.session.SimulationAdvance$Stop CANCELED;
+  public static final org.fogofwarlabs.sc4j.engine.session.SimulationAdvance$Stop ENDED;
+  public static final org.fogofwarlabs.sc4j.engine.session.SimulationAdvance$Stop ERROR;
+  public static final org.fogofwarlabs.sc4j.engine.session.SimulationAdvance$Stop TICKS;
+  public static final org.fogofwarlabs.sc4j.engine.session.SimulationAdvance$Stop TIME_LIMIT;
+  public static final org.fogofwarlabs.sc4j.engine.session.SimulationAdvance$Stop UNTIL;
+  public static org.fogofwarlabs.sc4j.engine.session.SimulationAdvance$Stop valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.session.SimulationAdvance$Stop[] values();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.session.SimulationControl {
+  public boolean isClockHeld();
+  public boolean isFrameDrawn();
+  public int getTick();
+  public long beginFrame(long);
+  public long getTime(long);
+  public org.fogofwarlabs.sc4j.engine.session.GameSession findSession();
+  public org.fogofwarlabs.sc4j.engine.session.SimulationAdvance findAdvance();
+  public org.fogofwarlabs.sc4j.engine.session.SimulationControl$State getState();
+  public org.fogofwarlabs.sc4j.engine.session.SimulationControl(boolean);
+  public org.fogofwarlabs.sc4j.engine.session.SimulationEnd findEnd();
+  public static final long CLOCK_START_MILLISECONDS = 600000l;
+  public static final long MAXIMUM_SLICE_MILLISECONDS = 42l;
+  public static final long UNTIMED_TICK_MILLISECONDS = 16l;
+  public void addListener(org.fogofwarlabs.sc4j.engine.session.SimulationControlListener);
+  public void advance(org.fogofwarlabs.sc4j.engine.session.SimulationAdvance);
+  public void end(org.fogofwarlabs.sc4j.engine.session.SimulationEnd);
+  public void endFrame();
+  public void endUpdate();
+  public void hold();
+  public void leave();
+  public void release();
+  public void removeListener(org.fogofwarlabs.sc4j.engine.session.SimulationControlListener);
+  public void show(org.fogofwarlabs.sc4j.engine.session.GameSession, org.fogofwarlabs.sc4j.engine.session.SimulationPacer);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.session.SimulationControl$State extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.session.SimulationControl$State> {
+  public static final org.fogofwarlabs.sc4j.engine.session.SimulationControl$State ADVANCING;
+  public static final org.fogofwarlabs.sc4j.engine.session.SimulationControl$State ENDED;
+  public static final org.fogofwarlabs.sc4j.engine.session.SimulationControl$State HELD;
+  public static final org.fogofwarlabs.sc4j.engine.session.SimulationControl$State LOADING;
+  public static final org.fogofwarlabs.sc4j.engine.session.SimulationControl$State RUNNING;
+  public static org.fogofwarlabs.sc4j.engine.session.SimulationControl$State valueOf(java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.session.SimulationControl$State[] values();
+}
+
+public interface org.fogofwarlabs.sc4j.engine.session.SimulationControlListener {
+  public abstract void onEnded(org.fogofwarlabs.sc4j.engine.session.SimulationEnd);
+  public abstract void onTick(int);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.session.SimulationEnd {
+  public java.lang.String getMessage();
+  public java.lang.String getReason();
+  public java.lang.String toString();
+  public java.util.Map<java.lang.String, java.lang.Object> getDetails();
+  public static final java.lang.String ERROR_REASON = "error";
+  public static final java.lang.String FINISHED_REASON = "finished";
+  public static final java.lang.String LEFT_REASON = "left";
+  public static final java.lang.String OUTCOME_REASON = "outcome";
+  public static final java.lang.String RESULT_DETAIL = "result";
+  public static org.fogofwarlabs.sc4j.engine.session.SimulationEnd ofOutcome(org.fogofwarlabs.sc4j.engine.game.PlayerOutcome);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.session.SimulationEnd$Builder {
+  public org.fogofwarlabs.sc4j.engine.session.SimulationEnd build();
+  public org.fogofwarlabs.sc4j.engine.session.SimulationEnd$Builder addDetail(java.lang.String, java.lang.Object);
+  public org.fogofwarlabs.sc4j.engine.session.SimulationEnd$Builder setMessage(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.session.SimulationEnd$Builder(java.lang.String);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.session.SimulationPacer {
+  public boolean isHeld();
   public boolean isPaused();
   public boolean isUnpaced();
   public int getMaximumTicksPerUpdate();
   public int getSpeed();
   public int update(long, java.util.function.BooleanSupplier);
   public java.util.List<java.lang.Integer> getSpeedSteps();
+  public long getNextTickMicroseconds();
   public long getOwedMicroseconds();
   public org.fogofwarlabs.sc4j.engine.game.TickRate getTickRate();
   public org.fogofwarlabs.sc4j.engine.game.tick.GameClock findGameClock();
+  public org.fogofwarlabs.sc4j.engine.session.HeldTick getHeldTick();
   public org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy getOwedTimePolicy();
   public org.fogofwarlabs.sc4j.engine.session.PacerObserver findObserver();
   public org.fogofwarlabs.sc4j.engine.session.SimulationPacer(org.fogofwarlabs.sc4j.engine.game.TickRate);
@@ -6391,9 +6494,11 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationPacer {
   public static final int NORMAL_SPEED = 1;
   public static final java.util.List<java.lang.Integer> DEFAULT_SPEED_STEPS;
   public void decreaseSpeed();
+  public void grantTick();
   public void increaseSpeed();
   public void reset();
   public void setGameClock(org.fogofwarlabs.sc4j.engine.game.tick.GameClock);
+  public void setHeld(boolean);
   public void setMaximumTicksPerUpdate(int);
   public void setObserver(org.fogofwarlabs.sc4j.engine.session.PacerObserver);
   public void setOwedTimePolicy(org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy);

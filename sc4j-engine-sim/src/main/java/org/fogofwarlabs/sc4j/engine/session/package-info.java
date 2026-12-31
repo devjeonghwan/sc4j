@@ -7,6 +7,10 @@
  * {@link org.fogofwarlabs.sc4j.engine.session.ReplayPlayer} plays, pauses, speeds and seeks a replay. A
  * {@link org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog} reports a tick that does not return.
  * <p>
+ * A {@link org.fogofwarlabs.sc4j.engine.session.SimulationControl} holds the shown game and the client's time and runs the game tick by tick on
+ * request ({@link org.fogofwarlabs.sc4j.engine.session.SimulationAdvance}); it tells how each shown game ended
+ * ({@link org.fogofwarlabs.sc4j.engine.session.SimulationEnd}).
+ * <p>
  * A {@link org.fogofwarlabs.sc4j.engine.session.NetworkSession} runs one machine's part of a network game under its
  * {@link org.fogofwarlabs.sc4j.engine.session.SessionRules} and reports its {@link org.fogofwarlabs.sc4j.engine.session.SessionStatus}. The
  * engine's sessions share the participants ({@link org.fogofwarlabs.sc4j.engine.session.SessionRoster}), the state hash exchange

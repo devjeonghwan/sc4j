@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.engine.client.hud.*;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.text.StyledText;
 import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
@@ -247,7 +248,7 @@ public abstract class SessionScene implements ClientScene {
         this.presentationEvents = new StandardPresentationEventBus();
 
         this.commands       = new ConsoleCommandRegistry(PAGE_LINES);
-        this.console        = new Console(this.commands, this::onLineSubmitted, MESSAGE_LINES);
+        this.console        = new Console(this.commands, this::onLineSubmitted, MESSAGE_LINES, standard.getClient().getLayers().getClipboard());
         this.screenCommands = new ArrayList<>();
 
         this.screen        = null;
@@ -518,11 +519,20 @@ public abstract class SessionScene implements ClientScene {
     }
 
     /**
-     * Shows a message line over the game, the oldest line making room.
+     * Shows a message line in one colour over the game ({@link #addMessage(StyledText)}).
      *
      * @param message the message
      */
     public void addMessage(@NotNull String message) {
+        this.addMessage(StyledText.of(message));
+    }
+
+    /**
+     * Shows a message line whose spans show in colours of their own over the game, the oldest line making room.
+     *
+     * @param message the message
+     */
+    public void addMessage(@NotNull StyledText message) {
         this.console.addLine(message);
     }
 

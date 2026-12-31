@@ -21,6 +21,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.BitmapFont;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
+import org.fogofwarlabs.sc4j.engine.client.text.StyledText;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
@@ -773,6 +774,16 @@ final class GameSceneScenario implements AutoCloseable {
      * @return the lines, the oldest first
      */
     @NotNull List<@NotNull String> getMessages(@NotNull SessionScene scene) {
+        return this.getStyledMessages(scene).stream().map(StyledText::getText).toList();
+    }
+
+    /**
+     * Returns the message lines of a session scene's console with their colours.
+     *
+     * @param scene the open scene
+     * @return the lines, the oldest first
+     */
+    @NotNull List<@NotNull StyledText> getStyledMessages(@NotNull SessionScene scene) {
         MessagePanel messages = Assertions.assertInstanceOf(MessagePanel.class, scene.getScreen().getHud().findMessageDisplay());
 
         return messages.getConsole().getLines();

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.hud;
 
+import org.fogofwarlabs.sc4j.engine.client.text.StyledText;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -8,11 +9,20 @@ import org.jetbrains.annotations.NotNull;
  */
 public interface MessageDisplay extends HudPart {
     /**
-     * Shows a message line, the oldest line making room.
+     * Shows a message line in one colour. The default shows it as a {@link StyledText} without spans ({@link #addMessage(StyledText)}).
      *
      * @param message the message
      */
-    void addMessage(@NotNull String message);
+    default void addMessage(@NotNull String message) {
+        this.addMessage(StyledText.of(message));
+    }
+
+    /**
+     * Shows a message line whose spans show in colours of their own, for example the name of a chat line's writer, the oldest line making room.
+     *
+     * @param message the message
+     */
+    void addMessage(@NotNull StyledText message);
 
     /**
      * Sets the status line.

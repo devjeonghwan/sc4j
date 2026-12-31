@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.hud.WaitingDialog;
+import org.fogofwarlabs.sc4j.engine.client.text.StyledText;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.GameTimeUtils;
@@ -18,6 +19,7 @@ import org.fogofwarlabs.sc4j.engine.net.room.GameChat;
 import org.fogofwarlabs.sc4j.engine.net.room.RoomSession;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.jetbrains.annotations.NotNull;
@@ -39,7 +41,7 @@ import java.util.Arrays;
  * session command.
  * <p>
  * A typed line that is no slash command is chat to every other machine ({@link GameChat}), and {@code /whisper} sends a line to the member of a
- * name; received lines show as messages.
+ * name; received lines show as messages, the name of a line's writer in the team colour of its player.
  * <p>
  * The game is decided once its outcome is final on this machine ({@link RoomSession#isDecided()}): the scene stores the replay the room recorded
  * ({@link RoomSession#findRecording()}), leaves the game and shows the {@link StandardOutcomeScene} of the local player ({@link #showOutcome}), or
@@ -50,6 +52,8 @@ import java.util.Arrays;
 public final class NetworkGameScene extends SessionScene {
     private static final int WHISPER_ARGUMENTS = 2;
     private static final @NotNull String WORD_SEPARATOR = " ";
+    private static final @NotNull String NAME_SEPARATOR = ": ";
+    private static final int OPAQUE_ALPHA = 0xFF;
 
     private static final @NotNull Logger LOGGER = Logger.of(NetworkGameScene.class);
 
@@ -192,7 +196,7 @@ public final class NetworkGameScene extends SessionScene {
      */
     @Override
     protected void onLineSubmitted(@NotNull String line) {
-        this.addMessage(this.requireChat().send(line).toString());
+        this.showChatLine(this.requireChat().send(line));
     }
 
     /**
@@ -223,7 +227,7 @@ public final class NetworkGameScene extends SessionScene {
         }
 
         for (RoomChatLine line = shownChat.receive(); line != null; line = shownChat.receive()) {
-            this.addMessage(line.toString());
+            this.showChatLine(line);
         }
 
         if (decided) {
@@ -301,6 +305,23 @@ public final class NetworkGameScene extends SessionScene {
         }
 
         return "To " + name + ": " + sent.getText();
+    }
+
+    /**
+     * Shows a chat line as a message: the writer's name in the team colour of its player, the name of an observer in the colour of the messages.
+     */
+    private void showChatLine(@NotNull RoomChatLine line) {
+        NetworkSession current = this.network.findNetworkSession();
+        Player writer = current == null ? null : current.getRoster().findPlayer(line.getPeer());
+        StyledText.Builder message = StyledText.builder();
+
+        if (writer != null) {
+            message.append(line.getName(), this.getScreen().getView().getPlayerView(writer).getColor() << Byte.SIZE | OPAQUE_ALPHA);
+        } else {
+            message.append(line.getName());
+        }
+
+        this.addMessage(message.append(NAME_SEPARATOR).append(line.getText()).build());
     }
 
     private @NotNull GameChat requireChat() {

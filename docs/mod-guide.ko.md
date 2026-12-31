@@ -1120,6 +1120,9 @@ client.captureFrame(screenshots.getFreeFile("screenshot.png")).whenCompleteAsync
 - 입력기는 그중 하나가 텍스트를 받는 동안만 켜고, 아무도 보여 주지 않는 조합은 취소합니다.
 - 이벤트는 `COMPOSITION_CHANGED`(`findComposition()`: 조합 중인 텍스트와 커서), `COMPOSITION_COMMITTED`(`getText()`), `COMPOSITION_CANCELED`이며, 위젯은 `handleCompositionChanged`, `handleCompositionCommitted`, `handleCompositionCanceled`에서 받습니다.
 - `TextInput`과 `Console`은 조합을 커서 자리에 보여 주고 확정된 텍스트를 넣습니다.
+- 둘 다 `TextEditModel`(`ui.model`) 모델로 편집합니다: Left, Right, Home, End는 커서를 옮기고 Shift와 함께면 선택을 넓히며, Ctrl+A, X, C, V, Z와 Ctrl+Shift+Z는 전체 선택, 잘라내기, 복사, 붙여넣기, 실행 취소, 다시 실행입니다(`TextEditOperation`).
+- `TextInput`에서는 누르면 커서가 놓이고, 드래그하면 선택되고, 더블 클릭하면 단어가 선택됩니다. 칸보다 넓은 텍스트는 커서를 따라 스크롤됩니다(`getScroll()`). 자기 스킨은 `getSelectionStart()`와 `getSelectionEnd()`를 읽습니다.
+- 클립보드는 레이어에서 옵니다(`UiLayer.getClipboard()`): `SceneClient`의 스택은 여는 레이어마다 창의 클립보드를 줍니다. 테스트는 자기 `TextClipboard`를 `new UiLayerStack(clipboard)`나 `layer.setClipboard(clipboard)`에 넘깁니다.
 - 놓기(포인터 위치의 `FILES_DROPPED`: `LocalFile`의 `getFiles()`, `LocalFolder`의 `getFolders()`)는 누름이 갈 곳으로 갑니다: 포인터 아래의 위젯(`handleFilesDropped(files, folders)`), 없으면 씬. 사용자가 놓은 것은 실행이 끝날 때까지 모드가 읽을 수 있습니다.
 - 키 이벤트는 플레이어의 자판 배열에서 그 키가 입력하는 문자를 가집니다(`getKeyCharacter()`).
 - 테스트는 헤드리스 창의 `HeadlessTextInputMethod`(`compose`, `commit`, `cancel`)로 조합을 만듭니다.
@@ -1235,7 +1238,9 @@ HUD 위젯:
 - 엔진 카드 공급원은 카드의 앞 버튼이 그 키들의 비교로 같은 키를 묶었으면 버튼을 단축키 없이 보여 줍니다(문자는 US 배열에서 그 문자를 입력하는 키로 비교).
 - 슬래시 명령과 키 바인딩: `ConsoleCommandRegistry`, `KeyBindingTable`.
 - `ConsoleCommandRegistry.register(command)`는 명령을 더하거나 같은 이름의 명령을 바꿉니다. `unregister(command)`는 그 명령만 지웁니다(다른 명령이 바꾼 뒤에는 `false`). 그래서 레지스트리 하나가 명령이 오가는 화면들보다 오래 살 수 있습니다.
-- 엔진 `Console`은 그리지 않는 모델 둘을 묶습니다: `MessageLog`(최근 메시지 줄과 그 나이)와 `CommandLine`(입력한 줄, 입력기 조합, Enter로 제출). `Console`은 둘을 그리고, 제출한 슬래시 줄은 레지스트리에서 돌리고, 나머지 줄은 채팅 처리기에 넘깁니다.
+- 엔진 `Console`은 그리지 않는 모델 둘을 묶습니다: `MessageLog`(최근 메시지 줄과 그 나이)와 `CommandLine`(`TextEditModel`에 든 입력한 줄, `getEditor()`. Enter로 제출). `Console`은 둘을 그리고, 제출한 슬래시 줄은 레지스트리에서 돌리고, 나머지 줄은 채팅 처리기에 넘깁니다.
+- `new Console(registry, chat, maximumLines, clipboard)`는 입력한 줄의 클립보드를 받습니다. 씬에서는 `client.getLayers().getClipboard()`입니다. `MessageLog`를 받는 생성자는 줄의 최대 길이(코드 포인트)도 받습니다.
+- 메시지 줄은 `StyledText`일 수 있어, 채팅 줄이 쓴 사람을 팀 색으로 보여 줄 수 있습니다: `Console.addLine`, `MessageLog.addLine`, `MessageDisplay.addMessage`, `SessionScene.addMessage`, `ChatLogBox.addLine`은 `StyledText`나 그냥 `String`을 받습니다. 엔진의 네트워크 게임이 채팅을 이렇게 보여 줍니다.
 
 #### 2.5.10 게임 보여 주기
 
@@ -1259,7 +1264,7 @@ HUD 위젯:
 
 카메라:
 
-- `Camera`는 뷰를 `ViewTransform` 하나에 둡니다(`getTransform()`, 월드에서 화면으로, 그리고 거꾸로). `CameraScroll`이 스크롤하며(`ContinuousScrollRate`. 단계식과 스크립트 이동은 `camera.scripted`), `ViewJumps`와 `CameraCommands`가 있습니다.
+- `Camera`는 뷰를 `ViewTransform` 하나에 둡니다(`getTransform()`, 월드에서 화면으로, 그리고 거꾸로). `CameraScroll`이 스크롤하며(`ContinuousScrollRate`. 단계식과 스크립트 이동은 `camera.scripted`), `ViewJumps`와 `CameraCommands`가 있습니다. `ViewJumps`와 `/camera` 명령은 `CameraControl`로 뷰를 옮깁니다: `Camera` 자신이거나, 이동을 제한하거나 거부하는 게임의 컨트롤입니다.
 - 단계식 속도(`ScrollRate.isStepped()`)는 인터페이스 틱마다 한 단계 움직입니다.
   - 게임 화면은 인터페이스 페이서인 `SimulationPacer`로 프레임의 실제 시간에서 그 틱을 셉니다(`screen.getInterfacePacer()`, 게임의 명목 틱 속도, 갱신마다 최대 `GameScreen.INTERFACE_MAXIMUM_TICKS_PER_UPDATE`틱. 게임 자신의 속도는 `setTickRate`).
   - 화면은 `update(milliseconds, ...)` 전에 틱마다 한 번 카메라 드라이버의 `updateTick`을 부릅니다. 인터페이스 틱을 직접 세는 게임은 `screen.update(milliseconds, interfaceTicks)`를 부릅니다.
@@ -1412,13 +1417,14 @@ HUD 위젯:
 - `TextureAtlas(device, pageSpec, sampling, spacing)`는 차는 대로 만드는 페이지 텍스처에 사각형을 놓습니다(`allocate`). 놓은 자리를 풀면(`release`) 같은 크기의 다음 사각형이 그 자리를 다시 씁니다. `GlyphAtlas`가 이렇게 글리프를 놓습니다.
 - `BitmapFont(device, face, ...)`와 `BitmapFont.load(device, provider, key, colors)`는 면마다 `FontAtlasPreparation.upload(device, face, sampling)`으로 올립니다. 이 메서드는 지금 스레드에서 준비와 커밋을 한 번에 합니다. `FontAtlasPreparation`은 덮임을 담은 `R8` 텍스처 하나를 스위즐 `(ONE, ONE, ONE, RED)`로 만듭니다. 흰색에 덮임이 알파이고, `INDEXED_8` 픽셀은 `0`이 아니면 다 덮입니다.
 - `HostWindow.setVsync(VsyncMode)`, `setWindowedSize`, `present()`: 셸이 `ClientDisplay`를 거쳐 부릅니다.
-- 오디오 스트림은 `StreamVoice`에서 재생되며, `MusicPlayer.fadeOut`은 `update`에서 돕니다.
+- 오디오 스트림은 `StreamVoice`에서 재생되며, `MusicPlayer.fadeOut`은 `update`에서 돕니다. `VideoStream.readAudio(time)`는 비디오의 다음 오디오를 `SoundClip`으로 주고(나온 것이 없으면 `null`), `AudioStream.queue(clip, gain)`가 이를 재생합니다.
 - 팩 소리(`ResourceTypes.SOUND`)는 `EncodedSound`입니다: 디코딩하지 않은 파일과 그 `SoundEncoding`, 샘플 레이트, 채널, 길이입니다. `SoundCodecs`가 이를 통째로(`decode`, `SoundClip`) 또는 조각으로(`open`, `SoundStream`) 디코딩합니다. 모드는 자기 `SoundEncoding`과 `SoundCodec`으로 형식을 더합니다.
 - `SoundBank(mixer, codecs)`는 소리를 처음 `load`할 때 디코딩해 올리고, 같은 팩 소리를 두 번 읽은 것처럼 같은 소리끼리 버퍼를 나눠 씁니다. 채널은 이를 빌려 쓰고(`owned`가 false), 뱅크가 해제합니다(`release`, `close`).
 - `PlayingSound`는 채널을 가진 동안 게인, 팬, 반복을 바꾸며, `fadeTo(gain, milliseconds)`는 게인을 선형으로 페이드합니다.
 - 버스는 마스터 버스 아래 트리를 이룹니다(`AudioBus.createChild()`). 소리는 위의 모든 버스 게인으로 재생되며, `AudioBus.fadeTo`는 버스를 페이드합니다. 페이드는 `SceneClient`가 프레임마다 부르는 `AudioMixer.update(time)`에서 돕니다.
 - `AudioMixer.createStreamingSound(bus, stream, decoder)`는 긴 소리를 통째로 디코딩하지 않고 재생합니다: 디코더(예를 들어 `client.getWork()`의 백그라운드 레인)가 한 조각이 재생되는 동안 다음 조각을 디코딩합니다.
 - `client.getMusic()`은 `MusicPlaylist`입니다: `play(resources, tracks)`는 팩 소리 목록을 스트리밍하며 `getFadeMilliseconds()` 동안 앞 목록에서 페이드합니다. 빈 목록은 페이드 아웃합니다. 목록의 곡은 차례로 재생되며, 하위 클래스가 다음 곡을 고릅니다(`selectNextTrack`). 예제 모드의 룩은 이렇게 메뉴 곡을 재생합니다.
+- `AudioMixer.createMusicChannel(bus, decoder)`는 한 번에 곡 하나를 재생하는 `MusicChannel`을 주며, `MusicPlayer`가 이를 제어합니다. 둘의 `play(stream, loop)`는 `SoundCodecs.open`이 연 곡을 스트리밍하고, `play(buffer, loop)`는 짧은 반복음을 버퍼에서 재생합니다. 곡은 채널이 소유합니다. 반복하지 않는 곡이 끝나면 `isPlaying()`이 `false`를 반환하고, 다음 곡은 모드가 고릅니다.
 - `MusicPlayer.setVolumeSource(volume)`는 플레이어가 `VolumeSource`(예를 들어 실행 옵션의 `SettingVolume`)를 따르게 하며, 더킹과 페이드가 곱해집니다. 소리 없는 음량은 곡을 멈추며, 모드는 플레이어 뒤에 더한 리스너로 음량이 오르는 것을 듣고 곡을 다시 시작합니다.
 - 모드용 플랫폼 패키지는 `engine.client.platform`(`ClientPlatform`, `PlatformExtras`), `engine.client.render`(`HostWindow.getGraphicsDevice()`), `engine.client.audio`(`ClientPlatform.openAudio()`), `engine.client.host` 인터페이스(`ClientPlatform.createHost()`. `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `setPointerClip`(창에 포커스가 있는 동안 모든 포인터 모드에서 포인터가 머무는 `PointerClip`. `findPointerClip`이 그 값을 줌), `createCursorSurface`, 포커스, 클립보드, `getTextInputMethod`. `SystemPointerSpeed`, `HostTickClock`)입니다. `engine.client.lwjgl` 아래 패키지는 내부용입니다([4.7절](#47-api와-버전)).
 

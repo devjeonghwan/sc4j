@@ -4,6 +4,10 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
+import org.fogofwarlabs.sc4j.engine.client.text.StyledText;
+import org.fogofwarlabs.sc4j.engine.client.ui.FieldSkinUtils;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboard;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditModel;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -28,9 +32,10 @@ public class Console {
     private static final int BACKING_COLOR = 0x00000000;
     private static final int BACKING_ALPHA = 0x90;
     private static final float BACKING_PADDING = 3;
+    private static final int SELECTION_COLOR = 0x4060A0FF;
 
-    private static void drawBacking(@NotNull Canvas canvas, @NotNull Font font, @NotNull String line, float left, float top, int alpha) {
-        canvas.fillRectangle(left - BACKING_PADDING, top, font.measure(line) + 2 * BACKING_PADDING, font.getLineHeight(), BACKING_COLOR | alpha);
+    private static void drawBacking(@NotNull Canvas canvas, @NotNull Font font, float left, float top, float width, int alpha) {
+        canvas.fillRectangle(left - BACKING_PADDING, top, width + 2 * BACKING_PADDING, font.getLineHeight(), BACKING_COLOR | alpha);
     }
 
 
@@ -44,32 +49,36 @@ public class Console {
     private long fadeMilliseconds;
 
     /**
-     * Creates a closed {@link Console} instance without message lines.
+     * Creates a closed {@link Console} instance without message lines, whose typed line has no length limit.
      *
      * @param registry     the commands
      * @param chat         the receiver of a submitted line that is no command
      * @param maximumLines the most message lines the console keeps; older lines drop out
+     * @param clipboard    the clipboard the typed line cuts to, copies to and pastes from
      * @throws IllegalArgumentException if the console keeps no line
      */
-    public Console(@NotNull ConsoleCommandRegistry registry, @NotNull Consumer<String> chat, int maximumLines) {
-        this(registry, chat, new MessageLog(maximumLines));
+    public Console(@NotNull ConsoleCommandRegistry registry, @NotNull Consumer<String> chat, int maximumLines, @NotNull TextClipboard clipboard) {
+        this(registry, chat, new MessageLog(maximumLines), TextEditModel.UNLIMITED, clipboard);
     }
 
     /**
      * Creates a closed {@link Console} instance over a message log.
      *
-     * @param registry the commands
-     * @param chat     the receiver of a submitted line that is no command
-     * @param messages the message lines the console shows and adds to
+     * @param registry      the commands
+     * @param chat          the receiver of a submitted line that is no command
+     * @param messages      the message lines the console shows and adds to
+     * @param maximumLength the most code points the typed line takes, or {@link TextEditModel#UNLIMITED}
+     * @param clipboard     the clipboard the typed line cuts to, copies to and pastes from
      */
     // The command line calls back into the console only on input, after construction.
     @SuppressWarnings("this-escape")
-    public Console(@NotNull ConsoleCommandRegistry registry, @NotNull Consumer<String> chat, @NotNull MessageLog messages) {
+    public Console(@NotNull ConsoleCommandRegistry registry, @NotNull Consumer<String> chat, @NotNull MessageLog messages,
+                   int maximumLength, @NotNull TextClipboard clipboard) {
         this.registry = registry;
         this.chat     = chat;
 
         this.messages    = messages;
-        this.commandLine = new CommandLine(this::submit);
+        this.commandLine = new CommandLine(this::submit, maximumLength, clipboard);
 
         this.shownMilliseconds = 0;
         this.fadeMilliseconds  = 0;
@@ -99,7 +108,7 @@ public class Console {
     /**
      * @return the message lines, oldest first
      */
-    public @NotNull List<String> getLines() {
+    public @NotNull List<@NotNull StyledText> getLines() {
         return this.messages.getLines();
     }
 
@@ -107,14 +116,7 @@ public class Console {
      * @return the typed line
      */
     public @NotNull String getInput() {
-        return this.commandLine.getText();
-    }
-
-    /**
-     * @return the composition of the input method shown after the typed line, not part of it; empty without one
-     */
-    public @NotNull String getComposition() {
-        return this.commandLine.getComposition();
+        return this.commandLine.getEditor().getText();
     }
 
     /**
@@ -157,11 +159,20 @@ public class Console {
     }
 
     /**
-     * Adds a message line, dropping the oldest when the console holds its most lines.
+     * Adds a message line in one colour ({@link #addLine(StyledText)}).
      *
      * @param line the line
      */
     public void addLine(@NotNull String line) {
+        this.messages.addLine(line);
+    }
+
+    /**
+     * Adds a message line whose spans show in colours of their own, dropping the oldest when the console holds its most lines.
+     *
+     * @param line the line
+     */
+    public void addLine(@NotNull StyledText line) {
         this.messages.addLine(line);
     }
 
@@ -193,8 +204,7 @@ public class Console {
     }
 
     /**
-     * Handles an input event while the console is open: typed characters and committed composed text join the line, a changed composition
-     * shows after it, Backspace removes the last character, Enter submits a non-blank line and closes, Escape closes
+     * Handles an input event while the console is open: the typed line is edited, Enter submits a non-blank line and closes, Escape closes
      * ({@link CommandLine#handleInput}).
      *
      * @param event the event
@@ -205,35 +215,40 @@ public class Console {
     }
 
     /**
-     * Draws the message lines that still show from the top, fading ones in less alpha, then the prompt and the typed line below them while
-     * the console is open, each line on its backing.
+     * Draws the message lines that still show from the top, fading ones in less alpha, then the prompt and the typed line with its caret, its
+     * selection and its composition below them while the console is open, each line on its backing.
      *
      * @param canvas the canvas, between its {@link Canvas#begin} and {@link Canvas#end}
      * @param font   the font
      * @param left   the left of the lines
      * @param top    the top of the first line
-     * @param color  the packed {@code 0xRRGGBBAA} text colour
+     * @param color  the packed {@code 0xRRGGBBAA} colour of the text outside the spans of a line
      */
     public void draw(@NotNull Canvas canvas, @NotNull Font font, float left, float top, int color) {
         MessageLog shown = this.messages;
         float y = top;
 
         for (int index = 0; index < shown.getLineCount(); index++) {
-            String line = shown.getLine(index);
+            StyledText line = shown.getLine(index);
             int alpha = this.findAlpha(shown.getAge(index), color & ALPHA_MASK);
 
             if (alpha > 0) {
-                drawBacking(canvas, font, line, left, y, alpha * BACKING_ALPHA / ALPHA_MASK);
-                font.draw(canvas, line, left, y, color & ~ALPHA_MASK | alpha);
+                drawBacking(canvas, font, left, y, line.measure(font), alpha * BACKING_ALPHA / ALPHA_MASK);
+                line.draw(canvas, font, left, y, color & ~ALPHA_MASK | alpha);
                 y += font.getLineHeight();
             }
         }
 
         if (this.commandLine.isOpen()) {
-            String typed = PROMPT + this.commandLine.getText() + this.commandLine.getComposition();
+            TextEditModel editor = this.commandLine.getEditor();
+            float typedLeft = left + font.measure(PROMPT);
 
-            drawBacking(canvas, font, typed, left, y, BACKING_ALPHA);
-            font.draw(canvas, typed, left, y, color);
+            drawBacking(canvas, font, left, y, font.measure(PROMPT + editor.getShownText()), BACKING_ALPHA);
+            font.draw(canvas, PROMPT, left, y, color);
+
+            float caretLeft = FieldSkinUtils.drawEditedText(canvas, font, editor, 0, typedLeft, y, color, SELECTION_COLOR);
+
+            canvas.fillRectangle(caretLeft, y, FieldSkinUtils.CARET_WIDTH, font.getLineHeight(), color);
         }
     }
 

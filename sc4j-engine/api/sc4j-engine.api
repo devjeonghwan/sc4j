@@ -786,6 +786,7 @@ public abstract class org.fogofwarlabs.sc4j.engine.app.scene.SessionScene implem
   public static final long MESSAGE_FADE_MILLISECONDS = 2000l;
   public static final long MESSAGE_SHOWN_MILLISECONDS = 10000l;
   public void addMessage(java.lang.String);
+  public void addMessage(org.fogofwarlabs.sc4j.engine.client.text.StyledText);
   public void close();
   public void draw(java.lang.Object) throws java.io.IOException;
   public void draw(org.fogofwarlabs.sc4j.engine.client.render.Canvas) throws java.io.IOException;

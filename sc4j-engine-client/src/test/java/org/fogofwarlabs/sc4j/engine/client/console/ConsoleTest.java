@@ -6,7 +6,9 @@ import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
+import org.fogofwarlabs.sc4j.engine.client.text.StyledText;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboardFixture;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -23,6 +25,7 @@ final class ConsoleTest {
     private static final int LINE_HEIGHT = 6;
     private static final int CANVAS_SIZE = 32;
     private static final int TEXT_COLOR = 0xF0E6C8FF;
+    private static final int NAME_COLOR = 0x20C020FF;
     private static final int ALPHA_MASK = 0xFF;
     private static final long SHOWN_MILLISECONDS = 8000;
     private static final long FADE_MILLISECONDS = 2000;
@@ -32,7 +35,7 @@ final class ConsoleTest {
     private static final @NotNull String COMPOSED = "\uD55C";
 
     /**
-     * Keeps every drawn line with its colour.
+     * Keeps every drawn text with its colour.
      */
     private static final class RecordingFont implements Font {
         private final @NotNull List<@NotNull String> lines;
@@ -60,8 +63,10 @@ final class ConsoleTest {
 
         @Override
         public float draw(@NotNull Canvas canvas, @NotNull CharSequence text, float x, float y, int color, @NotNull TextStyle style) {
-            this.lines.add(text.toString());
-            this.colors.add(color);
+            if (!text.isEmpty()) {
+                this.lines.add(text.toString());
+                this.colors.add(color);
+            }
 
             return x;
         }
@@ -89,7 +94,7 @@ final class ConsoleTest {
     @Test
     void draw_should_fade_a_message_line_out_after_its_shown_time() {
         Console console = new Console(new ConsoleCommandRegistry(PAGE_LINES), line -> {
-        }, MAXIMUM_LINES);
+        }, MAXIMUM_LINES, new TextClipboardFixture(null));
 
         console.setLineTimes(SHOWN_MILLISECONDS, FADE_MILLISECONDS);
         console.addLine("old");
@@ -111,7 +116,7 @@ final class ConsoleTest {
         console.update(FADE_MILLISECONDS);
 
         Assertions.assertEquals(List.of("new"), draw(console).lines, "the faded line is no longer drawn");
-        Assertions.assertEquals(List.of("old", "new"), console.getLines(), "but kept");
+        Assertions.assertEquals(List.of("old", "new"), console.getMessages().getTexts(), "but kept");
 
         console.open();
 
@@ -119,10 +124,32 @@ final class ConsoleTest {
     }
 
     @Test
+    void draw_should_fade_the_spans_of_a_message_line_in_their_own_colours() {
+        Console console = new Console(new ConsoleCommandRegistry(PAGE_LINES), line -> {
+        }, MAXIMUM_LINES, new TextClipboardFixture(null));
+
+        console.setLineTimes(SHOWN_MILLISECONDS, FADE_MILLISECONDS);
+        console.addLine(StyledText.builder().append("host", NAME_COLOR).append(": gg").build());
+
+        RecordingFont full = draw(console);
+
+        Assertions.assertEquals(List.of("host", ": gg"), full.lines);
+        Assertions.assertEquals(List.of(NAME_COLOR, TEXT_COLOR), full.colors);
+
+        console.update(SHOWN_MILLISECONDS + FADE_MILLISECONDS / 2);
+
+        RecordingFont fading = draw(console);
+        int alpha = fading.colors.get(1) & ALPHA_MASK;
+
+        Assertions.assertTrue(alpha > 0 && alpha < ALPHA_MASK, "the line fades");
+        Assertions.assertEquals(NAME_COLOR & ~ALPHA_MASK | alpha, fading.colors.getFirst(), "the name with it");
+    }
+
+    @Test
     void handle_input_should_edit_and_submit_the_typed_line() {
         ConsoleCommandRegistry registry = new ConsoleCommandRegistry(PAGE_LINES);
         List<String> chat = new ArrayList<>();
-        Console console = new Console(registry, chat::add, MAXIMUM_LINES);
+        Console console = new Console(registry, chat::add, MAXIMUM_LINES, new TextClipboardFixture(null));
 
         registry.register(ConsoleCommand.of("/echo", "<words>", "repeat the words")
                                         .otherwise("<words>", "repeat the words", arguments -> String.join(" ", arguments)));
@@ -137,7 +164,7 @@ final class ConsoleTest {
         Assertions.assertFalse(press(console, Key.F1));
         Assertions.assertTrue(press(console, Key.ENTER));
         Assertions.assertFalse(console.isOpen());
-        Assertions.assertEquals(List.of("hi"), console.getLines());
+        Assertions.assertEquals(List.of("hi"), console.getMessages().getTexts());
 
         console.open();
         type(console, "gg");
@@ -153,21 +180,21 @@ final class ConsoleTest {
     @Test
     void add_line_should_keep_the_latest_lines() {
         Console console = new Console(new ConsoleCommandRegistry(PAGE_LINES), line -> {
-        }, MAXIMUM_LINES);
+        }, MAXIMUM_LINES, new TextClipboardFixture(null));
 
         for (int index = 0; index < MAXIMUM_LINES + 2; index++) {
             console.addLine("line " + index);
         }
 
-        Assertions.assertEquals(List.of("line 2", "line 3", "line 4"), console.getLines());
+        Assertions.assertEquals(List.of("line 2", "line 3", "line 4"), console.getMessages().getTexts());
         Assertions.assertThrows(IllegalArgumentException.class, () -> new Console(new ConsoleCommandRegistry(PAGE_LINES), line -> {
-        }, 0));
+        }, 0, new TextClipboardFixture(null)));
     }
 
     @Test
     void handle_input_should_show_the_composition_until_it_joins_the_line() {
         List<String> chat = new ArrayList<>();
-        Console console = new Console(new ConsoleCommandRegistry(PAGE_LINES), chat::add, MAXIMUM_LINES);
+        Console console = new Console(new ConsoleCommandRegistry(PAGE_LINES), chat::add, MAXIMUM_LINES, new TextClipboardFixture(null));
         InputEvent composed = InputEvent.createCompositionChanged(new TextComposition(COMPOSED, 0, 1, 1));
 
         Assertions.assertFalse(console.handleInput(composed), "a closed console takes nothing");
@@ -176,15 +203,15 @@ final class ConsoleTest {
         type(console, "gg ");
 
         Assertions.assertTrue(console.handleInput(composed));
-        Assertions.assertEquals(COMPOSED, console.getComposition());
+        Assertions.assertEquals("gg " + COMPOSED, console.getCommandLine().getEditor().getShownText());
         Assertions.assertEquals("gg ", console.getInput());
         Assertions.assertTrue(console.handleInput(InputEvent.createCompositionCanceled()));
-        Assertions.assertEquals("", console.getComposition());
+        Assertions.assertNull(console.getCommandLine().getEditor().findComposition());
 
         console.handleInput(composed);
 
         Assertions.assertTrue(console.handleInput(InputEvent.createCompositionCommitted(COMPOSED)));
-        Assertions.assertEquals("", console.getComposition());
+        Assertions.assertNull(console.getCommandLine().getEditor().findComposition());
         Assertions.assertEquals("gg " + COMPOSED, console.getInput());
 
         press(console, Key.ENTER);

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.console;
 
+import org.fogofwarlabs.sc4j.engine.client.text.StyledText;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -21,15 +22,15 @@ final class MessageLogTest {
         log.addLine("second");
         log.update(ELAPSED_MILLISECONDS);
 
-        Assertions.assertEquals(List.of("first", "second"), log.getLines());
+        Assertions.assertEquals(List.of("first", "second"), log.getTexts());
         Assertions.assertEquals(2 * ELAPSED_MILLISECONDS, log.getAge(0));
         Assertions.assertEquals(ELAPSED_MILLISECONDS, log.getAge(1));
 
         log.addLine("third");
 
-        Assertions.assertEquals(List.of("second", "third"), log.getLines(), "the oldest line drops out");
+        Assertions.assertEquals(List.of("second", "third"), log.getTexts(), "the oldest line drops out");
         Assertions.assertEquals(MAXIMUM_LINES, log.getLineCount());
-        Assertions.assertEquals("third", log.getLine(1));
+        Assertions.assertEquals(StyledText.of("third"), log.getLine(1));
         Assertions.assertEquals(ELAPSED_MILLISECONDS, log.getAge(0), "a kept line keeps its age");
         Assertions.assertEquals(0, log.getAge(1));
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> log.getAge(MAXIMUM_LINES));

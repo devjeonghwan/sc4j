@@ -129,28 +129,38 @@ public final class SimulationEnd {
     }
 
     /**
-     * Creates a {@link SimulationEnd} instance of a game that failed or could not start, with the reason {@link #ERROR_REASON} and the message of the
-     * failure, or its class name if it has none.
+     * Creates a {@link SimulationEnd} instance of a game that failed or could not start, without a known time limit of its ticks
+     * ({@link #ofFailure(Throwable, TickTimeLimit)}). The reason is {@link #STALLED_REASON} if the failure is or was caused by a
+     * {@link StalledTickException}, otherwise {@link #ERROR_REASON}.
      *
      * @param failure the failure
      * @return the created {@link SimulationEnd} instance
      */
     public static @NotNull SimulationEnd ofFailure(@NotNull Throwable failure) {
-        String message = failure.getMessage();
-
-        return new Builder(ERROR_REASON).setMessage(message != null ? message : failure.getClass().getName()).build();
+        return ofFailure(failure, null);
     }
 
     /**
-     * Creates a {@link SimulationEnd} instance of a game that was stopped in a tick, with the reason {@link #STALLED_REASON}, the message of the
-     * exception and, if the limit is known, the detail {@link #MILLISECONDS_DETAIL}.
+     * Creates a {@link SimulationEnd} instance of a game that failed or could not start.
+     * <p>
+     * If the failure is or was caused by a {@link StalledTickException}, the end has the reason {@link #STALLED_REASON}, the message of that
+     * exception and, if the limit is given, the detail {@link #MILLISECONDS_DETAIL}. Otherwise it has the reason {@link #ERROR_REASON} and the
+     * message of the failure, or its class name if it has none.
      *
-     * @param failure   the exception that ended the tick
-     * @param timeLimit the time limit that the tick exceeded, or {@code null} if it is not known
+     * @param failure   the failure
+     * @param timeLimit the time limit of the tick that failed, or {@code null} if it is not known
      * @return the created {@link SimulationEnd} instance
      */
-    public static @NotNull SimulationEnd ofStalledTick(@NotNull StalledTickException failure, @Nullable TickTimeLimit timeLimit) {
-        Builder builder = new Builder(STALLED_REASON).setMessage(String.valueOf(failure.getMessage()));
+    public static @NotNull SimulationEnd ofFailure(@NotNull Throwable failure, @Nullable TickTimeLimit timeLimit) {
+        StalledTickException stalled = StalledTickException.find(failure);
+
+        if (stalled == null) {
+            String message = failure.getMessage();
+
+            return new Builder(ERROR_REASON).setMessage(message != null ? message : failure.getClass().getName()).build();
+        }
+
+        Builder builder = new Builder(STALLED_REASON).setMessage(String.valueOf(stalled.getMessage()));
 
         if (timeLimit != null) {
             builder.addDetail(MILLISECONDS_DETAIL, timeLimit.getMilliseconds());

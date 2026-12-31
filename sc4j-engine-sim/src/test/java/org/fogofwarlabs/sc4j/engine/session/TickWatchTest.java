@@ -1,18 +1,20 @@
-package org.fogofwarlabs.sc4j.engine.app.control;
+package org.fogofwarlabs.sc4j.engine.session;
 
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
-import org.fogofwarlabs.sc4j.engine.session.TickTimeLimit;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotBuffer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -107,6 +109,36 @@ final class TickWatchTest {
         }
 
         scenario.check(30);
+
+        Assertions.assertEquals(List.of(), scenario.stalled);
+    }
+
+    @Test
+    void a_tick_that_runs_again_after_a_restore_receives_its_own_request() throws IOException {
+        WatchScenario scenario = new WatchScenario();
+        StateSnapshotBuffer start = new StateSnapshotBuffer();
+
+        start.capture(scenario.simulation.getGame(), true);
+
+        Assertions.assertThrows(StalledTickException.class, () -> scenario.runTick(() -> {
+            scenario.check(9);
+
+            Assertions.assertTrue(scenario.runner.isStopRequested());
+
+            throw StalledTickException.create(scenario.runner.getRunningTick());
+        }));
+
+        scenario.simulation.restore(start, false);
+
+        scenario.runTick(() -> {
+            scenario.check(8);
+
+            Assertions.assertFalse(scenario.runner.isStopRequested());
+
+            scenario.check(1);
+
+            Assertions.assertTrue(scenario.runner.isStopRequested());
+        });
 
         Assertions.assertEquals(List.of(), scenario.stalled);
     }

@@ -150,7 +150,9 @@ public final class SceneClient implements AutoCloseable {
      */
     private final class SwitchListener implements SceneSwitcher.Listener<ClientScene> {
         /**
-         * Called before the switcher opens a scene, which becomes current or covers the current one if it opens.
+         * Called before the switcher opens a scene. {@link #onSwitched} or {@link #onCoveredSwitched} follows if the scene opens, and
+         * {@link #onOpenFailed} if it does not; a first scene that does not open is only reported by the exception of
+         * {@link SceneSwitcher#start}. The default does nothing.
          *
          * @param scene the scene that is opened next
          */

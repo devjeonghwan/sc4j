@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
 import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
-import org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
@@ -144,9 +143,7 @@ final class ShownGame {
         Throwable failure = this.simulation.getGame().getTickRunner().findFailure();
 
         if (failure != null) {
-            StalledTickException stalled = StalledTickException.find(failure);
-
-            return stalled != null ? SimulationEnd.ofStalledTick(stalled, timeLimit) : SimulationEnd.ofFailure(failure);
+            return SimulationEnd.ofFailure(failure, timeLimit);
         }
 
         if (kind == GameSession.Kind.REPLAY) {

@@ -1033,6 +1033,29 @@ final class SimulationControlTest {
     }
 
     @Test
+    void show_should_set_the_time_limit_for_the_ticks_of_a_restarted_replay() throws IOException {
+        GameSession session = createReplay();
+        ReplayPlayer player = (ReplayPlayer) session.getDriver();
+        FrameLoop loop = new FrameLoop(new SimulationControl());
+        Game previous = session.getGame();
+
+        loop.play(session, player.getPacer());
+        loop.runFrame();
+        player.seek(SEEK_TICK);
+
+        loop.control.beginFrame(loop.hostTime + FRAME_MILLISECONDS);
+        player.seek(0);
+        loop.play(SessionFactory.createReplay(new DirectWorkService().getRoot(), player, createCommands()), player.getPacer());
+
+        TickTimeLimit limit = loop.control.findTickTimeLimit();
+        Game restarted = player.getSimulation().getGame();
+
+        Assertions.assertNotSame(previous, restarted);
+        Assertions.assertNotNull(limit);
+        Assertions.assertSame(restarted.getTickRunner(), limit.getTickRunner());
+    }
+
+    @Test
     void the_ticks_of_a_network_game_have_no_time_limit() {
         FrameLoop loop = new FrameLoop(new SimulationControl());
 

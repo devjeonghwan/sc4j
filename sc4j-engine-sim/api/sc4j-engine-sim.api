@@ -6486,8 +6486,8 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationEnd {
   public static final java.lang.String RESULT_DETAIL = "result";
   public static final java.lang.String STALLED_REASON = "stalled";
   public static org.fogofwarlabs.sc4j.engine.session.SimulationEnd ofFailure(java.lang.Throwable);
+  public static org.fogofwarlabs.sc4j.engine.session.SimulationEnd ofFailure(java.lang.Throwable, org.fogofwarlabs.sc4j.engine.session.TickTimeLimit);
   public static org.fogofwarlabs.sc4j.engine.session.SimulationEnd ofOutcome(org.fogofwarlabs.sc4j.engine.game.PlayerOutcome);
-  public static org.fogofwarlabs.sc4j.engine.session.SimulationEnd ofStalledTick(org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException, org.fogofwarlabs.sc4j.engine.session.TickTimeLimit);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.session.SimulationEnd$Builder {
@@ -6574,6 +6574,16 @@ public final class org.fogofwarlabs.sc4j.engine.session.TickTimeLimit {
   public long getMilliseconds();
   public org.fogofwarlabs.sc4j.engine.game.tick.TickRunner getTickRunner();
   public org.fogofwarlabs.sc4j.engine.session.TickTimeLimit(org.fogofwarlabs.sc4j.engine.game.tick.TickRunner, long);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.session.TickWatch implements java.lang.AutoCloseable {
+  public org.fogofwarlabs.sc4j.engine.session.TickWatch(java.util.function.Supplier<org.fogofwarlabs.sc4j.engine.session.TickTimeLimit>, org.fogofwarlabs.sc4j.engine.session.TickWatch$Listener);
+  public void close();
+  public void start(org.fogofwarlabs.sc4j.base.work.WorkScope);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.session.TickWatch$Listener {
+  public abstract void onTickStalled(int, long);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.session.UntimedTicks {

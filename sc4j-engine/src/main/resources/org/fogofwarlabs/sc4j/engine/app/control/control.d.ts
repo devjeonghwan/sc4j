@@ -30,7 +30,7 @@ interface GameEnd {
     tick: number;
     /**
      * Named values of the end. The engine sets `result` to `"victory"`, `"defeat"` or `"draw"` for a decided game with a local player, and
-     * `milliseconds` to the time limit of the tick for the reason `"stalled"`. The mod can add other values.
+     * `milliseconds` to the time limit of the tick, if it is known, for the reason `"stalled"`. The mod can add other values.
      */
     details: Record<string, string | number | boolean>;
 }
@@ -84,10 +84,10 @@ interface AdvanceResult {
 interface AdvanceOptions {
     /** A condition that is called after each tick. The advance stops if it returns a true value. It must not return a promise. */
     until?: () => unknown;
-    /** The maximum real time of the advance in milliseconds, above `0`. It is checked between two ticks. The default is no limit. */
+    /** The maximum host time of the advance in milliseconds, above `0`. It is checked between two ticks. The default is no limit. */
     timeLimit?: number;
     /**
-     * The maximum real time of one tick in milliseconds, above `0`, or `null` for no limit. The default is 10000. A tick that exceeds it ends the
+     * The maximum host time of one tick in milliseconds, above `0`, or `null` for no limit. The default is 10000. A tick that exceeds it ends the
      * game with the reason `"stalled"`, if the running loop of the mod checks for the request to end the tick.
      */
     tickTimeLimit?: number | null;
@@ -170,9 +170,10 @@ declare const control: {
      * stops with `"ended"`.
      *
      * @param ticks   the maximum number of ticks, a whole number from 1 to 2147483647
-     * @param options the condition that stops the advance, or an object with the condition and a time limit
+     * @param options the condition that stops the advance, or an object with the condition and the time limits
      * @returns the result. The promise is resolved at the end of the frame that shows the last tick. It is rejected if the condition throws an error
-     *          or returns a promise, if the game is not held, or if another advance, a press or a click runs.
+     *          or returns a promise, if the game is not held, or if another advance runs or is pending, including the advance of a press
+     *          or a click.
      */
     advance(ticks: number, options?: (() => unknown) | AdvanceOptions): Promise<AdvanceResult>;
 
@@ -259,8 +260,8 @@ declare const control: {
      * @param options `modifiers`: the modifiers of both events, by default none; `ticks`: the number of ticks, a whole number of 1 or more, by
      *                default 2
      * @returns the result of the advance, or `undefined` if no game was held. If the advance stops earlier, for example at the end of the game, the
-     *          key is released at that point. The promise is settled at the end of the frame of the release. It is rejected if another advance, a
-     *          press or a click runs, and if `hold`, `resume` or `quit` cancels the press.
+     *          key is released at that point. The promise is settled at the end of the frame of the release. It is rejected if an advance runs
+     *          or is pending, including the advance of another press or click, and if `hold`, `resume` or `quit` cancels the press.
      */
     press(key: ControlKey, options?: { modifiers?: ControlModifier[]; ticks?: number }): Promise<AdvanceResult | undefined>;
 

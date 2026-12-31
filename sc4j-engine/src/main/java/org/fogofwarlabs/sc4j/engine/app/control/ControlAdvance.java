@@ -79,7 +79,7 @@ final class ControlAdvance extends ControlOperation {
     }
 
     /**
-     * Aborts the started operation after its connection closed. The default does nothing.
+     * Aborts the operation after its connection closed or its start failed with an exception. The default does nothing.
      * <p>
      * Stops the advance and holds the game.
      */

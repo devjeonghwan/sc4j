@@ -79,7 +79,7 @@ abstract class ControlOperation {
     abstract void cancel();
 
     /**
-     * Aborts the started operation after its connection closed. The default does nothing.
+     * Aborts the operation after its connection closed or its start failed with an exception. The default does nothing.
      */
     void abort() {
     }

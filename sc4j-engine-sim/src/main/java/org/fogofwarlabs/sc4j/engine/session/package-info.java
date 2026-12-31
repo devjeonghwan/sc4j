@@ -5,7 +5,9 @@
  * tick driver, local player and command sink. The {@link org.fogofwarlabs.sc4j.engine.session.SessionFactory} creates sessions, the
  * {@link org.fogofwarlabs.sc4j.engine.session.SimulationPacer} paces their ticks in real time, and a
  * {@link org.fogofwarlabs.sc4j.engine.session.ReplayPlayer} plays, pauses, speeds and seeks a replay. A
- * {@link org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog} reports a tick that does not return.
+ * {@link org.fogofwarlabs.sc4j.engine.session.SimulationWatchdog} reports a tick that does not return. A
+ * {@link org.fogofwarlabs.sc4j.engine.session.TickWatch} requests the end of a tick that exceeds the
+ * {@link org.fogofwarlabs.sc4j.engine.session.TickTimeLimit} of a {@link org.fogofwarlabs.sc4j.engine.session.SimulationControl}.
  * <p>
  * A {@link org.fogofwarlabs.sc4j.engine.session.SimulationControl} holds the shown game and the client time, runs a requested number of ticks
  * ({@link org.fogofwarlabs.sc4j.engine.session.SimulationAdvance}) and reports how each shown game ended

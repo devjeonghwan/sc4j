@@ -124,7 +124,8 @@ public final class ScriptConsoleDefinition {
 
     /**
      * Defines a function of a namespace that returns a promise. The owner settles it with the {@link ScriptConsolePromise} that the operation
-     * receives. If the operation throws, the promise is rejected with the error.
+     * receives. An exception of the operation that becomes an error in the script, as {@link ScriptNamespace} describes, rejects the promise with
+     * that error; any other exception traps the machine.
      *
      * @param namespace     the namespace
      * @param name          the name of the function, an identifier of ASCII characters

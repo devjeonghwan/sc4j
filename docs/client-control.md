@@ -166,7 +166,7 @@ Parameters of `Game.advance`:
 
 A tick that exceeds `tickTimeLimit` is ended:
 
-- The game ends with the reason `stalled` (section 7), and the advance stops with `ended`. The state of the game is that of the unfinished tick. It can still be read, for example with the script functions of the mod, but the game runs no further tick.
+- The game ends with the reason `stalled` (section 7) and runs no further tick. If the scene of the mod keeps the client open, the advance stops with `ended`, and the state of the unfinished tick can still be read, for example with the script functions of the mod. The standard scenes of the engine do not keep the client open: `Game.ended` is sent, the advance fails with `The client closed.`, and the client ends.
 - The limit applies to the ticks of the advance. A tick after `Game.resume` and the ticks of `control.press` and `control.click` have the default limit.
 - A limit that no tick exceeds does not change the game or its state hashes.
 - A tick is ended only in a loop of the mod that checks for the request to end it. If a tick still runs after the limit elapsed a second time, the client sends the event `Game.tickStalled` (section 7). It handles no further request until the tick ends; a program that does not want to wait ends the process of the client.
@@ -269,7 +269,7 @@ Parameters of `Game.ended`:
 | `reason` | `outcome`: the game is decided; `finished`: a replay reached its end; `error`: the game failed or could not start; `stalled`: a tick exceeded its time limit (section 6.1); `left`: the game was left before another end; or a reason that the mod defines |
 | `message` | a readable description; can be empty |
 | `tick` | the number of ticks that the game ran; `0` for a game that could not start |
-| `details` | an object with texts, numbers and booleans. A decided game with a local player has `result`: `victory`, `defeat` or `draw`. A game with the reason `stalled` has `milliseconds`: the time limit. The mod can add values |
+| `details` | an object with texts, numbers and booleans. A decided game with a local player has `result`: `victory`, `defeat` or `draw`. A game with the reason `stalled` has `milliseconds`: the time limit, if it is known. The mod can add values |
 
 `Game.ended` is sent once per game, before the response to the advance that it stopped. The outcome of a network game is sent when the game is left.
 
@@ -324,7 +324,7 @@ These functions return a promise:
 | `control.typeText(text)` | as `Input.insertText` |
 | `control.screenshot(name)` | captures a screenshot and sends it as the event `Page.screenshotTaken`. Value: `{width, height, tick}`, without the picture |
 
-- `press` and `click` advance a held game by their ticks; the value is the result of this advance. If no game is held, they count frames of the client in place of ticks, and the value is `undefined`. The promise is rejected if an advance, a press or a click runs, and with `The press was canceled.` if `hold`, `resume` or `quit` cancels the operation.
+- `press` and `click` advance a held game by their ticks; the value is the result of this advance. If no game is held, they count frames of the client in place of ticks, and the value is `undefined`. The promise is rejected if an advance runs or is pending, including the advance of another `press` or `click`, and with `The press was canceled.` if `hold`, `resume` or `quit` cancels the operation.
 - `press` and `pressKey` type the character of the key unless `modifiers` contains `"control"` or `"alt"`; `"shift"` changes a letter to upper case.
 - Keys are named as in section 6.4, buttons as in section 6.3. `modifiers` is an array of `"shift"`, `"control"`, `"alt"`, `"super"` (the Windows or Command key), `"caps_lock"` and `"num_lock"`.
 - Operations start at the start of a frame in the order of their calls, never while script code runs.

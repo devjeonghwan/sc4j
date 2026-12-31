@@ -10,6 +10,8 @@ import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector;
 import org.fogofwarlabs.sc4j.engine.session.SimulationAdvance;
 import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
 import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
+import org.fogofwarlabs.sc4j.engine.session.TickTimeLimit;
+import org.fogofwarlabs.sc4j.engine.session.TickWatch;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
@@ -73,7 +75,7 @@ public final class ControlledFrameDriver implements FrameDriver {
         PageDomain pageDomain = new PageDomain(this.inspector, this.operations, game, this.pictures);
 
         this.gameDomain = new GameDomain(this.inspector, this.console, this.operations, game, events);
-        this.tickWatch  = new TickWatch(this.simulation::findTickTimeLimit, System::nanoTime, this.gameDomain::sendTickStalled);
+        this.tickWatch  = new TickWatch(this.simulation::findTickTimeLimit, this.gameDomain::sendTickStalled);
 
         this.windowInputFilter = new WindowInputFilter(this.simulation);
         this.control           = new ClientControl(this.simulation, this.inspector, this.console);
@@ -204,13 +206,14 @@ public final class ControlledFrameDriver implements FrameDriver {
     /**
      * Ends the opening of a scene that failed.
      * <p>
-     * The game of the scene ends with {@link SimulationEnd#ERROR_REASON} ({@link SimulationControl#failOpening}).
+     * The game of the scene ends with the end of the failure ({@link SimulationEnd#ofFailure(Throwable, TickTimeLimit)},
+     * {@link SimulationControl#failOpening}).
      *
      * @param failure the exception that the scene threw
      */
     @Override
     public void failOpening(@NotNull Exception failure) {
-        this.simulation.failOpening(SimulationEnd.ofFailure(failure));
+        this.simulation.failOpening(SimulationEnd.ofFailure(failure, this.simulation.findTickTimeLimit()));
     }
 
     /**

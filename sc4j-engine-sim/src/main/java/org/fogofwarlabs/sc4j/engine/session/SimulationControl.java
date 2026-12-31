@@ -41,8 +41,8 @@ import java.util.concurrent.TimeUnit;
  * replay, which runs ticks without the pacer, no tick is granted and the client time does not change. An advance after a blocked one adds the
  * length of its first tick in full.
  * <p>
- * <b>Tick time limit.</b> The control stores the time limit of the ticks ({@link #findTickTimeLimit()}), which a watch on another thread reads to
- * end a tick that exceeds it. A new limit applies from the next {@link #beginFrame} or {@link #show}.
+ * <b>Tick time limit.</b> The control stores the time limit of the ticks ({@link #findTickTimeLimit()}), which a {@link TickWatch} reads on its own
+ * thread to request the end of a tick that exceeds it. A new limit applies from the next {@link #beginFrame} or {@link #show}.
  * <p>
  * <b>Ends.</b> Each shown game has at most one end; later ends are ignored, except that {@link #failOpening} replaces the end of a game that was
  * shown and left while its scene opened. {@link #endUpdate} and {@link #leave} detect these ends:
@@ -649,7 +649,7 @@ public final class SimulationControl implements GameStage {
             return;
         }
 
-        TickRunner tickRunner = game.getSimulation().getGame().getTickRunner();
+        TickRunner tickRunner = game.getSession().getSimulation().getGame().getTickRunner();
         TickTimeLimit current = this.tickTimeLimit;
 
         if (current == null || current.getTickRunner() != tickRunner || current.getMilliseconds() != milliseconds) {

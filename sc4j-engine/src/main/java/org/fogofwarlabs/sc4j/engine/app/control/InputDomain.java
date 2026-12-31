@@ -116,6 +116,7 @@ final class InputDomain implements ScriptInspectorDomain {
     /**
      * Handles a request on the thread that calls {@link ScriptInspector#runRequests()}, never within a pause of the debugger. The requests of
      * a connection are handled in the order in which they were sent. The request may be answered later and from any thread.
+     * A {@link RuntimeException} other than {@link ScriptInspectorParameterException} is logged and answered with an error that has its message.
      *
      * @param request the request
      * @throws ScriptInspectorParameterException if a parameter of the request is missing or has a wrong type or value

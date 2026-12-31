@@ -1,11 +1,11 @@
-package org.fogofwarlabs.sc4j.engine.app.control;
+package org.fogofwarlabs.sc4j.engine.session;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.work.ServiceThread;
 import org.fogofwarlabs.sc4j.base.work.ThreadSpec;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
-import org.fogofwarlabs.sc4j.engine.session.TickTimeLimit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -15,15 +15,15 @@ import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 /**
- * Watches the running tick of the shown game on a thread of its own and requests its end when it exceeds its time limit
+ * Watches the running tick of a game on a thread of its own and requests its end when it exceeds its {@link TickTimeLimit}
  * ({@link TickRunner#requestStop}). If the tick still runs after the limit elapsed a second time, the listener is called once.
  * <p>
  * The watch reads the running tick at intervals that are a fraction of the limit. The time of a tick counts from the first read that finds it, so
  * no tick ends before its limit.
  */
-final class TickWatch implements AutoCloseable {
+public final class TickWatch implements AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(TickWatch.class);
-    private static final @NotNull String THREAD_NAME = "control-tick-watch";
+    private static final @NotNull String THREAD_NAME = "tick-watch";
 
     /**
      * The number of checks within one time limit.
@@ -36,7 +36,7 @@ final class TickWatch implements AutoCloseable {
      * Receives the ticks that did not end after the request.
      */
     @FunctionalInterface
-    interface Listener {
+    public interface Listener {
         /**
          * Called on the thread of the watch, once for a tick, while the tick still runs.
          *
@@ -66,6 +66,16 @@ final class TickWatch implements AutoCloseable {
      * Creates a {@link TickWatch} instance that is not started.
      *
      * @param timeLimit returns the time limit of the ticks that run now, or {@code null} for none; called on the thread of the watch
+     * @param listener  the listener
+     */
+    public TickWatch(@NotNull Supplier<@Nullable TickTimeLimit> timeLimit, @NotNull Listener listener) {
+        this(timeLimit, System::nanoTime, listener);
+    }
+
+    /**
+     * Creates a {@link TickWatch} instance with another clock that is not started.
+     *
+     * @param timeLimit returns the time limit of the ticks that run now, or {@code null} for none; called on the thread of the watch
      * @param nanoClock the clock in nanoseconds
      * @param listener  the listener
      */
@@ -89,8 +99,13 @@ final class TickWatch implements AutoCloseable {
      * Starts the thread of the watch.
      *
      * @param work the scope of the thread
+     * @throws IllegalStateException if the watch is started or the scope is closed
      */
-    void start(@NotNull WorkScope work) {
+    public void start(@NotNull WorkScope work) {
+        if (this.thread != null) {
+            throw Exceptions.newIllegalStateException("The tick watch is already started.");
+        }
+
         this.thread = work.startLoop(ThreadSpec.named(THREAD_NAME), Duration.ZERO, () -> Thread.sleep(this.check()));
     }
 
@@ -106,7 +121,7 @@ final class TickWatch implements AutoCloseable {
 
         if (limit == null || running == TickRunner.NO_RUNNING_TICK) {
             this.tickRunner = null;
-        } else if (runner != this.tickRunner || running != this.tick) {
+        } else if (runner != this.tickRunner || running != this.tick || this.stopRequested && !runner.isStopRequested()) {
             this.tickRunner       = runner;
             this.tick             = running;
             this.startNanoseconds = this.nanoClock.getAsLong();
@@ -151,7 +166,7 @@ final class TickWatch implements AutoCloseable {
         if (!this.reported && elapsed - this.requestMilliseconds >= milliseconds) {
             this.reported = true;
 
-            LOGGER.warning("CONTROL: tick {0} has run {1} ms and did not end after the request.", this.tick, elapsed);
+            LOGGER.warning("TICK WATCH: tick {0} has run {1} ms and did not end after the request.", this.tick, elapsed);
 
             this.listener.onTickStalled(this.tick, elapsed);
         }

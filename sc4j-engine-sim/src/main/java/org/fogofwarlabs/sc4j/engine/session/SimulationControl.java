@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
 import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -16,7 +15,7 @@ import java.util.concurrent.TimeUnit;
  * The control is a {@link GameStageListener} of the stage. A client creates it before other listeners are added, so it is the first one: when the
  * other listeners are called for a shown game, the game is held, and when they are called for an end, the game is held and the advance is stopped.
  * <p>
- * All methods except {@link #findTickTimeLimit()} are called on the thread that runs the frames. There are two callers:
+ * All methods except {@link #getTickTimeLimit()} are called on the thread that runs the frames. There are two callers:
  * <ul>
  *     <li>The code that controls the game calls {@link #hold}, {@link #release} and {@link #advance} between two frames.</li>
  *     <li>The frame loop calls, in each frame and in this order:
@@ -46,9 +45,10 @@ import java.util.concurrent.TimeUnit;
  * <b>Network games.</b> A tick of a network game ({@link GameSession.Kind#NETWORK}) that did not run, for example because the turns of another
  * participant did not arrive, does not stop the advance. It is granted again in each frame, without more client time, until it runs or the advance
  * stops for another reason such as its time limit ({@link SimulationAdvance#getTimeLimit()}). The network session receives and answers the messages
- * of the other participants in each update of the scene, also while the game is held.
+ * of the other participants in each update of the scene, also while the game is held. {@link #isTickDelayed()} returns whether a granted tick did not
+ * run. If the other participants dropped this client, the game ends ({@link SimulationEnd#DROPPED_REASON}), which stops the advance.
  * <p>
- * <b>Tick time limit.</b> The control stores the time limit of the ticks ({@link #findTickTimeLimit()}), which a {@link TickWatch} reads on its own
+ * <b>Tick time limit.</b> The control stores the time limit of the ticks ({@link #getTickTimeLimit()}), which a {@link TickWatch} reads on its own
  * thread to request the end of a tick that exceeds it. A new limit applies from the next {@link #beginFrame} or {@link GameStage#show}.
  * <p>
  * <b>Shown games.</b> A shown game is held unless {@link #release} was called while no game was shown; a pending advance runs its ticks in it.
@@ -157,8 +157,9 @@ public final class SimulationControl {
 
     private @Nullable SimulationAdvance advance;
     private boolean drawSkippable;
+    private boolean tickDelayed;
 
-    private volatile @Nullable TickTimeLimit tickTimeLimit;
+    private volatile long tickTimeLimit;
 
     /**
      * Creates a {@link SimulationControl} instance whose client time is the host time and adds its listener to the stage. Each shown game is held
@@ -183,8 +184,9 @@ public final class SimulationControl {
 
         this.advance       = null;
         this.drawSkippable = false;
+        this.tickDelayed   = false;
 
-        this.tickTimeLimit = null;
+        this.tickTimeLimit = SimulationAdvance.NO_TIME_LIMIT;
 
         stage.addListener(new StageListener());
     }
@@ -235,14 +237,25 @@ public final class SimulationControl {
     }
 
     /**
+     * Returns whether the running advance is delayed by the other participants of a network game: the last frame granted a tick that did not run
+     * ({@link #endUpdate}).
+     *
+     * @return {@code true} if an advance runs and its granted tick did not run, {@code false} otherwise
+     */
+    public boolean isTickDelayed() {
+        return this.tickDelayed && this.findRunningAdvance() != null;
+    }
+
+    /**
      * Returns the time limit of the ticks that run now. The limit is that of the running advance ({@link SimulationAdvance#getTickTimeLimit()}),
      * otherwise {@link SimulationAdvance#DEFAULT_TICK_TIME_LIMIT}. The control does not measure the time and does not end a tick.
      * <p>
      * Can be called on any thread.
      *
-     * @return the limit, or {@code null} while no game is shown and if the advance has no limit for its ticks
+     * @return the limit in milliseconds, or {@link SimulationAdvance#NO_TIME_LIMIT} while no game is shown and if the advance has no limit for its
+     *         ticks
      */
-    public @Nullable TickTimeLimit findTickTimeLimit() {
+    public long getTickTimeLimit() {
         return this.tickTimeLimit;
     }
 
@@ -372,6 +385,7 @@ public final class SimulationControl {
         SimulationAdvance running = this.findRunningAdvance();
 
         this.drawSkippable = false;
+        this.tickDelayed   = false;
 
         this.clock.setHostTime(hostTime);
         this.step.beginFrame();
@@ -415,7 +429,9 @@ public final class SimulationControl {
 
         if (this.step.isRun()) {
             running.checkTick();
-        } else if (blocked && !shown.isNetwork()) {
+        } else if (blocked && shown.isNetwork()) {
+            this.tickDelayed = true;
+        } else if (blocked) {
             this.stopAdvance(SimulationAdvance.Stop.BLOCKED);
         }
     }
@@ -481,8 +497,6 @@ public final class SimulationControl {
 
             this.step.dropGrant();
         }
-
-        this.updateTickTimeLimit();
     }
 
     /**
@@ -531,21 +545,12 @@ public final class SimulationControl {
      * Sets the time limit of the ticks that run until the next call.
      */
     private void updateTickTimeLimit() {
-        PacedGame shown = this.game;
         SimulationAdvance running = this.findRunningAdvance();
-        long milliseconds = running != null ? running.getTickTimeLimit() : SimulationAdvance.DEFAULT_TICK_TIME_LIMIT;
 
-        if (shown == null || milliseconds == SimulationAdvance.NO_TIME_LIMIT) {
-            this.tickTimeLimit = null;
-
-            return;
-        }
-
-        TickRunner tickRunner = shown.getSession().getSimulation().getGame().getTickRunner();
-        TickTimeLimit current = this.tickTimeLimit;
-
-        if (current == null || current.getTickRunner() != tickRunner || current.getMilliseconds() != milliseconds) {
-            this.tickTimeLimit = new TickTimeLimit(tickRunner, milliseconds);
+        if (this.game == null) {
+            this.tickTimeLimit = SimulationAdvance.NO_TIME_LIMIT;
+        } else {
+            this.tickTimeLimit = running != null ? running.getTickTimeLimit() : SimulationAdvance.DEFAULT_TICK_TIME_LIMIT;
         }
     }
 

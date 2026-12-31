@@ -1241,7 +1241,8 @@ Hotkeys:
 
 Sessions:
 
-- `SessionFactory.createLocal`, `createReplay` and `createNetwork` create a headless `GameSession`, also around a game's own `SimulationDriver`. The session of a network game has the `NetworkEvents` that `createNetwork` received (`findNetworkEvents()`).
+- `SessionFactory.createLocal`, `createReplay` and `createNetwork` create a headless `GameSession`, also around a game's own `SimulationDriver`. The session of a network game has the `NetworkEvents` that `createNetwork` received (`findNetworkEvents()`), and the session of a replay its `ReplayPlayer` (`findReplayPlayer()`).
+  - A replay whose own driver contains the `ReplayPlayer` passes both: `createReplay(parent, driver, player, commands)`. The engine then detects the end and the seeks of the replay.
   - Each takes the parent of the session's work scope first (the client's scope, or the mod run's scope without a client); each session gets a child scope of its own.
   - Each takes the game's command registry after the game or driver (`GameSource.getCommands()`), and the session keeps it, so a client reaches the command types of the game it shows (`GameSession.getCommands()`).
 - A session is paced by `SimulationPacer`, which follows the current tick rate of a game's clock after `setGameClock(game.getClock())` (the engine's game and replay scenes do so) or runs at the rate of `setTickRate`, each tick using its share of the rate's period in whole microseconds, so 60 ticks per second pace exactly.
@@ -1249,8 +1250,12 @@ Sessions:
 - Draw from a `GameView` of the game; send commands to the session's `CommandSink`.
 - In a client with a control port ([section 2.13.1](#2131-control-a-client-from-an-external-program)) the pacer of a held game is held: its `update` runs a tick only for an advance and does not use the elapsed time.
 - Every client has a `GameStage` (`SceneClient.getStage()`), on which the scenes show their games. A `SceneSession` calls its `show`, `leave` and `end` for its session.
-- A scene without a `SceneSession` calls these methods itself: `show(session, pacer)` before the first update of the pacer, `leave()` before the session closes, and `end(end)` for an end that the stage cannot detect from the session, such as a network failure.
+- A game whose session or pacer can change while it is shown calls `open(session, pacer)`, or `openShared` for a session that another owner closes, in each frame. A call without a change does nothing; another session or pacer of the same driver continues the shown game. One `SceneSession` can hold all games of a client one after another.
+- A scene without a `SceneSession` calls these methods itself: `show(session, pacer)` before the first update of the pacer, `leave()` before the session closes, and `end(end)` for an end that the stage cannot detect from the session, such as a network failure. A game that failed before it was shown also calls `end(end)`.
 - `getTick()` and `findEnd()` of the stage return the number of ticks and the end of the shown game. A `GameStageListener` (`addListener`) is called when a game is shown or left, after each tick, at the end of each game, and for each desync (`onDesynced`) and each departure of another participant (`onDeparted`) of a network game.
+- If the other participants of a network game dropped this client, the stage ends the game with `SimulationEnd.DROPPED_REASON`, or with the outcome if the game is decided. The scene decides what it shows then.
+- `SceneClient.getTickWatch()` returns the `TickWatch`, which logs a tick that runs for 5 seconds with the stack of its thread as `SIM STALL`. A `TickWatch.Listener` (`addListener`) is called on the thread of the watch: `onTickStalled` for such a tick, and `onStopIgnored` for a tick that did not end after its time limit ([section 2.13.1](#2131-control-a-client-from-an-external-program)).
+- A game that clips or moves the pointer of the window itself calls `SceneClient.canClipPointer()` first. The result is `false` for a hidden window and in a client with a control port.
 
 Camera:
 
@@ -1355,7 +1360,7 @@ Parts:
   - World layers and the placement layer take the theme through `WorldLayer.setTheme`.
   - World layers run their timed visuals in `WorldLayer.update(FrameTime)`, which the parts step calls.
 - `setHud` (a game's own `HudLayer`).
-- `setWaitingDialog` (`WaitingDialog`, made only for a network session; default the engine dialog in the screen's font).
+- `setWaitingDialog` (`WaitingDialog`, made only for a network session; default the engine dialog in the screen's font). `setWaitingDialogShown(false)` makes a screen without the dialog, for a game that shows the wait itself.
 - `setNotices` (`ScreenNotices`, default `StandardScreenNotices`, the source of the `HudListener`s that `screen.addListener` adds and `removeListener` removes: HUD presses, selections and refused actions). A producer that starts waiting is a `ProductionWaitStartedEvent`, which a client hears on the presentation bus (`PartContext.findPresentationEvents()`).
 - `setInput` (`ScreenInput`; the context's `getIssuerStep()` and `getHudStep()` are the screen's steps for a route of the game's own).
 
@@ -1720,7 +1725,7 @@ The replays and the saved games of the run:
   - `rename(entry, baseName)` renames a stored game; copying and deleting are done on the file, `entry.getFile().delete()`.
   - `readPlayback(file)` and `readSave(file)` read a file, in the folder or anywhere else, through the format that recognizes it.
 - An `AutomaticReplay` stores the replay of a running game by itself, every write to the same file: `new AutomaticReplay(run.getReplays(), recording::write)`, or over one `LocalFile` such as the replay of the last game.
-  - `storeAtEnd()` stores it once at the end; `storeStalled()`, the stall listener of a `SimulationWatchdog`, stores the commands so far while a tick stalls.
+  - `storeAtEnd()` stores it once at the end; `storeStalled()` stores the commands so far while a tick stalls, called in `TickWatch.Listener.onTickStalled` (`SceneClient.getTickWatch()`).
   - `findStored()` gives the file, `null` before the first write. A new game takes a new instance.
 - The engine default client stores its games' replays in `run.getReplays()`, and `GameFileListScene.createReplayList` lists them.
 
@@ -2054,8 +2059,9 @@ Every layer has an engine default and a replace point:
 - Game: `createGame(start, games)` (when this machine's game is created).
 - Simulation and inputs: `createSimulation(game)` and `getInputsWrapper()`.
 - Session: `createSession(simulation, start, transport, commands)` (default `NetworkGameStart.createNetworkSession` with the factory's rules, policy, prediction and snapshot interval); a game's own session implements `NetworkSession`.
-- Client: a game that runs its own network passes a `SessionStatus` to `SessionFactory.createNetwork(parent, driver, commands, localPlayer, outgoing, status, events)`, so `GameScreen` and `WaitingDialog` show its wait.
+- Client: a game that runs its own network passes a `SessionStatus` to `SessionFactory.createNetwork(parent, driver, commands, localPlayer, outgoing, status, events)`, so `GameScreen` and `WaitingDialog` show its wait. The session of an observer has neither a local player nor a sink: both arguments are `null`.
   - It creates the `NetworkEvents` and calls `onDesync` for each desync that it detects and `onDeparture` once for each participant that departs. Without a `SessionStatus` it does not report the departure of its own participant.
+  - The engine detects a drop of the own participant from `SessionStatus.getDepartures()`. A game without a `SessionStatus` ends the shown game itself (`GameStage.end`) with `SimulationEnd.DROPPED_REASON`.
   - It updates its `SimulationDriver` and its network in each frame, also while the pacer is held, so that the connection stays open. While the pacer is held it ends its wait for the other participants (`WaitingState.clear()`), so that their waiting times start again after the hold.
   - A driver that can run a tick again implements `SimulationDriver.getPresentTick()`, which returns the number of ticks that the game ran without counting a repeated one.
 
@@ -2382,10 +2388,10 @@ Result: with `--control` each game of the mod is held before its first tick, and
 - `sendScriptEvent(event, values...)` calls the listeners that the script code added with `control.on(event, listener)`.
 - `addDomain(domain)` adds the methods of a `ScriptInspectorDomain` ([section 2.7.5](#275-debugging-and-devtools)), and `sendEvent(domain, event, parameters)` sends an event to the connections that enabled the domain. The names `Game`, `Page`, `Input`, `Runtime` and `Debugger` are used by the engine.
 - `getSimulationControl()` returns the `SimulationControl`, which holds and advances the shown game; its `getState()` returns whether the game is held, advances, runs or has ended.
-- `SessionScene.endGame(end)` or `SceneSession.end(end)` reports an end that the engine does not detect. `SimulationEnd.ofFailure(exception)` creates the end for an error, with the reason `stalled` if the exception is or was caused by a `StalledTickException`; a `SimulationEnd.Builder` creates an end with a reason and details of the mod.
+- `SessionScene.endGame(end)` or `SceneSession.end(end)` reports an end that the engine does not detect. `SimulationEnd.ofFailure(exception)` creates the end for an error, with the reason `stalled` if the exception is or was caused by a `StalledTickException`; a `SimulationEnd.Builder` creates an end with a reason and details of the mod, and `end.toBuilder()` adds details to an existing end.
 - `SimulationControl.setMaximumFrameTime(milliseconds)` limits the client time that one frame of an advance adds; the length of a longer tick is added in several frames. By default there is no limit.
 - The control ends a tick that exceeds its time limit, by default 10 seconds, only where the game allows it. A loop whose length depends on the data of a map tests `game.getTickRunner().isStopRequested()` in each iteration and throws a `StalledTickException` (`StalledTickException.create(tickRunner)`) if the result is `true`; a subclass can contain values that describe the loop. The game then ends with `SimulationEnd.STALLED_REASON`. The exception leaves the update of the scene and ends the client unless the scene catches it. To keep the state of the game readable, the scene catches the exception that `game.getTickRunner().findFailure()` returns and rethrows every other one. Setup ticks are not ended.
-- `TickRunner.refuseStop()` excludes the running tick from the limit. A mod with its own `ScriptInspector` calls it in `ScriptInspectorTarget.onPaused()`, because the time of a debugger pause is part of the time of the tick.
+- `TickRunner.refuseStop()` excludes the running tick from the limit and from the reports of the `TickWatch`. A mod with its own `ScriptInspector` calls it in `ScriptInspectorTarget.onPaused()`, because the time of a debugger pause is part of the time of the tick.
 - A game with untimed ticks (`SimulationPacer.setUntimedTicks`) implements `UntimedTicks.getClientMicroseconds()` to define the client time that an advance adds for such a tick; the default is 0.
 - Use the client time (`SceneClient.getTime()`), not the clock of the computer, for everything the client shows. It does not change while a game is held. `SceneClient.isTimeHeld()` returns whether it is held; without a control the result is always `false`.
 - Document the functions, methods and events of the mod for the authors of programs.

@@ -120,7 +120,7 @@ public final class SimulationAdvance {
         }
 
         /**
-         * Sets the maximum host time of one tick of the advance ({@link SimulationControl#findTickTimeLimit()}). A {@link TickWatch} enforces the
+         * Sets the maximum host time of one tick of the advance ({@link SimulationControl#getTickTimeLimit()}). A {@link TickWatch} enforces the
          * limit; the control only stores it.
          *
          * @param milliseconds the time in milliseconds, or {@link #NO_TIME_LIMIT}

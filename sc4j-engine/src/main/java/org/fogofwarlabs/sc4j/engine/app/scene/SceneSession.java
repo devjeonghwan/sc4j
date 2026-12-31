@@ -19,6 +19,10 @@ import org.jetbrains.annotations.Nullable;
  * the client.
  * <p>
  * The holder shows each opened session on the stage of the client ({@link SceneClient#getStage()}) and leaves the stage when the game is left.
+ * <p>
+ * A game whose session or pacer can change while it is shown calls {@link #open} or {@link #openShared} in each frame: a call with the held session
+ * and the same pacer changes nothing, and a call with another session or pacer of the same game ({@link GameSession#isSameGame}) continues the shown
+ * game. One holder can hold all games of a client one after another.
  */
 public final class SceneSession implements AutoCloseable {
     private final @NotNull SceneClient client;
@@ -26,6 +30,7 @@ public final class SceneSession implements AutoCloseable {
 
     private @Nullable GameSession session;
     private @Nullable GameSession owned;
+    private @Nullable SimulationPacer pacer;
 
     /**
      * Creates a {@link SceneSession} instance that holds no session yet.
@@ -38,10 +43,11 @@ public final class SceneSession implements AutoCloseable {
 
         this.session = null;
         this.owned   = null;
+        this.pacer   = null;
     }
 
     /**
-     * @return the held session, or {@code null} before the first session opens
+     * @return the held session, or {@code null} before the first session opens and after {@link #close()}
      */
     public @Nullable GameSession findSession() {
         return this.session;
@@ -77,7 +83,8 @@ public final class SceneSession implements AutoCloseable {
 
     /**
      * Leaves the game of the held session: ends the profile's session with the report of the whole session and stops measuring the held session,
-     * which stays held. If the stage of the client shows the session, the game is left there ({@link GameStage#leave}).
+     * which stays held. If the stage of the client shows the session, the game is left there ({@link GameStage#leave}). A later {@link #open} or
+     * {@link #openShared} of the session shows the game again.
      */
     public void leave() {
         this.profile.end();
@@ -96,7 +103,8 @@ public final class SceneSession implements AutoCloseable {
     }
 
     /**
-     * Leaves the game of the held session ({@link #leave()}), then closes the session the scene owns ({@link GameSession#close()}).
+     * Leaves the game of the held session ({@link #leave()}), then releases it and closes it if the scene owns it ({@link GameSession#close()}).
+     * Another session can be opened after that.
      */
     @Override
     public void close() {
@@ -106,6 +114,9 @@ public final class SceneSession implements AutoCloseable {
 
         this.leave();
 
+        this.session = null;
+        this.pacer   = null;
+
         if (current != null) {
             current.close();
         }
@@ -113,11 +124,16 @@ public final class SceneSession implements AutoCloseable {
 
     /**
      * Holds a session, the scene's own or not, closes the session the scene owned before unless it is the new one, measures the session and shows
-     * it on the stage of the client. A held session of another game is left on the stage before it is closed.
+     * it on the stage of the client. A held session of another game is left on the stage before it is closed. Does nothing if the session is held,
+     * measured and shown with the pacer.
      */
     private void replace(@NotNull GameSession opened, @Nullable GameSession ownedSession, @NotNull SimulationPacer pacer) {
         GameSession held = this.session;
         GameSession previous = this.owned;
+
+        if (held == opened && previous == ownedSession && this.pacer == pacer && this.profile.isMeasuring() && this.isShown()) {
+            return;
+        }
 
         if (held != null && !held.isSameGame(opened)) {
             this.leaveStage();
@@ -125,9 +141,15 @@ public final class SceneSession implements AutoCloseable {
 
         this.session = opened;
         this.owned   = ownedSession;
+        this.pacer   = pacer;
 
         if (previous != null && previous != opened) {
             previous.close();
+
+            // The closed session removed the compute lane from the driver that both sessions use.
+            if (previous.isSameGame(opened)) {
+                opened.getDriver().setCompute(opened.getWork().getCompute());
+            }
         }
 
         this.profile.start(opened, pacer);

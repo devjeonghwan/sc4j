@@ -130,7 +130,8 @@ The client handles requests only at the start of a frame. In each frame it
 Each participant of a network game is its own client. A program that controls several participants starts each client with its own control port and connects to each of them.
 
 - A held client keeps its connection to the other participants: it receives and answers their messages. It sends no commands for new ticks, so the other participants run only the ticks that they can run without them and then wait.
-- If the commands for the next tick did not arrive yet, the advance does not stop. It waits for them without a limit, and the client time does not change meanwhile. Set `timeLimit` to end the wait, for example if the other participants dropped this client: the result then has `stoppedBy` `timeLimit`, and `ticksRun` contains the ticks that ran before.
+- If the commands for the next tick did not arrive yet, the advance does not stop. It waits for them without a limit, and the client time does not change meanwhile. Set `timeLimit` to end the wait: the result then has `stoppedBy` `timeLimit`, and `ticksRun` contains the ticks that ran before.
+- If the other participants drop this client, its game ends with the reason `dropped` (section 7), and a running advance stops with `ended`. A held client can detect this only during its next advance.
 - Send `Game.advance` with the same number of ticks to all controlled clients before you wait for a response. If only one client is advanced, it waits for the others.
 - A participant without a control port follows its host time. It waits while another participant is held, and its user can drop that participant when the game permits it.
 - In a game that runs ticks before all commands arrived (rollback), the last ticks are predictions. The client corrects them when the commands arrive, also while it is held, so the state and the state hash of a tick can change. The condition of an advance and the listeners of `control.on("tick", ...)` see the predicted state, and a corrected tick is reported again.
@@ -182,7 +183,7 @@ A tick that exceeds `tickTimeLimit` is ended:
 - The limit applies to the ticks of the advance. A tick after `Game.resume` and the ticks of `control.press` and `control.click` have the default limit.
 - A limit that no tick exceeds does not change the game or its state hashes.
 - A tick is ended only in a loop of the mod that checks for the request to end it. If a tick still runs after the limit elapsed a second time, the client sends the event `Game.tickStalled` (section 7). It handles no further request until the tick ends; a program that does not want to wait ends the process of the client.
-- The mod can exclude a tick in which a debugger paused.
+- The mod can exclude a tick in which a debugger paused. `Game.tickStalled` is not sent for such a tick.
 - There is no limit for the listeners that run after a tick and for the work of a game while it loads.
 
 ### 6.2 `Page`
@@ -280,12 +281,12 @@ Parameters of `Game.ended`:
 
 | Parameter | Value |
 |---|---|
-| `reason` | `outcome`: the game is decided; `finished`: a replay reached its end; `error`: the game failed or could not start; `stalled`: a tick exceeded its time limit (section 6.1); `left`: the game was left before another end; or a reason that the mod defines |
+| `reason` | `outcome`: the game is decided; `finished`: a replay reached its end; `error`: the game failed or could not start; `stalled`: a tick exceeded its time limit (section 6.1); `dropped`: the other participants removed this client from an undecided network game; `left`: the game was left before another end; or a reason that the mod defines |
 | `message` | a readable description; can be empty |
 | `tick` | the number of ticks that the game ran; `0` for a game that could not start |
 | `details` | an object with texts, numbers and booleans. A decided game with a local player has `result`: `victory`, `defeat` or `draw`. A game with the reason `stalled` has `milliseconds`: the time limit. The mod can add values |
 
-`Game.ended` is sent once per game, before the response to the advance that it stopped. The outcome of a network game is sent when the game is left.
+`Game.ended` is sent once per game, before the response to the advance that it stopped. The outcome of a network game is sent when the game is left, or when the other participants drop this client.
 
 Parameters of `Game.desynced` and `Game.departed`, the events of a network game:
 
@@ -300,7 +301,7 @@ Parameters of `Game.desynced` and `Game.departed`, the events of a network game:
 | both | `player` | the number of the player, `0` for the first, whose state differs or who departed; absent if the participant is no player or is not known |
 
 - `Game.desynced` is sent for each difference that the client detects, not only for the first. The game continues unless the mod ends it.
-- `Game.departed` is sent once per participant. The departure of the client itself is not reported.
+- `Game.departed` is sent once per participant. The departure of the client itself is not reported; a drop ends its game with the reason `dropped`.
 - Both are sent before the response to the advance during which they occurred, and before its condition is evaluated. What happens while a client is held can be reported only during its next advance.
 
 `Game.tickStalled` is sent at most once per tick, while the tick runs. `control.on` does not receive it, because its listeners do not run during a tick.

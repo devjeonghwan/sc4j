@@ -386,7 +386,7 @@ final class HeldNetworkGameTest {
     }
 
     @Test
-    void a_dropped_machine_is_reported_to_the_other_machine_only() throws IOException {
+    void a_dropped_machine_is_reported_to_the_other_machine_and_ends_its_own_game() throws IOException {
         for (SessionRules rules : createRules()) {
             try (Machines machines = new Machines(rules)) {
                 SimulationAdvance hostAdvance = machines.host.advance(TICKS);
@@ -397,10 +397,18 @@ final class HeldNetworkGameTest {
 
                 Assertions.assertEquals(List.of(DepartureKind.DROPPED), machines.host.departures.stream().map(PeerDeparture::getKind).toList());
 
-                machines.guest.advance(TICKS);
-                machines.runFrames(SETTLING_FRAMES);
+                SimulationAdvance guestAdvance = machines.guest.advance(TICKS);
 
+                machines.runUntil(guestAdvance::isDone);
+
+                Assertions.assertEquals(SimulationAdvance.Stop.ENDED, guestAdvance.findStop());
                 Assertions.assertEquals(List.of(), machines.guest.departures, "the own departure is not reported");
+                Assertions.assertEquals(SimulationEnd.DROPPED_REASON, Objects.requireNonNull(machines.guest.stage.findEnd()).getReason());
+                Assertions.assertNull(machines.host.stage.findEnd());
+
+                machines.guest.stage.leave();
+
+                Assertions.assertEquals(SimulationControl.State.ENDED, machines.guest.control.getState());
             }
         }
     }

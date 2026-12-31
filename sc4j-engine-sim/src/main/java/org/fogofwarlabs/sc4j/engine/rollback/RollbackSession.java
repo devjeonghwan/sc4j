@@ -319,7 +319,7 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
-     * @return the departures the session took from its transport so far, in their order
+     * @return the departures the session took from its transport so far, in their order, including a drop of the local participant by the others
      */
     @Override
     public @NotNull List<@NotNull PeerDeparture> getDepartures() {
@@ -533,14 +533,28 @@ public final class RollbackSession implements NetworkSession {
 
     /**
      * Brings the game up to date without running a new tick: takes the confirmed ticks and the arrived inputs, rolls back to the first tick
-     * that ran with a wrong prediction and runs up to the present again within the re-simulation budget.
+     * that ran with a wrong prediction and runs up to the present again within the re-simulation budget. If the others dropped this machine, reports
+     * its departure once and changes nothing else.
      *
      * @return {@code true} if the game reached the present, {@code false} if the session left, or the re-simulation continues at the next call
      * @throws UncheckedIOException if a received input is not an input of the engine format with commands of the game, or a snapshot does not restore
      */
     @Override
     public boolean update() {
-        if (this.left || this.transport.findLocalDeparture() != null) {
+        if (this.left) {
+            return false;
+        }
+
+        PeerDeparture localDeparture = this.transport.findLocalDeparture();
+
+        if (localDeparture != null) {
+            if (!this.departures.hasDeparted(localDeparture.getPeer())) {
+                int tick = this.timeline.getTick();
+
+                LOGGER.info("ROLLBACK: {0} at tick {1}.", localDeparture, tick);
+                this.departures.report(localDeparture, tick);
+            }
+
             return false;
         }
 

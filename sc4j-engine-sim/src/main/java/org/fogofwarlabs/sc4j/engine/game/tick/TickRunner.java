@@ -42,10 +42,9 @@ public final class TickRunner {
      */
     private static final long NO_RUN = -1L;
     /**
-     * The number of the lowest bits of {@link #run} that hold the state of the stop request. The bits above hold the tick.
+     * The number of the lowest bits of {@link #run} that hold whether a stop was requested and refused. The bits above hold the tick.
      */
     private static final int STOP_BITS = 2;
-    private static final long STOP_MASK = (1L << STOP_BITS) - 1;
     private static final long STOP_REQUESTED = 1L;
     private static final long STOP_REFUSED = 2L;
 
@@ -121,7 +120,20 @@ public final class TickRunner {
      * @return {@code true} if the end of the running tick was requested ({@link #requestStop}), {@code false} otherwise
      */
     public boolean isStopRequested() {
-        return (this.run.get() & STOP_MASK) == STOP_REQUESTED;
+        long current = this.run.get();
+
+        return current != NO_RUN && (current & STOP_REQUESTED) != 0;
+    }
+
+    /**
+     * Returns whether later requests to end the running tick are refused. Can be called on any thread.
+     *
+     * @return {@code true} if {@link #refuseStop()} was called during the running tick, {@code false} otherwise
+     */
+    public boolean isStopRefused() {
+        long current = this.run.get();
+
+        return current != NO_RUN && (current & STOP_REFUSED) != 0;
     }
 
     /**
@@ -225,19 +237,16 @@ public final class TickRunner {
 
         this.stopTimeLimit = timeLimit;
 
-        return this.run.compareAndSet(running, running | STOP_REQUESTED) || this.run.get() == (running | STOP_REQUESTED);
+        return this.run.compareAndSet(running, running | STOP_REQUESTED) || this.getRunningTick() == tick && this.isStopRequested();
     }
 
     /**
      * Refuses later requests to end the running tick ({@link #requestStop}), for example for a tick in which a debugger paused. An earlier request
-     * stays. Does nothing while no tick runs. Can be called on any thread.
+     * stays. A {@link org.fogofwarlabs.sc4j.engine.session.TickWatch} does not report the tick after the call. Does nothing while no tick runs. Can
+     * be called on any thread.
      */
     public void refuseStop() {
-        long current = this.run.get();
-
-        if (current != NO_RUN && (current & STOP_MASK) == 0) {
-            this.run.compareAndSet(current, current | STOP_REFUSED);
-        }
+        this.run.updateAndGet(current -> current == NO_RUN ? NO_RUN : current | STOP_REFUSED);
     }
 
     /**

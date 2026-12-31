@@ -214,7 +214,7 @@ public final class LockstepSession implements NetworkSession {
     }
 
     /**
-     * @return the departures the session took from its transport so far, in their order
+     * @return the departures the session took from its transport so far, in their order, including a drop of the local participant by the others
      */
     @Override
     public @NotNull List<@NotNull PeerDeparture> getDepartures() {

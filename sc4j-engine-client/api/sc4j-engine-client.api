@@ -1015,6 +1015,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder {
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setTerrainLayer(org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setUnitLayer(org.fogofwarlabs.sc4j.engine.client.world.layer.WorldLayer);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setWaitingDialog(org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartFactory<org.fogofwarlabs.sc4j.engine.client.hud.WaitingDialog>);
+  public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setWaitingDialogShown(boolean);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder setWorldView(org.fogofwarlabs.sc4j.engine.client.game.GameScreen$PartFactory<org.fogofwarlabs.sc4j.engine.client.world.layer.WorldView>);
   public org.fogofwarlabs.sc4j.engine.client.game.GameScreen$Builder(org.fogofwarlabs.sc4j.engine.session.GameSession, org.fogofwarlabs.sc4j.engine.client.view.GameView, org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack, org.fogofwarlabs.sc4j.engine.client.text.Font, org.fogofwarlabs.sc4j.engine.client.projection.WorldProjection, org.fogofwarlabs.sc4j.engine.client.view.ContentNames, java.util.Locale);
 }

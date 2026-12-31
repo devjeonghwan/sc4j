@@ -6,9 +6,13 @@ import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
+import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -16,6 +20,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Tests that a {@link GameStage} without a control reports the shown games, their ticks and their ends and does not change their pace.
@@ -70,6 +75,52 @@ final class GameStageTest {
         }
     }
 
+    /**
+     * Reports the departures that the test adds.
+     */
+    private static final class DepartureStatus implements SessionStatus {
+        private final @NotNull SessionRoster roster;
+        private final @NotNull List<@NotNull PeerDeparture> departures;
+
+        private DepartureStatus(@NotNull SessionRoster roster) {
+            this.roster     = roster;
+            this.departures = new ArrayList<>();
+        }
+
+        @Override
+        public @NotNull SessionRoster getRoster() {
+            return this.roster;
+        }
+
+        @Override
+        public @NotNull List<@NotNull PeerDeparture> getDepartures() {
+            return this.departures;
+        }
+
+        @Override
+        public @Nullable WaitingState findWaitingState() {
+            return null;
+        }
+
+        @Override
+        public @NotNull SessionStatistics getStatistics() {
+            return Assertions.fail("The stage reads no statistics.");
+        }
+
+        @Override
+        public boolean isSettled() {
+            return true;
+        }
+
+        @Override
+        public void dropWaitingPeers() {
+        }
+
+        @Override
+        public void leave(@NotNull DepartureReason reason) {
+        }
+    }
+
     private static @NotNull Game createGame() {
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
                 .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
@@ -104,6 +155,11 @@ final class GameStageTest {
         this.log   = new StageLog();
 
         this.stage.addListener(this.log);
+    }
+
+    private void updateStage() {
+        this.stage.beginUpdate();
+        this.stage.endUpdate();
     }
 
     @Test
@@ -193,6 +249,76 @@ final class GameStageTest {
         changedEvents.onDesync(mismatch, 8, 5);
 
         Assertions.assertEquals(List.of("changed", "desynced 7 4", "ended left", "left"), this.log.calls);
+    }
+
+    @Test
+    void a_network_game_ends_when_the_other_participants_drop_the_local_one() {
+        LockstepPeer local = new LockstepPeer(0);
+        LockstepPeer other = new LockstepPeer(1);
+
+        for (boolean decided : new boolean[]{false, true}) {
+            Simulation simulation = new Simulation(createGame());
+            Player player = simulation.getGame().getPlayer(0);
+            DepartureStatus status = new DepartureStatus(SessionRoster.of(List.of(local, other), Arrays.asList(player, null), local));
+            SimulationDriver driver = new SimulationDriver() {
+                @Override
+                public @NotNull Simulation getSimulation() {
+                    return simulation;
+                }
+
+                @Override
+                public boolean runTick() {
+                    return false;
+                }
+            };
+
+            this.stage.show(SessionFactory.createNetwork(new DirectWorkService().getRoot(), driver, createCommands(), player, new LocalInputs(),
+                                                         status, new NetworkEvents()), createPacer());
+
+            if (decided) {
+                simulation.getGame().getOutcome().decide(player, PlayerOutcome.DEFEAT);
+            }
+
+            status.departures.add(new PeerDeparture(other, DepartureKind.DROPPED, DepartureReason.NONE));
+            status.departures.add(new PeerDeparture(local, DepartureKind.LEFT, DepartureReason.LEAVE));
+            this.updateStage();
+
+            Assertions.assertNull(this.stage.findEnd(), "the local participant was not dropped");
+
+            status.departures.add(new PeerDeparture(local, DepartureKind.DROPPED, DepartureReason.NONE));
+            this.updateStage();
+
+            Assertions.assertEquals(decided ? SimulationEnd.OUTCOME_REASON : SimulationEnd.DROPPED_REASON,
+                                    Objects.requireNonNull(this.stage.findEnd()).getReason());
+        }
+    }
+
+    @Test
+    void a_replay_ends_at_the_end_of_the_player_that_the_driver_of_the_game_contains() throws IOException {
+        ReplayStart.Factory starts = () -> new ReplayStart(new Simulation(createGame()), TickInputs.NONE, ReplayEnd.atTick(TICKS));
+        ReplayPlayer player = new ReplayPlayer(starts, ReplayPlayer.PauseMode.NO_TICKS, TICKS);
+        SimulationDriver driver = new SimulationDriver() {
+            @Override
+            public @NotNull Simulation getSimulation() {
+                return player.getSimulation();
+            }
+
+            @Override
+            public boolean runTick() {
+                return player.runTick();
+            }
+        };
+
+        this.stage.show(SessionFactory.createReplay(new DirectWorkService().getRoot(), driver, player, createCommands()), player.getPacer());
+        this.stage.beginUpdate();
+
+        while (!player.isFinished()) {
+            player.update(TICK_MILLISECONDS);
+        }
+
+        this.stage.endUpdate();
+
+        Assertions.assertEquals(SimulationEnd.FINISHED_REASON, Objects.requireNonNull(this.stage.findEnd()).getReason());
     }
 
     @Test

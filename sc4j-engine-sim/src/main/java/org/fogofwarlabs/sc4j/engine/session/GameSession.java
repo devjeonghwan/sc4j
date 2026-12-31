@@ -56,6 +56,8 @@ public final class GameSession implements AutoCloseable {
     private final @Nullable Player localPlayer;
     private final @Nullable CommandSink commandSink;
 
+    private final @Nullable ReplayPlayer replayPlayer;
+
     private final @Nullable SessionStatus networkStatus;
     private final @Nullable NetworkEvents networkEvents;
 
@@ -68,6 +70,7 @@ public final class GameSession implements AutoCloseable {
      * @param commands      the command types of the game by id
      * @param localPlayer   the player that this machine plays, or {@code null} for a session without local player
      * @param commandSink   the sink of the local player's commands, or {@code null} for a session without local player
+     * @param replayPlayer  the player of the replay, or {@code null} for a session without one
      * @param networkStatus the status of the network session of a network game, or {@code null} for a session without one
      * @param networkEvents the listeners of the desyncs and departures of a network game, or {@code null} for another session
      */
@@ -77,6 +80,7 @@ public final class GameSession implements AutoCloseable {
                 @NotNull CommandRegistry<? extends CommandType<?>> commands,
                 @Nullable Player localPlayer,
                 @Nullable CommandSink commandSink,
+                @Nullable ReplayPlayer replayPlayer,
                 @Nullable SessionStatus networkStatus,
                 @Nullable NetworkEvents networkEvents) {
         this.kind = kind;
@@ -87,6 +91,8 @@ public final class GameSession implements AutoCloseable {
 
         this.localPlayer = localPlayer;
         this.commandSink = commandSink;
+
+        this.replayPlayer = replayPlayer;
 
         this.networkStatus = networkStatus;
         this.networkEvents = networkEvents;
@@ -148,6 +154,15 @@ public final class GameSession implements AutoCloseable {
      */
     public @Nullable CommandSink findCommandSink() {
         return this.commandSink;
+    }
+
+    /**
+     * Finds the player of the replay. The driver of the session ({@link #getDriver()}) is this player or a driver of the game around it.
+     *
+     * @return the player, or {@code null} for a session of another kind and for a replay without a {@link ReplayPlayer}
+     */
+    public @Nullable ReplayPlayer findReplayPlayer() {
+        return this.replayPlayer;
     }
 
     /**

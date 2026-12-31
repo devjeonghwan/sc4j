@@ -12,13 +12,14 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 
 /**
  * Drives the frames of a client that an external program controls. It opens the control port, runs the requests and the operations of the program
  * at the start of each frame, and reads the client time from the {@link SimulationControl}, which holds and advances the shown game.
  * <p>
- * A {@link TickWatch} requests the end of a tick that exceeds its time limit ({@link SimulationControl#findTickTimeLimit()}).
+ * The {@link TickWatch} of the client requests the end of a tick that exceeds its time limit ({@link SimulationControl#getTickTimeLimit()}).
  * <p>
  * The frames of an advance are not drawn, except its last one. Window input reaches the client only while the client time follows the host time
  * ({@link WindowInputFilter}).
@@ -26,6 +27,27 @@ import java.util.function.LongSupplier;
 @ApiStatus.Internal
 public final class ControlledFrameDriver implements FrameDriver {
     private static final @NotNull String CLOSED_MESSAGE = "The client closed.";
+    /**
+     * The time that a tick of a network game is delayed before the frame loop waits between two frames. A tick is usually delayed for a shorter time
+     * if the turns of the other participants arrive without a pause.
+     */
+    private static final long DELAY_NANOSECONDS = TimeUnit.MILLISECONDS.toNanos(5);
+
+    /**
+     * Sends the event {@code Game.tickStalled} for a tick that did not end after the request.
+     */
+    private final class StopListener implements TickWatch.Listener {
+        /**
+         * Called once for a tick that did not end after the watch requested it.
+         *
+         * @param tick         the tick
+         * @param milliseconds the time that the tick has run in milliseconds
+         */
+        @Override
+        public void onStopIgnored(int tick, long milliseconds) {
+            ControlledFrameDriver.this.gameDomain.sendTickStalled(tick, milliseconds);
+        }
+    }
 
     private final @NotNull SceneClient client;
     private final int port;
@@ -35,7 +57,6 @@ public final class ControlledFrameDriver implements FrameDriver {
 
     private final @NotNull SimulationControl simulation;
     private final @NotNull GameDomain gameDomain;
-    private final @NotNull TickWatch tickWatch;
 
     private final @NotNull ControlOperations operations;
     private final @NotNull ControlInput input;
@@ -45,6 +66,10 @@ public final class ControlledFrameDriver implements FrameDriver {
     private final @NotNull ClientControl control;
 
     private long hostTime;
+
+    private boolean tickDelayed;
+    private long delayStartNanoseconds;
+    private boolean delayLong;
 
     /**
      * Creates a {@link ControlledFrameDriver} instance whose port is closed ({@link #start()}).
@@ -73,12 +98,15 @@ public final class ControlledFrameDriver implements FrameDriver {
         PageDomain pageDomain = new PageDomain(this.inspector, this.operations, game, this.pictures);
 
         this.gameDomain = new GameDomain(this.inspector, this.console, this.operations, game, events);
-        this.tickWatch  = new TickWatch(this.simulation::findTickTimeLimit, this.gameDomain::sendTickStalled);
 
         this.windowInputFilter = new WindowInputFilter(this.simulation);
         this.control           = new ClientControl(this.simulation, this.inspector, this.console);
 
         this.hostTime = 0L;
+
+        this.tickDelayed           = false;
+        this.delayStartNanoseconds = 0L;
+        this.delayLong             = false;
 
         stage.addListener(events);
 
@@ -133,9 +161,9 @@ public final class ControlledFrameDriver implements FrameDriver {
     }
 
     /**
-     * Returns whether a drag may clip the pointer of the window.
+     * Returns whether the client may clip and move the pointer of the window ({@link SceneClient#canClipPointer()}).
      *
-     * @return {@code true} if a drag may clip the pointer, {@code false} otherwise
+     * @return {@code true} if the client may clip and move the pointer, {@code false} otherwise
      */
     @Override
     public boolean canClipPointer() {
@@ -143,10 +171,22 @@ public final class ControlledFrameDriver implements FrameDriver {
     }
 
     /**
+     * Returns the time limit of the ticks that run now, which the {@link TickWatch} of the client applies. Can be called on any thread.
+     *
+     * @return the limit in milliseconds, or {@link SimulationAdvance#NO_TIME_LIMIT}
+     */
+    @Override
+    public long getTickTimeLimit() {
+        return this.simulation.getTickTimeLimit();
+    }
+
+    /**
      * Returns how the frame loop waits after the frame that ended.
      * <p>
      * The next frame starts immediately while an operation is pending or runs, except for an advance that is pending until a game is shown while the
-     * window is minimized. The frame loop waits for window events while the client time is held and there is no operation.
+     * window is minimized, and for an advance whose next tick has required the turns of other participants for several milliseconds
+     * ({@link SimulationControl#isTickDelayed()}), after which the frame loop waits a short time. The frame loop waits for window events while the
+     * client time is held and there is no operation.
      *
      * @param minimized {@code true} if the window is minimized and has no framebuffer, {@code false} otherwise
      * @return the wait
@@ -154,6 +194,10 @@ public final class ControlledFrameDriver implements FrameDriver {
     @Override
     public @NotNull Wait getWait(boolean minimized) {
         if (this.operations.isBusy()) {
+            if (this.delayLong) {
+                return Wait.SHORT;
+            }
+
             return minimized && this.isGameAwaited() ? Wait.EVENTS : Wait.NONE;
         }
 
@@ -170,7 +214,7 @@ public final class ControlledFrameDriver implements FrameDriver {
     /**
      * Prepares the driver before the first scene is created.
      * <p>
-     * Opens the control port and starts the watch of the ticks.
+     * Opens the control port and adds the listener of the ticks that do not end.
      *
      * @throws IOException if a port that the driver needs cannot be opened
      */
@@ -183,7 +227,7 @@ public final class ControlledFrameDriver implements FrameDriver {
                                             exception.getMessage());
         }
 
-        this.tickWatch.start(this.client.getWork());
+        this.client.getTickWatch().addListener(new StopListener());
     }
 
     /**
@@ -258,6 +302,7 @@ public final class ControlledFrameDriver implements FrameDriver {
         this.gameDomain.sendEvents();
         this.simulation.endUpdate();
         this.cancelOnQuit();
+        this.measureDelay();
     }
 
     /**
@@ -294,18 +339,31 @@ public final class ControlledFrameDriver implements FrameDriver {
     /**
      * Disposes resources. Called after the scenes closed.
      * <p>
-     * Stops the watch of the ticks, sends the pending events, answers the operations with an error, closes the script console, sends the queued
-     * messages to the connections and closes the port.
+     * Sends the pending events, answers the operations with an error, closes the script console, sends the queued messages to the connections and
+     * closes the port.
      */
     @Override
     public void close() {
-        this.tickWatch.close();
-
         this.gameDomain.sendEvents();
         this.operations.failAll(CLOSED_MESSAGE);
 
         this.console.close();
         this.inspector.stop();
+    }
+
+    /**
+     * Measures how long the tick of an advance is delayed by other participants.
+     */
+    private void measureDelay() {
+        boolean delayed = this.simulation.isTickDelayed();
+        long now = System.nanoTime();
+
+        if (delayed && !this.tickDelayed) {
+            this.delayStartNanoseconds = now;
+        }
+
+        this.tickDelayed = delayed;
+        this.delayLong   = delayed && now - this.delayStartNanoseconds >= DELAY_NANOSECONDS;
     }
 
     private void cancelOnQuit() {

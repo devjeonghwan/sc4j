@@ -89,7 +89,9 @@ final class PacedGame {
      * @return {@code true} if the game is a replay that seeks and runs ticks without the pacer, {@code false} otherwise
      */
     boolean isSeeking() {
-        return this.session.getDriver() instanceof ReplayPlayer player && player.isSeeking();
+        ReplayPlayer player = this.session.findReplayPlayer();
+
+        return player != null && player.isSeeking();
     }
 
 

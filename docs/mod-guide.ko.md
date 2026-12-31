@@ -1241,7 +1241,8 @@ HUD 위젯:
 
 세션:
 
-- `SessionFactory.createLocal`, `createReplay`, `createNetwork`는 게임 자신의 `SimulationDriver`를 감싸는 경우도 포함해 헤드리스 `GameSession`을 만듭니다. 네트워크 게임의 세션에는 `createNetwork`가 받은 `NetworkEvents`가 있습니다(`findNetworkEvents()`).
+- `SessionFactory.createLocal`, `createReplay`, `createNetwork`는 게임 자신의 `SimulationDriver`를 감싸는 경우도 포함해 헤드리스 `GameSession`을 만듭니다. 네트워크 게임의 세션에는 `createNetwork`가 받은 `NetworkEvents`가 있고(`findNetworkEvents()`), 리플레이의 세션에는 `ReplayPlayer`가 있습니다(`findReplayPlayer()`).
+  - 자기 드라이버 안에 `ReplayPlayer`가 있는 리플레이는 둘 다 넘깁니다: `createReplay(parent, driver, player, commands)`. 그러면 엔진이 리플레이의 끝과 탐색을 알아냅니다.
   - 각각 먼저 세션 작업 범위의 부모(클라이언트의 범위, 클라이언트가 없으면 모드 실행의 범위)를 받으며, 세션마다 자기 자식 범위를 가집니다.
   - 각각 게임이나 드라이버 뒤에 게임의 커맨드 레지스트리(`GameSource.getCommands()`)를 받고 세션이 이를 가지므로, 클라이언트는 보여 주는 게임의 커맨드 타입에 닿습니다(`GameSession.getCommands()`).
 - 세션의 속도는 `SimulationPacer`가 맞춥니다. `setGameClock(game.getClock())` 뒤에는 게임 시계의 현재 틱 속도를 따르고(엔진의 게임과 리플레이 씬이 그렇게 함), 아니면 `setTickRate`의 속도로 돕니다. 틱마다 속도 주기의 몫을 정수 마이크로초로 쓰므로 초당 60틱이 정확히 맞습니다.
@@ -1249,8 +1250,12 @@ HUD 위젯:
 - 게임의 `GameView`에서 그리고, 커맨드는 세션의 `CommandSink`로 보냅니다.
 - 제어 포트가 있는 클라이언트([2.13.1절](#2131-외부-프로그램으로-클라이언트-제어하기))에서는 정지한 게임의 페이서도 정지합니다. `update`는 지난 시간과 관계없이 진행 요청의 틱만 실행합니다.
 - 모든 클라이언트에는 씬이 게임을 표시하는 `GameStage`(`SceneClient.getStage()`)가 있습니다. `SceneSession`은 자기 세션에 대해 이 스테이지의 `show`, `leave`, `end`를 호출합니다.
-- `SceneSession`을 쓰지 않는 씬은 이 메서드를 직접 호출합니다. 페이서의 첫 갱신 전에 `show(session, pacer)`, 세션을 닫기 전에 `leave()`, 네트워크 실패처럼 스테이지가 세션에서 알아낼 수 없는 끝에는 `end(end)`를 호출합니다.
+- 표시하는 동안 세션이나 페이서가 바뀔 수 있는 게임은 프레임마다 `open(session, pacer)`을, 다른 소유자가 닫는 세션이면 `openShared`를 호출합니다. 바뀐 것이 없는 호출은 아무 일도 하지 않으며, 드라이버가 같은 다른 세션이나 페이서는 표시된 게임을 이어 갑니다. `SceneSession` 하나로 클라이언트의 모든 게임을 차례로 다룰 수 있습니다.
+- `SceneSession`을 쓰지 않는 씬은 이 메서드를 직접 호출합니다. 페이서의 첫 갱신 전에 `show(session, pacer)`, 세션을 닫기 전에 `leave()`, 네트워크 실패처럼 스테이지가 세션에서 알아낼 수 없는 끝에는 `end(end)`를 호출합니다. 표시되기 전에 실패한 게임도 `end(end)`를 호출합니다.
 - 스테이지의 `getTick()`과 `findEnd()`는 표시된 게임의 틱 수와 끝을 반환합니다. `GameStageListener`(`addListener`)는 게임이 표시되거나 스테이지에서 제거될 때, 틱마다, 게임이 끝날 때마다, 그리고 네트워크 게임의 디싱크(`onDesynced`)와 다른 참가자의 이탈(`onDeparted`)마다 호출됩니다.
+- 네트워크 게임의 다른 참가자들이 이 클라이언트를 내보내면 스테이지는 게임을 `SimulationEnd.DROPPED_REASON`으로 끝내고, 승패가 정해졌으면 그 승패로 끝냅니다. 그 뒤에 무엇을 보여 줄지는 씬이 정합니다.
+- `SceneClient.getTickWatch()`는 `TickWatch`를 반환합니다. `TickWatch`는 5초 동안 실행된 틱을 그 스레드의 스택과 함께 `SIM STALL`로 로그에 남깁니다. `TickWatch.Listener`(`addListener`)는 감시 스레드에서 호출됩니다. 그런 틱에는 `onTickStalled`가, 시간 제한 뒤에도 끝나지 않은 틱에는 `onStopIgnored`가 호출됩니다([2.13.1절](#2131-외부-프로그램으로-클라이언트-제어하기)).
+- 창의 포인터를 직접 가두거나 옮기는 게임은 그 전에 `SceneClient.canClipPointer()`를 호출합니다. 숨긴 창과 제어 포트가 있는 클라이언트에서는 결과가 `false`입니다.
 
 카메라:
 
@@ -1355,7 +1360,7 @@ HUD 위젯:
   - 월드 레이어와 배치 레이어는 `WorldLayer.setTheme`으로 테마를 받습니다.
   - 월드 레이어는 부분 단계가 부르는 `WorldLayer.update(FrameTime)`에서 시간 있는 시각을 돌립니다.
 - `setHud`(게임 자신의 `HudLayer`).
-- `setWaitingDialog`(`WaitingDialog`, 네트워크 세션에서만 만듦. 기본값은 화면 글꼴의 엔진 창).
+- `setWaitingDialog`(`WaitingDialog`, 네트워크 세션에서만 만듦. 기본값은 화면 글꼴의 엔진 창). 대기를 직접 보여 주는 게임은 `setWaitingDialogShown(false)`로 이 창이 없는 화면을 만듭니다.
 - `setNotices`(`ScreenNotices`, 기본값 `StandardScreenNotices`, `screen.addListener`로 더하고 `removeListener`로 빼는 `HudListener`들의 공급원: HUD 누름, 선택, 거부된 행동). 대기를 시작한 생산자는 `ProductionWaitStartedEvent`이며, 클라이언트는 이를 표시 버스(`PartContext.findPresentationEvents()`)에서 듣습니다.
 - `setInput`(`ScreenInput`. 컨텍스트의 `getIssuerStep()`과 `getHudStep()`은 게임 자신의 경로를 위한 화면의 단계).
 
@@ -1720,7 +1725,7 @@ registration.registerSaveFormat(files -> new EngineSaveFormat(files.getIdentity(
   - `rename(entry, baseName)`은 저장된 게임의 이름을 바꿉니다. 복사와 삭제는 파일에 합니다: `entry.getFile().delete()`.
   - `readPlayback(file)`과 `readSave(file)`은 폴더 안이나 다른 곳의 파일을, 그것을 알아보는 형식으로 읽습니다.
 - `AutomaticReplay`는 진행 중인 게임의 리플레이를 스스로 저장하며, 늘 같은 파일에 씁니다: `new AutomaticReplay(run.getReplays(), recording::write)`, 또는 마지막 게임의 리플레이 같은 `LocalFile` 하나.
-  - `storeAtEnd()`는 끝에서 한 번 저장합니다. `SimulationWatchdog`의 멈춤 리스너인 `storeStalled()`는 틱이 멈춘 동안 그때까지의 커맨드를 저장합니다.
+  - `storeAtEnd()`는 끝에서 한 번 저장합니다. `storeStalled()`는 틱이 멈춘 동안 그때까지의 커맨드를 저장하며, `TickWatch.Listener.onTickStalled`(`SceneClient.getTickWatch()`)에서 호출합니다.
   - `findStored()`는 그 파일을 주며, 처음 쓰기 전에는 `null`입니다. 새 게임에는 새 인스턴스를 씁니다.
 - 엔진 기본 클라이언트는 게임의 리플레이를 `run.getReplays()`에 저장하고, `GameFileListScene.createReplayList`가 나열합니다.
 
@@ -2054,8 +2059,9 @@ RoomSession<NetworkAddress> session = factory.host(rooms, rules, room, "Host", "
 - 게임: `createGame(start, games)`(이 기계의 게임을 만들 때).
 - 시뮬레이션과 입력: `createSimulation(game)`과 `getInputsWrapper()`.
 - 세션: `createSession(simulation, start, transport, commands)`(기본값은 팩토리의 규칙, 정책, 예측, 스냅샷 간격을 쓰는 `NetworkGameStart.createNetworkSession`). 게임 자신의 세션은 `NetworkSession`을 구현합니다.
-- 클라이언트: 자기 네트워크를 돌리는 게임은 `SessionFactory.createNetwork(parent, driver, commands, localPlayer, outgoing, status, events)`에 `SessionStatus`를 넘기므로, `GameScreen`과 `WaitingDialog`가 그 대기를 보여 줍니다.
+- 클라이언트: 자기 네트워크를 돌리는 게임은 `SessionFactory.createNetwork(parent, driver, commands, localPlayer, outgoing, status, events)`에 `SessionStatus`를 넘기므로, `GameScreen`과 `WaitingDialog`가 그 대기를 보여 줍니다. 관전자의 세션에는 로컬 플레이어도 싱크도 없으므로 두 인수 모두 `null`입니다.
   - 이 게임은 `NetworkEvents`를 만들고, 찾은 디싱크마다 `onDesync`를, 이탈한 참가자마다 한 번 `onDeparture`를 호출합니다. `SessionStatus`가 없으면 자기 참가자의 이탈은 알리지 않습니다.
+  - 엔진은 자기 참가자가 내보내진 것을 `SessionStatus.getDepartures()`에서 알아냅니다. `SessionStatus`가 없는 게임은 표시된 게임을 직접 `SimulationEnd.DROPPED_REASON`으로 끝냅니다(`GameStage.end`).
   - 페이서가 정지한 동안에도 프레임마다 `SimulationDriver`와 네트워크를 갱신해 연결을 유지합니다. 페이서가 정지한 동안 다른 참가자에 대한 대기를 끝내(`WaitingState.clear()`) 기다리는 시간이 정지 뒤에 다시 시작하게 합니다.
   - 틱을 다시 실행할 수 있는 드라이버는 `SimulationDriver.getPresentTick()`을 구현합니다. 이 메서드는 다시 실행한 틱을 세지 않은 틱 수를 반환합니다.
 
@@ -2382,10 +2388,10 @@ ClientFactory factory = client -> {
 - `sendScriptEvent(event, values...)`는 스크립트 코드가 `control.on(event, listener)`로 추가한 리스너를 호출합니다.
 - `addDomain(domain)`은 `ScriptInspectorDomain`([2.7.5절](#275-디버깅과-devtools))의 메서드를 추가하고, `sendEvent(domain, event, parameters)`는 그 도메인을 켠 연결에 이벤트를 보냅니다. `Game`, `Page`, `Input`, `Runtime`, `Debugger`는 엔진이 쓰는 이름입니다.
 - `getSimulationControl()`은 표시된 게임을 정지하고 진행하는 `SimulationControl`을 반환합니다. `SimulationControl`의 `getState()`는 게임이 정지했는지, 진행 중인지, 실행 중인지, 끝났는지를 반환합니다.
-- `SessionScene.endGame(end)`이나 `SceneSession.end(end)`는 엔진이 알아낼 수 없는 끝을 알립니다. `SimulationEnd.ofFailure(exception)`은 오류로 생긴 끝을 만들며, 예외가 `StalledTickException`이거나 그것 때문에 생겼으면 이유는 `stalled`입니다. `SimulationEnd.Builder`는 모드가 정한 이유와 세부 값을 가진 끝을 만듭니다.
+- `SessionScene.endGame(end)`이나 `SceneSession.end(end)`는 엔진이 알아낼 수 없는 끝을 알립니다. `SimulationEnd.ofFailure(exception)`은 오류로 생긴 끝을 만들며, 예외가 `StalledTickException`이거나 그것 때문에 생겼으면 이유는 `stalled`입니다. `SimulationEnd.Builder`는 모드가 정한 이유와 세부 값을 가진 끝을 만들고, `end.toBuilder()`는 이미 있는 끝에 세부 값을 추가합니다.
 - `SimulationControl.setMaximumFrameTime(milliseconds)`는 진행의 한 프레임이 더하는 클라이언트 시간을 제한합니다. 더 긴 틱의 길이는 여러 프레임에 나누어 더합니다. 기본값은 제한 없음입니다.
 - 제어는 시간 제한(기본 10초)을 넘은 틱을 게임이 허용한 곳에서만 중단합니다. 맵 데이터에 따라 길이가 달라지는 반복문은 반복마다 `game.getTickRunner().isStopRequested()`를 검사하고, 결과가 `true`이면 `StalledTickException`(`StalledTickException.create(tickRunner)`)을 던집니다. 하위 클래스에 반복문을 설명하는 값을 담을 수 있습니다. 그러면 게임이 `SimulationEnd.STALLED_REASON`으로 끝납니다. 이 예외는 씬의 업데이트 밖으로 전달되며, 씬이 잡지 않으면 클라이언트가 종료됩니다. 게임의 상태를 계속 읽을 수 있게 하려면 씬이 `game.getTickRunner().findFailure()`가 반환하는 예외를 잡고 다른 예외는 다시 던집니다. 설정 틱은 중단되지 않습니다.
-- `TickRunner.refuseStop()`은 실행 중인 틱을 제한에서 제외합니다. 디버거의 일시 정지 시간도 틱의 시간에 포함되므로, 자체 `ScriptInspector`가 있는 모드는 `ScriptInspectorTarget.onPaused()`에서 이 메서드를 호출합니다.
+- `TickRunner.refuseStop()`은 실행 중인 틱을 제한과 `TickWatch`의 보고에서 제외합니다. 디버거의 일시 정지 시간도 틱의 시간에 포함되므로, 자체 `ScriptInspector`가 있는 모드는 `ScriptInspectorTarget.onPaused()`에서 이 메서드를 호출합니다.
 - 시간이 걸리지 않는 틱(`SimulationPacer.setUntimedTicks`)이 있는 게임은 `UntimedTicks.getClientMicroseconds()`를 구현해 진행이 그 틱마다 더하는 클라이언트 시간을 정합니다. 기본값은 0입니다.
 - 클라이언트가 보여 주는 모든 것에는 컴퓨터의 시계가 아니라 클라이언트 시간(`SceneClient.getTime()`)을 쓰세요. 클라이언트 시간은 게임이 정지한 동안 변하지 않습니다. `SceneClient.isTimeHeld()`는 클라이언트 시간이 정지했는지 반환하며, 제어가 없으면 항상 `false`입니다.
 - 모드의 함수, 메서드, 이벤트는 프로그램을 작성하는 사람을 위해 문서로 남기세요.

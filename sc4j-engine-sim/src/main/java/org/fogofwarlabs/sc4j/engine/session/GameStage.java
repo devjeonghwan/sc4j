@@ -20,8 +20,10 @@ import org.jetbrains.annotations.Nullable;
  * shown and left while its scene opened. {@link #endUpdate} and {@link #leave} detect these ends:
  * {@link SimulationEnd#ERROR_REASON} for a failed simulation, {@link SimulationEnd#STALLED_REASON} if a
  * {@link org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException} failed it, {@link SimulationEnd#OUTCOME_REASON} for a decided local game with
- * participants, {@link SimulationEnd#FINISHED_REASON} for a replay whose {@link ReplayPlayer} reached the replay's end. The outcome of a network
- * game is evaluated only in {@link #leave}. The stage does not stop a game that ended.
+ * participants, {@link SimulationEnd#FINISHED_REASON} for a replay whose {@link ReplayPlayer} ({@link GameSession#findReplayPlayer()}) reached the
+ * replay's end, and {@link SimulationEnd#DROPPED_REASON} for an undecided network game whose status reports that the other participants dropped the
+ * local one ({@link SessionStatus#getDepartures()}). The outcome of a network game is evaluated only in {@link #leave} and after such a drop. The
+ * stage does not stop a game that ended.
  */
 public final class GameStage {
     private final @NotNull GameReporter reporter;

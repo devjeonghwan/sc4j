@@ -376,6 +376,7 @@ final class TickRunnerTest {
         phase.action = running -> {
             running.refuseStop();
 
+            Assertions.assertTrue(running.isStopRefused());
             Assertions.assertFalse(running.requestStop(0, TIME_LIMIT));
             Assertions.assertFalse(running.isStopRequested());
             Assertions.assertEquals(0, running.getRunningTick());
@@ -383,12 +384,17 @@ final class TickRunnerTest {
 
         simulation.tick();
 
+        Assertions.assertFalse(runner.isStopRefused());
+
         phase.action = running -> {
-            Assertions.assertTrue(running.requestStop(1, TIME_LIMIT), "the refusal ended with its tick");
+            Assertions.assertFalse(running.isStopRefused(), "the refusal ended with its tick");
+            Assertions.assertTrue(running.requestStop(1, TIME_LIMIT));
 
             running.refuseStop();
 
             Assertions.assertTrue(running.isStopRequested(), "an earlier request stays");
+            Assertions.assertTrue(running.isStopRefused());
+            Assertions.assertEquals(1, running.getRunningTick());
         };
 
         simulation.tick();

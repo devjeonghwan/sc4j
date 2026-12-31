@@ -1,0 +1,148 @@
+package org.fogofwarlabs.sc4j.engine.app;
+
+import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
+import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
+import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
+import org.fogofwarlabs.sc4j.engine.game.GameSetup;
+import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.game.TickRate;
+import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
+import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
+import org.fogofwarlabs.sc4j.engine.script.inspector.DevToolsClientScenario;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.NetworkEvents;
+import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
+import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
+import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.net.URI;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Tests how the frame loop waits while an advance is delayed by the other participants of a network game.
+ */
+final class DelayedAdvanceTest {
+    private static final int TICK_MILLISECONDS = 10;
+    private static final long DELAY_MILLISECONDS = 20L;
+    private static final long LIMIT_SECONDS = 20L;
+
+    /**
+     * Shows a network game without local player whose ticks run while {@link #available} is {@code true}.
+     */
+    private static final class NetworkScene implements ClientScene, SimulationDriver {
+        private final @NotNull Simulation simulation;
+        private final @NotNull SimulationPacer pacer;
+
+        private @Nullable GameSession session;
+        private boolean available;
+
+        private NetworkScene() {
+            GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).build();
+
+            this.simulation = new Simulation(Game.create(new GameDefinition.Builder().build(), setup));
+            this.pacer      = new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS));
+
+            this.session   = null;
+            this.available = false;
+        }
+
+        @Override
+        public @NotNull Simulation getSimulation() {
+            return this.simulation;
+        }
+
+        @Override
+        public boolean runTick() {
+            if (this.available) {
+                this.simulation.tick();
+            }
+
+            return this.available;
+        }
+
+        @Override
+        public void open(@NotNull SceneClient context) {
+            CommandRegistry<CommandType<?>> commands = new CommandRegistry<>(0);
+
+            commands.freeze();
+
+            GameSession opened = SessionFactory.createNetwork(context.getWork(), this, commands, null, null, null, new NetworkEvents());
+
+            this.session = opened;
+
+            context.getStage().show(opened, this.pacer);
+        }
+
+        @Override
+        public void update(long time) {
+            this.pacer.update(0, Objects.requireNonNull(this.session)::runTick);
+        }
+
+        @Override
+        public void draw(@NotNull Canvas surface) {
+        }
+
+        @Override
+        public void close() {
+            Objects.requireNonNull(this.session).close();
+        }
+    }
+
+    @Test
+    void the_frame_loop_waits_a_short_time_once_a_tick_is_delayed(@TempDir @NotNull Path storage) throws Exception {
+        ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+        LaunchRequest request = new LaunchRequest.Builder().setControlPort(0).build();
+        NetworkScene scene = new NetworkScene();
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, request, canvas)) {
+            client.start(started -> scene);
+
+            SimulationControl control = Objects.requireNonNull(client.findControl()).getSimulationControl();
+            FrameDriver driver = client.getDriver();
+            int port = URI.create(Objects.requireNonNull(client.findControl()).getSocketUrl()).getPort();
+
+            try (DevToolsClientScenario program = DevToolsClientScenario.connect(port, () -> {
+            })) {
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(LIMIT_SECONDS);
+
+                program.post("Game.advance", Map.of("ticks", 1));
+
+                while (!control.isTickDelayed()) {
+                    Assertions.assertTrue(System.nanoTime() < deadline, "the advance starts");
+
+                    client.runFrame(TICK_MILLISECONDS, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+                }
+
+                Assertions.assertEquals(FrameDriver.Wait.NONE, driver.getWait(false), "the tick is delayed since this frame");
+
+                Thread.sleep(DELAY_MILLISECONDS);
+                client.runFrame(TICK_MILLISECONDS, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+
+                Assertions.assertEquals(FrameDriver.Wait.SHORT, driver.getWait(false));
+                Assertions.assertEquals(FrameDriver.Wait.SHORT, driver.getWait(true));
+
+                scene.available = true;
+
+                client.runFrame(TICK_MILLISECONDS, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+
+                Assertions.assertEquals(FrameDriver.Wait.NONE, driver.getWait(false), "the program can send its next request");
+                Assertions.assertEquals(1, client.getStage().getTick());
+            }
+        }
+    }
+}

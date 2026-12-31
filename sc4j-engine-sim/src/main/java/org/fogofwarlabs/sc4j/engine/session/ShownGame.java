@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
 import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
+import org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind;
 import org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
 import org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener;
@@ -14,6 +15,26 @@ import org.jetbrains.annotations.Nullable;
  * {@link GameReporter}.
  */
 final class ShownGame {
+    private static final @NotNull String DROPPED_MESSAGE = "The other participants dropped this client from the game.";
+
+    /**
+     * Tests whether the other participants dropped the local one.
+     */
+    private static boolean isLocalDropped(@Nullable SessionStatus status) {
+        if (status == null) {
+            return false;
+        }
+
+        for (PeerDeparture departure : status.getDepartures()) {
+            if (departure.getKind() == DepartureKind.DROPPED && departure.getPeer() == status.getRoster().getLocal().getPeer()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+
     private final @NotNull GameReporter reporter;
     private final @NotNull DesyncListener desyncListener;
     private final @NotNull PeerDepartureListener departureListener;
@@ -90,9 +111,11 @@ final class ShownGame {
     }
 
     /**
-     * Creates the end of the game if its simulation failed, its replay finished or its outcome is decided.
+     * Creates the end of the game if its simulation failed, its replay finished, its outcome is decided or the other participants dropped the local
+     * one.
      *
-     * @param leaving {@code true} if the game is being left, {@code false} otherwise; the outcome of a network game is evaluated only then
+     * @param leaving {@code true} if the game is being left, {@code false} otherwise; the outcome of a network game is evaluated only then and
+     *                after a drop of the local participant
      * @return the created {@link SimulationEnd} instance, or {@code null} if the game did not end
      */
     @Nullable SimulationEnd findEnd(boolean leaving) {
@@ -106,19 +129,25 @@ final class ShownGame {
         }
 
         if (kind == GameSession.Kind.REPLAY) {
-            boolean finished = current.getDriver() instanceof ReplayPlayer player && player.isFinished();
+            ReplayPlayer player = current.findReplayPlayer();
+            boolean finished = player != null && player.isFinished();
 
             return finished ? new SimulationEnd.Builder(SimulationEnd.FINISHED_REASON).setMessage("The replay is finished.").build() : null;
         }
 
         GameOutcome outcome = this.simulation.getGame().getOutcome();
         Player localPlayer = current.findLocalPlayer();
+        boolean dropped = kind == GameSession.Kind.NETWORK && isLocalDropped(current.findNetworkStatus());
 
-        if (kind == GameSession.Kind.NETWORK && !leaving || outcome.getParticipants().isEmpty() || !outcome.isGameOver()) {
+        if (kind == GameSession.Kind.NETWORK && !leaving && !dropped) {
             return null;
         }
 
-        return SimulationEnd.ofOutcome(localPlayer != null ? outcome.getOutcome(localPlayer) : null);
+        if (!outcome.getParticipants().isEmpty() && outcome.isGameOver()) {
+            return SimulationEnd.ofOutcome(localPlayer != null ? outcome.getOutcome(localPlayer) : null);
+        }
+
+        return dropped ? new SimulationEnd.Builder(SimulationEnd.DROPPED_REASON).setMessage(DROPPED_MESSAGE).build() : null;
     }
 
     /**

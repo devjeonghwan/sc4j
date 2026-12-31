@@ -10,18 +10,31 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
-import java.util.function.Supplier;
 
 /**
- * Watches the running tick of a game on a thread of its own and requests its end when it exceeds its {@link TickTimeLimit}
- * ({@link TickRunner#requestStop}). If the tick still runs after the limit elapsed a second time, the listener is called once.
+ * Watches the running tick of the game shown on a {@link GameStage} on a thread of its own.
  * <p>
- * The watch reads the running tick at intervals that are a fraction of the limit. The time of a tick counts from the first read that finds it, so
- * no tick ends before its limit.
+ * A tick that still runs after {@value #STALL_MILLISECONDS} ms is logged once as {@code SIM STALL} with the stack of the thread that runs it, and
+ * {@link Listener#onTickStalled} is called. If the ticks have a time limit, the watch requests the end of a tick that exceeds it
+ * ({@link TickRunner#requestStop}); if the tick still runs after the limit elapsed a second time, {@link Listener#onStopIgnored} is called once.
+ * <p>
+ * The watch neither reports nor ends a tick for which {@link TickRunner#refuseStop()} was called, for example while a debugger holds the scripts of
+ * the game.
+ * <p>
+ * The watch reads the running tick at intervals. The time of a tick counts from the first read that finds it, so no tick ends before its limit. It
+ * includes the commands and the phases of the tick, and not the listeners that are called after them.
  */
 public final class TickWatch implements AutoCloseable {
+    /**
+     * The time in milliseconds after which a running tick is reported as stalled.
+     */
+    public static final long STALL_MILLISECONDS = 5_000L;
+
     private static final @NotNull Logger LOGGER = Logger.of(TickWatch.class);
     private static final @NotNull String THREAD_NAME = "tick-watch";
 
@@ -33,67 +46,156 @@ public final class TickWatch implements AutoCloseable {
     private static final long MAXIMUM_PERIOD_MILLISECONDS = 250;
 
     /**
-     * Receives the ticks that did not end after the request.
+     * Receives the ticks that do not return. The methods are called on the thread of the watch while the tick changes the game, so they must not read
+     * the state of the game. A {@link RuntimeException} that they throw is logged.
      */
-    @FunctionalInterface
     public interface Listener {
         /**
-         * Called on the thread of the watch, once for a tick, while the tick still runs.
+         * Called once for a tick that has run for {@value TickWatch#STALL_MILLISECONDS} ms. The default does nothing.
          *
          * @param tick         the tick
          * @param milliseconds the time that the tick has run in milliseconds
          */
-        void onTickStalled(int tick, long milliseconds);
+        default void onTickStalled(int tick, long milliseconds) {
+        }
+
+        /**
+         * Called once for a tick that did not end after the watch requested it. The default does nothing.
+         *
+         * @param tick         the tick
+         * @param milliseconds the time that the tick has run in milliseconds
+         */
+        default void onStopIgnored(int tick, long milliseconds) {
+        }
     }
 
-    private final @NotNull Supplier<@Nullable TickTimeLimit> timeLimit;
+    /**
+     * Stores the runner of the shown game's ticks for the thread of the watch.
+     */
+    private final class StageListener implements GameStageListener {
+        /**
+         * Called when a game was shown, before the first update of its pacer.
+         *
+         * @param session the session of the game
+         * @param pacer   the pacer that runs the game's ticks
+         */
+        @Override
+        public void onShown(@NotNull GameSession session, @NotNull SimulationPacer pacer) {
+            this.watch(session);
+        }
+
+        /**
+         * Called when the shown game continues with another session, pacer or simulation: after {@link GameStage#show} of the same game
+         * ({@link GameSession#isSameGame}) and after a replay restarted its simulation.
+         *
+         * @param session the current session of the game
+         * @param pacer   the current pacer of the game's ticks
+         */
+        @Override
+        public void onSessionChanged(@NotNull GameSession session, @NotNull SimulationPacer pacer) {
+            this.watch(session);
+        }
+
+        /**
+         * Called after the shown game was removed from the stage ({@link GameStage#leave}). Its session is still open, and
+         * {@link GameStage#findSession} returns {@code null}.
+         */
+        @Override
+        public void onLeft() {
+            TickWatch.this.shownRunner = null;
+        }
+
+        private void watch(@NotNull GameSession session) {
+            TickWatch.this.tickThread  = Thread.currentThread();
+            TickWatch.this.shownRunner = session.getGame().getTickRunner();
+        }
+    }
+
+    private final @NotNull LongSupplier timeLimit;
     private final @NotNull LongSupplier nanoClock;
-    private final @NotNull Listener listener;
+    private final @NotNull List<@NotNull Listener> listeners;
 
     private @Nullable ServiceThread thread;
 
     /**
-     * The runner of the watched tick, or {@code null} while no tick is watched.
+     * The thread of the stage, which runs the ticks. Written before {@link #shownRunner}.
+     */
+    private volatile @Nullable Thread tickThread;
+    /**
+     * The runner of the shown game's ticks, or {@code null} while no game is shown.
+     */
+    private volatile @Nullable TickRunner shownRunner;
+
+    /**
+     * The runner of the watched tick, or {@code null} while no tick is watched. This field and the following ones are used on the thread of the watch
+     * only.
      */
     private @Nullable TickRunner tickRunner;
     private int tick;
     private long startNanoseconds;
+    private boolean stallReported;
     private boolean stopRequested;
     private long requestMilliseconds;
-    private boolean reported;
+    private boolean ignoredReported;
 
     /**
-     * Creates a {@link TickWatch} instance that is not started.
+     * Creates a {@link TickWatch} instance that is not started and adds its listener to the stage.
      *
-     * @param timeLimit returns the time limit of the ticks that run now, or {@code null} for none; called on the thread of the watch
-     * @param listener  the listener
+     * @param stage     the stage that shows the games
+     * @param timeLimit returns the time limit of the ticks that run now in milliseconds, or {@link SimulationAdvance#NO_TIME_LIMIT}; called on the
+     *                  thread of the watch
      */
-    public TickWatch(@NotNull Supplier<@Nullable TickTimeLimit> timeLimit, @NotNull Listener listener) {
-        this(timeLimit, System::nanoTime, listener);
+    public TickWatch(@NotNull GameStage stage, @NotNull LongSupplier timeLimit) {
+        this(stage, timeLimit, System::nanoTime);
     }
 
     /**
-     * Creates a {@link TickWatch} instance with another clock that is not started.
+     * Creates a {@link TickWatch} instance with another clock that is not started, and adds its listener to the stage.
      *
-     * @param timeLimit returns the time limit of the ticks that run now, or {@code null} for none; called on the thread of the watch
+     * @param stage     the stage that shows the games
+     * @param timeLimit returns the time limit of the ticks that run now in milliseconds, or {@link SimulationAdvance#NO_TIME_LIMIT}; called on the
+     *                  thread of the watch
      * @param nanoClock the clock in nanoseconds
-     * @param listener  the listener
      */
-    TickWatch(@NotNull Supplier<@Nullable TickTimeLimit> timeLimit, @NotNull LongSupplier nanoClock, @NotNull Listener listener) {
+    TickWatch(@NotNull GameStage stage, @NotNull LongSupplier timeLimit, @NotNull LongSupplier nanoClock) {
         this.timeLimit = timeLimit;
         this.nanoClock = nanoClock;
-        this.listener  = listener;
+        this.listeners = new CopyOnWriteArrayList<>();
 
         this.thread = null;
+
+        this.tickThread  = null;
+        this.shownRunner = null;
 
         this.tickRunner          = null;
         this.tick                = TickRunner.NO_RUNNING_TICK;
         this.startNanoseconds    = 0L;
+        this.stallReported       = false;
         this.stopRequested       = false;
         this.requestMilliseconds = 0L;
-        this.reported            = false;
+        this.ignoredReported     = false;
+
+        stage.addListener(new StageListener());
     }
 
+
+    /**
+     * Adds a listener after the others. Can be called on any thread.
+     *
+     * @param listener the listener
+     */
+    public void addListener(@NotNull Listener listener) {
+        this.listeners.add(listener);
+    }
+
+    /**
+     * Removes a listener. Does nothing if it was not added. Can be called on any thread; a call of the listener that already began can still run.
+     *
+     * @param listener the listener
+     */
+    public void removeListener(@NotNull Listener listener) {
+        this.listeners.remove(listener);
+    }
 
     /**
      * Starts the thread of the watch.
@@ -110,29 +212,31 @@ public final class TickWatch implements AutoCloseable {
     }
 
     /**
-     * Reads the running tick once and requests its end or calls the listener if its time elapsed.
+     * Reads the running tick once, and reports it or requests its end if its time elapsed.
      *
      * @return the time until the next check in milliseconds
      */
     long check() {
-        TickTimeLimit limit = this.timeLimit.get();
-        TickRunner runner = limit != null ? limit.getTickRunner() : null;
+        long limit = this.timeLimit.getAsLong();
+        TickRunner runner = this.shownRunner;
         int running = runner != null ? runner.getRunningTick() : TickRunner.NO_RUNNING_TICK;
 
-        if (limit == null || running == TickRunner.NO_RUNNING_TICK) {
+        if (runner == null || running == TickRunner.NO_RUNNING_TICK) {
             this.tickRunner = null;
         } else if (runner != this.tickRunner || running != this.tick || this.stopRequested && !runner.isStopRequested()) {
             this.tickRunner       = runner;
             this.tick             = running;
             this.startNanoseconds = this.nanoClock.getAsLong();
+            this.stallReported    = false;
             this.stopRequested    = false;
-            this.reported         = false;
-        } else {
-            this.checkTick(runner, limit.getMilliseconds());
+            this.ignoredReported  = false;
+        } else if (!runner.isStopRefused()) {
+            this.checkTick(runner, limit);
         }
 
-        return limit == null ? MAXIMUM_PERIOD_MILLISECONDS
-                             : Math.clamp(limit.getMilliseconds() / CHECKS_PER_LIMIT, MINIMUM_PERIOD_MILLISECONDS, MAXIMUM_PERIOD_MILLISECONDS);
+        return limit == SimulationAdvance.NO_TIME_LIMIT
+               ? MAXIMUM_PERIOD_MILLISECONDS
+               : Math.clamp(limit / CHECKS_PER_LIMIT, MINIMUM_PERIOD_MILLISECONDS, MAXIMUM_PERIOD_MILLISECONDS);
     }
 
     /**
@@ -149,26 +253,60 @@ public final class TickWatch implements AutoCloseable {
         this.thread = null;
     }
 
-    private void checkTick(@NotNull TickRunner runner, long milliseconds) {
+    private void checkTick(@NotNull TickRunner runner, long limit) {
         long elapsed = TimeUnit.NANOSECONDS.toMillis(this.nanoClock.getAsLong() - this.startNanoseconds);
 
-        if (elapsed < milliseconds) {
-            return;
+        if (limit != SimulationAdvance.NO_TIME_LIMIT && elapsed >= limit) {
+            this.requestStop(runner, elapsed, limit);
         }
 
+        if (!this.stallReported && elapsed >= STALL_MILLISECONDS) {
+            this.stallReported = true;
+
+            this.logStall(elapsed);
+            this.callListeners(listener -> listener.onTickStalled(this.tick, elapsed));
+        }
+    }
+
+    private void requestStop(@NotNull TickRunner runner, long elapsed, long limit) {
         if (!this.stopRequested) {
-            this.stopRequested       = runner.requestStop(this.tick, milliseconds);
+            this.stopRequested       = runner.requestStop(this.tick, limit);
             this.requestMilliseconds = elapsed;
 
             return;
         }
 
-        if (!this.reported && elapsed - this.requestMilliseconds >= milliseconds) {
-            this.reported = true;
+        if (!this.ignoredReported && elapsed - this.requestMilliseconds >= limit) {
+            this.ignoredReported = true;
 
             LOGGER.warning("TICK WATCH: tick {0} has run {1} ms and did not end after the request.", this.tick, elapsed);
 
-            this.listener.onTickStalled(this.tick, elapsed);
+            this.callListeners(listener -> listener.onStopIgnored(this.tick, elapsed));
+        }
+    }
+
+    private void logStall(long elapsed) {
+        Thread stalled = this.tickThread;
+        StringBuilder stack = new StringBuilder();
+
+        if (stalled == null) {
+            return;
+        }
+
+        for (StackTraceElement element : stalled.getStackTrace()) {
+            stack.append(System.lineSeparator()).append("    at ").append(element);
+        }
+
+        LOGGER.warning("SIM STALL: tick {0} has run {1} ms on thread {2}{3}", this.tick, elapsed, stalled.getName(), stack);
+    }
+
+    private void callListeners(@NotNull Consumer<@NotNull Listener> call) {
+        for (Listener listener : this.listeners) {
+            try {
+                call.accept(listener);
+            } catch (RuntimeException exception) {
+                LOGGER.warning("TICK WATCH: a listener failed: {0}", exception);
+            }
         }
     }
 }

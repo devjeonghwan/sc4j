@@ -64,7 +64,8 @@ import java.util.function.Function;
  *     <li>the {@link PlacementLayer}, by default one that shows the queued sites of the selection;</li>
  *     <li>the {@link WorldView}, by default the terrain, unit, selection, rally, placement and fog layers ({@link #createStandardWorldLayers});</li>
  *     <li>the {@link HudLayer}, by default with the console plate, resource bar, minimap, selection panel and command card;</li>
- *     <li>the {@link WaitingDialog} of a network session, by default in the screen's font;</li>
+ *     <li>the {@link WaitingDialog} of a network session, by default in the screen's font, unless it is off
+ *     ({@link Builder#setWaitingDialogShown});</li>
  *     <li>the {@link ScreenNotices}, by default a {@link StandardScreenNotices};</li>
  *     <li>the {@link ScreenInput}, by default the pointer capture, the camera driver's keys, the issuer, the HUD and the selection in this
  *     order;</li>
@@ -349,6 +350,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         private @Nullable PartFactory<PlacementLayer> placementFactory;
         private @Nullable PartFactory<WorldView> worldViewFactory;
         private @Nullable PartFactory<HudLayer> hudFactory;
+        private boolean waitingDialogShown;
         private @Nullable PartFactory<WaitingDialog> waitingDialogFactory;
         private @Nullable PartFactory<ScreenNotices> noticesFactory;
         private @Nullable PartFactory<ScreenInput> inputFactory;
@@ -399,6 +401,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
             this.placementFactory     = null;
             this.worldViewFactory     = null;
             this.hudFactory           = null;
+            this.waitingDialogShown   = true;
             this.waitingDialogFactory = null;
             this.noticesFactory       = null;
             this.inputFactory         = null;
@@ -564,6 +567,19 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
          */
         public @NotNull Builder setHud(@Nullable PartFactory<HudLayer> factory) {
             this.hudFactory = factory;
+
+            return this;
+        }
+
+        /**
+         * Sets whether the screen of a network session has a waiting dialog. The default is {@code true}. A game that shows the wait for the other
+         * participants with its own widgets sets {@code false}; the factory of the dialog ({@link #setWaitingDialog}) is then not called.
+         *
+         * @param waitingDialogShown {@code true} for a screen with the dialog, {@code false} for a screen without one
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setWaitingDialogShown(boolean waitingDialogShown) {
+            this.waitingDialogShown = waitingDialogShown;
 
             return this;
         }
@@ -1015,8 +1031,9 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         this.standardFogLayer     = builder.worldViewFactory == null ? findFogLayer(this.worldView) : null;
 
         this.hud           = create(context, builder.hudFactory, GameScreen::createStandardHud);
-        this.waitingDialog = network != null ? create(context, builder.waitingDialogFactory, parts -> createStandardWaitingDialog(parts, network))
-                                             : null;
+        this.waitingDialog = network != null && builder.waitingDialogShown
+                             ? create(context, builder.waitingDialogFactory, parts -> createStandardWaitingDialog(parts, network))
+                             : null;
         this.notices       = create(context, builder.noticesFactory, GameScreen::createStandardNotices);
 
         this.refusalNotices = new RefusalNotices();
@@ -1261,7 +1278,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
-     * @return the network waiting dialog of a session with a network status, or {@code null} for a local game or a replay
+     * @return the network waiting dialog of a session with a network status, or {@code null} for a local game, a replay and a screen without the
+     *         dialog ({@link Builder#setWaitingDialogShown})
      */
     public @Nullable WaitingDialog findWaitingDialog() {
         return this.waitingDialog;

@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.engine.app;
 import org.fogofwarlabs.sc4j.engine.app.control.ClientControl;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.session.GameStage;
+import org.fogofwarlabs.sc4j.engine.session.SimulationAdvance;
+import org.fogofwarlabs.sc4j.engine.session.TickWatch;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -10,15 +12,21 @@ import java.util.function.LongSupplier;
 
 /**
  * Drives the frames of a client without a control: the client time of a frame is the time that the frame loop passes to it, all window input
- * reaches the client, and each frame is drawn unless a scene skips it.
+ * reaches the client, and each frame is drawn unless a scene skips it. The ticks have no time limit.
  */
 final class HostFrameDriver implements FrameDriver {
+    private final boolean hidden;
+
     private long time;
 
     /**
      * Creates a {@link HostFrameDriver} instance at the client time {@code 0}.
+     *
+     * @param hidden {@code true} if the window of the client stays hidden, {@code false} otherwise
      */
-    HostFrameDriver() {
+    HostFrameDriver(boolean hidden) {
+        this.hidden = hidden;
+
         this.time = 0L;
     }
 
@@ -61,13 +69,23 @@ final class HostFrameDriver implements FrameDriver {
     }
 
     /**
-     * Returns whether a drag may clip the pointer of the window.
+     * Returns whether the client may clip and move the pointer of the window ({@link SceneClient#canClipPointer()}).
      *
-     * @return {@code true} if a drag may clip the pointer, {@code false} otherwise
+     * @return {@code true} if the client may clip and move the pointer, {@code false} otherwise
      */
     @Override
     public boolean canClipPointer() {
-        return true;
+        return !this.hidden;
+    }
+
+    /**
+     * Returns the time limit of the ticks that run now, which the {@link TickWatch} of the client applies. Can be called on any thread.
+     *
+     * @return the limit in milliseconds, or {@link SimulationAdvance#NO_TIME_LIMIT}
+     */
+    @Override
+    public long getTickTimeLimit() {
+        return SimulationAdvance.NO_TIME_LIMIT;
     }
 
     /**

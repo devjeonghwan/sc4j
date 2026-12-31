@@ -25,6 +25,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 
 /**
  * Runs a mod's client on a window of a {@link ClientPlatform}: the engine's main loop of every mod with a client.
@@ -65,6 +66,10 @@ public final class ClientShell implements HostApplication {
      * The longest wait for a window event in seconds between two frames ({@link FrameDriver.Wait#EVENTS}).
      */
     private static final double EVENT_WAIT_SECONDS = 0.01;
+    /**
+     * The time between two frames for {@link FrameDriver.Wait#SHORT}.
+     */
+    private static final long SHORT_WAIT_NANOSECONDS = TimeUnit.MILLISECONDS.toNanos(1);
 
     private static final @NotNull String CONTROL_LINE_PREFIX = "SC4J control: ";
 
@@ -173,11 +178,15 @@ public final class ClientShell implements HostApplication {
     /**
      * Returns the frame rate limit of the frame just run; the host reads it after a presented frame.
      *
-     * @return the frame limit in effect ({@link ClientDisplay#getAppliedFrameLimit}), {@code 0} for {@link FrameDriver.Wait#NONE} or without a limit
+     * @return the frame limit in effect ({@link ClientDisplay#getAppliedFrameLimit}), {@code 0} for {@link FrameDriver.Wait#NONE} and
+     *         {@link FrameDriver.Wait#SHORT} or without a limit
      */
     @Override
     public int getFrameRateLimit() {
-        return this.client.getDriver().getWait(false) == FrameDriver.Wait.NONE ? 0 : this.display.getAppliedFrameLimit();
+        return switch (this.client.getDriver().getWait(false)) {
+            case NONE, SHORT -> 0;
+            case EVENTS, FRAME_LIMIT -> this.display.getAppliedFrameLimit();
+        };
     }
 
     /**
@@ -209,7 +218,7 @@ public final class ClientShell implements HostApplication {
      * The window first steps aside for a waiting question of the mod or comes back after its answer ({@link ClientUserPrompt#update}). The window
      * events were polled before; the client runs its frame on the framebuffer, which the window presents unless the scene skipped the frame
      * ({@link SceneClient#skipFrame}). While the window has no framebuffer (minimized) the client runs its frame without drawing. After the
-     * frame the shell waits shortly for window events if the driver of the frames requires it ({@link FrameDriver.Wait#EVENTS}).
+     * frame the shell waits shortly, for window events or a fixed time, if the driver of the frames requires it ({@link FrameDriver.Wait}).
      *
      * @return what the frame did
      * @throws IOException if the frame cannot read or write a file it needs
@@ -226,7 +235,7 @@ public final class ClientShell implements HostApplication {
         if (width <= 0 || height <= 0) {
             FrameResult result = this.client.runFrame(this.readTime(), width, height);
 
-            this.waitEvents(true);
+            this.waitForNextFrame(true);
             this.client.getProfile().cancelFrame();
 
             return result;
@@ -254,15 +263,18 @@ public final class ClientShell implements HostApplication {
         if (result == FrameResult.LAST) {
             window.requestClose();
         } else {
-            this.waitEvents(false);
+            this.waitForNextFrame(false);
         }
 
         return result;
     }
 
-    private void waitEvents(boolean minimized) {
-        if (this.client.getDriver().getWait(minimized) == FrameDriver.Wait.EVENTS) {
-            this.host.waitEvents(EVENT_WAIT_SECONDS);
+    private void waitForNextFrame(boolean minimized) {
+        switch (this.client.getDriver().getWait(minimized)) {
+            case EVENTS -> this.host.waitEvents(EVENT_WAIT_SECONDS);
+            case SHORT -> LockSupport.parkNanos(SHORT_WAIT_NANOSECONDS);
+            case NONE, FRAME_LIMIT -> {
+            }
         }
     }
 

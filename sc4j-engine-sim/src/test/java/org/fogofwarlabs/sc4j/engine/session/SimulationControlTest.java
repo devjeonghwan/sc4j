@@ -763,6 +763,8 @@ final class SimulationControlTest {
         loop.control.advance(advance);
         loop.runFrame();
 
+        Assertions.assertFalse(loop.control.isTickDelayed());
+
         driver.available = false;
 
         for (int frame = 0; frame < WAITING_FRAMES; frame++) {
@@ -770,6 +772,7 @@ final class SimulationControlTest {
         }
 
         Assertions.assertNull(advance.findStop());
+        Assertions.assertTrue(loop.control.isTickDelayed());
         Assertions.assertEquals(1, advance.getTicksRun());
         Assertions.assertEquals(SimulationControl.State.ADVANCING, loop.control.getState());
         Assertions.assertEquals(CLOCK_START + 2 * TICK_MILLISECONDS, loop.time, "the length of the tick is added once");
@@ -1193,69 +1196,35 @@ final class SimulationControlTest {
     void the_ticks_have_the_time_limit_of_their_advance_or_the_default() {
         FrameLoop loop = new FrameLoop();
         SimulationControl control = loop.control;
-        GameSession session = createLocal();
 
         loop.runFrame();
 
-        Assertions.assertNull(control.findTickTimeLimit(), "no game is shown");
+        Assertions.assertEquals(SimulationAdvance.NO_TIME_LIMIT, control.getTickTimeLimit(), "no game is shown");
 
-        loop.play(session, createPacer());
+        loop.play(createLocal(), createPacer());
 
-        TickTimeLimit initial = control.findTickTimeLimit();
-
-        Assertions.assertNotNull(initial);
-        Assertions.assertEquals(SimulationAdvance.DEFAULT_TICK_TIME_LIMIT, initial.getMilliseconds());
-        Assertions.assertSame(session.getSimulation().getGame().getTickRunner(), initial.getTickRunner());
+        Assertions.assertEquals(SimulationAdvance.DEFAULT_TICK_TIME_LIMIT, control.getTickTimeLimit());
 
         control.advance(new SimulationAdvance.Builder(TICKS).setTickTimeLimit(TICK_TIME_LIMIT).build());
         loop.runFrame();
 
-        TickTimeLimit advancing = control.findTickTimeLimit();
-
-        Assertions.assertNotNull(advancing);
-        Assertions.assertEquals(TICK_TIME_LIMIT, advancing.getMilliseconds());
+        Assertions.assertEquals(TICK_TIME_LIMIT, control.getTickTimeLimit());
 
         control.hold();
         loop.runFrame();
         control.advance(new SimulationAdvance.Builder(TICKS).setTickTimeLimit(SimulationAdvance.NO_TIME_LIMIT).build());
         loop.runFrame();
 
-        Assertions.assertNull(control.findTickTimeLimit());
+        Assertions.assertEquals(SimulationAdvance.NO_TIME_LIMIT, control.getTickTimeLimit());
 
         control.release();
         loop.runFrame();
 
-        TickTimeLimit released = control.findTickTimeLimit();
-
-        Assertions.assertNotNull(released);
-        Assertions.assertEquals(SimulationAdvance.DEFAULT_TICK_TIME_LIMIT, released.getMilliseconds());
+        Assertions.assertEquals(SimulationAdvance.DEFAULT_TICK_TIME_LIMIT, control.getTickTimeLimit());
 
         loop.stage.leave();
 
-        Assertions.assertNull(control.findTickTimeLimit());
-    }
-
-    @Test
-    void show_should_set_the_time_limit_for_the_ticks_of_a_restarted_replay() throws IOException {
-        GameSession session = createReplay();
-        ReplayPlayer player = (ReplayPlayer) session.getDriver();
-        FrameLoop loop = new FrameLoop();
-        Game previous = session.getGame();
-
-        loop.play(session, player.getPacer());
-        loop.runFrame();
-        player.seek(SEEK_TICK);
-
-        loop.control.beginFrame(loop.hostTime + FRAME_MILLISECONDS);
-        player.seek(0);
-        loop.play(SessionFactory.createReplay(new DirectWorkService().getRoot(), player, createCommands()), player.getPacer());
-
-        TickTimeLimit limit = loop.control.findTickTimeLimit();
-        Game restarted = player.getSimulation().getGame();
-
-        Assertions.assertNotSame(previous, restarted);
-        Assertions.assertNotNull(limit);
-        Assertions.assertSame(restarted.getTickRunner(), limit.getTickRunner());
+        Assertions.assertEquals(SimulationAdvance.NO_TIME_LIMIT, control.getTickTimeLimit());
     }
 
     @Test
@@ -1265,10 +1234,7 @@ final class SimulationControlTest {
         loop.play(createNetwork(new NetworkDriver()), createPacer());
         loop.runFrame();
 
-        TickTimeLimit limit = loop.control.findTickTimeLimit();
-
-        Assertions.assertNotNull(limit);
-        Assertions.assertEquals(SimulationAdvance.DEFAULT_TICK_TIME_LIMIT, limit.getMilliseconds());
+        Assertions.assertEquals(SimulationAdvance.DEFAULT_TICK_TIME_LIMIT, loop.control.getTickTimeLimit());
     }
 
     @Test

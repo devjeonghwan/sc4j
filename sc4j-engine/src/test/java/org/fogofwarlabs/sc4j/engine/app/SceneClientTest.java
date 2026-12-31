@@ -785,6 +785,32 @@ final class SceneClientTest {
     }
 
     @Test
+    void a_hidden_and_a_controlled_client_do_not_clip_the_pointer(@TempDir @NotNull Path storage) throws ManifestException, ModException, IOException {
+        ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+        PointerClip dragClip = PointerClip.of(CLIP_LEFT, CLIP_TOP, CLIP_RIGHT, CLIP_BOTTOM);
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of())) {
+            try (SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+                Assertions.assertTrue(client.canClipPointer());
+            }
+
+            for (LaunchRequest request : List.of(new LaunchRequest.Builder().setHidden(true).build(),
+                                                 new LaunchRequest.Builder().setControlPort(0).build())) {
+                try (SceneClient client = ClientLaunchScenario.createClient(host, request, canvas)) {
+                    HeadlessHostWindow window = (HeadlessHostWindow) client.getDisplay().getWindow();
+
+                    client.start(started -> new DraggingScene(new ClippedDrag(dragClip)));
+                    client.runFrame(FRAME_TIME, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+                    client.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, 0, POINTER_X, POINTER_Y, false));
+
+                    Assertions.assertFalse(client.canClipPointer());
+                    Assertions.assertNull(window.findPointerClip());
+                }
+            }
+        }
+    }
+
+    @Test
     void closing_the_client_gives_the_window_its_own_clip_back(@TempDir @NotNull Path storage) throws ManifestException, ModException, IOException {
         ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
         PointerClip dragClip = PointerClip.of(CLIP_LEFT, CLIP_TOP, CLIP_RIGHT, CLIP_BOTTOM);

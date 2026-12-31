@@ -42,6 +42,7 @@ import org.fogofwarlabs.sc4j.engine.profile.Profile;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileSection;
 import org.fogofwarlabs.sc4j.engine.session.GameStage;
 import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
+import org.fogofwarlabs.sc4j.engine.session.TickWatch;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
@@ -472,6 +473,7 @@ public final class SceneClient implements AutoCloseable {
 
     private final @NotNull GameStage stage;
     private final @NotNull FrameDriver driver;
+    private final @NotNull TickWatch tickWatch;
 
     private final @NotNull List<@NotNull FrameListener> frameListeners;
     private final @NotNull FrameCaptures captures;
@@ -592,7 +594,10 @@ public final class SceneClient implements AutoCloseable {
         Integer controlPort = request.findControlPort();
 
         this.stage  = new GameStage();
-        this.driver = controlPort != null ? new ControlledFrameDriver(this, controlPort) : new HostFrameDriver();
+        this.driver = controlPort != null ? new ControlledFrameDriver(this, controlPort) : new HostFrameDriver(request.isHidden());
+
+        // The control is the first listener of the stage.
+        this.tickWatch = new TickWatch(this.stage, this.driver::getTickTimeLimit);
 
         this.frameListeners = new CopyOnWriteArrayList<>();
         this.captures       = new FrameCaptures(this.device, this.work.getBlocking());
@@ -821,6 +826,17 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
+     * Returns the watch of the ticks of the games shown on the stage ({@link #getStage()}). It runs from the start of the client ({@link #start})
+     * until the client closes. A game can add a listener, for example to store the replay while a tick stalls. The ticks have a time limit only in
+     * a client with a control ({@link #findControl()}).
+     *
+     * @return the watch, the same for the whole run
+     */
+    public @NotNull TickWatch getTickWatch() {
+        return this.tickWatch;
+    }
+
+    /**
      * @return the control of the client, or {@code null} if the launch request has no control port ({@link LaunchRequest#findControlPort()})
      */
     public @Nullable ClientControl findControl() {
@@ -897,6 +913,17 @@ public final class SceneClient implements AutoCloseable {
      */
     public boolean isTimeHeld() {
         return this.driver.isTimeHeld();
+    }
+
+    /**
+     * Returns whether the client may clip and move the pointer of its window. A client whose window stays hidden ({@link LaunchRequest#isHidden()})
+     * and a client with a control ({@link #findControl()}) must not change the pointer of the user. The client applies the result to the clips of its
+     * drags; a game that clips or moves the pointer itself ({@link HostWindow#setPointerClip}) must call this method first.
+     *
+     * @return {@code true} if the client may clip and move the pointer, {@code false} otherwise
+     */
+    public boolean canClipPointer() {
+        return this.driver.canClipPointer();
     }
 
     /**
@@ -1007,6 +1034,7 @@ public final class SceneClient implements AutoCloseable {
         }
 
         this.driver.start();
+        this.tickWatch.start(this.work);
 
         ClientScene first = factory.createFirstScene(this);
 
@@ -1411,11 +1439,11 @@ public final class SceneClient implements AutoCloseable {
 
     /**
      * Sets the window's pointer clip to the clip of the running drag within the window's own clip ({@link #cutClip}), and gives the window its
-     * own clip back once no drag clips the pointer. A clip set on the window during the drag becomes its own clip. Does nothing if the client
-     * has a control.
+     * own clip back once no drag clips the pointer. A clip set on the window during the drag becomes its own clip. Does nothing if the client may not
+     * clip the pointer ({@link #canClipPointer()}).
      */
     private void updateDragClip() {
-        if (!this.driver.canClipPointer()) {
+        if (!this.canClipPointer()) {
             return;
         }
 
@@ -1620,10 +1648,11 @@ public final class SceneClient implements AutoCloseable {
 
     /**
      * Disposes resources: stops taking the window's file drops and composition events and disables text input, then closes the layers, then
-     * every scene, then reports the end of a game that is not reported yet, then closes the control, which sends the pending game ends and answers
-     * the pending operations with an error, then gives the window back its own pointer clip if a drag ran, then ends a session of the profile still
-     * running, then closes the upload service, then stops the music and closes its tracks, then cancels the captures of frames that were not drawn,
-     * then closes the client's work scope, stops following the bound volumes and the run's settings, and closes an offscreen display the client made.
+     * every scene, then reports the end of a game that is not reported yet, then stops the watch of the ticks, then closes the control, which sends
+     * the pending game ends and answers the pending operations with an error, then gives the window back its own pointer clip if a drag ran, then
+     * ends a session of the profile still running, then closes the upload service, then stops the music and closes its tracks, then cancels the
+     * captures of frames that were not drawn, then closes the client's work scope, stops following the bound volumes and the run's settings, and
+     * closes an offscreen display the client made.
      */
     @OpenToMods("The window of the game itself.")
     @Override
@@ -1637,6 +1666,7 @@ public final class SceneClient implements AutoCloseable {
                 this.layers::close,
                 this.scenes::close,
                 this.stage::endOpening,
+                this.tickWatch::close,
                 this.driver::close,
                 this::updateDragClip,
                 this.profile::endSession,

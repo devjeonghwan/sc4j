@@ -272,6 +272,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.KeyStrokeUtils {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.SceneClient implements java.lang.AutoCloseable {
+  public boolean canClipPointer();
   public boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public boolean isInputScripted();
   public boolean isKeyDown(org.fogofwarlabs.sc4j.engine.client.input.Key);
@@ -317,6 +318,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.SceneClient implements java.
   public org.fogofwarlabs.sc4j.engine.profile.ProfileSection getPresentSection();
   public org.fogofwarlabs.sc4j.engine.profile.ProfileSection getUpdateSection();
   public org.fogofwarlabs.sc4j.engine.session.GameStage getStage();
+  public org.fogofwarlabs.sc4j.engine.session.TickWatch getTickWatch();
   public static final java.lang.String DRAW_SECTION = "draw";
   public static final java.lang.String PROFILE_LOOP_NAME = "client";
   public static final java.lang.String UPDATE_SECTION = "update";

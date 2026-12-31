@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
+import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
 import org.junit.jupiter.api.Assertions;
@@ -26,6 +27,17 @@ final class SimulationEndTest {
         Assertions.assertEquals(SimulationEnd.ERROR_REASON, described.getReason());
         Assertions.assertEquals("The map is missing.", described.getMessage());
         Assertions.assertEquals(StackOverflowError.class.getName(), unnamed.getMessage());
+    }
+
+    @Test
+    void to_builder_should_keep_the_reason_the_message_and_the_details() {
+        SimulationEnd end = SimulationEnd.ofOutcome(PlayerOutcome.VICTORY);
+        SimulationEnd extended = end.toBuilder().addDetail("score", TICK_TIME_LIMIT).build();
+
+        Assertions.assertEquals(end.getReason(), extended.getReason());
+        Assertions.assertEquals(end.getMessage(), extended.getMessage());
+        Assertions.assertEquals(Map.of(SimulationEnd.RESULT_DETAIL, "victory", "score", TICK_TIME_LIMIT), extended.getDetails());
+        Assertions.assertEquals(1, end.getDetails().size());
     }
 
     @Test

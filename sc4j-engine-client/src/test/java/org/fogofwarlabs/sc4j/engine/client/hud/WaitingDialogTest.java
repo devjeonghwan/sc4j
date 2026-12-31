@@ -200,6 +200,23 @@ final class WaitingDialogTest {
     }
 
     @Test
+    void a_screen_can_show_a_network_session_without_a_waiting_dialog() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        GameSession session = createNetworkSession(skirmish, new StalledTransport(), new LockstepPeer(1));
+        ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+
+        try (GameScreen screen = new GameScreen.Builder(session, skirmish.getView(), canvas, new UiLayerStack(), new FixedFont(),
+                                                        new SquareProjection(), type -> type.getId().getName(), Locale.ENGLISH)
+                .setWaitingDialog(context -> Assertions.fail("The factory of the dialog is not called."))
+                .setWaitingDialogShown(false)
+                .build()) {
+            screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
+
+            Assertions.assertNull(screen.findWaitingDialog());
+        }
+    }
+
+    @Test
     void waiting_dialog_shows_the_overdue_players_and_drops_them_on_a_press_once_allowed() throws IOException {
         SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
         LockstepPeer remote = new LockstepPeer(1);

@@ -13,10 +13,10 @@ import java.util.Map;
 
 /**
  * Describes why a game shown on a {@link GameStage} ended: a reason key, a human-readable message and named details. The engine defines the
- * reasons {@link #OUTCOME_REASON}, {@link #FINISHED_REASON}, {@link #ERROR_REASON}, {@link #STALLED_REASON} and {@link #LEFT_REASON}; a game can
- * use other keys for its own reasons.
+ * reasons {@link #OUTCOME_REASON}, {@link #FINISHED_REASON}, {@link #ERROR_REASON}, {@link #STALLED_REASON}, {@link #DROPPED_REASON} and
+ * {@link #LEFT_REASON}; a game can use other keys for its own reasons.
  * <p>
- * An end is immutable.
+ * An end is immutable. {@link #toBuilder()} creates a builder for an end with other details or another message.
  */
 public final class SimulationEnd {
     /**
@@ -32,9 +32,13 @@ public final class SimulationEnd {
      */
     public static final @NotNull String ERROR_REASON = "error";
     /**
-     * The reason of a game that was stopped in a tick that exceeded its time limit ({@link TickTimeLimit}).
+     * The reason of a game that was stopped in a tick that exceeded its time limit ({@link TickWatch}).
      */
     public static final @NotNull String STALLED_REASON = "stalled";
+    /**
+     * The reason of an undecided network game from which the other participants dropped the local participant.
+     */
+    public static final @NotNull String DROPPED_REASON = "dropped";
     /**
      * The reason of a game that was left without another end.
      */
@@ -184,6 +188,20 @@ public final class SimulationEnd {
         return this.details;
     }
 
+
+    /**
+     * Creates a {@link Builder} instance with the reason, the message and the details of this end, for example to add details to an end that the
+     * engine created.
+     *
+     * @return the created {@link Builder} instance
+     */
+    public @NotNull Builder toBuilder() {
+        Builder builder = new Builder(this.reason).setMessage(this.message);
+
+        builder.details.putAll(this.details);
+
+        return builder;
+    }
 
     /**
      * @return the reason, the message and the details, for diagnostics

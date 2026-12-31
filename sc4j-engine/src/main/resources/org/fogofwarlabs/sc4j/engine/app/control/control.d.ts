@@ -20,6 +20,7 @@ interface GameEnd {
      * - `"finished"`: a replay reached its end.
      * - `"error"`: the game failed or could not start.
      * - `"stalled"`: a tick exceeded its time limit and was ended. The state of the game is that of the unfinished tick.
+     * - `"dropped"`: the other participants removed this client from an undecided network game.
      * - `"left"`: the game was left before another end.
      * - Another string: a reason that the mod defines.
      */

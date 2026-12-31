@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
 import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
+import org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException;
 import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
@@ -43,6 +44,7 @@ final class SimulationControlTest {
 
     private static final int TICKS = 5;
     private static final int LOADING_FRAMES = 7;
+    private static final long TICK_TIME_LIMIT = 200L;
     private static final int REPLAY_TICKS = 6;
     private static final int SEEK_TICK = 4;
 
@@ -958,7 +960,86 @@ final class SimulationControlTest {
 
         Assertions.assertNotNull(end);
         Assertions.assertEquals(SimulationEnd.ERROR_REASON, end.getReason());
+        Assertions.assertEquals("The commands of tick 0 fail.", end.getMessage());
         Assertions.assertEquals(SimulationAdvance.Stop.ENDED, advance.findStop());
+    }
+
+    @Test
+    void a_stalled_tick_ends_the_game_with_its_time_limit() {
+        Game game = createGame();
+        TickInputs stalling = (inputGame, tick, sink) -> {
+            throw StalledTickException.create(tick);
+        };
+        GameSession session = SessionFactory.createLocal(new DirectWorkService().getRoot(), new OpenDriver(new Simulation(game, stalling)),
+                                                         createCommands(), game.getPlayer(0), new LocalInputs());
+        FrameLoop loop = new FrameLoop(new SimulationControl());
+
+        loop.play(session, createPacer());
+        loop.runFrame();
+        loop.control.advance(new SimulationAdvance.Builder(1).setTickTimeLimit(TICK_TIME_LIMIT).build());
+        loop.runFrame(() -> Assertions.assertThrows(StalledTickException.class, () -> loop.update(session)));
+
+        SimulationEnd end = loop.control.findEnd();
+
+        Assertions.assertNotNull(end);
+        Assertions.assertEquals(SimulationEnd.STALLED_REASON, end.getReason());
+        Assertions.assertEquals(Map.of(SimulationEnd.MILLISECONDS_DETAIL, TICK_TIME_LIMIT), end.getDetails());
+    }
+
+    @Test
+    void the_ticks_have_the_time_limit_of_their_advance_or_the_default() {
+        SimulationControl control = new SimulationControl();
+        FrameLoop loop = new FrameLoop(control);
+        GameSession session = createLocal();
+
+        loop.runFrame();
+
+        Assertions.assertNull(control.findTickTimeLimit(), "no game is shown");
+
+        loop.play(session, createPacer());
+
+        TickTimeLimit initial = control.findTickTimeLimit();
+
+        Assertions.assertNotNull(initial);
+        Assertions.assertEquals(SimulationAdvance.DEFAULT_TICK_TIME_LIMIT, initial.getMilliseconds());
+        Assertions.assertSame(session.getSimulation().getGame().getTickRunner(), initial.getTickRunner());
+
+        control.advance(new SimulationAdvance.Builder(TICKS).setTickTimeLimit(TICK_TIME_LIMIT).build());
+        loop.runFrame();
+
+        TickTimeLimit advancing = control.findTickTimeLimit();
+
+        Assertions.assertNotNull(advancing);
+        Assertions.assertEquals(TICK_TIME_LIMIT, advancing.getMilliseconds());
+
+        control.hold();
+        loop.runFrame();
+        control.advance(new SimulationAdvance.Builder(TICKS).setTickTimeLimit(SimulationAdvance.NO_TIME_LIMIT).build());
+        loop.runFrame();
+
+        Assertions.assertNull(control.findTickTimeLimit());
+
+        control.release();
+        loop.runFrame();
+
+        TickTimeLimit released = control.findTickTimeLimit();
+
+        Assertions.assertNotNull(released);
+        Assertions.assertEquals(SimulationAdvance.DEFAULT_TICK_TIME_LIMIT, released.getMilliseconds());
+
+        control.leave();
+
+        Assertions.assertNull(control.findTickTimeLimit());
+    }
+
+    @Test
+    void the_ticks_of_a_network_game_have_no_time_limit() {
+        FrameLoop loop = new FrameLoop(new SimulationControl());
+
+        loop.play(createNetwork(new OpenDriver(new Simulation(createGame()))), createPacer());
+        loop.runFrame();
+
+        Assertions.assertNull(loop.control.findTickTimeLimit());
     }
 
     @Test

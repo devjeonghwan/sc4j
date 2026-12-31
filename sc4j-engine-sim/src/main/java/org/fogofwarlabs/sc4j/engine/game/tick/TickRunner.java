@@ -6,6 +6,9 @@ import org.fogofwarlabs.sc4j.engine.lifecycle.UnitLifecycle;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Runs the ticks of one game in the engine tick order (see the package description): random range, command point, game time, phases and tick
@@ -13,9 +16,18 @@ import org.jetbrains.annotations.NotNull;
  * <p>
  * A tick whose command point or phase throws fails the game: the random generator becomes inactive, the exception propagates and every later
  * tick is refused. A restore to the failed tick or an earlier one clears the failure ({@link #onRestore}); a restore to a later tick keeps it,
- * and a failed setup tick stays failed.
+ * and a failed setup tick stays failed. {@link #findFailure()} returns the exception for as long as the game is failed.
+ * <p>
+ * Another thread can request the end of the running tick ({@link #requestStop}). A loop of the game whose length is not limited tests
+ * {@link #isStopRequested()} in each iteration and throws a {@link StalledTickException} if the result is {@code true}, which fails the tick. The
+ * request is not part of the state hash or of a snapshot. A setup tick receives no request.
  */
 public final class TickRunner {
+    /**
+     * The value of {@link #getRunningTick()} while no tick runs.
+     */
+    public static final int NO_RUNNING_TICK = -1;
+
     /**
      * The failed tick of a runner whose ticks did not fail: above every tick.
      */
@@ -25,10 +37,29 @@ public final class TickRunner {
      */
     private static final int FAILED_SETUP_TICK = Integer.MIN_VALUE;
 
+    /**
+     * The value of {@link #run} while no tick runs.
+     */
+    private static final long NO_RUN = -1L;
+    /**
+     * The number of the lowest bits of {@link #run} that hold the state of the stop request. The bits above hold the tick.
+     */
+    private static final int STOP_BITS = 2;
+    private static final long STOP_MASK = (1L << STOP_BITS) - 1;
+    private static final long STOP_REQUESTED = 1L;
+    private static final long STOP_REFUSED = 2L;
+
     private final @NotNull Game game;
     private final @NotNull TickPhaseList phases;
 
     private int failedTick;
+    private @Nullable Throwable failure;
+
+    /**
+     * The running tick with the state of its stop request, or {@link #NO_RUN}. A single value, so that a request can change it only while its
+     * tick runs.
+     */
+    private final @NotNull AtomicLong run;
 
     /**
      * Creates a {@link TickRunner} instance.
@@ -42,6 +73,9 @@ public final class TickRunner {
         this.phases = phases;
 
         this.failedTick = NO_FAILED_TICK;
+        this.failure    = null;
+
+        this.run = new AtomicLong(NO_RUN);
     }
 
     /**
@@ -56,6 +90,33 @@ public final class TickRunner {
      */
     public boolean isFailed() {
         return this.failedTick != NO_FAILED_TICK;
+    }
+
+    /**
+     * @return the exception of the failed tick, or {@code null} if the game is not failed ({@link #isFailed()})
+     */
+    public @Nullable Throwable findFailure() {
+        return this.failure;
+    }
+
+    /**
+     * Returns the tick whose commands and phases run. Can be called on any thread.
+     *
+     * @return the tick, or {@link #NO_RUNNING_TICK} between two ticks and during a setup tick
+     */
+    public int getRunningTick() {
+        long current = this.run.get();
+
+        return current == NO_RUN ? NO_RUNNING_TICK : (int) (current >> STOP_BITS);
+    }
+
+    /**
+     * Returns whether the running tick must end. Can be called on any thread. The call is one volatile read.
+     *
+     * @return {@code true} if the end of the running tick was requested ({@link #requestStop}), {@code false} otherwise
+     */
+    public boolean isStopRequested() {
+        return (this.run.get() & STOP_MASK) == STOP_REQUESTED;
     }
 
 
@@ -74,10 +135,11 @@ public final class TickRunner {
         DeterministicRandom random = this.game.getRandom();
         GameClock clock = this.game.getClock();
         int tick = clock.getTick();
-        boolean completed = false;
 
         clock.passBoundary();
         random.setActive(true);
+
+        this.run.set((long) tick << STOP_BITS);
 
         try {
             commandPoint.run();
@@ -91,15 +153,15 @@ public final class TickRunner {
             }
 
             clock.endTick();
+        } catch (Throwable exception) {
+            this.fail(tick, exception);
 
-            completed = true;
+            throw exception;
         } finally {
+            this.run.set(NO_RUN);
+
             random.setActive(false);
             clock.passBoundary();
-
-            if (!completed) {
-                this.failedTick = tick;
-            }
         }
     }
 
@@ -114,22 +176,46 @@ public final class TickRunner {
 
         DeterministicRandom random = this.game.getRandom();
         GameClock clock = this.game.getClock();
-        boolean completed = false;
 
         clock.passBoundary();
         random.setActive(true);
 
         try {
             this.phases.runSetup(this.game);
+        } catch (Throwable exception) {
+            this.fail(FAILED_SETUP_TICK, exception);
 
-            completed = true;
+            throw exception;
         } finally {
             random.setActive(false);
             clock.passBoundary();
+        }
+    }
 
-            if (!completed) {
-                this.failedTick = FAILED_SETUP_TICK;
-            }
+    /**
+     * Requests the end of a tick. Can be called on any thread.
+     * <p>
+     * The request changes nothing if the tick does not run, or if {@link #refuseStop()} was called during the tick. The tick ends only if a loop of
+     * the game tests {@link #isStopRequested()}.
+     *
+     * @param tick the tick ({@link #getRunningTick()})
+     * @return {@code true} if the tick runs and its end is requested, {@code false} otherwise
+     */
+    public boolean requestStop(int tick) {
+        long running = (long) tick << STOP_BITS;
+
+        return tick >= 0 && (this.run.compareAndSet(running, running | STOP_REQUESTED) || this.run.get() == (running | STOP_REQUESTED));
+    }
+
+    /**
+     * Refuses later requests to end the running tick ({@link #requestStop}), for example for a tick in which a debugger paused. An earlier request
+     * stays. Does nothing while no tick runs. Can be called on any thread.
+     */
+    public void refuseStop() {
+        long current = this.run.get();
+
+        if (current != NO_RUN && (current & STOP_MASK) == 0) {
+            this.run.compareAndSet(current, current | STOP_REFUSED);
         }
     }
 
@@ -143,7 +229,13 @@ public final class TickRunner {
     public void onRestore(int tick) {
         if (tick <= this.failedTick) {
             this.failedTick = NO_FAILED_TICK;
+            this.failure    = null;
         }
+    }
+
+    private void fail(int tick, @NotNull Throwable exception) {
+        this.failedTick = tick;
+        this.failure    = exception;
     }
 
     private void requireUsable() {

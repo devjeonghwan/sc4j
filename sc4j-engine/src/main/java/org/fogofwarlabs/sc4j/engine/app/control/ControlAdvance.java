@@ -23,20 +23,22 @@ final class ControlAdvance extends ControlOperation {
     /**
      * Creates a {@link ControlAdvance} instance that is not started.
      *
-     * @param game      the game operations
-     * @param reply     the reply that receives the result
-     * @param ticks     the maximum number of ticks, at least {@code 1}
-     * @param condition the condition that stops the advance, closed when the advance ends, or {@code null} for none
-     * @param timeLimit the maximum host time in milliseconds, rounded up to a whole number, or {@link SimulationAdvance#NO_TIME_LIMIT}
+     * @param game          the game operations
+     * @param reply         the reply that receives the result
+     * @param ticks         the maximum number of ticks, at least {@code 1}
+     * @param condition     the condition that stops the advance, closed when the advance ends, or {@code null} for none
+     * @param timeLimit     the maximum host time in milliseconds, rounded up to a whole number, or {@link SimulationAdvance#NO_TIME_LIMIT}
+     * @param tickTimeLimit the maximum host time of one tick, as {@code timeLimit}
      */
     ControlAdvance(@NotNull ControlledGame game, @NotNull ControlReply reply,
-                   int ticks, @Nullable ScriptConsoleCondition condition, double timeLimit) {
+                   int ticks, @Nullable ScriptConsoleCondition condition, double timeLimit, double tickTimeLimit) {
         super(reply);
 
         this.game = game;
 
         this.advance   = new SimulationAdvance.Builder(ticks).setUntil(condition != null ? () -> this.testCondition(condition) : null)
                                                              .setTimeLimit((long) Math.ceil(timeLimit))
+                                                             .setTickTimeLimit((long) Math.ceil(tickTimeLimit))
                                                              .build();
         this.condition = condition;
 

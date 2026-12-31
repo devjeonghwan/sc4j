@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -12,7 +13,7 @@ import java.util.concurrent.TimeUnit;
  * ends the hold ({@link #release}) and reports how a game ended ({@link #findEnd}). It opens no window, starts no thread and reads no clock; the
  * frame loop passes the host time to it.
  * <p>
- * All methods are called on the thread that runs the frames. There are three callers:
+ * All methods except {@link #findTickTimeLimit()} are called on the thread that runs the frames. There are three callers:
  * <ul>
  *     <li>The code that shows a game uses the methods of the {@link GameStage}, at any point of a frame.</li>
  *     <li>The code that controls the game calls {@link #hold}, {@link #release} and {@link #advance} between two frames.</li>
@@ -40,12 +41,16 @@ import java.util.concurrent.TimeUnit;
  * replay, which runs ticks without the pacer, no tick is granted and the client time does not change. An advance after a blocked one adds the
  * length of its first tick in full.
  * <p>
+ * <b>Tick time limit.</b> The control stores the time limit of the ticks ({@link #findTickTimeLimit()}), which a watch on another thread reads to
+ * end a tick that exceeds it. A new limit applies from the next {@link #beginFrame} or {@link #show}.
+ * <p>
  * <b>Ends.</b> Each shown game has at most one end; later ends are ignored, except that {@link #failOpening} replaces the end of a game that was
  * shown and left while its scene opened. {@link #endUpdate} and {@link #leave} detect these ends:
- * {@link SimulationEnd#ERROR_REASON} for a failed simulation, {@link SimulationEnd#OUTCOME_REASON} for a decided local game with participants,
- * {@link SimulationEnd#FINISHED_REASON} for a replay whose {@link ReplayPlayer} reached the replay's end. The outcome of a network game is
- * evaluated only in {@link #leave}. An end holds the shown game and the client time. The next shown game is held, also if {@link #release} was
- * called for the ended one. After a game that ended with {@link SimulationEnd#LEFT_REASON} is left, the state is {@link State#LOADING} and an
+ * {@link SimulationEnd#ERROR_REASON} for a failed simulation, {@link SimulationEnd#STALLED_REASON} if a
+ * {@link org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException} failed it, {@link SimulationEnd#OUTCOME_REASON} for a decided local game with
+ * participants, {@link SimulationEnd#FINISHED_REASON} for a replay whose {@link ReplayPlayer} reached the replay's end. The outcome of a network
+ * game is evaluated only in {@link #leave}. An end holds the shown game and the client time. The next shown game is held, also if {@link #release}
+ * was called for the ended one. After a game that ended with {@link SimulationEnd#LEFT_REASON} is left, the state is {@link State#LOADING} and an
  * advance is pending until the next game is shown.
  * <p>
  * A network game ({@link GameSession.Kind#NETWORK}) is shown but never held: its pacer and the client time run until it is left.
@@ -92,6 +97,8 @@ public final class SimulationControl implements GameStage {
     private @Nullable SimulationAdvance advance;
     private boolean drawSkippable;
 
+    private volatile @Nullable TickTimeLimit tickTimeLimit;
+
     /**
      * Creates a {@link SimulationControl} instance without a game, whose client time is the host time. Each shown game is held unless
      * {@link #release} is called while no game is shown.
@@ -110,6 +117,8 @@ public final class SimulationControl implements GameStage {
 
         this.advance       = null;
         this.drawSkippable = false;
+
+        this.tickTimeLimit = null;
     }
 
     /**
@@ -186,6 +195,19 @@ public final class SimulationControl implements GameStage {
     @Override
     public boolean isClockHeld() {
         return this.clock.isHeld();
+    }
+
+    /**
+     * Returns the time limit of the ticks that run now. The limit is that of the running advance ({@link SimulationAdvance#getTickTimeLimit()}),
+     * otherwise {@link SimulationAdvance#DEFAULT_TICK_TIME_LIMIT}. The control does not measure the time and does not end a tick.
+     * <p>
+     * Can be called on any thread.
+     *
+     * @return the limit, or {@code null} while no game is shown, for a network game and if the advance has no limit for its ticks
+     */
+    @Override
+    public @Nullable TickTimeLimit findTickTimeLimit() {
+        return this.tickTimeLimit;
     }
 
     /**
@@ -267,6 +289,7 @@ public final class SimulationControl implements GameStage {
 
         if (previous != null && previous.getSession().isSameGame(session)) {
             this.replaceSession(previous, session, pacer);
+            this.updateTickTimeLimit();
 
             return;
         }
@@ -282,6 +305,8 @@ public final class SimulationControl implements GameStage {
         if (game.isNetwork()) {
             this.stopAdvance(SimulationAdvance.Stop.BLOCKED);
         }
+
+        this.updateTickTimeLimit();
 
         if (game.isNetwork() || !this.holding) {
             this.clock.release();
@@ -336,7 +361,7 @@ public final class SimulationControl implements GameStage {
         game.followSimulation();
 
         if (this.end == null) {
-            SimulationEnd found = game.findEnd(true);
+            SimulationEnd found = game.findEnd(true, this.tickTimeLimit);
 
             if (found != null) {
                 this.end(found);
@@ -350,6 +375,8 @@ public final class SimulationControl implements GameStage {
 
         this.lastTick = game.getSession().getSimulation().getTick();
         this.shown    = null;
+
+        this.updateTickTimeLimit();
 
         game.release();
 
@@ -548,6 +575,8 @@ public final class SimulationControl implements GameStage {
             this.step.advance(game, this.clock, this.maximumFrameMicroseconds);
         }
 
+        this.updateTickTimeLimit();
+
         return this.getTime(hostTime);
     }
 
@@ -573,7 +602,7 @@ public final class SimulationControl implements GameStage {
 
         game.getPacer().revokeTick();
 
-        SimulationEnd found = this.end == null ? game.findEnd(false) : null;
+        SimulationEnd found = this.end == null ? game.findEnd(false, this.tickTimeLimit) : null;
 
         if (found != null) {
             this.end(found);
@@ -603,6 +632,28 @@ public final class SimulationControl implements GameStage {
             current.finish();
 
             this.advance = null;
+        }
+    }
+
+    /**
+     * Sets the time limit of the ticks that run until the next call.
+     */
+    private void updateTickTimeLimit() {
+        ShownGame game = this.shown;
+        SimulationAdvance running = this.findRunningAdvance();
+        long milliseconds = running != null ? running.getTickTimeLimit() : SimulationAdvance.DEFAULT_TICK_TIME_LIMIT;
+
+        if (game == null || game.isNetwork() || milliseconds == SimulationAdvance.NO_TIME_LIMIT) {
+            this.tickTimeLimit = null;
+
+            return;
+        }
+
+        TickRunner tickRunner = game.getSimulation().getGame().getTickRunner();
+        TickTimeLimit current = this.tickTimeLimit;
+
+        if (current == null || current.getTickRunner() != tickRunner || current.getMilliseconds() != milliseconds) {
+            this.tickTimeLimit = new TickTimeLimit(tickRunner, milliseconds);
         }
     }
 

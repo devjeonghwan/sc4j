@@ -19,6 +19,7 @@ interface GameEnd {
      * - `"outcome"`: the game is decided.
      * - `"finished"`: a replay reached its end.
      * - `"error"`: the game failed or could not start.
+     * - `"stalled"`: a tick exceeded its time limit and was ended. The state of the game is that of the unfinished tick.
      * - `"left"`: the game was left before another end.
      * - Another string: a reason that the mod defines.
      */
@@ -28,8 +29,8 @@ interface GameEnd {
     /** The number of ticks the game ran, `0` for a game that could not start. */
     tick: number;
     /**
-     * Named values of the end. The engine sets `result` to `"victory"`, `"defeat"` or `"draw"` for a decided game with a local player. The mod can
-     * add other values.
+     * Named values of the end. The engine sets `result` to `"victory"`, `"defeat"` or `"draw"` for a decided game with a local player, and
+     * `milliseconds` to the time limit of the tick for the reason `"stalled"`. The mod can add other values.
      */
     details: Record<string, string | number | boolean>;
 }
@@ -85,6 +86,11 @@ interface AdvanceOptions {
     until?: () => unknown;
     /** The maximum real time of the advance in milliseconds, above `0`. It is checked between two ticks. The default is no limit. */
     timeLimit?: number;
+    /**
+     * The maximum real time of one tick in milliseconds, above `0`, or `null` for no limit. The default is 10000. A tick that exceeds it ends the
+     * game with the reason `"stalled"`, if the running loop of the mod checks for the request to end the tick.
+     */
+    tickTimeLimit?: number | null;
 }
 
 /**

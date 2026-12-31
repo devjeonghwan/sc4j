@@ -2378,6 +2378,8 @@ ClientFactory factory = client -> {
 - `getState()`, `getTick()`, `findEnd()`는 표시된 게임의 상태를 반환합니다. `SimulationControlListener`(`addListener`)는 틱마다, 그리고 게임이 끝날 때마다 호출됩니다.
 - `SessionScene.endGame(end)`이나 `SceneSession.end(end)`는 엔진이 알아낼 수 없는 끝을 알립니다. `SimulationEnd.ofFailure(exception)`은 오류로 생긴 끝을 만들고, `SimulationEnd.Builder`는 모드가 정한 이유와 세부 값을 가진 끝을 만듭니다.
 - `GameStage.setMaximumFrameTime(milliseconds)`는 진행의 한 프레임이 더하는 클라이언트 시간을 제한합니다. 더 긴 틱의 길이는 여러 프레임에 나누어 더합니다. 기본값은 제한 없음입니다.
+- 제어는 시간 제한(기본 10초)을 넘은 틱을 게임이 허용한 곳에서만 중단합니다. 맵 데이터에 따라 길이가 달라지는 반복문은 반복마다 `game.getTickRunner().isStopRequested()`를 검사하고, 결과가 `true`이면 `StalledTickException`을 던집니다. 하위 클래스에 반복문을 설명하는 값을 담을 수 있습니다. 그러면 게임이 `SimulationEnd.STALLED_REASON`으로 끝납니다. 설정 틱과 네트워크 게임의 틱은 중단되지 않습니다.
+- `TickRunner.refuseStop()`은 실행 중인 틱을 제한에서 제외합니다. 디버거의 일시 정지 시간도 틱의 시간에 포함되므로, 자체 `ScriptInspector`가 있는 모드는 `ScriptInspectorTarget.onPaused()`에서 이 메서드를 호출합니다.
 - 시간이 걸리지 않는 틱(`SimulationPacer.setUntimedTicks`)이 있는 게임은 `UntimedTicks.getClientMicroseconds()`를 구현해 진행이 그 틱마다 더하는 클라이언트 시간을 정합니다. 기본값은 0입니다.
 - 클라이언트가 보여 주는 모든 것에는 컴퓨터의 시계가 아니라 클라이언트 시간(`SceneClient.getTime()`)을 쓰세요. 클라이언트 시간은 게임이 정지한 동안 변하지 않습니다.
 - 모드의 함수, 메서드, 이벤트는 프로그램을 작성하는 사람을 위해 문서로 남기세요.

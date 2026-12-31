@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
 import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
+import org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
@@ -132,15 +133,20 @@ final class ShownGame {
     /**
      * Creates the end of the game if its simulation failed, its replay finished or its outcome is decided.
      *
-     * @param leaving {@code true} if the game is being left, {@code false} otherwise; the outcome of a network game is evaluated only then
+     * @param leaving   {@code true} if the game is being left, {@code false} otherwise; the outcome of a network game is evaluated only then
+     * @param timeLimit the time limit of the last tick, or {@code null} if it had none
      * @return the created {@link SimulationEnd} instance, or {@code null} if the game did not end
      */
-    @Nullable SimulationEnd findEnd(boolean leaving) {
+    @Nullable SimulationEnd findEnd(boolean leaving, @Nullable TickTimeLimit timeLimit) {
         GameSession current = this.session;
         GameSession.Kind kind = current.getKind();
 
-        if (this.simulation.isFailed()) {
-            return new SimulationEnd.Builder(SimulationEnd.ERROR_REASON).setMessage("A tick of the game failed.").build();
+        Throwable failure = this.simulation.getGame().getTickRunner().findFailure();
+
+        if (failure != null) {
+            StalledTickException stalled = StalledTickException.find(failure);
+
+            return stalled != null ? SimulationEnd.ofStalledTick(stalled, timeLimit) : SimulationEnd.ofFailure(failure);
         }
 
         if (kind == GameSession.Kind.REPLAY) {

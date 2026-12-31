@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
+import org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -12,8 +13,8 @@ import java.util.Map;
 
 /**
  * Describes why a game shown to a {@link SimulationControl} ended: a reason key, a human-readable message and named details. The engine defines
- * the reasons {@link #OUTCOME_REASON}, {@link #FINISHED_REASON}, {@link #ERROR_REASON} and {@link #LEFT_REASON}; a game can use other keys for its
- * own reasons.
+ * the reasons {@link #OUTCOME_REASON}, {@link #FINISHED_REASON}, {@link #ERROR_REASON}, {@link #STALLED_REASON} and {@link #LEFT_REASON}; a game can
+ * use other keys for its own reasons.
  * <p>
  * An end is immutable.
  */
@@ -31,6 +32,10 @@ public final class SimulationEnd {
      */
     public static final @NotNull String ERROR_REASON = "error";
     /**
+     * The reason of a game that was stopped in a tick that exceeded its time limit ({@link TickTimeLimit}).
+     */
+    public static final @NotNull String STALLED_REASON = "stalled";
+    /**
      * The reason of a game that was left without another end.
      */
     public static final @NotNull String LEFT_REASON = "left";
@@ -39,6 +44,10 @@ public final class SimulationEnd {
      * The detail of a decided game that names the outcome of the local player: {@code victory}, {@code defeat} or {@code draw}.
      */
     public static final @NotNull String RESULT_DETAIL = "result";
+    /**
+     * The detail of a game with {@link #STALLED_REASON} with the time limit that the tick exceeded, in milliseconds.
+     */
+    public static final @NotNull String MILLISECONDS_DETAIL = "milliseconds";
 
     /**
      * Builds {@link SimulationEnd} instances.
@@ -130,6 +139,24 @@ public final class SimulationEnd {
         String message = failure.getMessage();
 
         return new Builder(ERROR_REASON).setMessage(message != null ? message : failure.getClass().getName()).build();
+    }
+
+    /**
+     * Creates a {@link SimulationEnd} instance of a game that was stopped in a tick, with the reason {@link #STALLED_REASON}, the message of the
+     * exception and, if the limit is known, the detail {@link #MILLISECONDS_DETAIL}.
+     *
+     * @param failure   the exception that ended the tick
+     * @param timeLimit the time limit that the tick exceeded, or {@code null} if it is not known
+     * @return the created {@link SimulationEnd} instance
+     */
+    public static @NotNull SimulationEnd ofStalledTick(@NotNull StalledTickException failure, @Nullable TickTimeLimit timeLimit) {
+        Builder builder = new Builder(STALLED_REASON).setMessage(String.valueOf(failure.getMessage()));
+
+        if (timeLimit != null) {
+            builder.addDetail(MILLISECONDS_DETAIL, timeLimit.getMilliseconds());
+        }
+
+        return builder.build();
     }
 
 

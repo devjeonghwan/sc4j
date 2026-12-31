@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
 import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
@@ -125,7 +126,8 @@ final class ControlledClientScenario implements AutoCloseable {
     }
 
     /**
-     * Plays a game of computer players and records the elapsed time of each update and the client time of each tick.
+     * Plays a game of computer players and records the elapsed time of each update and the client time of each tick. The scene stays open after a
+     * tick that fails.
      */
     static final class GameScene extends RecordingScene {
         private final @NotNull Game game;
@@ -195,11 +197,18 @@ final class ControlledClientScenario implements AutoCloseable {
             super.update(time);
 
             this.elapsedTimes.add(elapsed);
-            this.pacer.update(elapsed, () -> {
-                this.tickTimes.add(time);
 
-                return !this.game.getOutcome().isGameOver() && session.runTick();
-            });
+            try {
+                this.pacer.update(elapsed, () -> {
+                    this.tickTimes.add(time);
+
+                    return !this.game.getOutcome().isGameOver() && session.runTick();
+                });
+            } catch (IllegalStateException exception) {
+                if (this.game.getTickRunner().findFailure() != exception) {
+                    throw exception;
+                }
+            }
         }
 
         @Override
@@ -317,6 +326,18 @@ final class ControlledClientScenario implements AutoCloseable {
      * @throws IOException if the map cannot be read
      */
     @NotNull GameScene createGameScene() throws IOException {
+        return this.createGameScene(game -> {
+        });
+    }
+
+    /**
+     * Creates a scene of a new game, always of the same seed.
+     *
+     * @param phase a phase that runs last in each tick
+     * @return the scene
+     * @throws IOException if the map cannot be read
+     */
+    @NotNull GameScene createGameScene(@NotNull TickPhase phase) throws IOException {
         byte[] contents = MapTestResources.read(MapTestResources.TWIN_ROCKS);
         SkirmishScenario content = new SkirmishScenario();
         MapModel map = new JsonMapLoader(content.createSchema()).read(contents, MapTestResources.TWIN_ROCKS);
@@ -327,7 +348,7 @@ final class ControlledClientScenario implements AutoCloseable {
                 .setSeed(SEED)
                 .build();
 
-        return new GameScene(Game.create(content.createDefinition(map).build(), setup));
+        return new GameScene(Game.create(content.createDefinition(map).addTickPhase(phase).build(), setup));
     }
 
     /**

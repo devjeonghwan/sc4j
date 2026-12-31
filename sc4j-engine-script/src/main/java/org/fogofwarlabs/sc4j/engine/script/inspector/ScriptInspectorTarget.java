@@ -15,7 +15,8 @@ import java.util.Map;
  * internal properties, the values of its methods of such files that take no parameters and whose names are {@code exists} or start with
  * {@code get}, {@code is} or {@code has} and a capital letter.
  * <p>
- * The inspector calls the methods from any thread; their values stay the same while the target is attached.
+ * The inspector calls the methods from any thread, {@link #onPaused()} on the thread of the machine; their values stay the same while the target
+ * is attached.
  */
 public interface ScriptInspectorTarget {
     /**
@@ -48,5 +49,14 @@ public interface ScriptInspectorTarget {
      */
     default boolean isHostFile(@NotNull String fileName) {
         return false;
+    }
+
+
+    /**
+     * Called when the debugger pauses the machine, on the thread of the machine and before the connections receive the pause. A breakpoint whose
+     * condition is {@code false} does not pause. The call of the machine continues after the pause, so its duration includes the pause. The default
+     * does nothing.
+     */
+    default void onPaused() {
     }
 }

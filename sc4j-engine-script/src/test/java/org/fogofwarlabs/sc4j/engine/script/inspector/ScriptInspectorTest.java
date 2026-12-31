@@ -583,10 +583,12 @@ final class ScriptInspectorTest {
             client.call("Debugger.setBreakpointByUrl", Map.of("urlRegex", "^main\\.js$", "lineNumber", 3, "condition", "value === 2"));
 
             Assertions.assertNull(scenario.runFrame(1));
+            Assertions.assertEquals(0, scenario.getTarget().getPauses());
 
             Thread hostThread = Thread.ofPlatform().start(() -> scenario.runFrame(2));
             Map<String, Object> paused = client.awaitEvent("Debugger.paused");
 
+            Assertions.assertEquals(1, scenario.getTarget().getPauses());
             Assertions.assertEquals(1, DevToolsClientScenario.asList(paused.get("hitBreakpoints")).size());
             Assertions.assertEquals(2L, client.evaluateValue("total").get("value"));
 

@@ -9,6 +9,7 @@
 
     const DEFAULT_PRESS_TICKS = 2;
     const MAXIMUM_TICKS = 0x7FFFFFFF;
+    const NO_TIME_LIMIT = 0;
 
     const readTicks = ticks => {
         if (!Number.isInteger(ticks) || ticks < 1 || ticks > MAXIMUM_TICKS) {
@@ -18,13 +19,13 @@
         return ticks;
     };
 
-    const readTimeLimit = timeLimit => {
+    const readTimeLimit = (name, timeLimit) => {
         if (timeLimit === undefined) {
             return null;
         }
 
         if (!Number.isFinite(timeLimit) || timeLimit <= 0) {
-            throw new RangeError("'timeLimit' must be a number of milliseconds above 0.");
+            throw new RangeError("'" + name + "' must be a number of milliseconds above 0.");
         }
 
         return timeLimit;
@@ -32,12 +33,14 @@
 
     Object.assign(control, {
         advance: async (ticks, options) => {
-            const {until, timeLimit} = typeof options === 'function' ? {until: options} : options ?? {};
+            const {until, timeLimit, tickTimeLimit} = typeof options === 'function' ? {until: options} : options ?? {};
             const tickCount = readTicks(ticks);
-            const timeLimitMilliseconds = readTimeLimit(timeLimit);
+            const timeLimitMilliseconds = readTimeLimit('timeLimit', timeLimit);
+            const tickTimeLimitMilliseconds = tickTimeLimit === null ? NO_TIME_LIMIT : readTimeLimit('tickTimeLimit', tickTimeLimit);
 
             // The condition is added after the arguments are checked. The advance removes it when it ends.
-            return await advance(tickCount, until === undefined ? null : addCondition(until), timeLimitMilliseconds);
+            return await advance(tickCount, until === undefined ? null : addCondition(until), timeLimitMilliseconds,
+                                 tickTimeLimitMilliseconds);
         },
 
         pressButton: async (x, y, {button = 'left', modifiers = []} = {}) => pressButton(x, y, button, modifiers),

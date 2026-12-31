@@ -15,9 +15,14 @@ import java.util.function.BooleanSupplier;
  */
 public final class SimulationAdvance {
     /**
-     * The value of {@link Builder#setTimeLimit} for no time limit.
+     * The value of {@link Builder#setTimeLimit} and {@link Builder#setTickTimeLimit} for no time limit.
      */
     public static final long NO_TIME_LIMIT = 0L;
+    /**
+     * The time limit in milliseconds of a tick of an advance without another one ({@link Builder#setTickTimeLimit}), and of a tick that runs
+     * without an advance.
+     */
+    public static final long DEFAULT_TICK_TIME_LIMIT = 10_000L;
 
     private static final long NO_HOST_TIME = -1L;
 
@@ -63,9 +68,11 @@ public final class SimulationAdvance {
         private final int ticks;
         private @Nullable BooleanSupplier until;
         private long timeLimit;
+        private long tickTimeLimit;
 
         /**
-         * Creates a {@link Builder} instance without condition and without time limit.
+         * Creates a {@link Builder} instance without condition and without time limit, whose ticks have the limit
+         * {@link #DEFAULT_TICK_TIME_LIMIT}.
          *
          * @param ticks the maximum number of ticks the advance runs, at least {@code 1}
          * @throws IllegalArgumentException if the ticks are below {@code 1}
@@ -75,9 +82,10 @@ public final class SimulationAdvance {
                 throw Exceptions.newIllegalArgumentException("Invalid ticks of an advance: {0}", ticks);
             }
 
-            this.ticks     = ticks;
-            this.until     = null;
-            this.timeLimit = NO_TIME_LIMIT;
+            this.ticks         = ticks;
+            this.until         = null;
+            this.timeLimit     = NO_TIME_LIMIT;
+            this.tickTimeLimit = DEFAULT_TICK_TIME_LIMIT;
         }
 
         /**
@@ -112,6 +120,23 @@ public final class SimulationAdvance {
         }
 
         /**
+         * Sets the maximum host time of one tick of the advance ({@link SimulationControl#findTickTimeLimit()}).
+         *
+         * @param milliseconds the time in milliseconds, or {@link #NO_TIME_LIMIT}
+         * @return this instance for chaining
+         * @throws IllegalArgumentException if the time is negative
+         */
+        public @NotNull Builder setTickTimeLimit(long milliseconds) {
+            if (milliseconds < 0) {
+                throw Exceptions.newIllegalArgumentException("Invalid time limit of a tick: {0}", milliseconds);
+            }
+
+            this.tickTimeLimit = milliseconds;
+
+            return this;
+        }
+
+        /**
          * Builds a {@link SimulationAdvance} instance for one request.
          *
          * @return the created {@link SimulationAdvance} instance
@@ -125,6 +150,7 @@ public final class SimulationAdvance {
     private final int ticks;
     private final @Nullable BooleanSupplier until;
     private final long timeLimit;
+    private final long tickTimeLimit;
 
     private boolean used;
     private long startHostTime;
@@ -135,9 +161,10 @@ public final class SimulationAdvance {
     private boolean done;
 
     private SimulationAdvance(@NotNull Builder builder) {
-        this.ticks     = builder.ticks;
-        this.until     = builder.until;
-        this.timeLimit = builder.timeLimit;
+        this.ticks         = builder.ticks;
+        this.until         = builder.until;
+        this.timeLimit     = builder.timeLimit;
+        this.tickTimeLimit = builder.tickTimeLimit;
 
         this.used          = false;
         this.startHostTime = NO_HOST_TIME;
@@ -160,6 +187,13 @@ public final class SimulationAdvance {
      */
     public long getTimeLimit() {
         return this.timeLimit;
+    }
+
+    /**
+     * @return the maximum host time of one tick of the advance in milliseconds, or {@link #NO_TIME_LIMIT}
+     */
+    public long getTickTimeLimit() {
+        return this.tickTimeLimit;
     }
 
     /**

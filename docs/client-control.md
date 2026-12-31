@@ -79,7 +79,7 @@ An event has no `id`:
 - Requests start in the order in which they arrive. Responses can arrive in another order, for example the response to `Game.getState` before the response to an earlier `Game.advance`. Match a response to its request by `id`.
 - A program can send a request before the response to the previous one. A `Game.hold` sent during an advance cancels the advance.
 - There is no time limit for a request. A request that is pending when the client ends gets an error or no response before the connection closes.
-- Unknown parameters are ignored. A parameter with the value `null` counts as absent.
+- Unknown parameters are ignored. A parameter with the value `null` counts as absent, except `tickTimeLimit` (section 6.1).
 - A message that is no JSON object, has no number as `id` or has no text as `method` gets no response.
 - A message to the client can have at most 16 MiB. A longer or binary message closes the connection.
 
@@ -122,7 +122,7 @@ The client handles requests only at the start of a frame. In each frame it
 | the game runs after `Game.resume`, or is a network game | follows the host time | accepted |
 
 - When a held game is shown, the client time is set to the next multiple of 10 minutes.
-- The ticks of a held game do not depend on the host time. The same start (map, settings, random seed) and the same requests at the same ticks give the same state hashes. `timeLimit` is measured in host time; the tick at which it stops an advance can differ between runs.
+- The ticks of a held game do not depend on the host time. The same start (map, settings, random seed) and the same requests at the same ticks give the same state hashes. `timeLimit` and `tickTimeLimit` are measured in host time; the tick at which they stop an advance can differ between runs.
 
 ## 6. Methods
 
@@ -134,7 +134,7 @@ Parameters without "required" are optional. A method without a listed result ret
 |---|---|---|
 | `Game.getState` | - | `state` (section 5); `tick`; `kind`: `local`, `replay` or `network`, absent while no game is shown; `end`: the end as in the event `Game.ended`, absent if there is none; `engineVersion`, `modId`, `modVersion` |
 | `Game.getStateHash` | - | `tick`; `stateHash`: 16 hexadecimal digits in lower case. Equal game states have equal hashes. Error if no game is shown |
-| `Game.advance` | `ticks` (required), `until`, `timeLimit` | `ticksRun`, `tick`, `stoppedBy`, `end`, `exceptionDetails` |
+| `Game.advance` | `ticks` (required), `until`, `timeLimit`, `tickTimeLimit` | `ticksRun`, `tick`, `stoppedBy`, `end`, `exceptionDetails` |
 | `Game.hold` | - | `tick`. Holds the game and cancels an advance of any connection. If no game is shown, the next one is held. No effect after the end of a game; error for a network game |
 | `Game.resume` | - | The game follows the host time; cancels an advance. If no game is shown, the next one is not held. After the end of a game only the client time follows the host time again |
 | `Game.quit` | - | The client ends after the current frame; cancels an advance |
@@ -148,6 +148,7 @@ Parameters of `Game.advance`:
 | `ticks` | whole number of ticks, 1 to 2147483647 | required |
 | `until` | JavaScript expression as text. It is evaluated after each tick, and the advance stops when its value is true. The value must not be a promise | no condition |
 | `timeLimit` | milliseconds of host time, above 0. It is measured from the first frame after the request, includes the time until a game is shown, and is checked between two ticks | no limit |
+| `tickTimeLimit` | milliseconds of host time that one tick can run, above 0; `null` for no limit | 10000 |
 
 | `stoppedBy` | Reason |
 |---|---|
@@ -162,6 +163,15 @@ Parameters of `Game.advance`:
 - If several reasons apply after a tick, the order is `ended`, `error`, `until`, `ticks`. The condition is not evaluated before the first tick and not after a tick that ended the game.
 - Only one advance can run or be pending. Another one is an error, also from another connection or from script code.
 - An expression in `until` that does not compile is an error, and no tick runs.
+
+A tick that exceeds `tickTimeLimit` is ended:
+
+- The game ends with the reason `stalled` (section 7), and the advance stops with `ended`. The state of the game is that of the unfinished tick. It can still be read, for example with the script functions of the mod, but the game runs no further tick.
+- The limit applies to the ticks of the advance. A tick after `Game.resume` and the ticks of `control.press` and `control.click` have the default limit.
+- A limit that no tick exceeds does not change the game or its state hashes.
+- A tick is ended only in a loop of the mod that checks for the request to end it. If a tick still runs after the limit elapsed a second time, the client sends the event `Game.tickStalled` (section 7). It handles no further request until the tick ends; a program that does not want to wait ends the process of the client.
+- The mod can exclude a tick in which a debugger paused.
+- There is no limit for the ticks of a network game, for the listeners that run after a tick and for the work of a game while it loads.
 
 ### 6.2 `Page`
 
@@ -247,6 +257,7 @@ These methods work as in the Chrome DevTools Protocol. Every other method of the
 | Event | Required call | Parameters |
 |---|---|---|
 | `Game.ended` | `Game.enable` | `reason`, `message`, `tick`, `details` |
+| `Game.tickStalled` | `Game.enable` | `tick`: the number of ticks that the game ran before the running one; `milliseconds`: the time that the tick has run |
 | `Page.screenshotTaken` | `Page.enable` | `name`, `data` (PNG file as Base64), `width`, `height`, `tick`; for a screenshot of `control.screenshot` |
 | `Runtime.consoleAPICalled` | `Runtime.enable` | output of `console.log` and the other console functions, as in the Chrome DevTools Protocol |
 | `Runtime.exceptionThrown` | `Runtime.enable` | an error in a listener of `control.on`, as in the Chrome DevTools Protocol |
@@ -255,12 +266,14 @@ Parameters of `Game.ended`:
 
 | Parameter | Value |
 |---|---|
-| `reason` | `outcome`: the game is decided; `finished`: a replay reached its end; `error`: the game failed or could not start; `left`: the game was left before another end; or a reason that the mod defines |
+| `reason` | `outcome`: the game is decided; `finished`: a replay reached its end; `error`: the game failed or could not start; `stalled`: a tick exceeded its time limit (section 6.1); `left`: the game was left before another end; or a reason that the mod defines |
 | `message` | a readable description; can be empty |
 | `tick` | the number of ticks that the game ran; `0` for a game that could not start |
-| `details` | an object with texts, numbers and booleans. A decided game with a local player has `result`: `victory`, `defeat` or `draw`. The mod can add values |
+| `details` | an object with texts, numbers and booleans. A decided game with a local player has `result`: `victory`, `defeat` or `draw`. A game with the reason `stalled` has `milliseconds`: the time limit. The mod can add values |
 
 `Game.ended` is sent once per game, before the response to the advance that it stopped. The outcome of a network game is sent when the game is left.
+
+`Game.tickStalled` is sent at most once per tick, while the tick runs. `control.on` does not receive it, because its listeners do not run during a tick.
 
 ## 8. Errors
 
@@ -300,7 +313,7 @@ These functions return a promise:
 
 | Function | Effect and value of the promise |
 |---|---|
-| `control.advance(ticks, options)` | as `Game.advance`. `options` is a function, the condition, or `{until, timeLimit}` with the function `until`. Value: the result of `Game.advance`. An error of the condition rejects the promise |
+| `control.advance(ticks, options)` | as `Game.advance`. `options` is a function, the condition, or `{until, timeLimit, tickTimeLimit}` with the function `until`. Value: the result of `Game.advance`. An error of the condition rejects the promise |
 | `control.hold()`, `control.resume()`, `control.quit()` | as the methods of `Game`; `hold` gives `{tick}` |
 | `control.press(key, {modifiers, ticks})` | presses a key and releases it after `ticks` ticks, by default 2 |
 | `control.click(x, y, {button, modifiers, ticks})` | moves the pointer, presses a button, by default `"left"`, and releases it after `ticks` ticks, by default 2 |
@@ -468,7 +481,7 @@ try {
         console.log(`tick ${result.tick}`);
     } while (result.stoppedBy === "ticks");
 
-    if (result.stoppedBy !== "ended" || result.end.reason === "error") {
+    if (result.stoppedBy !== "ended" || result.end.reason !== "finished") {
         throw new Error(`Stopped by ${result.stoppedBy} at tick ${result.tick}: ${result.end?.message ?? ""}`);
     }
 

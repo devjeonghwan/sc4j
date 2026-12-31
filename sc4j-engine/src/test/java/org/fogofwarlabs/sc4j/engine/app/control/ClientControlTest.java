@@ -5,6 +5,8 @@ import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
+import org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
@@ -22,18 +24,23 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
+import java.net.URI;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Tests the control of a client over its port: holding, advancing and resuming a game, the state hash, the event of its end, the client time and
- * the pictures.
+ * Tests the control of a client over its port: holding, advancing and resuming a game, the time limit of a tick, the state hash, the event of its
+ * end, the client time and the pictures.
  */
 final class ClientControlTest {
     private static final int TICKS = 5;
     private static final int MANY_TICKS = 100_000;
     private static final int IDLE_FRAMES = 20;
     private static final int LOADING_FRAMES = 7;
+
+    private static final int STALLED_TICK = 3;
+    private static final long TICK_TIME_LIMIT = 40L;
 
     private static final int SERVER_ERROR = -32000;
     private static final int METHOD_NOT_FOUND = -32601;
@@ -200,6 +207,111 @@ final class ClientControlTest {
 
             Assertions.assertEquals(0L, resultAfterEnd.get("ticksRun"));
             Assertions.assertEquals(end, resultAfterEnd.get("end"));
+        }
+    }
+
+    @Test
+    void a_tick_that_exceeds_its_time_limit_ends_the_game_as_stalled(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            ControlledClientScenario.GameScene scene = scenario.createGameScene(game -> {
+                TickRunner runner = game.getTickRunner();
+
+                while (runner.getRunningTick() == STALLED_TICK) {
+                    if (runner.isStopRequested()) {
+                        throw StalledTickException.create(STALLED_TICK);
+                    }
+
+                    Thread.onSpinWait();
+                }
+            });
+
+            scenario.start(scene);
+            scenario.getProgram().call("Game.advance", Map.of("ticks", STALLED_TICK));
+
+            Map<String, Object> result = scenario.getProgram().call("Game.advance", Map.of("ticks", MANY_TICKS, "tickTimeLimit", TICK_TIME_LIMIT));
+            Map<String, Object> end = scenario.getProgram().awaitEvent("Game.ended");
+
+            Assertions.assertEquals("ended", result.get("stoppedBy"));
+            Assertions.assertEquals(end, result.get("end"));
+            Assertions.assertEquals("stalled", end.get("reason"));
+            Assertions.assertEquals((long) STALLED_TICK, end.get("tick"));
+            Assertions.assertEquals(Map.of("milliseconds", TICK_TIME_LIMIT), end.get("details"));
+            Assertions.assertEquals("ended", scenario.call("Game.getState").get("state"));
+            Assertions.assertEquals(0, scenario.getProgram().countEvents("Game.tickStalled"));
+        }
+    }
+
+    @Test
+    void a_tick_without_a_check_is_reported_once_and_continues(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            AtomicReference<DevToolsClientScenario> observer = new AtomicReference<>();
+            List<Map<String, Object>> stalled = new ArrayList<>();
+            ControlledClientScenario.GameScene scene = scenario.createGameScene(game -> {
+                if (game.getTickRunner().getRunningTick() == STALLED_TICK) {
+                    stalled.add(observer.get().awaitEvent("Game.tickStalled"));
+                }
+            });
+
+            scenario.start(scene);
+
+            // The pump runs no frame within the tick that waits for the event.
+            try (DevToolsClientScenario connected = DevToolsClientScenario.connect(URI.create(scenario.getControl().getSocketUrl()).getPort(), () -> {
+                if (scene.getGame().getTickRunner().getRunningTick() == TickRunner.NO_RUNNING_TICK) {
+                    scenario.runFrame();
+                }
+            })) {
+                connected.call("Game.enable", Map.of());
+                observer.set(connected);
+
+                scenario.getProgram().call("Game.advance", Map.of("ticks", STALLED_TICK));
+                scenario.getProgram().call("Game.advance", Map.of("ticks", 1, "tickTimeLimit", TICK_TIME_LIMIT));
+
+                Map<String, Object> result = scenario.getProgram().call("Game.advance", Map.of("ticks", 1));
+
+                Assertions.assertEquals("ticks", result.get("stoppedBy"));
+                Assertions.assertEquals(STALLED_TICK + 2L, result.get("tick"));
+                Assertions.assertEquals(1, stalled.size());
+                Assertions.assertEquals(1, scenario.getProgram().countEvents("Game.tickStalled"));
+                Assertions.assertEquals((long) STALLED_TICK, stalled.getFirst().get("tick"));
+                Assertions.assertTrue((Long) stalled.getFirst().get("milliseconds") >= 2 * TICK_TIME_LIMIT, stalled::toString);
+            }
+        }
+    }
+
+    @Test
+    void the_time_limit_of_a_tick_does_not_change_the_game(@TempDir @NotNull Path storage) throws Exception {
+        Map<String, Object> unlimited = new HashMap<>(Map.of("ticks", TICKS));
+
+        unlimited.put("tickTimeLimit", null);
+
+        Set<Object> hashes = new HashSet<>();
+
+        for (Map<String, Object> parameters : List.of(Map.<String, Object>of("ticks", TICKS), unlimited,
+                                                      Map.<String, Object>of("ticks", TICKS, "tickTimeLimit", 60_000.5))) {
+            try (ControlledClientScenario scenario = new ControlledClientScenario(storage.resolve(String.valueOf(hashes.size())))) {
+                scenario.startGame();
+
+                Assertions.assertEquals("ticks", scenario.getProgram().call("Game.advance", parameters).get("stoppedBy"));
+
+                hashes.add(scenario.call("Game.getStateHash").get("stateHash"));
+
+                Assertions.assertEquals(1, hashes.size());
+            }
+        }
+    }
+
+    @Test
+    void an_invalid_time_limit_of_a_tick_is_an_error(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            scenario.startGame();
+
+            for (Object invalid : List.of(0, -1, "10")) {
+                Map<String, Object> error = scenario.callFailing("Game.advance", Map.of("ticks", 1, "tickTimeLimit", invalid));
+
+                Assertions.assertEquals((long) INVALID_PARAMETERS, error.get("code"));
+            }
+
+            Assertions.assertEquals(0L, scenario.call("Game.getState").get("tick"));
         }
     }
 

@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Runs script files on a debuggable machine with an inspector on a free port, attached to the machine as a target; the files of
@@ -32,12 +33,23 @@ final class InspectedMachineScenario implements AutoCloseable {
         private final @NotNull Map<String, String> sources;
         private final @NotNull List<ScriptInspectorContext> contexts;
 
+        private final @NotNull AtomicInteger pauses;
+
         private MachineTarget(@NotNull String name, @NotNull ScriptDebugger debugger, @NotNull Map<String, String> sources,
                               @NotNull List<ScriptInspectorContext> contexts) {
             this.name     = name;
             this.debugger = debugger;
             this.sources  = sources;
             this.contexts = contexts;
+
+            this.pauses = new AtomicInteger();
+        }
+
+        /**
+         * @return the number of pauses that the target received
+         */
+        int getPauses() {
+            return this.pauses.get();
         }
 
         /**
@@ -81,6 +93,17 @@ final class InspectedMachineScenario implements AutoCloseable {
         @Override
         public boolean isHostFile(@NotNull String fileName) {
             return fileName.startsWith(HOST_FOLDER);
+        }
+
+
+        /**
+         * Called when the debugger pauses the machine, on the thread of the machine and before the connections receive the pause. A breakpoint whose
+         * condition is {@code false} does not pause. The call of the machine continues after the pause, so its duration includes the pause. The
+         * default does nothing.
+         */
+        @Override
+        public void onPaused() {
+            this.pauses.incrementAndGet();
         }
     }
 

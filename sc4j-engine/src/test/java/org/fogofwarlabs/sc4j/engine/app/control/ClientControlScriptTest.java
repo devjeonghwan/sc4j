@@ -4,6 +4,8 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
+import org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
 import org.fogofwarlabs.sc4j.engine.script.RequiresWasmtime;
 import org.fogofwarlabs.sc4j.engine.script.inspector.DevToolsClientScenario;
 import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
@@ -294,6 +296,30 @@ final class ClientControlScriptTest {
                                                                                   return await press;
                                                                                   """));
             Assertions.assertFalse(scenario.getClient().isKeyDown(Key.Q));
+        }
+    }
+
+    @Test
+    void a_script_sets_the_time_limit_of_a_tick(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            scenario.start(scenario.createGameScene(game -> {
+                TickRunner runner = game.getTickRunner();
+
+                while (runner.getRunningTick() == STOP_TICK) {
+                    if (runner.isStopRequested()) {
+                        throw StalledTickException.create(STOP_TICK);
+                    }
+
+                    Thread.onSpinWait();
+                }
+            }));
+
+            Assertions.assertEquals(List.of("RangeError", 1L, "stalled", 40L), runValue(scenario, """
+                                                                                                  const error = await control.advance(1, {tickTimeLimit: 0}).catch(thrown => thrown.name);
+                                                                                                  const first = await control.advance(1, {tickTimeLimit: null});
+                                                                                                  const {end} = await control.advance(100, {tickTimeLimit: 40});
+                                                                                                  return [error, first.tick, end.reason, end.details.milliseconds];
+                                                                                                  """));
         }
     }
 

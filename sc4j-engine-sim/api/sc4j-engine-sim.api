@@ -3097,6 +3097,13 @@ public final class org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule {
   public static final org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule RUNNING_AND_SETUP;
 }
 
+public class org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException extends java.lang.IllegalStateException {
+  protected org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException(int, java.lang.String);
+  public int getTick();
+  public static org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException create(int);
+  public static org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException find(java.lang.Throwable);
+}
+
 public interface org.fogofwarlabs.sc4j.engine.game.tick.TickPhase {
   public abstract void run(org.fogofwarlabs.sc4j.engine.game.Game);
   public default org.fogofwarlabs.sc4j.engine.game.tick.PhaseSchedule getSchedule();
@@ -3131,9 +3138,15 @@ public interface org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseSelector<S exte
 
 public final class org.fogofwarlabs.sc4j.engine.game.tick.TickRunner {
   public boolean isFailed();
+  public boolean isStopRequested();
+  public boolean requestStop(int);
+  public int getRunningTick();
+  public java.lang.Throwable findFailure();
   public org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList getPhases();
   public org.fogofwarlabs.sc4j.engine.game.tick.TickRunner(org.fogofwarlabs.sc4j.engine.game.Game, org.fogofwarlabs.sc4j.engine.game.tick.TickPhaseList);
+  public static final int NO_RUNNING_TICK = -1;
   public void onRestore(int);
+  public void refuseStop();
   public void runSetupTick();
   public void runTick(java.lang.Runnable);
 }
@@ -6156,6 +6169,7 @@ public interface org.fogofwarlabs.sc4j.engine.session.GameStage {
   public abstract boolean isClockHeld();
   public abstract long getTime(long);
   public abstract org.fogofwarlabs.sc4j.engine.session.GameSession findSession();
+  public abstract org.fogofwarlabs.sc4j.engine.session.TickTimeLimit findTickTimeLimit();
   public abstract void end(org.fogofwarlabs.sc4j.engine.session.SimulationEnd);
   public abstract void leave();
   public abstract void setMaximumFrameTime(long);
@@ -6389,13 +6403,16 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationAdvance {
   public int getTicks();
   public int getTicksRun();
   public java.lang.RuntimeException findFailure();
+  public long getTickTimeLimit();
   public long getTimeLimit();
   public org.fogofwarlabs.sc4j.engine.session.SimulationAdvance$Stop findStop();
+  public static final long DEFAULT_TICK_TIME_LIMIT = 10000l;
   public static final long NO_TIME_LIMIT = 0l;
 }
 
 public final class org.fogofwarlabs.sc4j.engine.session.SimulationAdvance$Builder {
   public org.fogofwarlabs.sc4j.engine.session.SimulationAdvance build();
+  public org.fogofwarlabs.sc4j.engine.session.SimulationAdvance$Builder setTickTimeLimit(long);
   public org.fogofwarlabs.sc4j.engine.session.SimulationAdvance$Builder setTimeLimit(long);
   public org.fogofwarlabs.sc4j.engine.session.SimulationAdvance$Builder setUntil(java.util.function.BooleanSupplier);
   public org.fogofwarlabs.sc4j.engine.session.SimulationAdvance$Builder(int);
@@ -6424,6 +6441,7 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationControl implem
   public org.fogofwarlabs.sc4j.engine.session.SimulationControl$State getState();
   public org.fogofwarlabs.sc4j.engine.session.SimulationControl();
   public org.fogofwarlabs.sc4j.engine.session.SimulationEnd findEnd();
+  public org.fogofwarlabs.sc4j.engine.session.TickTimeLimit findTickTimeLimit();
   public void addListener(org.fogofwarlabs.sc4j.engine.session.SimulationControlListener);
   public void advance(org.fogofwarlabs.sc4j.engine.session.SimulationAdvance);
   public void beginOpening();
@@ -6463,10 +6481,13 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationEnd {
   public static final java.lang.String ERROR_REASON = "error";
   public static final java.lang.String FINISHED_REASON = "finished";
   public static final java.lang.String LEFT_REASON = "left";
+  public static final java.lang.String MILLISECONDS_DETAIL = "milliseconds";
   public static final java.lang.String OUTCOME_REASON = "outcome";
   public static final java.lang.String RESULT_DETAIL = "result";
+  public static final java.lang.String STALLED_REASON = "stalled";
   public static org.fogofwarlabs.sc4j.engine.session.SimulationEnd ofFailure(java.lang.Throwable);
   public static org.fogofwarlabs.sc4j.engine.session.SimulationEnd ofOutcome(org.fogofwarlabs.sc4j.engine.game.PlayerOutcome);
+  public static org.fogofwarlabs.sc4j.engine.session.SimulationEnd ofStalledTick(org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException, org.fogofwarlabs.sc4j.engine.session.TickTimeLimit);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.session.SimulationEnd$Builder {
@@ -6547,6 +6568,12 @@ public interface org.fogofwarlabs.sc4j.engine.session.TickInputTransport extends
   public abstract int getHeldTurns(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
   public abstract java.util.List<org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer> getPeers();
   public default org.fogofwarlabs.sc4j.engine.session.PeerTiming findPeerTiming();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.session.TickTimeLimit {
+  public long getMilliseconds();
+  public org.fogofwarlabs.sc4j.engine.game.tick.TickRunner getTickRunner();
+  public org.fogofwarlabs.sc4j.engine.session.TickTimeLimit(org.fogofwarlabs.sc4j.engine.game.tick.TickRunner, long);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.session.UntimedTicks {

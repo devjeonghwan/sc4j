@@ -79,7 +79,7 @@
 - 요청은 도착한 순서대로 시작됩니다. 응답의 순서는 다를 수 있습니다. 예를 들어 `Game.getState`의 응답이 먼저 보낸 `Game.advance`의 응답보다 먼저 올 수 있습니다. 응답과 요청은 `id`로 짝지으세요.
 - 앞 요청의 응답이 오기 전에 다음 요청을 보낼 수 있습니다. 진행 중에 보낸 `Game.hold`는 그 진행을 취소합니다.
 - 요청에는 시간 제한이 없습니다. 클라이언트가 종료될 때 완료되지 않은 요청은 오류를 받거나, 응답 없이 연결이 닫힙니다.
-- 알 수 없는 매개변수는 무시됩니다. 값이 `null`인 매개변수는 없는 것으로 처리됩니다.
+- 알 수 없는 매개변수는 무시됩니다. 값이 `null`인 매개변수는 `tickTimeLimit`(6.1절)을 제외하고 없는 것으로 처리됩니다.
 - JSON 객체가 아니거나, `id`가 숫자가 아니거나, `method`가 텍스트가 아닌 메시지에는 응답이 없습니다.
 - 클라이언트로 보내는 메시지는 최대 16 MiB입니다. 더 긴 메시지나 바이너리 메시지를 보내면 연결이 닫힙니다.
 
@@ -122,7 +122,7 @@
 | `Game.resume` 뒤에 게임이 실행 중이거나 네트워크 게임임 | 호스트 시간을 따름 | 받음 |
 
 - 정지한 게임이 표시될 때 클라이언트 시간은 다음 10분의 배수로 설정됩니다.
-- 정지한 게임의 틱은 호스트 시간과 관계없습니다. 시작 조건(맵, 설정, 난수 시드)이 같고 같은 틱에 같은 요청을 보내면 상태 해시가 같습니다. `timeLimit`은 호스트 시간으로 재므로, 진행이 멈추는 틱이 실행마다 다를 수 있습니다.
+- 정지한 게임의 틱은 호스트 시간과 관계없습니다. 시작 조건(맵, 설정, 난수 시드)이 같고 같은 틱에 같은 요청을 보내면 상태 해시가 같습니다. `timeLimit`과 `tickTimeLimit`은 호스트 시간으로 재므로, 진행이 멈추는 틱이 실행마다 다를 수 있습니다.
 
 ## 6. 메서드
 
@@ -134,7 +134,7 @@
 |---|---|---|
 | `Game.getState` | - | `state`(5절). `tick`. `kind`: `local`, `replay`, `network`. 표시된 게임이 없으면 없음. `end`: 이벤트 `Game.ended`와 같은 끝. 끝이 없으면 없음. `engineVersion`, `modId`, `modVersion` |
 | `Game.getStateHash` | - | `tick`. `stateHash`: 소문자 16진수 16자리. 게임 상태가 같으면 해시도 같음. 표시된 게임이 없으면 오류 |
-| `Game.advance` | `ticks`(필수), `until`, `timeLimit` | `ticksRun`, `tick`, `stoppedBy`, `end`, `exceptionDetails` |
+| `Game.advance` | `ticks`(필수), `until`, `timeLimit`, `tickTimeLimit` | `ticksRun`, `tick`, `stoppedBy`, `end`, `exceptionDetails` |
 | `Game.hold` | - | `tick`. 게임을 정지하고 모든 연결의 진행을 취소함. 표시된 게임이 없으면 다음 게임이 정지함. 게임이 끝난 뒤에는 효과가 없고, 네트워크 게임에서는 오류 |
 | `Game.resume` | - | 게임이 호스트 시간을 따르고, 진행은 취소됨. 표시된 게임이 없으면 다음 게임이 정지하지 않음. 게임이 끝난 뒤에는 클라이언트 시간만 다시 호스트 시간을 따름 |
 | `Game.quit` | - | 현재 프레임 뒤에 클라이언트가 종료되고, 진행은 취소됨 |
@@ -148,6 +148,7 @@
 | `ticks` | 틱 수. 1 이상 2147483647 이하의 정수 | 필수 |
 | `until` | JavaScript 식(텍스트). 틱마다 틱 뒤에 계산하며 값이 참이면 진행이 멈춤. 값이 프로미스이면 안 됨 | 조건 없음 |
 | `timeLimit` | 호스트 시간의 밀리초. 0보다 커야 함. 요청 뒤의 첫 프레임부터 재고, 게임이 표시될 때까지의 시간을 포함하며, 틱과 틱 사이에 검사함 | 제한 없음 |
+| `tickTimeLimit` | 틱 하나가 실행될 수 있는 호스트 시간의 밀리초. 0보다 커야 함. `null`이면 제한 없음 | 10000 |
 
 | `stoppedBy` | 이유 |
 |---|---|
@@ -162,6 +163,15 @@
 - 한 틱 뒤에 여러 이유가 해당하면 `ended`, `error`, `until`, `ticks` 순서로 정합니다. 조건은 첫 틱 전과 게임을 끝낸 틱 뒤에는 계산하지 않습니다.
 - 실행 중이거나 대기 중인 진행은 하나만 있을 수 있습니다. 다른 연결이나 스크립트 코드에서 요청해도 두 번째 진행은 오류입니다.
 - `until`의 식을 컴파일할 수 없으면 오류이며 틱을 실행하지 않습니다.
+
+`tickTimeLimit`을 넘은 틱은 중단됩니다:
+
+- 게임은 이유 `stalled`(7절)로 끝나고 진행은 `ended`로 멈춥니다. 게임의 상태는 끝나지 않은 틱의 상태입니다. 모드의 스크립트 함수 등으로 상태를 계속 읽을 수 있지만, 게임은 더 이상 틱을 실행하지 않습니다.
+- 제한은 그 진행의 틱에 적용됩니다. `Game.resume` 뒤의 틱과 `control.press`, `control.click`의 틱에는 기본 제한이 적용됩니다.
+- 어떤 틱도 넘지 않은 제한은 게임과 상태 해시를 바꾸지 않습니다.
+- 틱은 중단 요청을 확인하는 모드의 반복문에서만 중단됩니다. 제한 시간이 한 번 더 지나도 틱이 실행 중이면 클라이언트가 이벤트 `Game.tickStalled`(7절)를 보냅니다. 클라이언트는 틱이 끝날 때까지 다른 요청을 처리하지 않습니다. 기다리지 않으려면 프로그램이 클라이언트의 프로세스를 종료합니다.
+- 디버거가 일시 정지한 틱은 모드가 제한에서 제외할 수 있습니다.
+- 네트워크 게임의 틱, 틱 뒤에 실행되는 리스너, 게임을 불러오는 동안의 작업에는 제한이 없습니다.
 
 ### 6.2 `Page`
 
@@ -247,6 +257,7 @@
 | 이벤트 | 필요한 호출 | 매개변수 |
 |---|---|---|
 | `Game.ended` | `Game.enable` | `reason`, `message`, `tick`, `details` |
+| `Game.tickStalled` | `Game.enable` | `tick`: 실행 중인 틱 전에 게임이 실행한 틱 수. `milliseconds`: 그 틱이 실행된 시간 |
 | `Page.screenshotTaken` | `Page.enable` | `name`, `data`(PNG 파일, Base64), `width`, `height`, `tick`. `control.screenshot`의 스크린샷 |
 | `Runtime.consoleAPICalled` | `Runtime.enable` | `console.log` 등 콘솔 함수의 출력. Chrome DevTools Protocol과 같음 |
 | `Runtime.exceptionThrown` | `Runtime.enable` | `control.on` 리스너의 오류. Chrome DevTools Protocol과 같음 |
@@ -255,12 +266,14 @@
 
 | 매개변수 | 값 |
 |---|---|
-| `reason` | `outcome`: 게임의 승패가 정해짐. `finished`: 리플레이가 끝까지 재생됨. `error`: 게임이 실패했거나 시작할 수 없었음. `left`: 다른 끝이 있기 전에 게임에서 나감. 그 밖에 모드가 정한 이유 |
+| `reason` | `outcome`: 게임의 승패가 정해짐. `finished`: 리플레이가 끝까지 재생됨. `error`: 게임이 실패했거나 시작할 수 없었음. `stalled`: 틱이 시간 제한을 넘음(6.1절). `left`: 다른 끝이 있기 전에 게임에서 나감. 그 밖에 모드가 정한 이유 |
 | `message` | 끝에 대한 설명. 비어 있을 수 있음 |
 | `tick` | 게임이 실행한 틱 수. 시작할 수 없었던 게임은 `0` |
-| `details` | 텍스트, 숫자, 불리언 값을 가진 객체. 로컬 플레이어가 있는 게임의 승패가 정해지면 `result`가 `victory`, `defeat`, `draw` 중 하나임. 모드가 값을 추가할 수 있음 |
+| `details` | 텍스트, 숫자, 불리언 값을 가진 객체. 로컬 플레이어가 있는 게임의 승패가 정해지면 `result`가 `victory`, `defeat`, `draw` 중 하나임. 이유가 `stalled`이면 `milliseconds`가 시간 제한임. 모드가 값을 추가할 수 있음 |
 
 `Game.ended`는 게임마다 한 번, 이 끝으로 멈춘 진행의 응답보다 먼저 옵니다. 네트워크 게임의 승패는 게임에서 나갈 때 옵니다.
+
+`Game.tickStalled`는 틱이 실행되는 동안 틱마다 최대 한 번 옵니다. `control.on`의 리스너는 틱 중에 실행되지 않으므로 이 이벤트를 받을 수 없습니다.
 
 ## 8. 오류
 
@@ -300,7 +313,7 @@
 
 | 함수 | 효과와 프로미스의 값 |
 |---|---|
-| `control.advance(ticks, options)` | `Game.advance`와 같음. `options`는 조건 함수이거나, 함수 `until`을 가진 `{until, timeLimit}`. 값: `Game.advance`의 결과. 조건의 오류는 프로미스를 거부함 |
+| `control.advance(ticks, options)` | `Game.advance`와 같음. `options`는 조건 함수이거나, 함수 `until`을 가진 `{until, timeLimit, tickTimeLimit}`. 값: `Game.advance`의 결과. 조건의 오류는 프로미스를 거부함 |
 | `control.hold()`, `control.resume()`, `control.quit()` | `Game`의 메서드와 같음. `hold`의 값은 `{tick}` |
 | `control.press(key, {modifiers, ticks})` | 키를 누르고 `ticks`틱 뒤에 해제함. 기본값은 2 |
 | `control.click(x, y, {button, modifiers, ticks})` | 포인터를 옮기고 버튼(기본값 `"left"`)을 누른 뒤 `ticks`틱 뒤에 해제함. 기본값은 2 |
@@ -468,7 +481,7 @@ try {
         console.log(`tick ${result.tick}`);
     } while (result.stoppedBy === "ticks");
 
-    if (result.stoppedBy !== "ended" || result.end.reason === "error") {
+    if (result.stoppedBy !== "ended" || result.end.reason !== "finished") {
         throw new Error(`Stopped by ${result.stoppedBy} at tick ${result.tick}: ${result.end?.message ?? ""}`);
     }
 

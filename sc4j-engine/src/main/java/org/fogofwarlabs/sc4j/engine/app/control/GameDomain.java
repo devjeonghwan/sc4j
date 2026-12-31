@@ -15,21 +15,29 @@ import java.util.Map;
 
 /**
  * Handles the domain {@code Game}, which returns the state and the state hash of a client's games and holds, advances and resumes them
- * ({@link ControlledGame}). The event {@code Game.ended} is sent once for each game that ends ({@link #sendEnds()}).
+ * ({@link ControlledGame}). The event {@code Game.ended} is sent once for each game that ends ({@link #sendEnds()}), the event
+ * {@code Game.tickStalled} once for a tick that did not end after its time limit ({@link #sendTickStalled}).
  */
 final class GameDomain implements ScriptInspectorDomain {
     private static final @NotNull String NAME = "Game";
     private static final @NotNull String ENDED_EVENT = "ended";
+    private static final @NotNull String TICK_STALLED_EVENT = "tickStalled";
 
-    private static double readTimeLimit(@NotNull ScriptInspectorRequest request) {
-        if (request.getParameters().get("timeLimit") == null) {
+    private static final @NotNull String TIME_LIMIT_PARAMETER = "timeLimit";
+    private static final @NotNull String TICK_TIME_LIMIT_PARAMETER = "tickTimeLimit";
+
+    /**
+     * Reads a time limit in milliseconds. A parameter that is absent or {@code null} gives {@link SimulationAdvance#NO_TIME_LIMIT}.
+     */
+    private static double readTimeLimit(@NotNull ScriptInspectorRequest request, @NotNull String name) {
+        if (request.getParameters().get(name) == null) {
             return SimulationAdvance.NO_TIME_LIMIT;
         }
 
-        double timeLimit = request.getNumber("timeLimit", 0);
+        double timeLimit = request.getNumber(name, 0);
 
         if (!(timeLimit > 0)) {
-            throw new ScriptInspectorParameterException("timeLimit", "a number of milliseconds above 0");
+            throw new ScriptInspectorParameterException(name, "a number of milliseconds above 0");
         }
 
         return timeLimit;
@@ -104,6 +112,17 @@ final class GameDomain implements ScriptInspectorDomain {
         }
     }
 
+    /**
+     * Sends the event {@code Game.tickStalled} to the connections that have the domain enabled. The script code does not receive it. Can be called on
+     * any thread.
+     *
+     * @param tick         the tick that did not end after its time limit
+     * @param milliseconds the time that the tick has run in milliseconds
+     */
+    void sendTickStalled(int tick, long milliseconds) {
+        this.inspector.sendEvent(this, TICK_STALLED_EVENT, Map.of("tick", tick, "milliseconds", milliseconds));
+    }
+
     private @NotNull Map<@NotNull String, @Nullable Object> describeStateHash() {
         Map<String, Object> described = new LinkedHashMap<>();
 
@@ -116,7 +135,9 @@ final class GameDomain implements ScriptInspectorDomain {
     private void advance(@NotNull ScriptInspectorRequest request, @NotNull ControlReply reply) {
         int ticks = request.getInt("ticks", 0);
         String until = request.findText("until");
-        double timeLimit = readTimeLimit(request);
+        double timeLimit = readTimeLimit(request, TIME_LIMIT_PARAMETER);
+        double tickTimeLimit = request.getParameters().containsKey(TICK_TIME_LIMIT_PARAMETER) ? readTimeLimit(request, TICK_TIME_LIMIT_PARAMETER)
+                                                                                              : SimulationAdvance.DEFAULT_TICK_TIME_LIMIT;
         ScriptConsoleCondition condition = null;
 
         if (ticks < 1) {
@@ -133,6 +154,6 @@ final class GameDomain implements ScriptInspectorDomain {
             }
         }
 
-        this.operations.start(new ControlAdvance(this.game, reply, ticks, condition, timeLimit));
+        this.operations.start(new ControlAdvance(this.game, reply, ticks, condition, timeLimit, tickTimeLimit));
     }
 }

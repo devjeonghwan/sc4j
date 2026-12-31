@@ -162,7 +162,7 @@ final class ControlScript implements ScriptConsoleApi {
 
         this.defineOperation(definition, control, "hold", 0, (call, reply) -> this.game.createHold(reply));
         this.defineOperation(definition, control, "resume", 0, (call, reply) -> this.game.createResume(reply));
-        this.defineOperation(definition, control, "advance", 3, this::createAdvance);
+        this.defineOperation(definition, control, "advance", 4, this::createAdvance);
         this.defineOperation(definition, control, "quit", 0, (call, reply) -> this.game.createQuit(reply));
 
         this.defineInput(definition, control, "movePointer", 2, this::readPointerMove);
@@ -203,15 +203,17 @@ final class ControlScript implements ScriptConsoleApi {
     }
 
     /**
-     * Creates an advance. The arguments are the ticks, the id of the condition or {@code null}, and the time limit in milliseconds or {@code null}.
+     * Creates an advance. The arguments are the ticks, the id of the condition or {@code null}, the time limit in milliseconds or {@code null} for
+     * none, and the time limit of a tick in milliseconds, {@code 0} for none or {@code null} for the default.
      */
     private @NotNull ControlOperation createAdvance(@NotNull ScriptConsoleCall call, @NotNull ControlReply reply) throws ScriptException {
         ScriptCall arguments = call.getArguments();
         int ticks = readTicks(arguments, 0);
         double timeLimit = arguments.isNull(2) ? SimulationAdvance.NO_TIME_LIMIT : readNumber(arguments, 2, "timeLimit");
+        double tickTimeLimit = arguments.isNull(3) ? SimulationAdvance.DEFAULT_TICK_TIME_LIMIT : readNumber(arguments, 3, "tickTimeLimit");
         ScriptConsoleCondition condition = call.findCondition(1);
 
-        return new ControlAdvance(this.game, reply, ticks, condition, timeLimit);
+        return new ControlAdvance(this.game, reply, ticks, condition, timeLimit, tickTimeLimit);
     }
 
     /**

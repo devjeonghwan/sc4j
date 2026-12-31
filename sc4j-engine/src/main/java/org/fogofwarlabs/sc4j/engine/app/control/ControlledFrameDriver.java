@@ -20,6 +20,8 @@ import java.util.function.LongSupplier;
  * Drives the frames of a client that an external program controls. It opens the control port, runs the requests and the operations of the program
  * at the start of each frame, and reads the client time from the {@link SimulationControl}, which holds and advances the shown game.
  * <p>
+ * A {@link TickWatch} requests the end of a tick that exceeds its time limit ({@link SimulationControl#findTickTimeLimit()}).
+ * <p>
  * The frames of an advance are not drawn, except its last one. Window input reaches the client only while the client time follows the host time
  * ({@link WindowInputFilter}).
  */
@@ -35,6 +37,7 @@ public final class ControlledFrameDriver implements FrameDriver {
 
     private final @NotNull SimulationControl simulation;
     private final @NotNull GameDomain gameDomain;
+    private final @NotNull TickWatch tickWatch;
 
     private final @NotNull ControlOperations operations;
     private final @NotNull ControlInput input;
@@ -70,6 +73,7 @@ public final class ControlledFrameDriver implements FrameDriver {
         PageDomain pageDomain = new PageDomain(this.inspector, this.operations, game, this.pictures);
 
         this.gameDomain = new GameDomain(this.inspector, this.console, this.operations, game, events);
+        this.tickWatch  = new TickWatch(this.simulation::findTickTimeLimit, System::nanoTime, this.gameDomain::sendTickStalled);
 
         this.windowInputFilter = new WindowInputFilter(this.simulation);
         this.control           = new ClientControl(this.simulation, this.inspector, this.console);
@@ -153,7 +157,7 @@ public final class ControlledFrameDriver implements FrameDriver {
     /**
      * Prepares the driver before the first scene is created.
      * <p>
-     * Opens the control port.
+     * Opens the control port and starts the watch of the ticks.
      *
      * @throws IOException if a port that the driver needs cannot be opened
      */
@@ -165,6 +169,8 @@ public final class ControlledFrameDriver implements FrameDriver {
             throw Exceptions.newIOException(exception, "The control port {0} cannot be opened: {1}", String.valueOf(this.port),
                                             exception.getMessage());
         }
+
+        this.tickWatch.start(this.client.getWork());
     }
 
     /**
@@ -301,11 +307,13 @@ public final class ControlledFrameDriver implements FrameDriver {
     /**
      * Disposes resources. Called after the scenes closed.
      * <p>
-     * Sends the pending ends, answers the operations with an error, closes the script console, sends the queued messages to the connections and
-     * closes the port.
+     * Stops the watch of the ticks, sends the pending ends, answers the operations with an error, closes the script console, sends the queued
+     * messages to the connections and closes the port.
      */
     @Override
     public void close() {
+        this.tickWatch.close();
+
         this.simulation.endOpening();
         this.gameDomain.sendEnds();
         this.operations.failAll(CLOSED_MESSAGE);

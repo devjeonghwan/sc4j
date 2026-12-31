@@ -34,6 +34,14 @@ public interface GameStage {
     boolean isClockHeld();
 
     /**
+     * Returns the time limit of the ticks that run now. The limit is that of the running advance ({@link SimulationAdvance#getTickTimeLimit()}),
+     * otherwise {@link SimulationAdvance#DEFAULT_TICK_TIME_LIMIT}. The stage does not measure the time and does not end a tick.
+     *
+     * @return the limit, or {@code null} while no game is shown, for a network game and if the advance has no limit for its ticks
+     */
+    @Nullable TickTimeLimit findTickTimeLimit();
+
+    /**
      * Sets the maximum client time that one frame of an advance adds. The length of a longer tick is added in several frames, and the tick runs in
      * the last of them. Without a limit, which is the default, the length of a tick is added in the frame that runs it. The value applies to the
      * shown game and to all later ones.

@@ -71,6 +71,19 @@ final class KeyTest {
     }
 
     @Test
+    void find_typed_character_should_apply_the_modifiers() {
+        int shift = KeyModifier.SHIFT.getMask();
+
+        Assertions.assertEquals('q', Key.Q.findTypedCharacter(0));
+        Assertions.assertEquals('Q', Key.Q.findTypedCharacter(shift));
+        Assertions.assertEquals('1', Key.DIGIT_1.findTypedCharacter(shift));
+        Assertions.assertEquals(' ', Key.SPACE.findTypedCharacter(0));
+        Assertions.assertEquals(0, Key.Q.findTypedCharacter(shift | KeyModifier.CONTROL.getMask()));
+        Assertions.assertEquals(0, Key.Q.findTypedCharacter(KeyModifier.ALT.getMask()));
+        Assertions.assertEquals(0, Key.ENTER.findTypedCharacter(shift));
+    }
+
+    @Test
     void every_key_is_found_by_its_code() {
         for (Key key : Key.values()) {
             Assertions.assertEquals(key == Key.UNKNOWN ? null : key, Key.findOfCode(key.getCode()), key::name);

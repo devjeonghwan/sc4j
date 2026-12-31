@@ -23,15 +23,19 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 /**
- * Tests that a {@link SimulationControl} holds the shown game and the client time, runs the ticks of an advance and tells how games end.
+ * Tests that a {@link SimulationControl} holds the shown game and the client time, runs the ticks of an advance and reports the ends
+ * of games.
  */
 final class SimulationControlTest {
-    private static final long CLOCK_START = SimulationControl.CLOCK_START_MILLISECONDS;
+    private static final long CLOCK_START = 600_000L;
 
     private static final int TICK_MILLISECONDS = 42;
     private static final int LONG_TICK_MILLISECONDS = 100;
+    private static final int MAXIMUM_FRAME_MILLISECONDS = 42;
+    private static final int UNTIMED_TICK_MILLISECONDS = 16;
     private static final int FILM_TICKS_PER_SECOND = 24;
     private static final long SECOND_MILLISECONDS = 1000L;
     private static final long FRAME_MILLISECONDS = 16L;
@@ -45,8 +49,8 @@ final class SimulationControlTest {
     private static final @NotNull SystemKey<UnsavedSystem> KEY = SystemKey.of("unsaved", UnsavedSystem.class);
 
     /**
-     * Runs the frames of a client: moves the host time, updates the pacer of the played session and notes which frames are drawn. It fails after
-     * {@value #FRAME_LIMIT} frames, so a test that runs frames until something happens ends.
+     * Runs the frames of a client: advances the host time, updates the pacer of the played session and counts the drawn frames. Fails after
+     * {@value #FRAME_LIMIT} frames.
      */
     private static final class FrameLoop {
         private final @NotNull SimulationControl control;
@@ -94,7 +98,7 @@ final class SimulationControlTest {
          * Runs one frame with an update of the caller.
          */
         private void runFrame(@NotNull Runnable update) {
-            Assertions.assertTrue(this.frames < FRAME_LIMIT, "the loop ends in time");
+            Assertions.assertTrue(this.frames < FRAME_LIMIT, "the frame limit is not reached");
 
             this.hostTime += FRAME_MILLISECONDS;
 
@@ -116,7 +120,7 @@ final class SimulationControlTest {
         }
 
         /**
-         * Updates the played session as its scene does.
+         * Updates the replay player of the played session, or its pacer if the session is no replay.
          */
         private void update(@NotNull GameSession playing) {
             SimulationPacer current = this.pacer;
@@ -128,8 +132,12 @@ final class SimulationControlTest {
             }
         }
 
+        private @NotNull SimulationAdvance advance(int ticks) {
+            return this.advance(new SimulationAdvance.Builder(ticks).build());
+        }
+
         /**
-         * Asks for an advance and runs frames until it is done.
+         * Starts an advance and runs frames until it is done.
          */
         private @NotNull SimulationAdvance advance(@NotNull SimulationAdvance advance) {
             this.control.advance(advance);
@@ -140,14 +148,10 @@ final class SimulationControlTest {
 
             return advance;
         }
-
-        private @NotNull SimulationAdvance advance(int ticks) {
-            return this.advance(new SimulationAdvance.Builder(ticks).build());
-        }
     }
 
     /**
-     * Notes the ticks and the ends a control tells.
+     * Records the ticks and the end reasons reported by a control.
      */
     private static final class ControlLog implements SimulationControlListener {
         private final @NotNull List<@NotNull Integer> ticks;
@@ -185,7 +189,7 @@ final class SimulationControlTest {
     }
 
     /**
-     * Runs every tick of a simulation it is asked for.
+     * Runs a tick of a simulation at each call.
      */
     private static final class OpenDriver implements SimulationDriver {
         private final @NotNull Simulation simulation;
@@ -255,10 +259,10 @@ final class SimulationControlTest {
     }
 
     /**
-     * Creates a frame loop that plays a new local game, held and asked for its first tick.
+     * Creates a frame loop with a new held local game and runs one frame.
      */
     private static @NotNull FrameLoop startLocal(@NotNull SimulationPacer pacer) {
-        FrameLoop loop = new FrameLoop(new SimulationControl(true));
+        FrameLoop loop = new FrameLoop(new SimulationControl());
 
         loop.play(createLocal(), pacer);
         loop.runFrame();
@@ -296,17 +300,18 @@ final class SimulationControlTest {
         loop.runFrame();
 
         Assertions.assertEquals(TICKS, loop.control.getTick());
-        Assertions.assertEquals(CLOCK_START + TICKS * TICK_MILLISECONDS, loop.time, "the client time stands while the game is held");
-        Assertions.assertThrows(IllegalStateException.class, () -> loop.control.advance(advance), "an advance serves one request");
+        Assertions.assertEquals(CLOCK_START + TICKS * TICK_MILLISECONDS, loop.time, "the client time does not change while the game is held");
+        Assertions.assertThrows(IllegalStateException.class, () -> loop.control.advance(advance), "an advance can be used once");
     }
 
     @Test
-    void advance_should_move_the_clock_by_the_tick_length_in_slices() {
+    void advance_should_add_a_long_tick_in_several_frames_when_the_frame_time_is_limited() {
         FrameLoop loop = startLocal(new SimulationPacer(TickRate.ofMilliseconds(LONG_TICK_MILLISECONDS)));
         SimulationAdvance advance = new SimulationAdvance.Builder(1).build();
         List<Long> times = new ArrayList<>();
         List<Integer> ticks = new ArrayList<>();
 
+        loop.control.setMaximumFrameTime(MAXIMUM_FRAME_MILLISECONDS);
         loop.control.advance(advance);
 
         while (!advance.isDone()) {
@@ -316,7 +321,46 @@ final class SimulationControlTest {
         }
 
         Assertions.assertEquals(List.of(42L, 84L, 100L), times);
-        Assertions.assertEquals(List.of(0, 0, 1), ticks, "the tick runs with the last slice");
+        Assertions.assertEquals(List.of(0, 0, 1), ticks, "the tick runs in the last frame");
+        Assertions.assertThrows(IllegalArgumentException.class, () -> loop.control.setMaximumFrameTime(-1));
+
+        int framesBefore = loop.frames;
+
+        loop.control.setMaximumFrameTime(GameStage.NO_FRAME_TIME_LIMIT);
+        loop.advance(TICKS);
+
+        Assertions.assertEquals(TICKS, loop.frames - framesBefore, "one frame adds the whole length of a tick");
+        Assertions.assertEquals(CLOCK_START + (TICKS + 1) * LONG_TICK_MILLISECONDS, loop.time);
+    }
+
+    @Test
+    void advance_should_add_the_client_time_of_the_game_when_the_ticks_are_untimed() {
+        for (long clientMilliseconds : new long[]{0L, UNTIMED_TICK_MILLISECONDS}) {
+            SimulationPacer pacer = createPacer();
+
+            pacer.setUntimedTicks(new UntimedTicks() {
+                @Override
+                public boolean isNextTickUntimed() {
+                    return true;
+                }
+
+                @Override
+                public int getTicksPerUpdate() {
+                    return 1;
+                }
+
+                @Override
+                public long getClientMicroseconds() {
+                    return TimeUnit.MILLISECONDS.toMicros(clientMilliseconds);
+                }
+            });
+
+            FrameLoop loop = startLocal(pacer);
+            SimulationAdvance advance = loop.advance(TICKS);
+
+            Assertions.assertEquals(TICKS, advance.getTicksRun());
+            Assertions.assertEquals(CLOCK_START + TICKS * clientMilliseconds, loop.time);
+        }
     }
 
     @Test
@@ -354,7 +398,7 @@ final class SimulationControlTest {
     }
 
     @Test
-    void advance_should_stop_as_blocked_without_more_time_when_the_tick_is_refused() {
+    void advance_should_stop_as_blocked_without_more_time_when_the_tick_does_not_run() {
         SimulationPacer pacer = createPacer();
         FrameLoop loop = startLocal(pacer);
 
@@ -366,24 +410,24 @@ final class SimulationControlTest {
         Assertions.assertEquals(0, paused.getTicksRun());
         Assertions.assertEquals(CLOCK_START + TICK_MILLISECONDS, loop.time);
 
-        SimulationAdvance unasked = new SimulationAdvance.Builder(1).build();
+        SimulationAdvance skipped = new SimulationAdvance.Builder(1).build();
 
-        loop.control.advance(unasked);
+        loop.control.advance(skipped);
         loop.runFrame(() -> {
         });
 
-        Assertions.assertEquals(SimulationAdvance.Stop.BLOCKED, unasked.findStop(), "the scene did not ask the pacer");
-        Assertions.assertEquals(CLOCK_START + 2 * TICK_MILLISECONDS, loop.time, "a new advance moves the time again");
+        Assertions.assertEquals(SimulationAdvance.Stop.BLOCKED, skipped.findStop(), "the pacer was not updated");
+        Assertions.assertEquals(CLOCK_START + 2 * TICK_MILLISECONDS, loop.time, "a new advance adds the tick length again");
 
         pacer.setPaused(false);
         loop.runFrame();
 
-        Assertions.assertEquals(0, loop.control.getTick(), "the granted tick was taken back");
+        Assertions.assertEquals(0, loop.control.getTick(), "the granted tick was revoked");
         Assertions.assertEquals(SimulationAdvance.Stop.TICKS, loop.advance(1).findStop());
     }
 
     @Test
-    void a_tick_that_ran_should_count_whatever_the_tick_returned() {
+    void a_tick_that_ran_counts_regardless_of_its_return_value() {
         SimulationPacer pacer = createPacer();
         FrameLoop loop = startLocal(pacer);
         SimulationAdvance advance = new SimulationAdvance.Builder(1).build();
@@ -395,7 +439,7 @@ final class SimulationControlTest {
             return session != null && !session.runTick();
         }));
 
-        Assertions.assertEquals(HeldTick.REFUSED, pacer.getHeldTick());
+        Assertions.assertTrue(pacer.isTickRequested());
         Assertions.assertEquals(SimulationAdvance.Stop.TICKS, advance.findStop());
         Assertions.assertEquals(1, advance.getTicksRun());
     }
@@ -408,15 +452,18 @@ final class SimulationControlTest {
         Assertions.assertEquals(SimulationAdvance.Stop.TIME_LIMIT, advance.findStop());
         Assertions.assertEquals(3, advance.getTicksRun());
 
-        FrameLoop loading = new FrameLoop(new SimulationControl(true));
+        FrameLoop loading = new FrameLoop(new SimulationControl());
         SimulationAdvance waiting = loading.advance(new SimulationAdvance.Builder(1).setTimeLimit(FRAME_MILLISECONDS).build());
 
         Assertions.assertEquals(SimulationAdvance.Stop.TIME_LIMIT, waiting.findStop(), "the time limit counts while no game is shown");
     }
 
     @Test
-    void a_tick_whose_time_began_should_run_before_the_time_limit_stops_the_advance() {
+    void a_started_tick_runs_before_the_time_limit_stops_the_advance() {
         FrameLoop loop = startLocal(new SimulationPacer(TickRate.ofMilliseconds(LONG_TICK_MILLISECONDS)));
+
+        loop.control.setMaximumFrameTime(MAXIMUM_FRAME_MILLISECONDS);
+
         SimulationAdvance advance = loop.advance(new SimulationAdvance.Builder(TICKS).setTimeLimit(1).build());
 
         Assertions.assertEquals(SimulationAdvance.Stop.TIME_LIMIT, advance.findStop());
@@ -438,7 +485,7 @@ final class SimulationControlTest {
         loop.control.hold();
 
         Assertions.assertEquals(SimulationAdvance.Stop.CANCELED, advance.findStop());
-        Assertions.assertFalse(advance.isDone(), "the advance is done with the next drawn frame");
+        Assertions.assertFalse(advance.isDone(), "the advance is done at the end of the next frame");
 
         int drawnBefore = loop.drawnFrames;
 
@@ -451,9 +498,9 @@ final class SimulationControlTest {
     }
 
     @Test
-    void advance_should_wait_for_the_game_and_start_at_the_same_time_whatever_the_loading_took() {
+    void advance_should_wait_for_the_game_and_start_at_the_same_time_regardless_of_the_loading_frames() {
         for (int loadingFrames : new int[]{1, LOADING_FRAMES}) {
-            FrameLoop loop = new FrameLoop(new SimulationControl(true));
+            FrameLoop loop = new FrameLoop(new SimulationControl());
             SimulationAdvance advance = new SimulationAdvance.Builder(1).build();
 
             loop.control.advance(advance);
@@ -463,7 +510,7 @@ final class SimulationControlTest {
             }
 
             Assertions.assertEquals(SimulationControl.State.LOADING, loop.control.getState());
-            Assertions.assertEquals(loop.hostTime, loop.time, "the menu time runs");
+            Assertions.assertEquals(loop.hostTime, loop.time, "the client time follows the host time while no game is shown");
             Assertions.assertEquals(loadingFrames, loop.drawnFrames);
 
             loop.play(createLocal(), createPacer());
@@ -473,7 +520,7 @@ final class SimulationControlTest {
                 });
             }
 
-            Assertions.assertEquals(CLOCK_START, loop.time, "the time stands until the scene asks the pacer");
+            Assertions.assertEquals(CLOCK_START, loop.time, "the client time does not change before the first update of the pacer");
             Assertions.assertEquals(2 * loadingFrames, loop.drawnFrames);
             Assertions.assertNull(advance.findStop());
 
@@ -534,12 +581,12 @@ final class SimulationControlTest {
         loop.runFrame(() -> {
         });
 
-        Assertions.assertEquals(SimulationAdvance.Stop.BLOCKED, blocked.findStop(), "a pacer that ran freely was asked before");
+        Assertions.assertEquals(SimulationAdvance.Stop.BLOCKED, blocked.findStop(), "the pacer was updated before the hold");
     }
 
     @Test
-    void release_before_the_first_game_should_let_it_run() {
-        FrameLoop loop = new FrameLoop(new SimulationControl(true));
+    void release_should_leave_the_first_game_unheld_when_called_before_it_is_shown() {
+        FrameLoop loop = new FrameLoop(new SimulationControl());
 
         loop.control.release();
         loop.play(createLocal(), createPacer());
@@ -550,8 +597,8 @@ final class SimulationControlTest {
     }
 
     @Test
-    void a_network_game_should_not_be_held() {
-        FrameLoop loop = new FrameLoop(new SimulationControl(true));
+    void a_network_game_is_not_held() {
+        FrameLoop loop = new FrameLoop(new SimulationControl());
         SimulationAdvance advance = new SimulationAdvance.Builder(1).build();
         SimulationPacer pacer = createPacer();
         GameSession session = createNetwork(new OpenDriver(new Simulation(createGame())));
@@ -571,7 +618,7 @@ final class SimulationControlTest {
         decide(session, PlayerOutcome.DEFEAT);
         loop.runFrame();
 
-        Assertions.assertNull(loop.control.findEnd(), "the outcome of a network game counts when it is left");
+        Assertions.assertNull(loop.control.findEnd(), "the outcome of a network game is evaluated when it is left");
 
         loop.control.leave();
 
@@ -584,7 +631,7 @@ final class SimulationControlTest {
     }
 
     @Test
-    void the_end_of_a_decided_game_should_stop_the_advance_and_the_time() {
+    void the_end_of_a_decided_game_stops_the_advance_and_the_client_time() {
         FrameLoop loop = startLocal(createPacer());
         ControlLog log = new ControlLog();
         GameSession session = loop.control.findSession();
@@ -604,7 +651,7 @@ final class SimulationControlTest {
         Assertions.assertNotNull(end);
         Assertions.assertEquals(SimulationEnd.OUTCOME_REASON, end.getReason());
         Assertions.assertEquals(Map.of(SimulationEnd.RESULT_DETAIL, "draw"), end.getDetails());
-        Assertions.assertEquals(SimulationAdvance.Stop.ENDED, advance.findStop(), "the end comes before the condition");
+        Assertions.assertEquals(SimulationAdvance.Stop.ENDED, advance.findStop(), "ENDED has precedence over UNTIL");
         Assertions.assertEquals(1, advance.getTicksRun());
 
         loop.runFrame();
@@ -620,8 +667,8 @@ final class SimulationControlTest {
         loop.control.release();
         loop.runFrame();
 
-        Assertions.assertEquals(CLOCK_START + TICK_MILLISECONDS + FRAME_MILLISECONDS, loop.time, "a release lets the time run");
-        Assertions.assertEquals(1, loop.control.getTick(), "but not the game");
+        Assertions.assertEquals(CLOCK_START + TICK_MILLISECONDS + FRAME_MILLISECONDS, loop.time, "the client time follows the host time after release");
+        Assertions.assertEquals(1, loop.control.getTick(), "release runs no tick of an ended game");
         Assertions.assertEquals(SimulationControl.State.ENDED, loop.control.getState());
 
         loop.control.leave();
@@ -668,12 +715,12 @@ final class SimulationControlTest {
             loop.session = null;
             loop.runFrame();
 
-            Assertions.assertEquals(leftTime + FRAME_MILLISECONDS, loop.time, "the time runs on once the game is left");
+            Assertions.assertEquals(leftTime + FRAME_MILLISECONDS, loop.time, "the client time follows the host time after the game is left");
         }
     }
 
     @Test
-    void an_advance_after_a_left_game_should_wait_for_the_next_one() {
+    void an_advance_after_a_left_game_waits_for_the_next_game() {
         FrameLoop loop = startLocal(createPacer());
         SimulationAdvance advance = new SimulationAdvance.Builder(1).build();
 
@@ -702,7 +749,7 @@ final class SimulationControlTest {
     }
 
     @Test
-    void release_after_a_left_game_should_let_the_next_one_run() {
+    void release_should_leave_the_next_game_unheld_when_the_last_game_was_left() {
         FrameLoop loop = startLocal(createPacer());
 
         loop.control.leave();
@@ -714,11 +761,11 @@ final class SimulationControlTest {
         loop.control.leave();
         loop.play(createLocal(), createPacer());
 
-        Assertions.assertEquals(SimulationControl.State.HELD, loop.control.getState(), "a release counts for one game");
+        Assertions.assertEquals(SimulationControl.State.HELD, loop.control.getState(), "release applies to one game");
     }
 
     @Test
-    void an_advance_after_an_ended_game_was_left_should_end_without_a_tick() {
+    void an_advance_after_an_ended_game_was_left_stops_without_a_tick() {
         FrameLoop loop = startLocal(createPacer());
         GameSession session = loop.control.findSession();
 
@@ -740,7 +787,7 @@ final class SimulationControlTest {
     }
 
     @Test
-    void the_first_end_of_a_shown_game_should_be_kept() {
+    void the_first_end_of_a_shown_game_is_kept() {
         FrameLoop loop = startLocal(createPacer());
         ControlLog log = new ControlLog();
         SimulationEnd own = new SimulationEnd.Builder("own").setMessage("The game ends itself.").addDetail("code", 1).build();
@@ -755,7 +802,7 @@ final class SimulationControlTest {
         loop.advance(advance);
 
         Assertions.assertEquals(SimulationAdvance.Stop.ENDED, advance.findStop());
-        Assertions.assertEquals(1, advance.getTicksRun(), "the tick that tells the end counts");
+        Assertions.assertEquals(1, advance.getTicksRun(), "the tick during which end is called counts");
 
         decide(session, PlayerOutcome.VICTORY);
         loop.runFrame();
@@ -766,15 +813,15 @@ final class SimulationControlTest {
 
         loop.control.end(unloadable);
 
-        Assertions.assertSame(unloadable, loop.control.findEnd(), "without a shown game an end replaces the kept one");
+        Assertions.assertSame(unloadable, loop.control.findEnd(), "an end replaces the stored one while no game is shown");
         Assertions.assertEquals(0, loop.control.getTick());
         Assertions.assertEquals(List.of("own", SimulationEnd.ERROR_REASON), log.ends);
         Assertions.assertThrows(IllegalArgumentException.class, () -> new SimulationEnd.Builder("own").addDetail("list", List.of()));
     }
 
     @Test
-    void an_end_without_a_game_should_stop_the_advance_that_waits() {
-        FrameLoop loop = new FrameLoop(new SimulationControl(true));
+    void an_end_without_a_game_stops_a_waiting_advance() {
+        FrameLoop loop = new FrameLoop(new SimulationControl());
         SimulationAdvance advance = new SimulationAdvance.Builder(1).build();
 
         loop.control.advance(advance);
@@ -785,18 +832,118 @@ final class SimulationControlTest {
         Assertions.assertTrue(advance.isDone());
         Assertions.assertEquals(SimulationAdvance.Stop.ENDED, advance.findStop());
         Assertions.assertEquals(SimulationControl.State.ENDED, loop.control.getState());
-        Assertions.assertEquals(loop.hostTime, loop.time, "the time runs while no game is shown");
+        Assertions.assertEquals(loop.hostTime, loop.time, "the client time follows the host time while no game is shown");
     }
 
     @Test
-    void a_failed_tick_should_end_the_game_with_an_error() {
+    void fail_opening_should_replace_the_end_of_a_game_that_was_shown_and_left() {
+        FrameLoop loop = startLocal(createPacer());
+        ControlLog log = new ControlLog();
+        SimulationEnd failure = SimulationEnd.ofFailure(Exceptions.newIllegalStateException("The scene fails."));
+        SimulationAdvance advance = new SimulationAdvance.Builder(1).build();
+
+        loop.control.addListener(log);
+        loop.control.leave();
+        loop.control.advance(advance);
+        loop.control.beginOpening();
+        loop.play(createLocal(), createPacer());
+        loop.control.leave();
+
+        Assertions.assertEquals(List.of(SimulationEnd.LEFT_REASON), log.ends, "the end of the game before the opening is reported at once");
+        Assertions.assertEquals(SimulationAdvance.Stop.ENDED, advance.findStop());
+
+        loop.control.failOpening(failure);
+        loop.control.endOpening();
+
+        Assertions.assertEquals(List.of(SimulationEnd.LEFT_REASON, SimulationEnd.ERROR_REASON), log.ends);
+        Assertions.assertSame(failure, loop.control.findEnd());
+        Assertions.assertEquals(SimulationControl.State.ENDED, loop.control.getState());
+    }
+
+    @Test
+    void fail_opening_should_end_the_shown_game_of_the_scene_or_the_game_that_did_not_start() {
+        FrameLoop loop = new FrameLoop(new SimulationControl());
+        ControlLog log = new ControlLog();
+        SimulationEnd failure = new SimulationEnd.Builder(SimulationEnd.ERROR_REASON).build();
+
+        loop.control.addListener(log);
+        loop.control.beginOpening();
+        loop.control.failOpening(failure);
+
+        Assertions.assertEquals(List.of(SimulationEnd.ERROR_REASON), log.ends, "the game did not start");
+
+        loop.control.beginOpening();
+        loop.play(createLocal(), createPacer());
+        loop.control.failOpening(failure);
+
+        Assertions.assertEquals(List.of(SimulationEnd.ERROR_REASON, SimulationEnd.ERROR_REASON), log.ends);
+        Assertions.assertNull(loop.control.findSession(), "the game of the scene is left");
+        Assertions.assertFalse(loop.control.isClockHeld());
+    }
+
+    @Test
+    void fail_opening_should_keep_the_game_shown_before_and_another_end_of_the_scene() {
+        FrameLoop loop = startLocal(createPacer());
+        ControlLog log = new ControlLog();
+        GameSession before = loop.control.findSession();
+        GameSession decided = createLocal();
+        SimulationEnd failure = new SimulationEnd.Builder(SimulationEnd.ERROR_REASON).build();
+
+        loop.control.addListener(log);
+        loop.control.beginOpening();
+        loop.control.failOpening(failure);
+
+        Assertions.assertSame(before, loop.control.findSession());
+        Assertions.assertNull(loop.control.findEnd());
+        Assertions.assertEquals(List.of(), log.ends);
+
+        loop.control.beginOpening();
+        loop.play(decided, createPacer());
+        decide(decided, PlayerOutcome.VICTORY);
+        loop.control.leave();
+        loop.control.failOpening(failure);
+
+        Assertions.assertEquals(List.of(SimulationEnd.LEFT_REASON, SimulationEnd.OUTCOME_REASON), log.ends);
+    }
+
+    @Test
+    void end_opening_should_report_the_end_of_a_game_that_was_shown_and_left_once() {
+        FrameLoop loop = new FrameLoop(new SimulationControl());
+        ControlLog log = new ControlLog();
+
+        loop.control.addListener(log);
+        loop.control.beginOpening();
+        loop.play(createLocal(), createPacer());
+        loop.control.leave();
+
+        Assertions.assertEquals(List.of(), log.ends);
+
+        loop.control.endOpening();
+        loop.control.endOpening();
+
+        Assertions.assertEquals(List.of(SimulationEnd.LEFT_REASON), log.ends);
+
+        loop.control.beginOpening();
+        loop.play(createLocal(), createPacer());
+        loop.play(createLocal(), createPacer());
+
+        Assertions.assertEquals(List.of(SimulationEnd.LEFT_REASON, SimulationEnd.LEFT_REASON), log.ends, "another shown game reports the end");
+
+        loop.control.endOpening();
+        loop.control.leave();
+
+        Assertions.assertEquals(3, log.ends.size(), "after the opening the end is reported at once");
+    }
+
+    @Test
+    void a_failed_tick_ends_the_game_with_an_error() {
         Game game = createGame();
         TickInputs failing = (inputGame, tick, sink) -> {
             throw Exceptions.newIllegalStateException("The commands of tick {0} fail.", tick);
         };
         GameSession session = SessionFactory.createLocal(new DirectWorkService().getRoot(), new OpenDriver(new Simulation(game, failing)),
                                                          createCommands(), game.getPlayer(0), new LocalInputs());
-        FrameLoop loop = new FrameLoop(new SimulationControl(true));
+        FrameLoop loop = new FrameLoop(new SimulationControl());
         SimulationAdvance advance = new SimulationAdvance.Builder(1).build();
 
         loop.play(session, createPacer());
@@ -812,7 +959,7 @@ final class SimulationControlTest {
     }
 
     @Test
-    void the_next_game_should_be_held_again_from_the_next_start_time() {
+    void the_next_game_is_held_at_the_next_start_time() {
         SimulationPacer firstPacer = createPacer();
         SimulationPacer secondPacer = createPacer();
         FrameLoop loop = startLocal(firstPacer);
@@ -823,7 +970,7 @@ final class SimulationControlTest {
         loop.runFrame();
         loop.play(createLocal(), secondPacer);
 
-        Assertions.assertEquals(List.of(SimulationEnd.LEFT_REASON), log.ends, "a game shown over another one leaves it");
+        Assertions.assertEquals(List.of(SimulationEnd.LEFT_REASON), log.ends, "show leaves the previously shown game");
         Assertions.assertNull(loop.control.findEnd());
         Assertions.assertFalse(firstPacer.isHeld());
         Assertions.assertTrue(secondPacer.isHeld());
@@ -835,12 +982,12 @@ final class SimulationControlTest {
     }
 
     @Test
-    void show_over_the_same_driver_should_only_replace_the_session_and_the_pacer() {
+    void show_should_only_replace_the_session_and_the_pacer_when_the_driver_is_the_same() {
         OpenDriver driver = new OpenDriver(new Simulation(createGame()));
         CommandRegistry<CommandType<?>> commands = createCommands();
         SimulationPacer firstPacer = createPacer();
         SimulationPacer secondPacer = createPacer();
-        FrameLoop loop = new FrameLoop(new SimulationControl(true));
+        FrameLoop loop = new FrameLoop(new SimulationControl());
         ControlLog log = new ControlLog();
         SimulationAdvance advance = new SimulationAdvance.Builder(TICKS).build();
 
@@ -861,15 +1008,15 @@ final class SimulationControlTest {
         Assertions.assertEquals(SimulationAdvance.Stop.TICKS, advance.findStop());
         Assertions.assertEquals(TICKS, loop.control.getTick());
         Assertions.assertEquals(CLOCK_START + TICKS * TICK_MILLISECONDS, loop.time);
-        Assertions.assertEquals(List.of(1, 2, 3, 4, 5), log.ticks, "the simulation is heard once");
+        Assertions.assertEquals(List.of(1, 2, 3, 4, 5), log.ticks, "each tick is reported once");
         Assertions.assertEquals(List.of(), log.ends);
     }
 
     @Test
-    void the_control_should_follow_a_replay_that_seeks_and_restarts() throws IOException {
+    void the_control_reports_the_ticks_of_a_replay_after_a_seek_and_a_restart() throws IOException {
         GameSession session = createReplay();
         ReplayPlayer player = (ReplayPlayer) session.getDriver();
-        FrameLoop loop = new FrameLoop(new SimulationControl(true));
+        FrameLoop loop = new FrameLoop(new SimulationControl());
         ControlLog log = new ControlLog();
 
         player.setSeekBudget(0);
@@ -885,7 +1032,7 @@ final class SimulationControlTest {
         while (player.isSeeking()) {
             loop.runFrame();
 
-            Assertions.assertEquals(heldTime, loop.time, "the time stands while the replay seeks");
+            Assertions.assertEquals(heldTime, loop.time, "the client time does not change during the seek");
             Assertions.assertNull(advance.findStop());
         }
 
@@ -909,7 +1056,7 @@ final class SimulationControlTest {
 
         Assertions.assertEquals(SimulationAdvance.Stop.ENDED, rest.findStop());
         Assertions.assertEquals(REPLAY_TICKS, rest.getTicksRun());
-        Assertions.assertEquals(List.of(1, 2, 3, 4, 5, 6), log.ticks, "the control hears the simulation of the restart");
+        Assertions.assertEquals(List.of(1, 2, 3, 4, 5, 6), log.ticks, "the ticks of the restarted simulation are reported");
         Assertions.assertNotNull(end);
         Assertions.assertEquals(SimulationEnd.FINISHED_REASON, end.getReason());
     }
@@ -917,7 +1064,7 @@ final class SimulationControlTest {
     @Test
     void advance_should_wait_while_a_driver_moves_the_game_without_the_pacer() {
         OpenDriver driver = new OpenDriver(new Simulation(createGame()));
-        FrameLoop loop = new FrameLoop(new SimulationControl(true));
+        FrameLoop loop = new FrameLoop(new SimulationControl());
         SimulationAdvance advance = new SimulationAdvance.Builder(1).build();
 
         loop.play(SessionFactory.createReplay(new DirectWorkService().getRoot(), driver, createCommands()), createPacer());
@@ -929,7 +1076,7 @@ final class SimulationControlTest {
         }
 
         Assertions.assertNull(advance.findStop());
-        Assertions.assertEquals(CLOCK_START + TICK_MILLISECONDS, loop.time, "the time of the waiting tick passes once");
+        Assertions.assertEquals(CLOCK_START + TICK_MILLISECONDS, loop.time, "the tick length is added once");
 
         loop.runFrame();
 

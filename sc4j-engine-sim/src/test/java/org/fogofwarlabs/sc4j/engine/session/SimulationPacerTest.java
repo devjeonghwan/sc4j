@@ -39,7 +39,7 @@ final class SimulationPacerTest {
     private static final int FILM_TICKS_PER_SECOND = 24;
 
     /**
-     * Says that the next tick is untimed while the test switches it on.
+     * Reports untimed ticks while the test sets {@code untimed}.
      */
     private static final class SwitchedUntimedTicks implements UntimedTicks {
         private final int ticksPerUpdate;
@@ -148,7 +148,7 @@ final class SimulationPacerTest {
         pacer.setGameClock(clock);
 
         Assertions.assertSame(clock, pacer.findGameClock());
-        Assertions.assertEquals(TickRate.ofMilliseconds(NOMINAL_MILLISECONDS), pacer.getTickRate(), "the pacer takes the clock's tick rate");
+        Assertions.assertEquals(TickRate.ofMilliseconds(NOMINAL_MILLISECONDS), pacer.getTickRate(), "the pacer applies the clock's tick rate");
 
         int ran = pacer.update(ELAPSED_MILLISECONDS, () -> {
             clock.setTickRate(TickRate.ofMilliseconds(FAST_MILLISECONDS));
@@ -199,7 +199,7 @@ final class SimulationPacerTest {
         pacer.setOwedTimePolicy(OwedTimePolicy.withinLagLimit(LAG_LIMIT_MILLISECONDS));
 
         Assertions.assertEquals(ELAPSED_MILLISECONDS / LIVE_MILLISECONDS, pacer.update(ELAPSED_MILLISECONDS, () -> true));
-        Assertions.assertEquals(0, pacer.update(WAIT_MILLISECONDS, () -> false), "a tick waits for a turn");
+        Assertions.assertEquals(0, pacer.update(WAIT_MILLISECONDS, () -> false), "the tick cannot run");
         Assertions.assertEquals(TimeUnit.MILLISECONDS.toMicros(ELAPSED_MILLISECONDS % LIVE_MILLISECONDS + WAIT_MILLISECONDS),
                                 pacer.getOwedMicroseconds(), "the time of the tick that could not run stays owed");
         Assertions.assertEquals(LIVE_TICKS_PER_UPDATE, pacer.update(0, () -> true), "the owed ticks catch up, at most the most per update");
@@ -215,7 +215,7 @@ final class SimulationPacerTest {
 
         pacer.setOwedTimePolicy(OwedTimePolicy.withinLagTicks(LAG_TICKS));
 
-        Assertions.assertEquals(0, pacer.update((long) LIVE_MILLISECONDS * (LAG_TICKS + 1), () -> false), "a tick waits for a turn");
+        Assertions.assertEquals(0, pacer.update((long) LIVE_MILLISECONDS * (LAG_TICKS + 1), () -> false), "the tick cannot run");
         Assertions.assertEquals(LAG_TICKS + 1, pacer.update(0, () -> true), "the owed ticks up to the lag limit catch up");
         Assertions.assertEquals(1, pacer.update((long) LIVE_MILLISECONDS * (LAG_TICKS + 2), () -> true),
                                 "owed time beyond the lag limit starts again at one tick");
@@ -264,7 +264,7 @@ final class SimulationPacerTest {
         pacer.setUntimedTicks(untimed);
 
         Assertions.assertSame(untimed, pacer.findUntimedTicks());
-        Assertions.assertEquals(0, pacer.update(LIVE_MILLISECONDS / 2, () -> true), "a timed tick waits for its time");
+        Assertions.assertEquals(0, pacer.update(LIVE_MILLISECONDS / 2, () -> true), "a timed tick does not run before its time is owed");
 
         untimed.untimed = true;
 
@@ -295,7 +295,7 @@ final class SimulationPacerTest {
         Assertions.assertTrue(pacer.isUnpaced());
         Assertions.assertEquals(RUNNABLE_TICKS, pacer.update(0, () -> ++runs[0] <= RUNNABLE_TICKS), "the update stops at a tick that cannot run");
         Assertions.assertEquals(UNPACED_TICKS_PER_UPDATE, pacer.update(0, () -> true));
-        Assertions.assertEquals(0, pacer.getOwedMicroseconds(), "an unpaced pacer gathers no time");
+        Assertions.assertEquals(0, pacer.getOwedMicroseconds(), "an unpaced pacer adds no owed time");
 
         pacer.setUnpaced(false);
 
@@ -327,15 +327,15 @@ final class SimulationPacerTest {
 
         untimed.untimed = true;
 
-        Assertions.assertThrows(IllegalStateException.class, pacer::grantTick, "a pacer that is not held takes no grant");
+        Assertions.assertThrows(IllegalStateException.class, pacer::grantTick, "a tick cannot be granted while the pacer is not held");
 
         pacer.setHeld(true);
         pacer.setSpeed(DOUBLE_SPEED);
 
         Assertions.assertTrue(pacer.isHeld());
-        Assertions.assertEquals(HeldTick.NONE, pacer.getHeldTick());
+        Assertions.assertFalse(pacer.isTickRequested());
         Assertions.assertEquals(0, pacer.update(STALL_MILLISECONDS, () -> true), "no tick runs without a grant");
-        Assertions.assertEquals(HeldTick.WANTED, pacer.getHeldTick());
+        Assertions.assertTrue(pacer.isTickRequested());
 
         for (boolean unpaced : new boolean[]{false, true}) {
             pacer.setUnpaced(unpaced);
@@ -343,43 +343,44 @@ final class SimulationPacerTest {
             pacer.grantTick();
             pacer.reset();
 
-            Assertions.assertEquals(HeldTick.GRANTED, pacer.getHeldTick());
+            Assertions.assertTrue(pacer.isTickGranted());
+            Assertions.assertFalse(pacer.isTickRequested());
             Assertions.assertEquals(1, pacer.update(STALL_MILLISECONDS, () -> true));
-            Assertions.assertEquals(HeldTick.RAN, pacer.getHeldTick());
+            Assertions.assertFalse(pacer.isTickGranted());
+            Assertions.assertTrue(pacer.isTickRequested());
             Assertions.assertEquals(0, pacer.update(STALL_MILLISECONDS, () -> true));
-            Assertions.assertEquals(HeldTick.WANTED, pacer.getHeldTick());
         }
 
-        Assertions.assertEquals(0, pacer.getOwedMicroseconds(), "a held pacer gathers no time");
+        Assertions.assertEquals(0, pacer.getOwedMicroseconds(), "a held pacer adds no owed time");
     }
 
     @Test
-    void update_should_report_a_refused_tick_when_paused_or_not_run() {
+    void update_should_remove_the_grant_when_the_tick_does_not_run() {
         SimulationPacer pacer = new SimulationPacer(TickRate.ofMilliseconds(LIVE_MILLISECONDS));
 
         pacer.setHeld(true);
         pacer.setPaused(true);
         pacer.grantTick();
 
-        Assertions.assertEquals(0, pacer.update(0, () -> Assertions.fail("a paused pacer asks for no tick")));
-        Assertions.assertEquals(HeldTick.REFUSED, pacer.getHeldTick());
+        Assertions.assertEquals(0, pacer.update(0, () -> Assertions.fail("a paused pacer runs no tick")));
+        Assertions.assertFalse(pacer.isTickGranted());
 
         pacer.setPaused(false);
         pacer.grantTick();
 
         Assertions.assertEquals(0, pacer.update(0, () -> false));
-        Assertions.assertEquals(HeldTick.REFUSED, pacer.getHeldTick());
+        Assertions.assertFalse(pacer.isTickGranted());
 
         pacer.grantTick();
 
         Assertions.assertThrows(IllegalStateException.class, () -> pacer.update(0, () -> {
             throw Exceptions.newIllegalStateException("The tick fails.");
         }));
-        Assertions.assertEquals(HeldTick.REFUSED, pacer.getHeldTick());
+        Assertions.assertFalse(pacer.isTickGranted());
     }
 
     @Test
-    void set_held_should_drop_the_owed_time_and_the_grant() {
+    void set_held_should_remove_the_owed_time_and_the_grant_when_the_value_changes() {
         SimulationPacer pacer = new SimulationPacer(TickRate.ofMilliseconds(LIVE_MILLISECONDS));
 
         pacer.setOwedTimePolicy(OwedTimePolicy.withinLagLimit(LAG_LIMIT_MILLISECONDS));
@@ -388,14 +389,26 @@ final class SimulationPacerTest {
         pacer.grantTick();
         pacer.setHeld(true);
 
-        Assertions.assertEquals(HeldTick.NONE, pacer.getHeldTick());
-        Assertions.assertEquals(0, pacer.update(WAIT_MILLISECONDS, () -> true));
+        Assertions.assertTrue(pacer.isTickGranted(), "a pacer that is held already keeps the grant");
 
         pacer.setHeld(false);
 
-        Assertions.assertEquals(HeldTick.NONE, pacer.getHeldTick());
-        Assertions.assertEquals(0, pacer.update(LIVE_MILLISECONDS - 1, () -> true), "the pacer goes on from no owed time");
+        Assertions.assertFalse(pacer.isTickGranted());
+        Assertions.assertEquals(0, pacer.update(LIVE_MILLISECONDS - 1, () -> true), "no time is owed after the hold");
         Assertions.assertEquals(1, pacer.update(1, () -> true));
+    }
+
+    @Test
+    void revoke_tick_should_remove_the_grant() {
+        SimulationPacer pacer = new SimulationPacer(TickRate.ofMilliseconds(LIVE_MILLISECONDS));
+
+        pacer.setHeld(true);
+        pacer.grantTick();
+        pacer.revokeTick();
+
+        Assertions.assertFalse(pacer.isTickGranted());
+        Assertions.assertEquals(0, pacer.update(WAIT_MILLISECONDS, () -> true));
+        Assertions.assertTrue(pacer.isHeld());
     }
 
     @Test
@@ -419,12 +432,12 @@ final class SimulationPacerTest {
                 return true;
             }));
             Assertions.assertEquals(0, pacer.getOwedMicroseconds());
-            Assertions.assertEquals(HeldTick.NONE, pacer.getHeldTick());
+            Assertions.assertFalse(pacer.isTickRequested());
         }
     }
 
     @Test
-    void next_tick_microseconds_should_follow_the_game_clock() {
+    void get_next_tick_microseconds_should_use_the_tick_rate_of_the_game_clock() {
         GameClock clock = new GameClock(TickRate.ofTicksPerSecond(FILM_TICKS_PER_SECOND));
         SimulationPacer pacer = new SimulationPacer(TickRate.ofMilliseconds(LIVE_MILLISECONDS));
         SwitchedUntimedTicks untimed = new SwitchedUntimedTicks(UNTIMED_TICKS_PER_UPDATE);
@@ -445,7 +458,7 @@ final class SimulationPacerTest {
         clock.setTickRate(TickRate.ofMilliseconds(SLOW_MILLISECONDS));
         pacer.setSpeed(DOUBLE_SPEED);
 
-        Assertions.assertEquals(TimeUnit.MILLISECONDS.toMicros(SLOW_MILLISECONDS), pacer.getNextTickMicroseconds(), "the speed does not count");
+        Assertions.assertEquals(TimeUnit.MILLISECONDS.toMicros(SLOW_MILLISECONDS), pacer.getNextTickMicroseconds(), "the speed has no effect");
 
         pacer.setUntimedTicks(untimed);
         untimed.untimed = true;

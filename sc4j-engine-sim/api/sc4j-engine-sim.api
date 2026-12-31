@@ -6129,6 +6129,7 @@ public final class org.fogofwarlabs.sc4j.engine.session.DepartureLog {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.session.GameSession implements java.lang.AutoCloseable {
+  public boolean isSameGame(org.fogofwarlabs.sc4j.engine.session.GameSession);
   public boolean runTick();
   public org.fogofwarlabs.sc4j.base.work.WorkScope getWork();
   public org.fogofwarlabs.sc4j.engine.command.CommandRegistry<? extends org.fogofwarlabs.sc4j.engine.command.CommandType<?>> getCommands();
@@ -6151,6 +6152,17 @@ public final class org.fogofwarlabs.sc4j.engine.session.GameSession$Kind extends
   public static org.fogofwarlabs.sc4j.engine.session.GameSession$Kind[] values();
 }
 
+public interface org.fogofwarlabs.sc4j.engine.session.GameStage {
+  public abstract boolean isClockHeld();
+  public abstract long getTime(long);
+  public abstract org.fogofwarlabs.sc4j.engine.session.GameSession findSession();
+  public abstract void end(org.fogofwarlabs.sc4j.engine.session.SimulationEnd);
+  public abstract void leave();
+  public abstract void setMaximumFrameTime(long);
+  public abstract void show(org.fogofwarlabs.sc4j.engine.session.GameSession, org.fogofwarlabs.sc4j.engine.session.SimulationPacer);
+  public static final long NO_FRAME_TIME_LIMIT = 0l;
+}
+
 public final class org.fogofwarlabs.sc4j.engine.session.HashExchange {
   public boolean isHashTick(int);
   public int getLatestTick();
@@ -6160,16 +6172,6 @@ public final class org.fogofwarlabs.sc4j.engine.session.HashExchange {
   public void check(org.fogofwarlabs.sc4j.engine.lockstep.CommandTurn, int);
   public void record(int, long, int);
   public void setHashListener(org.fogofwarlabs.sc4j.engine.simulation.TickHashListener);
-}
-
-public final class org.fogofwarlabs.sc4j.engine.session.HeldTick extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.session.HeldTick> {
-  public static final org.fogofwarlabs.sc4j.engine.session.HeldTick GRANTED;
-  public static final org.fogofwarlabs.sc4j.engine.session.HeldTick NONE;
-  public static final org.fogofwarlabs.sc4j.engine.session.HeldTick RAN;
-  public static final org.fogofwarlabs.sc4j.engine.session.HeldTick REFUSED;
-  public static final org.fogofwarlabs.sc4j.engine.session.HeldTick WANTED;
-  public static org.fogofwarlabs.sc4j.engine.session.HeldTick valueOf(java.lang.String);
-  public static org.fogofwarlabs.sc4j.engine.session.HeldTick[] values();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.session.InputMode extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.session.InputMode> {
@@ -6411,7 +6413,7 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationAdvance$Stop e
   public static org.fogofwarlabs.sc4j.engine.session.SimulationAdvance$Stop[] values();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.session.SimulationControl {
+public final class org.fogofwarlabs.sc4j.engine.session.SimulationControl implements org.fogofwarlabs.sc4j.engine.session.GameStage {
   public boolean isClockHeld();
   public boolean isFrameDrawn();
   public int getTick();
@@ -6420,20 +6422,21 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationControl {
   public org.fogofwarlabs.sc4j.engine.session.GameSession findSession();
   public org.fogofwarlabs.sc4j.engine.session.SimulationAdvance findAdvance();
   public org.fogofwarlabs.sc4j.engine.session.SimulationControl$State getState();
-  public org.fogofwarlabs.sc4j.engine.session.SimulationControl(boolean);
+  public org.fogofwarlabs.sc4j.engine.session.SimulationControl();
   public org.fogofwarlabs.sc4j.engine.session.SimulationEnd findEnd();
-  public static final long CLOCK_START_MILLISECONDS = 600000l;
-  public static final long MAXIMUM_SLICE_MILLISECONDS = 42l;
-  public static final long UNTIMED_TICK_MILLISECONDS = 16l;
   public void addListener(org.fogofwarlabs.sc4j.engine.session.SimulationControlListener);
   public void advance(org.fogofwarlabs.sc4j.engine.session.SimulationAdvance);
+  public void beginOpening();
   public void end(org.fogofwarlabs.sc4j.engine.session.SimulationEnd);
   public void endFrame();
+  public void endOpening();
   public void endUpdate();
+  public void failOpening(org.fogofwarlabs.sc4j.engine.session.SimulationEnd);
   public void hold();
   public void leave();
   public void release();
   public void removeListener(org.fogofwarlabs.sc4j.engine.session.SimulationControlListener);
+  public void setMaximumFrameTime(long);
   public void show(org.fogofwarlabs.sc4j.engine.session.GameSession, org.fogofwarlabs.sc4j.engine.session.SimulationPacer);
 }
 
@@ -6462,6 +6465,7 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationEnd {
   public static final java.lang.String LEFT_REASON = "left";
   public static final java.lang.String OUTCOME_REASON = "outcome";
   public static final java.lang.String RESULT_DETAIL = "result";
+  public static org.fogofwarlabs.sc4j.engine.session.SimulationEnd ofFailure(java.lang.Throwable);
   public static org.fogofwarlabs.sc4j.engine.session.SimulationEnd ofOutcome(org.fogofwarlabs.sc4j.engine.game.PlayerOutcome);
 }
 
@@ -6475,6 +6479,8 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationEnd$Builder {
 public final class org.fogofwarlabs.sc4j.engine.session.SimulationPacer {
   public boolean isHeld();
   public boolean isPaused();
+  public boolean isTickGranted();
+  public boolean isTickRequested();
   public boolean isUnpaced();
   public int getMaximumTicksPerUpdate();
   public int getSpeed();
@@ -6484,7 +6490,6 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationPacer {
   public long getOwedMicroseconds();
   public org.fogofwarlabs.sc4j.engine.game.TickRate getTickRate();
   public org.fogofwarlabs.sc4j.engine.game.tick.GameClock findGameClock();
-  public org.fogofwarlabs.sc4j.engine.session.HeldTick getHeldTick();
   public org.fogofwarlabs.sc4j.engine.session.OwedTimePolicy getOwedTimePolicy();
   public org.fogofwarlabs.sc4j.engine.session.PacerObserver findObserver();
   public org.fogofwarlabs.sc4j.engine.session.SimulationPacer(org.fogofwarlabs.sc4j.engine.game.TickRate);
@@ -6497,6 +6502,7 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationPacer {
   public void grantTick();
   public void increaseSpeed();
   public void reset();
+  public void revokeTick();
   public void setGameClock(org.fogofwarlabs.sc4j.engine.game.tick.GameClock);
   public void setHeld(boolean);
   public void setMaximumTicksPerUpdate(int);
@@ -6546,6 +6552,7 @@ public interface org.fogofwarlabs.sc4j.engine.session.TickInputTransport extends
 public interface org.fogofwarlabs.sc4j.engine.session.UntimedTicks {
   public abstract boolean isNextTickUntimed();
   public abstract int getTicksPerUpdate();
+  public default long getClientMicroseconds();
 }
 
 public final class org.fogofwarlabs.sc4j.engine.simulation.CompositeTickInputs implements org.fogofwarlabs.sc4j.engine.simulation.TickInputs {

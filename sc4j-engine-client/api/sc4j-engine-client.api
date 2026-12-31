@@ -2004,6 +2004,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.input.InputScript$Sink {
 }
 
 public final class org.fogofwarlabs.sc4j.engine.client.input.Key extends java.lang.Enum<org.fogofwarlabs.sc4j.engine.client.input.Key> {
+  public int findTypedCharacter(int);
   public int getDefaultCharacter();
   public int getDigit();
   public int getFunctionNumber();
@@ -2174,6 +2175,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.input.KeyModifier extends
   public static final org.fogofwarlabs.sc4j.engine.client.input.KeyModifier NUM_LOCK;
   public static final org.fogofwarlabs.sc4j.engine.client.input.KeyModifier SHIFT;
   public static final org.fogofwarlabs.sc4j.engine.client.input.KeyModifier SUPER;
+  public static org.fogofwarlabs.sc4j.engine.client.input.KeyModifier findOfName(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.client.input.KeyModifier valueOf(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.client.input.KeyModifier[] values();
 }

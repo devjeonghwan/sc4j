@@ -501,6 +501,8 @@ public enum Key {
      */
     public static final int DIGIT_COUNT = 10;
 
+    private static final int DECIMAL_RADIX = 10;
+
     private static final @NotNull String KEYPAD_SHORT_PREFIX = "KP_";
     private static final @NotNull String KEYPAD_PREFIX = "KEYPAD_";
 
@@ -555,17 +557,17 @@ public enum Key {
     }
 
     /**
-     * Finds a key by the name that a person writes in an input script: the name of the constant in either case, such as {@code Q}, {@code F5} or
-     * {@code enter}. A digit names its key of the main keyboard ({@code 0} is {@link #DIGIT_0}) and {@code KP_} stands for {@code KEYPAD_}.
+     * Finds a key by its name in an input script: the name of the constant in either case, such as {@code Q}, {@code F5} or {@code enter}. A digit
+     * names its key of the main keyboard ({@code 0} is {@link #DIGIT_0}) and {@code KP_} stands for {@code KEYPAD_}.
      *
      * @param name the name
-     * @return the key, or {@code null} if no key has the name; {@link #UNKNOWN} is never found
+     * @return the key, or {@code null} if no key has the name; {@link #UNKNOWN} is never returned
      */
     public static @Nullable Key findOfName(@NotNull String name) {
         String constant = name.toUpperCase(Locale.ROOT);
 
         if (constant.length() == 1 && Character.isDigit(constant.charAt(0))) {
-            return ofDigit(Character.digit(constant.charAt(0), DIGIT_COUNT));
+            return ofDigit(Character.digit(constant.charAt(0), DECIMAL_RADIX));
         }
 
         if (constant.startsWith(KEYPAD_SHORT_PREFIX)) {
@@ -586,7 +588,7 @@ public enum Key {
      * {@code ShiftLeft}.
      *
      * @param code the code ({@link #getCode()}), in its exact case
-     * @return the key, or {@code null} if no key has the code; {@link #UNKNOWN} is never found
+     * @return the key, or {@code null} if no key has the code; {@link #UNKNOWN} is never returned
      */
     public static @Nullable Key findOfCode(@NotNull String code) {
         for (Key key : values()) {
@@ -671,10 +673,26 @@ public enum Key {
     }
 
     /**
+     * Returns the character that a press of the key types on a US layout with modifiers: the default character ({@link #getDefaultCharacter()}),
+     * a letter in upper case with {@link KeyModifier#SHIFT}. With {@link KeyModifier#CONTROL} or {@link KeyModifier#ALT} the key types none.
+     *
+     * @param modifiers the modifier mask ({@link KeyModifier#getMask()} bits)
+     * @return the Unicode code point, or {@code 0} if the key types none
+     */
+    public int findTypedCharacter(int modifiers) {
+        if (KeyModifier.CONTROL.isIn(modifiers) || KeyModifier.ALT.isIn(modifiers)) {
+            return 0;
+        }
+
+        int character = this.getDefaultCharacter();
+
+        return KeyModifier.SHIFT.isIn(modifiers) ? Character.toUpperCase(character) : character;
+    }
+
+    /**
      * Returns the DOM key code of the key, the {@code KeyboardEvent.code} of a web browser, which names a position on a US layout too.
      *
-     * @return the code, such as {@code KeyQ} for {@link #Q}; {@link #WORLD_1} and {@link #F25}, which have no DOM code, are {@code World1} and
-     *         {@code F25}
+     * @return the code, such as {@code KeyQ} for {@link #Q}; {@code Unidentified} for {@link #UNKNOWN}, {@code World1} for {@link #WORLD_1} and {@code F25} for {@link #F25}
      */
     public @NotNull String getCode() {
         if (this.getLetterIndex() >= 0) {

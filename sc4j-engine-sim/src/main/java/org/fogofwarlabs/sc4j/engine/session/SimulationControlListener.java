@@ -3,24 +3,27 @@ package org.fogofwarlabs.sc4j.engine.session;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Hears the ticks and the end of the games a {@link SimulationControl} shows, on the thread that runs the frames.
+ * Observes the ticks and the ends of the games shown to a {@link SimulationControl}. The methods are called on the thread that runs the frames.
  * <p>
- * A listener only reads: it does not call a method of the control that changes it, writes nothing the state hash or the state snapshot covers,
- * issues no command and throws nothing.
+ * A listener must not call a method that changes the control, write state that the state hash or the state snapshot covers, issue a command or
+ * throw an exception.
  */
 public interface SimulationControlListener {
     /**
-     * Called after each tick of the shown game, also in a game that is not held, of which one update may run several, for the ticks a replay
-     * runs on a seek and for a tick that runs again after a restore.
+     * Called after each tick of the shown game, including the ticks of a game that is not held, the ticks of a replay's seek and ticks that run
+     * again after a restore. One update of a game that is not held can run several ticks.
      *
      * @param tick the number of ticks the game ran, this one included ({@link SimulationControl#getTick})
      */
     void onTick(int tick);
 
     /**
-     * Called once for each end the control keeps ({@link SimulationControl#findEnd}): the one end of a shown game, or an end told while no game
-     * is shown. {@link SimulationControl#getTick} and {@link SimulationControl#findSession} still tell the game that ended. An end told
-     * while a tick runs may come before that tick's {@link #onTick}.
+     * Called exactly once for each game that ended: for the first end of a shown game, or for an end passed to {@link SimulationControl#end} while
+     * no game is shown. During the call {@link SimulationControl#findEnd} returns the end and {@link SimulationControl#getTick} the number of ticks
+     * of that game. {@link SimulationControl#findSession} returns its session if the game is still shown.
+     * <p>
+     * If {@link SimulationControl#end} is called during a tick, this call can precede the {@link #onTick} call of that tick. For a game that was
+     * shown and left while a scene opened, the call follows when the result of the opening is known ({@link SimulationControl#beginOpening}).
      *
      * @param end the end
      */

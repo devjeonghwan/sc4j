@@ -7,15 +7,15 @@ import org.jetbrains.annotations.Nullable;
 import java.util.function.BooleanSupplier;
 
 /**
- * Asks a {@link SimulationControl} to run ticks of the held game ({@link SimulationControl#advance}) and holds the result. An advance serves one
- * request.
+ * Describes one request to a {@link SimulationControl} to run ticks of the held game ({@link SimulationControl#advance}) and stores its result.
+ * An instance can be used once.
  * <p>
- * The advance stops for one reason ({@link #findStop}), which no longer changes. It is done ({@link #isDone}) at the end of the frame that shows
- * the state it stopped at ({@link SimulationControl#endFrame}); the result is complete then.
+ * The stop reason ({@link #findStop}) is set once. The advance is done ({@link #isDone}) after the next {@link SimulationControl#endFrame} call
+ * that follows the stop; the result does not change after that.
  */
 public final class SimulationAdvance {
     /**
-     * The time limit of an advance without one.
+     * The value of {@link Builder#setTimeLimit} for no time limit.
      */
     public static final long NO_TIME_LIMIT = 0L;
 
@@ -23,11 +23,11 @@ public final class SimulationAdvance {
 
     /**
      * Names why an advance stopped. If several reasons apply after a tick, the first of {@link #ENDED}, {@link #ERROR}, {@link #UNTIL} and
-     * {@link #TICKS} counts.
+     * {@link #TICKS} is set.
      */
     public enum Stop {
         /**
-         * The wanted ticks ran.
+         * The requested number of ticks ran.
          */
         TICKS,
         /**
@@ -39,7 +39,7 @@ public final class SimulationAdvance {
          */
         ENDED,
         /**
-         * The time limit passed ({@link Builder#setTimeLimit}).
+         * The time limit elapsed ({@link Builder#setTimeLimit}).
          */
         TIME_LIMIT,
         /**
@@ -47,12 +47,11 @@ public final class SimulationAdvance {
          */
         ERROR,
         /**
-         * The game did not run a tick it was asked for, for example while a menu pauses it, or the shown game is a network game, which is never
-         * held.
+         * A granted tick did not run, for example because the pacer is paused, or a network game was shown, which cannot be held.
          */
         BLOCKED,
         /**
-         * The driver of the control took the advance back ({@link SimulationControl#hold}, {@link SimulationControl#release}).
+         * The advance was canceled by {@link SimulationControl#hold} or {@link SimulationControl#release}.
          */
         CANCELED
     }
@@ -82,8 +81,8 @@ public final class SimulationAdvance {
         }
 
         /**
-         * Sets the condition that stops the advance. It is asked after each tick of the advance, once the scene's update returned
-         * ({@link SimulationControl#endUpdate}), never before the first tick and not after a tick that ended the game.
+         * Sets the condition that stops the advance. It is evaluated in {@link SimulationControl#endUpdate} after each tick of the advance, except
+         * a tick that ended the game. It is not evaluated before the first tick.
          *
          * @param until the condition, {@code true} to stop, or {@code null} for none
          * @return this instance for chaining
@@ -95,8 +94,8 @@ public final class SimulationAdvance {
         }
 
         /**
-         * Sets the most host time the advance takes. It counts from the first frame that begins after the advance was asked for, so the wait for
-         * a game to load counts too, and is looked at between two ticks only.
+         * Sets the maximum host time of the advance. The time is measured from the first {@link SimulationControl#beginFrame} after the request and
+         * includes frames without a shown game. It is checked only between two ticks.
          *
          * @param milliseconds the time in milliseconds, or {@link #NO_TIME_LIMIT}
          * @return this instance for chaining
@@ -127,7 +126,7 @@ public final class SimulationAdvance {
     private final @Nullable BooleanSupplier until;
     private final long timeLimit;
 
-    private boolean taken;
+    private boolean used;
     private long startHostTime;
 
     private int ticksRun;
@@ -140,7 +139,7 @@ public final class SimulationAdvance {
         this.until     = builder.until;
         this.timeLimit = builder.timeLimit;
 
-        this.taken         = false;
+        this.used          = false;
         this.startHostTime = NO_HOST_TIME;
 
         this.ticksRun = 0;
@@ -157,7 +156,7 @@ public final class SimulationAdvance {
     }
 
     /**
-     * @return the most host time the advance takes in milliseconds, or {@link #NO_TIME_LIMIT}
+     * @return the maximum host time of the advance in milliseconds, or {@link #NO_TIME_LIMIT}
      */
     public long getTimeLimit() {
         return this.timeLimit;
@@ -171,7 +170,7 @@ public final class SimulationAdvance {
     }
 
     /**
-     * @return why the advance stopped, or {@code null} while it waits for a game or runs
+     * @return why the advance stopped, or {@code null} while it is pending or runs
      */
     public @Nullable Stop findStop() {
         return this.stop;
@@ -185,7 +184,7 @@ public final class SimulationAdvance {
     }
 
     /**
-     * @return {@code true} once the advance stopped and the frame that shows its result ended, {@code false} otherwise
+     * @return {@code true} if the advance stopped and {@link SimulationControl#endFrame} was called after it, {@code false} otherwise
      */
     public boolean isDone() {
         return this.done;
@@ -193,23 +192,23 @@ public final class SimulationAdvance {
 
 
     /**
-     * Takes the advance for its one request.
+     * Marks the advance as used.
      *
-     * @throws IllegalStateException if the advance was taken before
+     * @throws IllegalStateException if the advance was used before
      */
-    void take() {
-        if (this.taken) {
-            throw Exceptions.newIllegalStateException("An advance serves one request.");
+    void markUsed() {
+        if (this.used) {
+            throw Exceptions.newIllegalStateException("The advance was already used.");
         }
 
-        this.taken = true;
+        this.used = true;
     }
 
     /**
-     * Tests whether the time limit passed. The first call starts the time.
+     * Tests whether the time limit elapsed. The first call sets the start time.
      *
      * @param hostTime the host time of the frame in milliseconds
-     * @return {@code true} if the advance has a time limit and took it, {@code false} otherwise
+     * @return {@code true} if the advance has a time limit and it elapsed, {@code false} otherwise
      */
     boolean isTimeUp(long hostTime) {
         if (this.startHostTime == NO_HOST_TIME) {
@@ -227,7 +226,8 @@ public final class SimulationAdvance {
     }
 
     /**
-     * Decides after a tick whether the advance stops: asks the condition, then compares the ticks.
+     * Sets the stop reason after a tick: evaluates the condition, then compares the number of ticks that ran with the requested number. The reason
+     * stays unset if the advance goes on.
      */
     void checkTick() {
         BooleanSupplier condition = this.until;
@@ -260,7 +260,7 @@ public final class SimulationAdvance {
     }
 
     /**
-     * Ends the stopped advance.
+     * Marks the stopped advance as done.
      */
     void finish() {
         this.done = true;

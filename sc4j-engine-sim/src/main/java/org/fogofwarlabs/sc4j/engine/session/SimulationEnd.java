@@ -11,9 +11,9 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Tells why a game shown to a {@link SimulationControl} ended: the reason as a plain key, a message for a person and details by name. The engine
- * names the reasons {@link #OUTCOME_REASON}, {@link #FINISHED_REASON}, {@link #ERROR_REASON} and {@link #LEFT_REASON}; a game tells reasons of
- * its own under other keys.
+ * Describes why a game shown to a {@link SimulationControl} ended: a reason key, a human-readable message and named details. The engine defines
+ * the reasons {@link #OUTCOME_REASON}, {@link #FINISHED_REASON}, {@link #ERROR_REASON} and {@link #LEFT_REASON}; a game can use other keys for its
+ * own reasons.
  * <p>
  * An end is immutable.
  */
@@ -31,7 +31,7 @@ public final class SimulationEnd {
      */
     public static final @NotNull String ERROR_REASON = "error";
     /**
-     * The reason of a game that was left before it ended otherwise.
+     * The reason of a game that was left without another end.
      */
     public static final @NotNull String LEFT_REASON = "left";
 
@@ -60,7 +60,7 @@ public final class SimulationEnd {
         }
 
         /**
-         * Sets the message for a person.
+         * Sets the human-readable message.
          *
          * @param message the message
          * @return this instance for chaining
@@ -119,6 +119,19 @@ public final class SimulationEnd {
         return builder.setMessage("The game is decided: " + result + ".").addDetail(RESULT_DETAIL, result).build();
     }
 
+    /**
+     * Creates a {@link SimulationEnd} instance of a game that failed or could not start, with the reason {@link #ERROR_REASON} and the message of the
+     * failure, or its class name if it has none.
+     *
+     * @param failure the failure
+     * @return the created {@link SimulationEnd} instance
+     */
+    public static @NotNull SimulationEnd ofFailure(@NotNull Throwable failure) {
+        String message = failure.getMessage();
+
+        return new Builder(ERROR_REASON).setMessage(message != null ? message : failure.getClass().getName()).build();
+    }
+
 
     private final @NotNull String reason;
     private final @NotNull String message;
@@ -138,14 +151,14 @@ public final class SimulationEnd {
     }
 
     /**
-     * @return the message for a person, empty if none was set
+     * @return the human-readable message, empty if none was set
      */
     public @NotNull String getMessage() {
         return this.message;
     }
 
     /**
-     * @return the details by name in the order they were added, unmodifiable, with values of the types {@link Builder#addDetail} takes
+     * @return the details by name in the order they were added, unmodifiable, with values of the types {@link Builder#addDetail} accepts
      */
     public @NotNull Map<@NotNull String, @NotNull Object> getDetails() {
         return this.details;

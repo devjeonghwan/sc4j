@@ -11,8 +11,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Runs an input script: window input events fed on client frames. The client hands its input entry points to the script as a {@link Sink}, so the
- * scripted events take the same paths as real input. A client loop loads the script once ({@link #load(Path)}) and calls
+ * Runs an input script: window input events fed on client frames. The client passes its input entry points to the script as a {@link Sink}, so the
+ * scripted events use the same paths as real input. A client loop loads the script once ({@link #load(Path)}) and calls
  * {@link #advance(long, Sink)} once per frame.
  * <p>
  * One step per line; blank lines and lines starting with {@code #} are ignored:
@@ -20,8 +20,8 @@ import java.util.Locale;
  * <li>{@code wait N}: the next steps run after {@code N} more drawn client frames;</li>
  * <li>{@code pause MS}: the next steps run {@code MS} milliseconds later;</li>
  * <li>{@code key NAME [mods]}: press and release a key by its name ({@link Key#findOfName}); {@code mods} is a {@code +}-separated list of
- * {@code shift}, {@code ctrl} and {@code alt}. A letter or digit without Ctrl or Alt also types its character between the press and the
- * release;</li>
+ * modifiers ({@link KeyModifier#findOfName}) such as {@code shift}, {@code ctrl} and {@code alt}. The character of the key
+ * ({@link Key#findTypedCharacter}), if it types one, is typed between the press and the release;</li>
  * <li>{@code keydown NAME [mods]}, {@code keyup NAME [mods]}: only the press or only the release of a key;</li>
  * <li>{@code keyrepeat NAME [mods]}: one key repeat of a held key;</li>
  * <li>{@code type TEXT}: the characters of the rest of the line;</li>
@@ -60,10 +60,6 @@ public final class InputScript {
     private static final @NotNull String SCROLL_STEP = "scroll";
     private static final @NotNull String SHOT_STEP = "shot";
     private static final @NotNull String EXIT_STEP = "exit";
-
-    private static final @NotNull String SHIFT_MODIFIER = "shift";
-    private static final @NotNull String CONTROL_MODIFIER = "ctrl";
-    private static final @NotNull String ALT_MODIFIER = "alt";
 
     private static final @NotNull String LEFT_BUTTON = "left";
     private static final @NotNull String RIGHT_BUTTON = "right";
@@ -129,10 +125,10 @@ public final class InputScript {
         void captureNext(@NotNull String file);
 
         /**
-         * Returns whether the frame a {@link #captureNext} call asked for is not saved yet. The default is a sink that saves no later than the
+         * Returns whether the frame of the last {@link #captureNext} call is not saved yet. The default is a sink that saves no later than the
          * next frame.
          *
-         * @return {@code true} if the asked frame is not saved yet, {@code false} otherwise
+         * @return {@code true} if the requested frame is not saved yet, {@code false} otherwise
          */
         default boolean isCapturePending() {
             return false;
@@ -238,13 +234,14 @@ public final class InputScript {
     private static int parseModifiers(@NotNull String names) {
         int modifiers = 0;
 
-        for (String name : names.toLowerCase(Locale.ROOT).split(MODIFIER_SEPARATOR_PATTERN)) {
-            modifiers |= switch (name) {
-                case SHIFT_MODIFIER -> KeyModifier.SHIFT.getMask();
-                case CONTROL_MODIFIER -> KeyModifier.CONTROL.getMask();
-                case ALT_MODIFIER -> KeyModifier.ALT.getMask();
-                default -> throw Exceptions.newIllegalArgumentException("Unknown modifier: {0}", name);
-            };
+        for (String name : names.split(MODIFIER_SEPARATOR_PATTERN)) {
+            KeyModifier modifier = KeyModifier.findOfName(name);
+
+            if (modifier == null) {
+                throw Exceptions.newIllegalArgumentException("Unknown modifier: {0}", name);
+            }
+
+            modifiers |= modifier.getMask();
         }
 
         return modifiers;
@@ -312,7 +309,7 @@ public final class InputScript {
 
     /**
      * Runs the steps due at a client frame, in order until a {@code wait} or {@code pause} holds the rest. A {@code shot} holds the rest until a
-     * later frame on which the sink saved the asked frame ({@link Sink#isCapturePending}).
+     * later frame on which the sink saved the requested frame ({@link Sink#isCapturePending}).
      *
      * @param frame the number of client frames drawn so far
      * @param sink  the receiver of the events
@@ -335,16 +332,12 @@ public final class InputScript {
                     String[] parts = argument.split(WORD_SEPARATOR_PATTERN);
                     Key key = parseKey(parts[0]);
                     int modifiers = parts.length > 1 ? parseModifiers(parts[1]) : 0;
+                    int character = key.findTypedCharacter(modifiers);
 
                     sink.onKeyEvent(InputEvent.createKey(InputEvent.Type.KEY_PRESSED, key, modifiers));
 
-                    if (parts[0].length() == 1 && Character.isLetterOrDigit(parts[0].charAt(0)) &&
-                        !KeyModifier.CONTROL.isIn(modifiers) && !KeyModifier.ALT.isIn(modifiers)) {
-                        char character = parts[0].charAt(0);
-
-                        sink.onCharacterTyped(KeyModifier.SHIFT.isIn(modifiers)
-                                              ? Character.toUpperCase(character)
-                                              : Character.toLowerCase(character));
+                    if (character != 0) {
+                        sink.onCharacterTyped(character);
                     }
 
                     sink.onKeyEvent(InputEvent.createKey(InputEvent.Type.KEY_RELEASED, key, modifiers));

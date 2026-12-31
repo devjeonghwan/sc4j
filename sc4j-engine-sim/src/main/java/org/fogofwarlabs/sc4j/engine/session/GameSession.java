@@ -30,7 +30,7 @@ public final class GameSession implements AutoCloseable {
     public static final @NotNull String WORK_SCOPE_NAME = "game";
 
     /**
-     * Says where a session's commands come from.
+     * Names where a session's commands come from.
      */
     public enum Kind {
         /**
@@ -65,7 +65,7 @@ public final class GameSession implements AutoCloseable {
      * @param work          the work scope of the game, which the session closes
      * @param driver        the driver of the game's simulation
      * @param commands      the command types of the game by id
-     * @param localPlayer   the player of the person at this machine, or {@code null} for a session without local player
+     * @param localPlayer   the player that this machine plays, or {@code null} for a session without local player
      * @param commandSink   the sink of the local player's commands, or {@code null} for a session without local player
      * @param networkStatus the status of the network session of a network game, or {@code null} for a session without one
      */
@@ -153,9 +153,19 @@ public final class GameSession implements AutoCloseable {
         return this.networkStatus;
     }
 
+    /**
+     * Checks whether another session plays the same game: both have the same driver ({@link #getDriver()}).
+     *
+     * @param other the other session
+     * @return {@code true} if both sessions play the same game, {@code false} otherwise
+     */
+    public boolean isSameGame(@NotNull GameSession other) {
+        return this.driver == other.driver;
+    }
+
 
     /**
-     * Runs the next tick of the game if its driver lets it run.
+     * Runs the next tick of the game if its driver allows it now ({@link SimulationDriver#runTick()}).
      *
      * @return {@code true} if a new tick ran, {@code false} otherwise
      */

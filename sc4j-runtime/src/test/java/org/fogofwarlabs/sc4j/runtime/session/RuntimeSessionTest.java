@@ -222,7 +222,7 @@ final class RuntimeSessionTest {
     }
 
     @Test
-    void run_should_take_typed_settings_and_end_with_configuration_error_for_an_unknown_one(@TempDir @NotNull Path directory) throws IOException {
+    void run_should_accept_typed_settings_and_end_with_configuration_error_for_an_unknown_one(@TempDir @NotNull Path directory) throws IOException {
         InstallLayout install = createInstall(directory, MANIFEST.formatted(EngineVersion.CURRENT, RecordingMod.class.getName()), false, true);
         String data = "dataDirectory=" + directory.resolve("data");
 

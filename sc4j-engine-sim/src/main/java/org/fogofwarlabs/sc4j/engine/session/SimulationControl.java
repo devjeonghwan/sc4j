@@ -2,8 +2,6 @@ package org.fogofwarlabs.sc4j.engine.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
-import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.jetbrains.annotations.NotNull;
@@ -14,66 +12,56 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Controls the shown game and the client's time from outside the game: it holds the game before its first tick, runs its ticks on request
- * ({@link #advance}), lets it run freely ({@link #release}) and tells how it ended ({@link #findEnd}). It opens no window, starts no thread and
- * reads no clock; the frame loop passes the host time in.
+ * Controls the ticks of the shown game and the client time. It holds a game before its first tick, runs ticks on request ({@link #advance}),
+ * ends the hold ({@link #release}) and reports how a game ended ({@link #findEnd}). It opens no window, starts no thread and reads no clock; the
+ * frame loop passes the host time to it.
  * <p>
- * Three sides call it, all on the thread that runs the frames:
+ * All methods are called on the thread that runs the frames. There are three callers:
  * <ul>
- *     <li>What shows a game calls {@link #show} when the game opens, {@link #leave} when it is left and {@link #end} for an end the control does
- *     not find itself. These calls may come at any point of a frame, {@link #end} also within a tick.</li>
- *     <li>What drives the game calls {@link #hold}, {@link #release} and {@link #advance}, between two frames.</li>
+ *     <li>The code that shows a game uses the methods of the {@link GameStage}, at any point of a frame.</li>
+ *     <li>The code that controls the game calls {@link #hold}, {@link #release} and {@link #advance} between two frames.</li>
  *     <li>The frame loop calls, in each frame and in this order:
  *     <ol>
- *         <li>{@link #beginFrame} once, before anything of the frame reads the client time;</li>
- *         <li>{@link #getTime} as often as it needs the client time, and again after a scene opened, since {@link #show} may move the time;</li>
+ *         <li>{@link #beginFrame} once, before the client time of the frame is read;</li>
+ *         <li>{@link #getTime} for each read of the client time; a {@link #show} call within the frame can change the value;</li>
  *         <li>the update of the scene, whose {@link SimulationPacer#update} runs the granted tick;</li>
  *         <li>{@link #endUpdate} once, after the update;</li>
- *         <li>{@link #isFrameDrawn}, then the drawing unless the answer is {@code false};</li>
- *         <li>{@link #endFrame} once, drawn or not. An advance that stopped is done after it.</li>
- *     </ol></li>
+ *         <li>{@link #isFrameDrawn}, then the drawing, which can be skipped if the result is {@code false};</li>
+ *         <li>{@link #endFrame} once, also if the drawing was skipped. It marks a stopped advance as done.</li>
+ *     </ol>
+ *     It also calls {@link #beginOpening} before a scene opens and {@link #endOpening} or {@link #failOpening} after it.</li>
  * </ul>
  * <p>
- * <b>Client time.</b> The client time follows the host time at a constant offset, or it stands ({@link #isClockHeld}). It stands while a shown
- * game is held or ended, runs on once the game is left, and never goes back. {@link #show} of a held game sets it to the next multiple of
- * {@value #CLOCK_START_MILLISECONDS} ms, where it stays until the scene asked the pacer for the first time; from then on an advance moves it by
- * the length of each tick, in slices of at most {@value #MAXIMUM_SLICE_MILLISECONDS} ms per frame. The tick runs in the frame of its last
- * slice, so a frame runs at most one tick of an advance. An untimed tick takes {@value #UNTIMED_TICK_MILLISECONDS} ms.
+ * <b>Client time.</b> The client time follows the host time at a constant offset, or it is held ({@link #isClockHeld}). It is held while the
+ * shown game is held, or has ended and {@link #release} was not called after the end. It follows the host time again after the game is left, and
+ * never decreases. {@link #show} of a held game sets it to the next multiple of ten minutes. It keeps this value until the first update of the
+ * game's pacer; after that an advance adds the length of each tick in the frame that runs it, or in several frames if
+ * {@link #setMaximumFrameTime} limits the time of a frame. A frame runs at most one tick of an advance. An untimed tick adds the time that
+ * {@link UntimedTicks#getClientMicroseconds} returns.
  * <p>
- * <b>Ticks.</b> A tick of an advance ran if the update asked the pacer and {@link Simulation#getTick()} rose, ticks of a paused game included.
- * If the update did not ask the pacer or no tick ran, the advance stops with {@link SimulationAdvance.Stop#BLOCKED}. While a replay seeks,
- * which moves the game without the pacer, the advance waits and the client time stands. The next advance after a blocked one moves the client
- * time for its tick again.
+ * <b>Ticks.</b> A tick of an advance counts as run if the scene updated the pacer and {@link Simulation#getTick()} increased; ticks of a paused
+ * game count. If the number of ticks did not increase, the advance stops with {@link SimulationAdvance.Stop#BLOCKED}. During a seek of a
+ * replay, which runs ticks without the pacer, no tick is granted and the client time does not change. An advance after a blocked one adds the
+ * length of its first tick in full.
  * <p>
- * <b>Ends.</b> Each shown game ends once and the first end wins. {@link #endUpdate} and {@link #leave} find these ends themselves:
+ * <b>Ends.</b> Each shown game has at most one end; later ends are ignored, except that {@link #failOpening} replaces the end of a game that was
+ * shown and left while its scene opened. {@link #endUpdate} and {@link #leave} detect these ends:
  * {@link SimulationEnd#ERROR_REASON} for a failed simulation, {@link SimulationEnd#OUTCOME_REASON} for a decided local game with participants,
- * {@link SimulationEnd#FINISHED_REASON} for a replay whose {@link ReplayPlayer} reached the replay's end. A network game's outcome counts only
- * when the game is left, since late inputs may still change it. An end holds the shown game and the client time; the next shown game is held
- * again, also if the ended one ran freely. A game that was merely left ({@link SimulationEnd#LEFT_REASON}) leads back to {@link State#LOADING},
- * so an advance waits for the next game.
+ * {@link SimulationEnd#FINISHED_REASON} for a replay whose {@link ReplayPlayer} reached the replay's end. The outcome of a network game is
+ * evaluated only in {@link #leave}. An end holds the shown game and the client time. The next shown game is held, also if {@link #release} was
+ * called for the ended one. After a game that ended with {@link SimulationEnd#LEFT_REASON} is left, the state is {@link State#LOADING} and an
+ * advance is pending until the next game is shown.
  * <p>
  * A network game ({@link GameSession.Kind#NETWORK}) is shown but never held: its pacer and the client time run until it is left.
  */
-public final class SimulationControl {
+public final class SimulationControl implements GameStage {
     /**
-     * The client time of a held game's start is a multiple of this time.
-     */
-    public static final long CLOCK_START_MILLISECONDS = 600_000L;
-    /**
-     * The most client time one frame of an advance takes.
-     */
-    public static final long MAXIMUM_SLICE_MILLISECONDS = 42L;
-    /**
-     * The client time an advance takes for an untimed tick ({@link SimulationPacer#setUntimedTicks}).
-     */
-    public static final long UNTIMED_TICK_MILLISECONDS = 16L;
-
-    /**
-     * Names what the control does with the shown game.
+     * Names the states of a {@link SimulationControl}.
      */
     public enum State {
         /**
-         * No game is shown and none ended but by being left, for example in the menus and while a game loads.
+         * No game is shown, and there is no last end or its reason is {@link SimulationEnd#LEFT_REASON}, for example in the menus and while a
+         * game loads.
          */
         LOADING,
         /**
@@ -85,168 +73,67 @@ public final class SimulationControl {
          */
         ADVANCING,
         /**
-         * The shown game runs freely: it was released or is a network game.
+         * The shown game is not held: it was released or is a network game.
          */
         RUNNING,
         /**
-         * The shown game ended, or the last one did before it was left; until the next game is shown.
+         * The shown game ended, or no game is shown and the reason of the last end is not {@link SimulationEnd#LEFT_REASON}.
          */
         ENDED
     }
 
-    /**
-     * Holds the shown game: its session, pacer and the simulation whose ticks the control hears.
-     */
-    private static final class ShownGame {
-        private final @NotNull TickListener tickListener;
-
-        private @NotNull GameSession session;
-        private @NotNull SimulationPacer pacer;
-        private @NotNull Simulation simulation;
-
-        private boolean pacerAsked;
-
-        private ShownGame(@NotNull GameSession session, @NotNull SimulationPacer pacer, @NotNull TickListener tickListener) {
-            this.tickListener = tickListener;
-
-            this.session    = session;
-            this.pacer      = pacer;
-            this.simulation = session.getSimulation();
-
-            this.pacerAsked = false;
-
-            this.simulation.addTickListener(tickListener);
-        }
-
-        private boolean isNetwork() {
-            return this.session.getKind() == GameSession.Kind.NETWORK;
-        }
-
-        private boolean isSeeking() {
-            return this.session.getDriver() instanceof ReplayPlayer player && player.isSeeking();
-        }
-
-        /**
-         * Moves the tick listener to the session's simulation if a restart replaced it.
-         *
-         * @return {@code true} if the simulation was replaced, {@code false} otherwise
-         */
-        private boolean followSimulation() {
-            Simulation current = this.session.getSimulation();
-
-            if (current == this.simulation) {
-                return false;
-            }
-
-            this.simulation.removeTickListener(this.tickListener);
-            current.addTickListener(this.tickListener);
-
-            this.simulation = current;
-
-            return true;
-        }
-
-        /**
-         * Finds the end the game reached by itself.
-         *
-         * @param leaving {@code true} if the game is left, {@code false} if it goes on
-         * @return the created {@link SimulationEnd} instance, or {@code null} if the game did not end
-         */
-        private @Nullable SimulationEnd findEnd(boolean leaving) {
-            GameSession current = this.session;
-            GameSession.Kind kind = current.getKind();
-
-            if (this.simulation.isFailed()) {
-                return new SimulationEnd.Builder(SimulationEnd.ERROR_REASON).setMessage("A tick of the game failed.").build();
-            }
-
-            if (kind == GameSession.Kind.REPLAY) {
-                boolean finished = current.getDriver() instanceof ReplayPlayer player && player.isFinished();
-
-                return finished ? new SimulationEnd.Builder(SimulationEnd.FINISHED_REASON).setMessage("The replay is finished.").build() : null;
-            }
-
-            GameOutcome outcome = this.simulation.getGame().getOutcome();
-            Player localPlayer = current.findLocalPlayer();
-
-            if (kind == GameSession.Kind.NETWORK && !leaving || outcome.getParticipants().isEmpty() || !outcome.isGameOver()) {
-                return null;
-            }
-
-            return SimulationEnd.ofOutcome(localPlayer != null ? outcome.getOutcome(localPlayer) : null);
-        }
-
-        /**
-         * Lets go of the game: the control hears no further tick of it, and a held pacer runs its ticks itself again.
-         */
-        private void release() {
-            this.simulation.removeTickListener(this.tickListener);
-
-            if (this.pacer.isHeld()) {
-                this.pacer.setHeld(false);
-            }
-        }
-    }
-
     private final @NotNull List<@NotNull SimulationControlListener> listeners;
     private final @NotNull TickListener tickListener;
+
+    private final @NotNull ClientClock clock;
+    private final @NotNull TickStep step;
+    private long maximumFrameMicroseconds;
 
     private @Nullable ShownGame shown;
     private boolean holding;
     private @Nullable SimulationEnd end;
     private int lastTick;
 
-    private long hostTime;
-    private long clockOffset;
-    private boolean clockHeld;
-    private long clockMicroseconds;
+    private boolean opening;
+    /**
+     * Whether the shown game, or the last one, was shown during the current opening.
+     */
+    private boolean shownInOpening;
+    /**
+     * The end of a game that was shown and left during the current opening, while the listeners were not called for it.
+     */
+    private @Nullable SimulationEnd unreportedEnd;
 
     private @Nullable SimulationAdvance advance;
     private boolean drawSkippable;
 
     /**
-     * The client time the next tick of the advance still takes before the tick is granted, {@code 0} between ticks.
+     * Creates a {@link SimulationControl} instance without a game, whose client time is the host time. Each shown game is held unless
+     * {@link #release} is called while no game is shown.
      */
-    private long owedMicroseconds;
-    /**
-     * Whether the client time of the next tick has passed and the tick did not run yet.
-     */
-    private boolean tickDue;
-    private boolean tickGranted;
-    private boolean tickRan;
-    private int tickBefore;
-
-    /**
-     * Creates a {@link SimulationControl} instance without a game, whose client time is the host time.
-     *
-     * @param held {@code true} to hold the first shown game before its first tick, {@code false} to let it run; every later game is held
-     */
-    public SimulationControl(boolean held) {
+    public SimulationControl() {
         this.listeners    = new ArrayList<>();
         this.tickListener = (game, tick) -> this.notifyTick(game);
 
+        this.clock                    = new ClientClock();
+        this.step                     = new TickStep();
+        this.maximumFrameMicroseconds = Long.MAX_VALUE;
+
         this.shown    = null;
-        this.holding  = held;
+        this.holding  = true;
         this.end      = null;
         this.lastTick = 0;
 
-        this.hostTime          = 0L;
-        this.clockOffset       = 0L;
-        this.clockHeld         = false;
-        this.clockMicroseconds = 0L;
+        this.opening        = false;
+        this.shownInOpening = false;
+        this.unreportedEnd  = null;
 
         this.advance       = null;
         this.drawSkippable = false;
-
-        this.owedMicroseconds = 0L;
-        this.tickDue          = false;
-        this.tickGranted      = false;
-        this.tickRan          = false;
-        this.tickBefore       = 0;
     }
 
     /**
-     * @return what the control does with the shown game
+     * @return the current state
      */
     public @NotNull State getState() {
         ShownGame game = this.shown;
@@ -269,21 +156,23 @@ public final class SimulationControl {
     /**
      * @return the session of the shown game, also after its end, or {@code null} while none is shown
      */
+    @Override
     public @Nullable GameSession findSession() {
         ShownGame game = this.shown;
 
-        return game != null ? game.session : null;
+        return game != null ? game.getSession() : null;
     }
 
     /**
-     * Returns the number of ticks the shown game ran ({@link Simulation#getTick()}). Once the game was left the number stays until the next game.
+     * Returns the number of ticks the shown game ran ({@link Simulation#getTick()}). After {@link #leave} the last number is returned until the
+     * next game is shown.
      *
      * @return the number of ticks, {@code 0} before the first game and after a game that could not start
      */
     public int getTick() {
         ShownGame game = this.shown;
 
-        return game != null ? game.session.getSimulation().getTick() : this.lastTick;
+        return game != null ? game.getSession().getSimulation().getTick() : this.lastTick;
     }
 
     /**
@@ -294,35 +183,53 @@ public final class SimulationControl {
     }
 
     /**
-     * @return the advance that is not done yet, stopped or not, or {@code null} if none is under way
+     * @return the advance that is not done yet, also if it already stopped, or {@code null} if there is none
      */
     public @Nullable SimulationAdvance findAdvance() {
         return this.advance;
     }
 
     /**
-     * @return {@code true} if the client time stands and only an advance moves it, {@code false} if it follows the host time
-     */
-    public boolean isClockHeld() {
-        return this.clockHeld;
-    }
-
-    /**
      * Returns the client time at a host time. The call changes nothing.
      *
-     * @param hostTime the host time in milliseconds, the frame's ({@link #beginFrame}) or a later one
-     * @return the client time in milliseconds, the same for every host time while the clock is held
+     * @param hostTime the host time in milliseconds, that of the frame ({@link #beginFrame}) or a later one
+     * @return the client time in milliseconds, the same for every host time while the client time is held
      */
+    @Override
     public long getTime(long hostTime) {
-        return this.clockHeld ? TimeUnit.MICROSECONDS.toMillis(this.clockMicroseconds) : hostTime + this.clockOffset;
+        return this.clock.getTime(hostTime);
     }
 
     /**
-     * Tells whether the frame is drawn, asked between {@link #endUpdate} and {@link #endFrame}. Only the frames of an advance that goes on may
-     * stay undrawn, in a shown game whose pacer was asked before the frame. The frame an advance stops in is drawn, and so is every frame
-     * without an advance or while one waits for a game.
+     * @return {@code true} if the client time is held and changes only through an advance, {@code false} otherwise
+     */
+    @Override
+    public boolean isClockHeld() {
+        return this.clock.isHeld();
+    }
+
+    /**
+     * Sets the most client time that one frame of an advance adds. The length of a longer tick is added in several frames, and the tick runs in
+     * the last of them. Without a limit, which is the default, the length of a tick is added in the frame that runs it. The value applies to the
+     * shown game and to all later ones.
      *
-     * @return {@code true} if the frame is drawn, {@code false} if the frame loop may skip the drawing
+     * @param milliseconds the time in milliseconds, or {@link #NO_FRAME_TIME_LIMIT}
+     * @throws IllegalArgumentException if the time is negative
+     */
+    @Override
+    public void setMaximumFrameTime(long milliseconds) {
+        if (milliseconds < 0L) {
+            throw Exceptions.newIllegalArgumentException("Invalid maximum time of a frame: {0}", milliseconds);
+        }
+
+        this.maximumFrameMicroseconds = milliseconds == NO_FRAME_TIME_LIMIT ? Long.MAX_VALUE : TimeUnit.MILLISECONDS.toMicros(milliseconds);
+    }
+
+    /**
+     * Checks whether the frame must be drawn. The result is valid between {@link #endUpdate} and {@link #endFrame}. The drawing can be skipped
+     * only if an advance is still running after the update and the pacer of the shown game was updated in an earlier frame.
+     *
+     * @return {@code true} if the frame must be drawn, {@code false} otherwise
      */
     public boolean isFrameDrawn() {
         return !this.drawSkippable || this.findRunningAdvance() == null;
@@ -347,7 +254,7 @@ public final class SimulationControl {
     }
 
     /**
-     * Checks whether an end keeps the control from running ticks. The end of a game that was merely left does not once no game is shown.
+     * Checks whether the state is {@link State#ENDED}. An end with {@link SimulationEnd#LEFT_REASON} counts only while a game is shown.
      */
     private boolean isEnded() {
         SimulationEnd known = this.end;
@@ -363,83 +270,82 @@ public final class SimulationControl {
 
 
     /**
-     * Shows a game, before the first update of its pacer. A game shown before is left first ({@link #leave}).
+     * Sets the shown game. Must be called before the first update of the pacer. A previously shown game is left first ({@link #leave}).
      * <p>
-     * A held game starts at the next multiple of {@value #CLOCK_START_MILLISECONDS} ms above the current client time, and an advance that waits
-     * for a game goes on with it. A network game is not held; an advance that waits stops with {@link SimulationAdvance.Stop#BLOCKED}.
+     * For a held game the client time is set to the next multiple of ten minutes above the current one, and a pending advance runs its ticks in
+     * this game. A network game is not held; a pending advance stops with {@link SimulationAdvance.Stop#BLOCKED}.
      * <p>
-     * A session over the driver of the shown one ({@link GameSession#getDriver()}) shows the same game: only the session and the pacer are
-     * replaced; the end, the hold, the client time and a running advance stay. A replay that a seek back restarts within its
-     * {@link ReplayPlayer} needs no call.
+     * If the session plays the same game as the shown one ({@link GameSession#isSameGame}), only the session and the pacer are replaced; the end,
+     * the hold, the client time and a running advance are kept. A replay that a seek back restarts within its {@link ReplayPlayer} needs no call.
      *
      * @param session the session of the game
      * @param pacer   the pacer that runs the game's ticks
      */
+    @Override
     public void show(@NotNull GameSession session, @NotNull SimulationPacer pacer) {
         ShownGame previous = this.shown;
 
-        if (previous != null && previous.session.getDriver() == session.getDriver()) {
+        if (previous != null && previous.getSession().isSameGame(session)) {
             this.replaceSession(previous, session, pacer);
 
             return;
         }
 
         this.leave();
+        this.reportLeftEnd();
 
-        ShownGame game = new ShownGame(session, pacer, this.tickListener);
+        ShownGame game = new ShownGame(this.tickListener, session, pacer);
 
-        this.shown = game;
-        this.end   = null;
+        this.shown          = game;
+        this.end            = null;
+        this.shownInOpening = this.opening;
 
         if (game.isNetwork()) {
             this.stopAdvance(SimulationAdvance.Stop.BLOCKED);
         }
 
         if (game.isNetwork() || !this.holding) {
-            this.releaseClock();
+            this.clock.release();
 
             return;
         }
 
-        long start = (this.getTime(this.hostTime) / CLOCK_START_MILLISECONDS + 1L) * CLOCK_START_MILLISECONDS;
-
-        this.clockHeld         = true;
-        this.clockMicroseconds = TimeUnit.MILLISECONDS.toMicros(start);
+        this.clock.holdAtNextStart();
 
         pacer.setHeld(true);
     }
 
     /**
-     * Replaces the session and the pacer of the shown game. The new pacer takes the hold of the old one; a tick granted to the old one is
-     * granted again in the next frame.
+     * Replaces the session and the pacer of the shown game. The new pacer is held if the previous one was; a tick that was granted to the previous
+     * pacer and did not run is granted again in the next frame.
      */
     private void replaceSession(@NotNull ShownGame game, @NotNull GameSession session, @NotNull SimulationPacer pacer) {
-        SimulationPacer previous = game.pacer;
+        SimulationPacer previous = game.getPacer();
 
         this.countTick(game);
 
-        game.session = session;
+        game.setSession(session);
 
         if (previous == pacer) {
             return;
         }
 
-        boolean held = previous.isHeld();
-
-        if (held) {
+        if (previous.isHeld()) {
             previous.setHeld(false);
             pacer.setHeld(true);
         }
 
-        game.pacer       = pacer;
-        this.tickGranted = false;
+        game.setPacer(pacer);
+
+        this.step.dropGrant();
     }
 
     /**
-     * Tells that the shown game is left, before its session closes. A game without an end ends now: with the end it reached by itself, or with
-     * {@link SimulationEnd#LEFT_REASON}, and an advance stops with {@link SimulationAdvance.Stop#ENDED}. The pacer is let go, the end is kept and
-     * the client time follows the host time from where it stands. Does nothing while no game is shown.
+     * Removes the shown game. Must be called before its session is closed. If the game has no end, its end is set: the detected one, or one with
+     * {@link SimulationEnd#LEFT_REASON}; a running advance then stops with {@link SimulationAdvance.Stop#ENDED}. The pacer is no longer held, the
+     * end is kept, and the client time follows the host time from its current value. Does nothing while no game is shown.
      */
+    @Override
     public void leave() {
         ShownGame game = this.shown;
 
@@ -453,27 +359,48 @@ public final class SimulationControl {
         if (this.end == null) {
             SimulationEnd found = game.findEnd(true);
 
-            this.end(found != null ? found : new SimulationEnd.Builder(SimulationEnd.LEFT_REASON).setMessage("The game was left.").build());
+            if (found != null) {
+                this.end(found);
+            } else {
+                this.endLeftGame(game);
+            }
         }
 
-        this.lastTick = game.session.getSimulation().getTick();
+        this.lastTick = game.getSession().getSimulation().getTick();
         this.shown    = null;
 
         game.release();
 
-        this.releaseClock();
+        this.clock.release();
     }
 
     /**
-     * Tells an end the control does not find itself. The end of a shown game counts if the game has none yet. Without a shown game, as for a
-     * game that could not start, the end replaces the kept one.
+     * Sets the end of a game that is left without another end. The listeners are called for a game that was shown during the current opening only
+     * when the opening ends.
+     */
+    private void endLeftGame(@NotNull ShownGame game) {
+        SimulationEnd left = new SimulationEnd.Builder(SimulationEnd.LEFT_REASON).setMessage("The game was left.").build();
+
+        this.setEnd(game, left);
+
+        if (this.shownInOpening) {
+            this.unreportedEnd = left;
+        } else {
+            this.notifyEnded(left);
+        }
+    }
+
+    /**
+     * Sets an end that the control does not detect. If the shown game already has an end, the call does nothing. While no game is shown, for
+     * example after a game could not start, the end replaces the stored one.
      * <p>
-     * An end holds the shown game and the client time, unless it is a network game, and stops an advance with
-     * {@link SimulationAdvance.Stop#ENDED}; a tick that runs meanwhile still counts. Then the listeners hear it
+     * An end holds the shown game and the client time, except for a network game, and stops an advance with
+     * {@link SimulationAdvance.Stop#ENDED}. A tick that is running during the call is counted for the advance. The listeners are called last
      * ({@link SimulationControlListener#onEnded}).
      *
      * @param end the end
      */
+    @Override
     public void end(@NotNull SimulationEnd end) {
         ShownGame game = this.shown;
 
@@ -481,33 +408,97 @@ public final class SimulationControl {
             return;
         }
 
-        this.end     = end;
-        this.holding = true;
-
-        this.stopAdvance(SimulationAdvance.Stop.ENDED);
+        this.reportLeftEnd();
+        this.setEnd(game, end);
 
         if (game == null) {
             this.lastTick = 0;
         }
 
+        this.notifyEnded(end);
+    }
+
+    private void setEnd(@Nullable ShownGame game, @NotNull SimulationEnd end) {
+        this.end     = end;
+        this.holding = true;
+
+        this.stopAdvance(SimulationAdvance.Stop.ENDED);
+
         if (game != null && !game.isNetwork()) {
-            this.holdClock();
-
-            if (!game.pacer.isHeld()) {
-                game.pacer.setHeld(true);
-            }
-        }
-
-        for (int index = 0; index < this.listeners.size(); index++) {
-            this.listeners.get(index).onEnded(end);
+            this.clock.hold();
+            game.getPacer().setHeld(true);
         }
     }
 
 
     /**
-     * Holds the game: a game that runs freely stops between two ticks and the client time stands where it is. An advance stops with
-     * {@link SimulationAdvance.Stop#CANCELED}, also one that waits for a game. While the control waits for a game ({@link State#LOADING}), that
-     * game will be held. A held or ended game stays as it is.
+     * Begins the opening of a scene, or of other code that can show a game and fail. An opening that has not ended is ended first
+     * ({@link #endOpening}).
+     * <p>
+     * If a game is shown and left during the opening and its end has the reason {@link SimulationEnd#LEFT_REASON}, the listeners are not called for
+     * this end until the result of the opening is known: {@link #endOpening} reports it and {@link #failOpening} replaces it. {@link #findEnd}
+     * returns it immediately.
+     */
+    public void beginOpening() {
+        this.endOpening();
+
+        this.opening = true;
+    }
+
+    /**
+     * Ends the opening of a scene that did not fail. Calls the listeners for the end of a game that was shown and left during the opening, if they
+     * were not called yet. Does nothing without an opening.
+     */
+    public void endOpening() {
+        this.opening        = false;
+        this.shownInOpening = false;
+
+        this.reportLeftEnd();
+    }
+
+    /**
+     * Ends the opening of a scene that failed. The game of the scene gets the supplied end:
+     * <ul>
+     *     <li>a game that was shown during the opening and is still shown ends and is left;</li>
+     *     <li>for a game that was shown and left during the opening the end replaces the one with {@link SimulationEnd#LEFT_REASON};</li>
+     *     <li>if no game is shown and none was shown during the opening, the end is set as for a game that could not start ({@link #end}).</li>
+     * </ul>
+     * A game of the scene that ended for another reason keeps its end, and a game that was shown before the opening is not changed.
+     *
+     * @param end the end, for example of a failure ({@link SimulationEnd#ofFailure})
+     */
+    public void failOpening(@NotNull SimulationEnd end) {
+        boolean sceneGame = this.shownInOpening;
+        boolean replaced = this.unreportedEnd != null;
+
+        this.unreportedEnd = null;
+
+        this.endOpening();
+
+        if (replaced) {
+            this.setEnd(null, end);
+            this.notifyEnded(end);
+        } else if (sceneGame == (this.shown != null)) {
+            this.end(end);
+            this.leave();
+        }
+    }
+
+    private void reportLeftEnd() {
+        SimulationEnd left = this.unreportedEnd;
+
+        if (left != null) {
+            this.unreportedEnd = null;
+
+            this.notifyEnded(left);
+        }
+    }
+
+
+    /**
+     * Holds the shown game between two ticks and holds the client time at its current value. An advance stops with
+     * {@link SimulationAdvance.Stop#CANCELED}, also if it is pending. In {@link State#LOADING} the next shown game is held. In
+     * {@link State#ENDED} the call does nothing.
      *
      * @throws IllegalStateException if the shown game is a network game that did not end
      */
@@ -526,17 +517,16 @@ public final class SimulationControl {
 
         this.stopAdvance(SimulationAdvance.Stop.CANCELED);
 
-        if (game != null && !game.pacer.isHeld()) {
-            this.holdClock();
-            game.pacer.setHeld(true);
+        if (game != null) {
+            this.clock.hold();
+            game.getPacer().setHeld(true);
         }
     }
 
     /**
-     * Lets the held game run freely: its pacer runs the ticks from no owed time, and the client time follows the host time from where it stands.
-     * An advance stops with {@link SimulationAdvance.Stop#CANCELED}. While the control waits for a game ({@link State#LOADING}), that game will not
-     * be held. For an ended game only the client time runs on; the game stays held and the next one will be held. A game that runs stays as it
-     * is.
+     * Ends the hold of the shown game: its pacer runs the ticks, starting without owed time, and the client time follows the host time from its
+     * current value. An advance stops with {@link SimulationAdvance.Stop#CANCELED}. In {@link State#LOADING} the next shown game is not held. In
+     * {@link State#ENDED} only the client time is released; the game stays held and the next shown game is held.
      */
     public void release() {
         ShownGame game = this.shown;
@@ -546,33 +536,32 @@ public final class SimulationControl {
         if (!this.isEnded()) {
             this.holding = false;
 
-            if (game != null && game.pacer.isHeld()) {
-                game.pacer.setHeld(false);
+            if (game != null) {
+                game.getPacer().setHeld(false);
             }
         }
 
-        this.releaseClock();
+        this.clock.release();
     }
 
     /**
-     * Runs ticks of the held game from the next frame on, until the advance stops ({@link SimulationAdvance#findStop}); the game is held again
-     * then. An advance asked for while the control waits for a game ({@link State#LOADING}) waits for it. After an end ({@link State#ENDED}) the
-     * advance stops at once with {@link SimulationAdvance.Stop#ENDED} and no tick. In each case the advance is done only at the end of a frame
-     * ({@link #endFrame}).
+     * Runs ticks of the held game from the next frame on until the advance stops ({@link SimulationAdvance#findStop}); the game stays held
+     * between and after the ticks. In {@link State#LOADING} the advance is pending until the next game is shown. In {@link State#ENDED} it stops
+     * immediately with {@link SimulationAdvance.Stop#ENDED} and runs no tick. In every case {@link #endFrame} marks the advance as done.
      *
      * @param advance the advance, not used before
-     * @throws IllegalStateException if another advance is not done yet, the advance was used before, or the game runs freely or will when shown
+     * @throws IllegalStateException if another advance is not done yet, the advance was used before, or the shown or next game is not held
      */
     public void advance(@NotNull SimulationAdvance advance) {
         if (this.advance != null) {
-            throw Exceptions.newIllegalStateException("An advance already runs.");
+            throw Exceptions.newIllegalStateException("Another advance is not done yet.");
         }
 
         if (this.getState() == State.RUNNING || !this.holding) {
-            throw Exceptions.newIllegalStateException("Only a held game advances.");
+            throw Exceptions.newIllegalStateException("The game is not held.");
         }
 
-        advance.take();
+        advance.markUsed();
 
         this.advance = advance;
 
@@ -583,65 +572,38 @@ public final class SimulationControl {
 
 
     /**
-     * Begins a frame, the first call of the control in it. An advance whose time limit passed stops here between two ticks; otherwise it moves the
-     * client time by the next slice and grants the pacer the tick with the last slice. Nothing moves while the advance waits for a game, for
-     * the first time the scene asks the pacer, or for the seek of a replay.
+     * Begins a frame. Must be the first call of the frame. An advance whose time limit elapsed stops here if no tick is in progress. Otherwise
+     * the length of the next tick, or the next part of it, is added to the client time, and the pacer is granted the tick once its full length was
+     * added. No time is added and no tick is granted while no game is shown, before the first update of the pacer and during a seek of a replay.
      *
-     * @param hostTime the host time of the frame in milliseconds, not below that of the frame before
+     * @param hostTime the host time of the frame in milliseconds, not less than that of the previous frame
      * @return the client time of the frame in milliseconds, as {@link #getTime} returns it
      */
     public long beginFrame(long hostTime) {
         ShownGame game = this.shown;
         SimulationAdvance running = this.findRunningAdvance();
 
-        this.hostTime      = hostTime;
         this.drawSkippable = false;
-        this.tickGranted   = false;
-        this.tickRan       = false;
+
+        this.clock.setHostTime(hostTime);
+        this.step.beginFrame();
 
         if (game != null) {
             game.followSimulation();
         }
 
-        if (running != null && this.owedMicroseconds == 0L && running.isTimeUp(hostTime)) {
+        if (running != null && !this.step.isTimeOwed() && running.isTimeUp(hostTime)) {
             this.stopAdvance(SimulationAdvance.Stop.TIME_LIMIT);
-        } else if (running != null && game != null && game.pacerAsked && !game.isSeeking()) {
-            this.moveTick(game);
+        } else if (running != null && game != null && game.isPacerUpdated() && !game.isSeeking()) {
+            this.step.advance(game, this.clock, this.maximumFrameMicroseconds);
         }
 
         return this.getTime(hostTime);
     }
 
     /**
-     * Moves the client time by the next slice of the next tick, and grants the tick once its whole time passed.
-     */
-    private void moveTick(@NotNull ShownGame game) {
-        if (!this.tickDue) {
-            if (this.owedMicroseconds == 0L) {
-                long length = game.pacer.getNextTickMicroseconds();
-
-                this.owedMicroseconds = length > 0L ? length : TimeUnit.MILLISECONDS.toMicros(UNTIMED_TICK_MILLISECONDS);
-            }
-
-            long slice = Math.min(this.owedMicroseconds, TimeUnit.MILLISECONDS.toMicros(MAXIMUM_SLICE_MILLISECONDS));
-
-            this.clockMicroseconds += slice;
-            this.owedMicroseconds -= slice;
-            this.tickDue = this.owedMicroseconds == 0L;
-        }
-
-        if (this.tickDue) {
-            this.tickBefore  = game.simulation.getTick();
-            this.tickGranted = true;
-
-            game.pacer.grantTick();
-        }
-    }
-
-    /**
-     * Ends the update of the frame, after the scene's update returned and before the drawing. Counts the granted tick if it ran, finds the end of
-     * the game, then stops the advance if a reason applies: the end, the condition of the advance, its ticks, or a tick that did not run.
-     * The condition is asked here.
+     * Ends the update of the frame. Must be called after the scene's update returned and before the drawing. Counts the granted tick if it ran,
+     * detects the end of the game, evaluates the condition of the advance and stops the advance if a stop reason applies.
      */
     public void endUpdate() {
         ShownGame game = this.shown;
@@ -650,23 +612,16 @@ public final class SimulationControl {
             return;
         }
 
-        HeldTick heldTick = game.pacer.getHeldTick();
+        this.drawSkippable = game.isPacerUpdated();
 
-        this.drawSkippable = game.pacerAsked;
-
-        if (!game.pacer.isHeld() || heldTick != HeldTick.NONE && heldTick != HeldTick.GRANTED) {
-            game.pacerAsked = true;
-        }
+        game.checkPacerUpdate();
 
         this.countTick(game);
 
-        // The ticks of a replaced simulation do not compare with those before the update.
-        boolean replaced = game.followSimulation();
-        boolean blocked = this.tickGranted && !replaced && game.simulation.getTick() == this.tickBefore && !game.isSeeking();
+        // A replaced simulation has its own tick count; it is not compared with the count before the update.
+        boolean blocked = !game.followSimulation() && this.step.isBlocked(game);
 
-        if (heldTick == HeldTick.GRANTED) {
-            game.pacer.setHeld(true);
-        }
+        game.getPacer().revokeTick();
 
         SimulationEnd found = this.end == null ? game.findEnd(false) : null;
 
@@ -680,7 +635,7 @@ public final class SimulationControl {
             return;
         }
 
-        if (this.tickRan) {
+        if (this.step.isRun()) {
             running.checkTick();
         } else if (blocked) {
             this.stopAdvance(SimulationAdvance.Stop.BLOCKED);
@@ -688,8 +643,8 @@ public final class SimulationControl {
     }
 
     /**
-     * Ends the frame, the last call of the control in it, drawn or not: a stopped advance is done ({@link SimulationAdvance#isDone}) and the next
-     * one may be asked for.
+     * Ends the frame. Must be the last call of the frame, also if the drawing was skipped. Marks a stopped advance as done
+     * ({@link SimulationAdvance#isDone}); after that {@link #advance} accepts the next one.
      */
     public void endFrame() {
         SimulationAdvance current = this.advance;
@@ -702,56 +657,26 @@ public final class SimulationControl {
     }
 
     /**
-     * Counts the granted tick for the advance if the pacer was asked for it and the game ran it, once per frame.
+     * Counts the granted tick for the advance if the pacer was updated and the game ran the tick. Counts at most one tick per frame.
      */
     private void countTick(@NotNull ShownGame game) {
         SimulationAdvance current = this.advance;
 
-        if (current == null || !this.tickGranted || game.pacer.getHeldTick() == HeldTick.GRANTED || game.simulation.getTick() <= this.tickBefore) {
-            return;
+        if (current != null && this.step.countRun(game)) {
+            current.countTick();
         }
-
-        this.tickDue     = false;
-        this.tickGranted = false;
-        this.tickRan     = true;
-
-        current.countTick();
     }
 
     /**
-     * Stops the advance if it runs, takes back a tick the pacer was not asked for yet, and drops the rest of the tick's time.
+     * Stops the advance if it runs, revokes a granted tick for which no update was called, and discards the remaining client time of the tick.
      */
     private void stopAdvance(SimulationAdvance.@NotNull Stop reason) {
-        ShownGame game = this.shown;
         SimulationAdvance running = this.findRunningAdvance();
 
-        if (running == null) {
-            return;
-        }
+        if (running != null) {
+            running.stop(reason);
 
-        running.stop(reason);
-
-        this.owedMicroseconds = 0L;
-        this.tickDue          = false;
-
-        if (game != null && game.pacer.getHeldTick() == HeldTick.GRANTED) {
-            this.tickGranted = false;
-
-            game.pacer.setHeld(true);
-        }
-    }
-
-    private void holdClock() {
-        if (!this.clockHeld) {
-            this.clockMicroseconds = TimeUnit.MILLISECONDS.toMicros(this.getTime(this.hostTime));
-            this.clockHeld         = true;
-        }
-    }
-
-    private void releaseClock() {
-        if (this.clockHeld) {
-            this.clockOffset = this.getTime(this.hostTime) - this.hostTime;
-            this.clockHeld   = false;
+            this.step.cancel(this.shown);
         }
     }
 
@@ -760,6 +685,12 @@ public final class SimulationControl {
 
         for (int index = 0; index < this.listeners.size(); index++) {
             this.listeners.get(index).onTick(ran);
+        }
+    }
+
+    private void notifyEnded(@NotNull SimulationEnd end) {
+        for (int index = 0; index < this.listeners.size(); index++) {
+            this.listeners.get(index).onEnded(end);
         }
     }
 }

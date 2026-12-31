@@ -80,7 +80,7 @@ import java.util.function.Supplier;
  * <p>
  * A failure ends the run with its {@link RuntimeExitCode}: command line and settings errors with {@link RuntimeExitCode#CONFIGURATION_ERROR},
  * a mod that cannot be loaded or validated, or that refuses the run, with {@link RuntimeExitCode#MOD_FAILURE}, and a failure while the mod
- * runs with {@link RuntimeExitCode#RUN_FAILURE}. A tool that runs to its end gives the process its own exit status ({@link #getToolStatus()}).
+ * runs with {@link RuntimeExitCode#RUN_FAILURE}. A tool that runs to its end sets the exit status of the process ({@link #getToolStatus()}).
  */
 public final class RuntimeSession {
     private static final @NotNull Logger LOGGER = Logger.of(RuntimeSession.class);
@@ -487,7 +487,7 @@ public final class RuntimeSession {
 
     /**
      * Creates the work service of the process once the log files are open; a shutdown step closes it after everything opened later and before
-     * the log files. A JVM that shuts down before the run ends, such as on Ctrl+C, closes it too and so waits for the durable tasks.
+     * the log files. A JVM that shuts down before the run ends, such as on Ctrl+C, closes it too after the durable tasks finished.
      *
      * @return the root scope of the process's work service
      */
@@ -594,7 +594,7 @@ public final class RuntimeSession {
 
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
             if (cause instanceof PermissionDeniedException denied) {
-                LOGGER.error("RUNTIME FAILURE: a run without the launcher asks nobody, allow it with {0} \"{1}\"",
+                LOGGER.error("RUNTIME FAILURE: a run without the launcher cannot ask the user, allow it with {0} \"{1}\"",
                              RuntimeArguments.ALLOW_OPTION, RuntimeArguments.describePermission(denied.getPermission()));
 
                 return;

@@ -77,7 +77,7 @@ public final class RuntimeArguments {
                                                   --help                     print this text
                                                 Beacon.Link is offered only with --seeds, --seed or --peers.
                                                 Exit codes: 0 normal, 1 run failure, 2 command line or settings error, 3 mod load or validation failure;
-                                                a tool that runs to its end sets its own status.
+                                                a tool that runs to its end sets its own exit code.
                                                 """;
 
     /**

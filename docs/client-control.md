@@ -58,7 +58,7 @@ All options: [mod author guide, section 4.4](mod-guide.md#44-runtime-command-lin
 
 ## 3. Requests and responses
 
-A request is a text message with a JSON object. `id` is a number that the program chooses and `method` is the name of a method. `params` can be absent if no parameter is required.
+A request is a text message with a JSON object. `id` is a whole number that the program chooses and `method` is the name of a method. `params` can be absent if no parameter is required.
 
 ```json
 {"id": 1, "method": "Game.advance", "params": {"ticks": 100}}
@@ -74,7 +74,7 @@ The response has the same `id` and either `result` or `error`:
 An event has no `id`:
 
 ```json
-{"method": "Game.ended", "params": {"reason": "finished", "message": "", "tick": 5000, "details": {}}}
+{"method": "Game.ended", "params": {"reason": "finished", "message": "The replay is finished.", "tick": 5000, "details": {}}}
 ```
 
 - Requests start in the order in which they arrive. Responses can arrive in another order, for example the response to `Game.getState` before the response to an earlier `Game.advance`. Match a response to its request by `id`.
@@ -328,9 +328,9 @@ Parameters of `Game.desynced` and `Game.departed`, the events of a network game:
 | -32000 | `The picture was not captured: ...` | the frame could not be read or encoded |
 | -32000 | `No script machine is attached.` | `until` without the script runtime (section 9.3) |
 | -32000 | `The operation failed: ...` | an unexpected error of the client; the log contains the details |
-| -32000 | `The client closed.` | the client ended before the request was complete |
+| -32000 | `The client closed.`, `The inspector stopped.` | the client ended before the request was complete |
 
-- Other messages with -32000 come from the script code, for example the syntax error of `until`, or from the domains of a mod.
+- Other messages with -32000 come from the script code, for example the syntax error of `until`, from the domains `Runtime` and `Debugger`, or from the domains of a mod.
 - An advance that is refused with an error runs no tick. An advance that ends with `The client closed.` can have run ticks.
 
 ## 9. Script code
@@ -354,7 +354,7 @@ These functions return a promise:
 | Function | Effect and value of the promise |
 |---|---|
 | `control.advance(ticks, options)` | as `Game.advance`. `options` is a function, the condition, or `{until, timeLimit, tickTimeLimit}` with the function `until`. Value: the result of `Game.advance`. An error of the condition rejects the promise |
-| `control.hold()`, `control.resume()`, `control.quit()` | as the methods of `Game`; `hold` gives `{tick}` |
+| `control.hold()`, `control.resume()`, `control.quit()` | as the methods of `Game`; `hold` returns `{tick}` |
 | `control.press(key, {modifiers, ticks})` | presses a key and releases it after `ticks` ticks, by default 2 |
 | `control.click(x, y, {button, modifiers, ticks})` | moves the pointer, presses a button, by default `"left"`, and releases it after `ticks` ticks, by default 2 |
 | `control.pressKey(key, {modifiers})`, `control.releaseKey(key, {modifiers})` | a single key event |

@@ -1152,7 +1152,7 @@ final class SceneClientTest {
     }
 
     @Test
-    void capture_frame_should_give_the_png_of_the_next_drawn_frame(@TempDir @NotNull Path directory) throws ModException, IOException {
+    void capture_frame_should_return_the_png_of_the_next_drawn_frame(@TempDir @NotNull Path directory) throws ModException, IOException {
         ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
         CompletableFuture<byte[]> undrawn;
 
@@ -1177,6 +1177,25 @@ final class SceneClientTest {
         }
 
         Assertions.assertTrue(undrawn.isCancelled());
+    }
+
+    @Test
+    void capture_frame_should_cancel_the_picture_when_the_frame_cannot_be_read(@TempDir @NotNull Path directory) throws ModException, IOException {
+        ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+        CompletableFuture<byte[]> unread;
+
+        try (ModHost host = ClientLaunchScenario.openHost(directory, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            client.start(started -> new RecordingScene("menu", RED, new ArrayList<>()));
+
+            unread = client.captureFrame();
+
+            // The canvas has a fixed size, so a larger framebuffer cannot be read.
+            Assertions.assertThrows(IndexOutOfBoundsException.class,
+                                    () -> client.runFrame(FRAME_TIME, ClientLaunchScenario.WIDTH * 2, ClientLaunchScenario.HEIGHT));
+        }
+
+        Assertions.assertTrue(unread.isCancelled());
     }
 
     @Test

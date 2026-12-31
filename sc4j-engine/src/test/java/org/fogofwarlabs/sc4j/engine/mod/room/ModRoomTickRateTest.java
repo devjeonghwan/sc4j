@@ -228,8 +228,7 @@ final class ModRoomTickRateTest {
      * Plays a game of two machines over the in-memory network up to the last tick, the second machine stepping once every
      * {@value #SLOW_PERIOD} rounds, and asserts that both played the same game with the tick rate change at the same tick.
      */
-    private static @NotNull List<@NotNull Machine> play(@NotNull RoomGameScenario scenario, @NotNull InputExchange exchange,
-                                                        @NotNull InputMode mode) throws IOException {
+    private static @NotNull List<@NotNull Machine> play(@NotNull RoomGameScenario scenario, @NotNull InputExchange exchange, @NotNull InputMode mode) throws IOException {
         List<LockstepPeer> peers = List.of(new LockstepPeer(0), new LockstepPeer(1));
         GameSetup setup = scenario.createNetworkSetup(peers, ControllerKind.COMPUTER, SEED);
         InMemoryLockstepNetwork transports = new InMemoryLockstepNetwork(peers);

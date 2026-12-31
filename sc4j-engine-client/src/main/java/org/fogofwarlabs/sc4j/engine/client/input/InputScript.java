@@ -11,8 +11,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Runs an input script: window input events fed on client frames. The client passes its input entry points to the script as a {@link Sink}, so the
- * scripted events use the same paths as real input. A client loop loads the script once ({@link #load(Path)}) and calls
+ * Runs an input script: a list of window input events for the frames of a client. The client passes its input entry points to the script as a
+ * {@link Sink}, so the scripted events use the same paths as real input. A client loop loads the script once ({@link #load(Path)}) and calls
  * {@link #advance(long, Sink)} once per frame.
  * <p>
  * One step per line; blank lines and lines starting with {@code #} are ignored:

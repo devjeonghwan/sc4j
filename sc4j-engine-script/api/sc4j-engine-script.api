@@ -459,10 +459,13 @@ public final class org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector
 }
 
 public final class org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorRequest {
-  public boolean getFlag(java.lang.String, boolean);
+  public boolean getBoolean(java.lang.String);
+  public boolean getBoolean(java.lang.String, boolean);
   public boolean isAnswered();
   public boolean isConnected();
-  public double getNumber(java.lang.String, double);
+  public double getDouble(java.lang.String);
+  public double getDouble(java.lang.String, double);
+  public int getInt(java.lang.String);
   public int getInt(java.lang.String, int);
   public java.lang.String findText(java.lang.String);
   public java.lang.String getMethod();

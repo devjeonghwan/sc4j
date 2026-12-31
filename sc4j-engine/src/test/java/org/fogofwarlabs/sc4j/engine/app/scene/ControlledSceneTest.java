@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.app.control.ClientControl;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
@@ -15,7 +16,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -46,7 +46,7 @@ final class ControlledSceneTest {
             try {
                 scenario.runFrame(0);
             } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
+                throw Exceptions.newUncheckedIOException(exception);
             }
         });
     }

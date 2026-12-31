@@ -56,7 +56,7 @@ public final class ScriptNamespace {
     }
 
     /**
-     * @return {@code true} if only the preludes can use the namespace, {@code false} if scripts can use it
+     * @return {@code true} if only the preludes can use the namespace, {@code false} otherwise
      */
     boolean isHost() {
         return this.host;

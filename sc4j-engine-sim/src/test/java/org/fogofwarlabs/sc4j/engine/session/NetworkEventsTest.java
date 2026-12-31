@@ -1,12 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
-import org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind;
-import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
-import org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener;
-import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
-import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
-import org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener;
-import org.fogofwarlabs.sc4j.engine.lockstep.SyncMismatch;
+import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 

@@ -66,8 +66,10 @@ public final class MessagePanel extends Widget implements MessageDisplay {
 
 
     /**
-     * Shows a message line whose spans show in colours of their own, for example the name of a chat line's writer, the oldest line making room:
-     * adds it to the console.
+     * Shows a message line whose spans show in colours of their own, for example the name of a chat line's writer. The oldest line is removed when
+     * the display is full.
+     * <p>
+     * Adds the line to the console ({@link Console#addLine(StyledText)}).
      *
      * @param message the message
      */

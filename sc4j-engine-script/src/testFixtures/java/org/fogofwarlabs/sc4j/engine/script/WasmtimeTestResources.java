@@ -63,11 +63,9 @@ public final class WasmtimeTestResources {
      * @throws IOException if the library cannot load the QuickJS build
      */
     public static synchronized @NotNull ScriptRuntime requireScriptRuntime() throws IOException {
-        if (runtime != null) {
-            return runtime;
+        if (runtime == null) {
+            runtime = openScriptRuntime();
         }
-
-        runtime = openScriptRuntime();
 
         return runtime;
     }

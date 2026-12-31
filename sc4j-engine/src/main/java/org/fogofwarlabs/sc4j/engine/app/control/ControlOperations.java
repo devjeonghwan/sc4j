@@ -108,7 +108,7 @@ final class ControlOperations {
     /**
      * Starts the pending operations that are ready in the order they were added, including those added during the call, at most
      * {@value #MAXIMUM_STARTS}. An operation that can advance the game ({@link ControlOperation#isAdvancing}) is not ready while a stopped advance
-     * is not done yet; it stays pending. The start of a canceling operation ({@link ControlOperation#isCanceling}) first cancels the pending
+     * is not done yet; it stays pending. The start of a cancelling operation ({@link ControlOperation#isCancelling}) first cancels the pending
      * operations that were added before it.
      */
     void run() {
@@ -121,7 +121,7 @@ final class ControlOperations {
 
             ControlOperation operation = this.pending.remove(index);
 
-            if (operation.isCanceling()) {
+            if (operation.isCancelling()) {
                 this.cancelPending(index);
             }
 

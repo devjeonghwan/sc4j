@@ -19,7 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks the program arguments of a process that a Java program starts on Windows. No ANSI code page other than UTF-8 has all characters of the
+ * Tests the program arguments of a process that a Java program starts on Windows. No ANSI code page other than UTF-8 has all characters of the
  * arguments.
  */
 @EnabledOnOs(OS.WINDOWS)

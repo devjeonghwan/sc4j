@@ -10,10 +10,11 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Tests the objects that an installed script API definition gives to the scripts and to the preludes, and the exceptions of its functions.
+ * Tests the global objects of an installed script API definition in scripts and in preludes, and the exceptions of its functions.
  */
 @RequiresWasmtime
 final class ScriptApiInstallationTest {
@@ -49,6 +50,7 @@ final class ScriptApiInstallationTest {
         return (String) machine.evaluate("<test>", "try { " + expression + "; } catch (error) { `${error.name}: ${error.message}` }");
     }
 
+
     @Test
     void script_namespaces_are_frozen_after_the_preludes() throws IOException, ScriptException {
         try (ScriptMachine machine = createMachine()) {
@@ -57,22 +59,26 @@ final class ScriptApiInstallationTest {
             Assertions.assertEquals("game.getName", machine.evaluate("<test>", "game.getName()"));
             Assertions.assertEquals("getName", machine.evaluate("<test>", "game.getName.name"));
             Assertions.assertEquals(List.of(6, 2), machine.evaluate("<test>", "game.unit.getIds(3).slice()"));
-            Assertions.assertEquals(List.of(true, true, true, true), machine.evaluate("<test>", """
-                                                                                                [game.isSame, Object.isFrozen(game), Object.isFrozen(game.unit),
-                                                                                                 Object.isFrozen(game.unit.getIds(1))]
-                                                                                                """));
             Assertions.assertEquals(List.of(0, 0), machine.evaluate("<test>", "[Object.keys(game).length, Object.keys(game.unit).length]"));
-            Assertions.assertEquals(List.of(false, false, false), machine.evaluate("<test>", """
-                                                                                             (() => {
-                                                                                                 const found = Object.getOwnPropertyDescriptor(globalThis, 'game');
 
-                                                                                                 return [found.writable, found.enumerable, found.configurable];
-                                                                                             })()
-                                                                                             """));
-            Assertions.assertEquals(List.of(), machine.evaluate("<test>", """
-                                                                          Object.getOwnPropertyNames(globalThis)
-                                                                                .filter(name => name.includes('.') || name === 'host' || name === 'runtime')
-                                                                          """));
+            String frozen = """
+                            [game.isSame, Object.isFrozen(game), Object.isFrozen(game.unit), Object.isFrozen(game.unit.getIds(1))]
+                            """;
+            String attributes = """
+                                (() => {
+                                    const found = Object.getOwnPropertyDescriptor(globalThis, 'game');
+
+                                    return [found.writable, found.enumerable, found.configurable];
+                                })()
+                                """;
+            String hostNames = """
+                               Object.getOwnPropertyNames(globalThis)
+                                     .filter(name => name.includes('.') || name === 'host' || name === 'runtime')
+                               """;
+
+            Assertions.assertEquals(List.of(true, true, true, true), machine.evaluate("<test>", frozen));
+            Assertions.assertEquals(List.of(false, false, false), machine.evaluate("<test>", attributes));
+            Assertions.assertEquals(List.of(), machine.evaluate("<test>", hostNames));
         }
     }
 
@@ -139,9 +145,7 @@ final class ScriptApiInstallationTest {
         ScriptFunction broken = call -> {
             throw Exceptions.newIllegalStateException("no unit");
         };
-        ScriptFunction silent = call -> {
-            throw new NullPointerException();
-        };
+        ScriptFunction silent = call -> Objects.requireNonNull(null);
 
         definition.createNamespace("game").defineFunction("break", 0, broken).createNamespace("unit").defineFunction("break", 0, silent);
         definition.createHostNamespace("runtime").createNamespace("inner").defineFunction("break", 0, broken);

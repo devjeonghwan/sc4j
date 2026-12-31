@@ -49,11 +49,7 @@ final class InputDomain implements ScriptInspectorDomain {
     }
 
     private static float readPosition(@NotNull ScriptInspectorRequest request, @NotNull String name) {
-        if (request.getParameters().get(name) == null) {
-            throw new ScriptInspectorParameterException(name, "a number");
-        }
-
-        return (float) request.getNumber(name, 0);
+        return (float) request.getDouble(name);
     }
 
     private static @NotNull PointerButton readButton(@NotNull ScriptInspectorRequest request) {
@@ -158,8 +154,8 @@ final class InputDomain implements ScriptInspectorDomain {
             }
             case "mouseMoved" -> () -> this.input.movePointer(x, y);
             case "mouseWheel" -> {
-                double deltaX = request.getNumber("deltaX", 0);
-                double deltaY = request.getNumber("deltaY", 0);
+                double deltaX = request.getDouble("deltaX", 0);
+                double deltaY = request.getDouble("deltaY", 0);
 
                 yield () -> this.input.scroll(x, y, deltaX, deltaY);
             }
@@ -190,7 +186,7 @@ final class InputDomain implements ScriptInspectorDomain {
     private @NotNull Runnable readKeyPress(@NotNull ScriptInspectorRequest request, @Nullable String text) {
         Key key = readKey(request);
         int modifiers = readModifiers(request);
-        boolean repeated = request.getFlag("autoRepeat", false);
+        boolean repeated = request.getBoolean("autoRepeat", false);
 
         return () -> {
             if (repeated) {

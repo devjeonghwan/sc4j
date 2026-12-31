@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.GameStage;
 import org.fogofwarlabs.sc4j.engine.session.GameStageListener;
+import org.fogofwarlabs.sc4j.engine.session.NetworkEvents;
 import org.fogofwarlabs.sc4j.engine.session.SessionStatus;
 import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
 import org.jetbrains.annotations.NotNull;
@@ -128,10 +129,9 @@ final class GameEvents implements GameStageListener {
     }
 
     /**
-     * Called for each desync that the shown network game detects
-     * ({@link org.fogofwarlabs.sc4j.engine.session.NetworkEvents#onDesynced}).
+     * Called for each desync that the shown network game detects ({@link NetworkEvents#onDesynced}).
      *
-     * @param mismatch    the participant whose sync value does not match and what was compared
+     * @param mismatch    what was checked and did not match
      * @param tick        the tick about to run when the sync value was checked
      * @param desyncCount the number of desyncs of the game so far, this one included
      */
@@ -146,8 +146,8 @@ final class GameEvents implements GameStageListener {
     }
 
     /**
-     * Called once for each other participant of the shown network game that departed
-     * ({@link org.fogofwarlabs.sc4j.engine.session.NetworkEvents#onDeparted}). The departure of the local participant is not reported.
+     * Called once for each other participant of the shown network game that departed ({@link NetworkEvents#onDeparted}). The departure of the local
+     * participant is not reported.
      *
      * @param departure the departure
      * @param tick      the tick about to run, the same on every machine

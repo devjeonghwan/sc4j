@@ -1637,7 +1637,9 @@ final class LobbyTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> this.host(network, identity, this.createDuelSlots(), 3, "", refusing));
         Assertions.assertThrows(IllegalArgumentException.class, () -> this.host(network, identity, this.createDuelSlots(), 3, "", unresolved));
 
-        this.host(network, identity, this.createDuelSlots(), 3, "", new StandardRoomRules());
+        LobbyHost<NetworkAddress> host = this.host(network, identity, this.createDuelSlots(), 3, "", new StandardRoomRules());
+
+        Assertions.assertEquals(1, host.findRoom().getMembers().size(), "the network stays free for another room");
     }
 
     @Test

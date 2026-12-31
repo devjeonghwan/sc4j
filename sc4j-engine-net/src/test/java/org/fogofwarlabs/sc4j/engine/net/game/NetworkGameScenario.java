@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.net.game;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -22,7 +23,6 @@ import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -43,7 +43,7 @@ final class NetworkGameScenario {
             try {
                 return NetworkGameScenario.this.lockstep.createGame(setup);
             } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
+                throw Exceptions.newUncheckedIOException(exception);
             }
         }
 

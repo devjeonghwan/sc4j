@@ -51,6 +51,7 @@ final class NetworkGameSceneTest {
     private static final int PLAYED_TICKS = 20;
     private static final int DESYNCED_TICKS = 80;
     private static final long WAIT_MILLISECONDS = 1000L;
+
     private static final int OPAQUE_ALPHA = 0xFF;
 
     private static final @NotNull String HOST_NAME = "host";
@@ -201,8 +202,7 @@ final class NetworkGameSceneTest {
     /**
      * Connects a program to the control of a client. Frames of both clients run while the program waits for an answer.
      */
-    private static @NotNull DevToolsClientScenario connect(@NotNull GameSceneScenario scenario, @NotNull Frames frames) throws IOException,
-                                                                                                                               InterruptedException {
+    private static @NotNull DevToolsClientScenario connect(@NotNull GameSceneScenario scenario, @NotNull Frames frames) throws IOException, InterruptedException {
         ClientControl control = Objects.requireNonNull(scenario.getClient().findControl());
 
         return DevToolsClientScenario.connect(URI.create(control.getSocketUrl()).getPort(), frames::run);

@@ -34,7 +34,7 @@ final class GameDomain implements ScriptInspectorDomain {
             return SimulationAdvance.NO_TIME_LIMIT;
         }
 
-        double timeLimit = request.getNumber(name, 0);
+        double timeLimit = request.getDouble(name, 0);
 
         if (!(timeLimit > 0)) {
             throw new ScriptInspectorParameterException(name, "a number of milliseconds above 0");

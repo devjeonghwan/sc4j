@@ -57,7 +57,8 @@ public class Console {
      * @param clipboard    the clipboard the typed line cuts to, copies to and pastes from
      * @throws IllegalArgumentException if the console keeps no line
      */
-    public Console(@NotNull ConsoleCommandRegistry registry, @NotNull Consumer<String> chat, int maximumLines, @NotNull TextClipboard clipboard) {
+    public Console(@NotNull ConsoleCommandRegistry registry, @NotNull Consumer<@NotNull String> chat, int maximumLines,
+                   @NotNull TextClipboard clipboard) {
         this(registry, chat, new MessageLog(maximumLines), TextEditModel.UNLIMITED, clipboard);
     }
 
@@ -67,12 +68,12 @@ public class Console {
      * @param registry      the commands
      * @param chat          the receiver of a submitted line that is no command
      * @param messages      the message lines the console shows and adds to
-     * @param maximumLength the most code points the typed line takes, or {@link TextEditModel#UNLIMITED}
+     * @param maximumLength the most code points of the typed line, or {@link TextEditModel#UNLIMITED}
      * @param clipboard     the clipboard the typed line cuts to, copies to and pastes from
      */
     // The command line calls back into the console only on input, after construction.
     @SuppressWarnings("this-escape")
-    public Console(@NotNull ConsoleCommandRegistry registry, @NotNull Consumer<String> chat, @NotNull MessageLog messages,
+    public Console(@NotNull ConsoleCommandRegistry registry, @NotNull Consumer<@NotNull String> chat, @NotNull MessageLog messages,
                    int maximumLength, @NotNull TextClipboard clipboard) {
         this.registry = registry;
         this.chat     = chat;

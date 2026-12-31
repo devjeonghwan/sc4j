@@ -58,7 +58,7 @@
 
 ## 3. 요청과 응답
 
-요청은 JSON 객체 하나를 담은 텍스트 메시지입니다. `id`는 프로그램이 정하는 숫자이고 `method`는 메서드의 이름입니다. 필수 매개변수가 없으면 `params`를 생략할 수 있습니다.
+요청은 JSON 객체 하나를 담은 텍스트 메시지입니다. `id`는 프로그램이 정하는 정수이고 `method`는 메서드의 이름입니다. 필수 매개변수가 없으면 `params`를 생략할 수 있습니다.
 
 ```json
 {"id": 1, "method": "Game.advance", "params": {"ticks": 100}}
@@ -74,7 +74,7 @@
 이벤트에는 `id`가 없습니다:
 
 ```json
-{"method": "Game.ended", "params": {"reason": "finished", "message": "", "tick": 5000, "details": {}}}
+{"method": "Game.ended", "params": {"reason": "finished", "message": "The replay is finished.", "tick": 5000, "details": {}}}
 ```
 
 - 요청은 도착한 순서대로 시작됩니다. 응답의 순서는 다를 수 있습니다. 예를 들어 `Game.getState`의 응답이 먼저 보낸 `Game.advance`의 응답보다 먼저 올 수 있습니다. 응답과 요청은 `id`로 짝지으세요.
@@ -328,9 +328,9 @@
 | -32000 | `The picture was not captured: ...` | 프레임을 읽거나 인코딩할 수 없음 |
 | -32000 | `No script machine is attached.` | 스크립트 런타임이 없을 때의 `until`(9.3절) |
 | -32000 | `The operation failed: ...` | 클라이언트의 예상하지 못한 오류. 자세한 내용은 로그에 있음 |
-| -32000 | `The client closed.` | 요청이 완료되기 전에 클라이언트가 종료됨 |
+| -32000 | `The client closed.`, `The inspector stopped.` | 요청이 완료되기 전에 클라이언트가 종료됨 |
 
-- 그 밖의 -32000 메시지는 `until`의 구문 오류 같은 스크립트 코드의 오류이거나 모드 도메인의 오류입니다.
+- 그 밖의 -32000 메시지는 `until`의 구문 오류 같은 스크립트 코드의 오류, `Runtime`과 `Debugger` 도메인의 오류, 모드 도메인의 오류입니다.
 - 오류로 거부된 진행은 틱을 실행하지 않습니다. `The client closed.`로 끝난 진행은 그 전에 틱을 실행했을 수 있습니다.
 
 ## 9. 스크립트 코드

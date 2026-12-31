@@ -138,6 +138,22 @@ public final class ScriptInspector {
     }
 
 
+    /**
+     * Creates an event of the Chrome DevTools Protocol.
+     *
+     * @param method     the method of the event with its domain
+     * @param parameters the parameters
+     * @return the event, as JSON
+     */
+    static @NotNull String createEvent(@NotNull String method, @NotNull Map<String, Object> parameters) {
+        Map<String, Object> event = new LinkedHashMap<>();
+
+        event.put("method", method);
+        event.put("params", parameters);
+
+        return JsonWriterUtils.write(event);
+    }
+
     private static @NotNull String findLogType(@NotNull LogLevel level) {
         return switch (level) {
             case ERROR -> "error";
@@ -145,15 +161,6 @@ public final class ScriptInspector {
             case DEBUG, TRACE -> "debug";
             default -> "log";
         };
-    }
-
-    private static @NotNull String createEvent(@NotNull String method, @NotNull Map<String, Object> parameters) {
-        Map<String, Object> event = new LinkedHashMap<>();
-
-        event.put("method", method);
-        event.put("params", parameters);
-
-        return JsonWriterUtils.write(event);
     }
 
     /**
@@ -179,8 +186,8 @@ public final class ScriptInspector {
     private final @NotNull WorkScope work;
     private final @NotNull Object lock;
 
-    private final @NotNull List<InspectorSession> sessions;
-    private final @NotNull Queue<InspectorTask> tasks;
+    private final @NotNull List<@NotNull InspectorSession> sessions;
+    private final @NotNull Queue<@NotNull InspectorTask> tasks;
     private final @NotNull InspectorPromises promises;
     private final @NotNull ConcurrentMap<@NotNull String, @NotNull ScriptInspectorDomain> domains;
 
@@ -336,7 +343,7 @@ public final class ScriptInspector {
     /**
      * @return the sessions of the server
      */
-    @NotNull List<InspectorSession> getSessions() {
+    @NotNull List<@NotNull InspectorSession> getSessions() {
         return this.sessions;
     }
 

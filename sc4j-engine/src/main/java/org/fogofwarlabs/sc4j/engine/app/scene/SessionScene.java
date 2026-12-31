@@ -324,8 +324,8 @@ public abstract class SessionScene implements ClientScene {
      * Opens the screen of a session: the view, the look's world, the camera with its scroll speed binding, the scene's console, the HUD's
      * feedback, the notifications of the local player and the commands of the screen, the session and the scene, and plays the game music. The
      * screen's HUD texts are in the run's current locale and follow its changes. The screen, the world, the scroll speed binding and the
-     * notifications shown before are closed. The scene owns the
-     * session and measures it ({@link ShownSession#open}); the session it showed before, if another one, is closed.
+     * notifications shown before are closed. The scene owns the session and measures it ({@link ShownSession#open}); the session it showed before,
+     * if another one, is closed.
      *
      * @param session the session
      * @param pacer   the pacer of the session's ticks

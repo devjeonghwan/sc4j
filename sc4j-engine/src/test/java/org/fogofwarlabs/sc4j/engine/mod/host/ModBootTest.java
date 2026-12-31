@@ -97,7 +97,7 @@ final class ModBootTest {
 
 
     @TempDir
-    Path directory;
+    private @NotNull Path directory;
 
     private @NotNull SettingValuesFile modFile;
     private @NotNull SettingValuesFile sharedFile;

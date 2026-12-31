@@ -22,7 +22,7 @@ public final class ScriptStackFrame {
 
     /**
      * Reads the frames of a script stack. A line that is no frame, such as the message of an error, and a frame without a position, such as the
-     * one of a native function, are left out.
+     * one of a native function, are skipped.
      *
      * @param stack the text of the stack, one frame per line
      * @return the frames in the order of the text, the innermost first
@@ -118,8 +118,7 @@ public final class ScriptStackFrame {
     }
 
     /**
-     * @return the name of the function, {@code <anonymous>} for a function without a name, or {@code null} for a frame that names no function,
-     *         such as the position of a syntax error
+     * @return the name of the function, {@code <anonymous>} for a function without a name, or {@code null} for a frame that names no function, such as the position of a syntax error
      */
     public @Nullable String findFunctionName() {
         return this.functionName;

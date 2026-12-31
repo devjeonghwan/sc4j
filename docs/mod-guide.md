@@ -1239,7 +1239,7 @@ Hotkeys:
 - Slash commands and key bindings: `ConsoleCommandRegistry`, `KeyBindingTable`.
 - `ConsoleCommandRegistry.register(command)` adds a command or replaces one of the same name; `unregister(command)` removes that command only (`false` once another replaced it), so one registry can outlive the screens whose commands come and go.
 - The engine `Console` bundles two models without drawing: a `MessageLog` (the latest message lines and their ages) and a `CommandLine` (the typed line in its `TextEditModel`, `getEditor()`; submit on Enter). It draws them, runs a submitted slash line in its registry and passes any other line to its chat handler.
-- `new Console(registry, chat, maximumLines, clipboard)` takes the clipboard of the typed line, in a scene `client.getLayers().getClipboard()`; the constructor with a `MessageLog` also takes the longest line in code points.
+- `new Console(registry, chat, maximumLines, clipboard)` receives the clipboard of the typed line, in a scene `client.getLayers().getClipboard()`; the constructor with a `MessageLog` also receives the maximum length of the line in code points.
 - A message line may be a `StyledText`, so a chat line can show its writer in the team colour: `Console.addLine`, `MessageLog.addLine`, `MessageDisplay.addMessage`, `SessionScene.addMessage` and `ChatLogBox.addLine` take one or a plain `String`. The engine's network game shows its chat this way.
 
 #### 2.5.10 Showing a game
@@ -1594,7 +1594,7 @@ Budgets:
 - If a client reads its connection too slowly, the oldest log lines are dropped above 5,000 queued lines and replaced by one line with their number. Responses, errors and domain events are not dropped; the connection is closed above 10,000 queued ones.
 - `addDomain(ScriptInspectorDomain)` adds a domain of the mod to the protocol. A client calls its methods as `<domain>.<method>`:
   - `handleRequest` gets each request (`ScriptInspectorRequest`) on the thread of `runRequests()`, also while no target is attached, but never within a pause of the debugger;
-  - `getText`, `getInt`, `getNumber` and `getFlag` read the parameters; a wrong parameter answers the request with an error that names it;
+  - `getText`, `getInt`, `getDouble` and `getBoolean` read the parameters, also with a default value for an absent number or boolean; a wrong parameter answers the request with an error that names it;
   - `reply(result)`, `fail(message)` or `failUnknownMethod()` sends the response, during the call or later and from any thread; `isConnected()` returns whether the connection of the request is open;
   - `sendEvent(domain, event, parameters)` sends an event to the connections that called `<domain>.enable`.
 - Expose a machine only where console code cannot make participants differ (single-player games, replays), and use the debug build only while the inspector may attach.
@@ -2350,7 +2350,7 @@ Input scripts:
 
 - The runtime's `--input-script <file>` feeds a client run window input from a text file, one step per line: `wait N`, `pause MS`, `key NAME [shift+ctrl+alt]`, `keydown`, `keyup`, `keyrepeat`, `type TEXT`, `move X,Y`, `click X,Y [left|right|middle]`, `press`, `release`, `scroll N`, `shot FILE`, `exit`. With `--hidden` the client shows no window and plays no sound.
 - Points are fractions of the framebuffer, and `#` starts a comment.
-- `key` also types the character of the key if the key has one. The modifiers are `shift`, `control` (or `ctrl`), `alt`, `super`, `caps_lock` and `num_lock`, in either case.
+- `key` also types the character of the key if the key has one and no `control` or `alt` is given. The modifiers are `shift`, `control` (or `ctrl`), `alt`, `super`, `caps_lock` and `num_lock`, in either case.
 - `wait N` holds the following steps until the client has drawn `N` more frames; a frame skipped with `skipFrame` does not count.
 - `shot FILE` saves the next drawn frame; the following steps run once the file is written.
 - The events take the window input's route, keys held by the script count as down for `SceneClient.isKeyDown`, and a malformed script ends the run with exit code 2.
@@ -2393,7 +2393,7 @@ Result: with `--control` each game of the mod is held before its first tick, and
 - `addConsoleApi(api)` adds the functions of a [`ScriptConsoleApi`](#277-script-console) to the script code. It can be called only while the `ClientFactory` creates the first scene.
 - `sendScriptEvent(event, values...)` calls the listeners that the script code added with `control.on(event, listener)`.
 - `addDomain(domain)` adds the methods of a `ScriptInspectorDomain` ([section 2.7.5](#275-debugging-and-devtools)), and `sendEvent(domain, event, parameters)` sends an event to the connections that enabled the domain. The names `Game`, `Page`, `Input`, `Runtime` and `Debugger` are used by the engine.
-- `getSimulationControl()` returns the `SimulationControl`, which holds and advances the shown game; its `getState()` returns whether the game is held, advances, runs or has ended.
+- `getSimulationControl()` returns the `SimulationControl`, which holds and advances the shown game; its `getState()` returns whether no game is shown, or the game is held, advances, runs or has ended.
 - `SessionScene.endGame(end)` or `ShownSession.end(end)` reports an end that the engine does not detect. `SimulationEnd.ofFailure(exception)` creates the end for an error, with the reason `stalled` if the exception is or was caused by a `StalledTickException`; a `SimulationEnd.Builder` creates an end with a reason and details of the mod, and `end.toBuilder()` adds details to an existing end.
 - `SimulationControl.setMaximumFrameTime(milliseconds)` limits the client time that one frame of an advance adds; the length of a longer tick is added in several frames. By default there is no limit.
 - The control ends a tick that exceeds its time limit, by default 10 seconds, only where the game allows it. A loop whose length depends on the data of a map tests `game.getTickRunner().isStopRequested()` in each iteration and throws a `StalledTickException` (`StalledTickException.create(tickRunner)`) if the result is `true`; a subclass can contain values that describe the loop. The game then ends with `SimulationEnd.STALLED_REASON`. The exception leaves the update of the scene and ends the client unless the scene catches it. To keep the state of the game readable, the scene catches the exception that `game.getTickRunner().findFailure()` returns and rethrows every other one. Setup ticks are not ended.
@@ -3358,5 +3358,14 @@ Network games and the client:
 | a `NetworkSession` of the mod's own | also implements `getEvents()`, which returns the received `NetworkEvents` |
 | `RoomRules` of the mod's own | also decide the join of the host when the room opens |
 | `TransferService.update()` | `poll()` |
-| `SceneSession`, `SceneSession.endProfile()` | `ShownSession`, `leave()` |
+| a `WaitingState` of the mod's own | also implements `clear()` |
+| `SceneSession`, `SceneSession.getSession()`, `endProfile()` | `ShownSession`, `findSession()`, `leave()` |
+| `SimulationWatchdog`, `setStallListener(listener)` | `SceneClient.getTickWatch()`, `addListener(listener)` (`TickWatch.Listener`) |
 | `engine.client.world.layer.TerrainLayer` | `GroundLayer` |
+| `new CameraCommands(camera, scroll)` | also receives the `CameraControl` that the camera commands move |
+| `AudioMixer.createMusicChannel(bus)` | `createMusicChannel(bus, decoder)` |
+| `VideoStream.readAudio(time)` as `byte[]` | the `SoundClip` that `readAudio` returns |
+| `Console.getLines()`, `MessageLog.getLines()`, `getLine(index)` as `String` | the `StyledText` that they return; `MessageLog.getTexts()` for the plain texts |
+| a `MessageDisplay` of the mod's own | implements `addMessage(StyledText)` |
+| `new Console(registry, chat, …)`, `new CommandLine(receiver)` | also receive a `TextClipboard`; `CommandLine` and a `Console` with a `MessageLog` also the maximum length of the line |
+| `CommandLine.getText()`, `getComposition()`, `Console.getComposition()` | `CommandLine.getEditor()` (`TextEditModel`) |

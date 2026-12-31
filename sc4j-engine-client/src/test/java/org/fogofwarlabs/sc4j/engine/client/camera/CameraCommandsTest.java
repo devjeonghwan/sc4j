@@ -10,7 +10,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests that the camera slash commands change the camera, its scroll and the speeds of a continuous rate only.
+ * Tests that the camera slash commands change the camera, its scroll and the speeds of a continuous rate only, and that the camera moves through
+ * its control.
  */
 final class CameraCommandsTest {
     private static final int MAP_SIZE = 2000;

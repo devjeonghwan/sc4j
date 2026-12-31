@@ -1594,7 +1594,7 @@ machine.run("main.js", "log('hello');");
 - 클라이언트가 연결을 너무 느리게 읽어 로그 줄이 5,000줄 넘게 쌓이면 오래된 줄부터 삭제되고, 삭제된 줄 수를 적은 줄 하나로 대체됩니다. 응답, 오류, 도메인 이벤트는 삭제되지 않으며, 10,000개 넘게 쌓이면 연결을 닫습니다.
 - `addDomain(ScriptInspectorDomain)`은 모드의 도메인을 프로토콜에 더합니다. 클라이언트는 그 메서드를 `<도메인>.<메서드>`로 호출합니다:
   - `handleRequest`가 요청(`ScriptInspectorRequest`)을 하나씩 `runRequests()`의 스레드에서 받습니다. 붙은 대상이 없을 때도 받지만, 디버거의 일시 정지 안에서는 받지 않습니다;
-  - `getText`, `getInt`, `getNumber`, `getFlag`로 매개변수를 읽습니다. 잘못된 매개변수가 있으면 그 이름이 있는 오류로 요청에 응답합니다;
+  - `getText`, `getInt`, `getDouble`, `getBoolean`으로 매개변수를 읽습니다. 숫자와 불리언은 매개변수가 없을 때의 기본값을 지정할 수도 있습니다. 잘못된 매개변수가 있으면 그 이름이 있는 오류로 요청에 응답합니다;
   - `reply(result)`, `fail(message)`, `failUnknownMethod()`로 호출 안에서 응답하거나, 나중에 임의의 스레드에서 응답합니다. `isConnected()`는 요청의 연결이 열려 있는지를 반환합니다;
   - `sendEvent(domain, event, parameters)`는 `<도메인>.enable`을 호출한 연결에 이벤트를 보냅니다.
 - 머신은 콘솔 코드가 참가자를 갈라놓을 수 없는 곳(싱글 플레이 게임, 리플레이)에서만 드러내고, 디버그 빌드는 검사기가 붙을 수 있는 동안만 씁니다.
@@ -2350,7 +2350,7 @@ ModHost host = TestModHost.open(TestModHost.readManifest(MyMod.class), new MyMod
 
 - 런타임의 `--input-script <file>`은 텍스트 파일에서 클라이언트 실행에 창 입력을 줍니다. 한 줄에 한 단계입니다: `wait N`, `pause MS`, `key NAME [shift+ctrl+alt]`, `keydown`, `keyup`, `keyrepeat`, `type TEXT`, `move X,Y`, `click X,Y [left|right|middle]`, `press`, `release`, `scroll N`, `shot FILE`, `exit`. `--hidden`을 주면 창도 소리도 없습니다.
 - 점은 프레임버퍼의 비율이며, `#`은 주석을 시작합니다.
-- `key`는 키에 문자가 있으면 그 문자도 입력합니다. 보조 키는 `shift`, `control`(또는 `ctrl`), `alt`, `super`, `caps_lock`, `num_lock`이며 대문자와 소문자를 모두 쓸 수 있습니다.
+- `key`는 키에 문자가 있고 `control`이나 `alt`를 지정하지 않으면 그 문자도 입력합니다. 보조 키는 `shift`, `control`(또는 `ctrl`), `alt`, `super`, `caps_lock`, `num_lock`이며 대문자와 소문자를 모두 쓸 수 있습니다.
 - `wait N`은 클라이언트가 프레임을 `N`장 더 그릴 때까지 뒤 단계를 멈춥니다. `skipFrame`으로 건너뛴 프레임은 세지 않습니다.
 - `shot FILE`은 다음에 그린 프레임을 저장하고, 뒤 단계는 파일을 쓴 뒤에 돕니다.
 - 이벤트는 창 입력의 경로를 거치고, 스크립트가 누른 키는 `SceneClient.isKeyDown`에서 눌린 것으로 세며, 잘못된 스크립트는 종료 코드 2로 실행을 끝냅니다.
@@ -2393,7 +2393,7 @@ ClientFactory factory = client -> {
 - `addConsoleApi(api)`는 [`ScriptConsoleApi`](#277-스크립트-콘솔)의 함수를 스크립트 코드에 추가합니다. `ClientFactory`가 첫 씬을 만드는 동안에만 호출할 수 있습니다.
 - `sendScriptEvent(event, values...)`는 스크립트 코드가 `control.on(event, listener)`로 추가한 리스너를 호출합니다.
 - `addDomain(domain)`은 `ScriptInspectorDomain`([2.7.5절](#275-디버깅과-devtools))의 메서드를 추가하고, `sendEvent(domain, event, parameters)`는 그 도메인을 켠 연결에 이벤트를 보냅니다. `Game`, `Page`, `Input`, `Runtime`, `Debugger`는 엔진이 쓰는 이름입니다.
-- `getSimulationControl()`은 표시된 게임을 정지하고 진행하는 `SimulationControl`을 반환합니다. `SimulationControl`의 `getState()`는 게임이 정지했는지, 진행 중인지, 실행 중인지, 끝났는지를 반환합니다.
+- `getSimulationControl()`은 표시된 게임을 정지하고 진행하는 `SimulationControl`을 반환합니다. `SimulationControl`의 `getState()`는 표시된 게임이 없는지, 게임이 정지했는지, 진행 중인지, 실행 중인지, 끝났는지를 반환합니다.
 - `SessionScene.endGame(end)`이나 `ShownSession.end(end)`는 엔진이 알아낼 수 없는 끝을 알립니다. `SimulationEnd.ofFailure(exception)`은 오류로 생긴 끝을 만들며, 예외가 `StalledTickException`이거나 그것 때문에 생겼으면 이유는 `stalled`입니다. `SimulationEnd.Builder`는 모드가 정한 이유와 세부 값을 가진 끝을 만들고, `end.toBuilder()`는 이미 있는 끝에 세부 값을 추가합니다.
 - `SimulationControl.setMaximumFrameTime(milliseconds)`는 진행의 한 프레임이 더하는 클라이언트 시간을 제한합니다. 더 긴 틱의 길이는 여러 프레임에 나누어 더합니다. 기본값은 제한 없음입니다.
 - 제어는 시간 제한(기본 10초)을 넘은 틱을 게임이 허용한 곳에서만 중단합니다. 맵 데이터에 따라 길이가 달라지는 반복문은 반복마다 `game.getTickRunner().isStopRequested()`를 검사하고, 결과가 `true`이면 `StalledTickException`(`StalledTickException.create(tickRunner)`)을 던집니다. 하위 클래스에 반복문을 설명하는 값을 담을 수 있습니다. 그러면 게임이 `SimulationEnd.STALLED_REASON`으로 끝납니다. 이 예외는 씬의 업데이트 밖으로 전달되며, 씬이 잡지 않으면 클라이언트가 종료됩니다. 게임의 상태를 계속 읽을 수 있게 하려면 씬이 `game.getTickRunner().findFailure()`가 반환하는 예외를 잡고 다른 예외는 다시 던집니다. 설정 틱은 중단되지 않습니다.
@@ -3358,5 +3358,14 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | 모드 자신의 `NetworkSession` | 받은 `NetworkEvents`를 반환하는 `getEvents()`도 구현 |
 | 모드 자신의 `RoomRules` | 방을 열 때 호스트의 참가도 결정 |
 | `TransferService.update()` | `poll()` |
-| `SceneSession`, `SceneSession.endProfile()` | `ShownSession`, `leave()` |
+| 모드 자신의 `WaitingState` | `clear()`도 구현 |
+| `SceneSession`, `SceneSession.getSession()`, `endProfile()` | `ShownSession`, `findSession()`, `leave()` |
+| `SimulationWatchdog`, `setStallListener(listener)` | `SceneClient.getTickWatch()`, `addListener(listener)`(`TickWatch.Listener`) |
 | `engine.client.world.layer.TerrainLayer` | `GroundLayer` |
+| `new CameraCommands(camera, scroll)` | 카메라 명령이 움직이는 `CameraControl`도 받음 |
+| `AudioMixer.createMusicChannel(bus)` | `createMusicChannel(bus, decoder)` |
+| `byte[]`를 주는 `VideoStream.readAudio(time)` | `readAudio`가 돌려주는 `SoundClip` |
+| `String`을 주는 `Console.getLines()`, `MessageLog.getLines()`, `getLine(index)` | 같은 메서드가 돌려주는 `StyledText`. 일반 텍스트는 `MessageLog.getTexts()` |
+| 모드 자신의 `MessageDisplay` | `addMessage(StyledText)`를 구현 |
+| `new Console(registry, chat, …)`, `new CommandLine(receiver)` | `TextClipboard`도 받음. `CommandLine`과 `MessageLog`를 받는 `Console`은 줄의 최대 길이도 받음 |
+| `CommandLine.getText()`, `getComposition()`, `Console.getComposition()` | `CommandLine.getEditor()`(`TextEditModel`) |

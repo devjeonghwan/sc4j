@@ -39,7 +39,7 @@ final class SimulationPacerTest {
     private static final int FILM_TICKS_PER_SECOND = 24;
 
     /**
-     * Reports untimed ticks while the test sets {@code untimed}.
+     * Reports untimed ticks while the test sets {@link #untimed}.
      */
     private static final class SwitchedUntimedTicks implements UntimedTicks {
         private final int ticksPerUpdate;
@@ -478,6 +478,7 @@ final class SimulationPacerTest {
         Assertions.assertEquals(TimeUnit.MILLISECONDS.toMicros(SLOW_MILLISECONDS), pacer.getNextTickMicroseconds(), "the speed has no effect");
 
         pacer.setUntimedTicks(untimed);
+
         untimed.untimed = true;
 
         Assertions.assertEquals(0, pacer.getNextTickMicroseconds());

@@ -56,11 +56,12 @@ public final class ControlledFrameDriver implements FrameDriver {
     private final @NotNull ControlConsole console;
 
     private final @NotNull SimulationControl simulation;
-    private final @NotNull GameDomain gameDomain;
 
     private final @NotNull ControlOperations operations;
     private final @NotNull ControlInput input;
     private final @NotNull FramePictures pictures;
+
+    private final @NotNull GameDomain gameDomain;
 
     private final @NotNull WindowInputFilter windowInputFilter;
     private final @NotNull ClientControl control;

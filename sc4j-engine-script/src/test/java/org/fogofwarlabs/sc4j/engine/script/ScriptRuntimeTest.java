@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 /**
- * Tests the life of a script runtime: a closed runtime creates no machine, and its open machines run until each closes.
+ * Tests the closing of a script runtime: a closed runtime creates no machine, and its open machines run until each closes.
  */
 @RequiresWasmtime
 final class ScriptRuntimeTest {

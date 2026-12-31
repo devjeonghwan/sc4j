@@ -58,8 +58,7 @@ final class ControlledGame {
      * @param simulation the simulation control of the client
      * @param events     the events of the games, which hold the last end
      */
-    ControlledGame(@NotNull SceneClient client, @NotNull GameStage stage, @NotNull SimulationControl simulation,
-                   @NotNull GameEvents events) {
+    ControlledGame(@NotNull SceneClient client, @NotNull GameStage stage, @NotNull SimulationControl simulation, @NotNull GameEvents events) {
         this.client     = client;
         this.stage      = stage;
         this.simulation = simulation;
@@ -69,7 +68,7 @@ final class ControlledGame {
     /**
      * @return the simulation control of the client
      */
-    @NotNull SimulationControl getSimulation() {
+    @NotNull SimulationControl getSimulationControl() {
         return this.simulation;
     }
 

@@ -18,7 +18,7 @@ import java.util.concurrent.CompletableFuture;
  * top to bottom, to an output.
  */
 final class FrameCaptures {
-    private static final @NotNull Logger LOGGER = Logger.of(SceneClient.class);
+    private static final @NotNull Logger LOGGER = Logger.of(FrameCaptures.class);
     private static final @NotNull String CAPTURE_TASK_NAME = "save-frame";
 
     private static final int WINDOW_COLOR_TARGET = 0;
@@ -141,8 +141,9 @@ final class FrameCaptures {
         List<Capture<?>> drawn = List.copyOf(this.pending);
         ByteBuffer pixels = ByteBuffer.allocateDirect(Math.multiplyExact(Math.multiplyExact(framebufferWidth, framebufferHeight), RGBA_BYTES));
 
-        this.pending.clear();
+        // The captures stay pending until the pixels are read, so cancel completes them if the read fails.
         this.device.getWindowTarget().readPixels(WINDOW_COLOR_TARGET, 0, 0, framebufferWidth, framebufferHeight, pixels);
+        this.pending.clear();
 
         // The scope of the lane waits for durable tasks when it closes, so the last frame is written too.
         for (Capture<?> capture : drawn) {

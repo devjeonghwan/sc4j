@@ -43,15 +43,16 @@ final class TypedSettings {
 
         for (String text : texts) {
             int separator = text.indexOf(VALUE_SEPARATOR);
-            String key = separator < 0 ? text : text.substring(0, separator);
-            String value = separator < 0 ? "" : text.substring(separator + 1);
-            SettingDefinition<?> definition = schema.findDefinition(key);
 
             if (separator < 0) {
                 problems.add(ProblemCode.VALUES_SYNTAX, SETTINGS_SUBJECT, "Expected <key>=<value>, not {0}.", text);
 
                 continue;
             }
+
+            String key = text.substring(0, separator);
+            String value = text.substring(separator + 1);
+            SettingDefinition<?> definition = schema.findDefinition(key);
 
             if (definition == null) {
                 problems.add(ProblemCode.VALUES_SYNTAX, SETTINGS_SUBJECT, "{0} is not one of the settings {1}.",
@@ -135,7 +136,7 @@ final class TypedSettings {
     }
 
     /**
-     * @return the permissions to read the folders and files the typed values name
+     * @return the permissions to read the folders and files that the typed values name
      */
     @NotNull List<@NotNull Permission> getPlaces() {
         return this.places;

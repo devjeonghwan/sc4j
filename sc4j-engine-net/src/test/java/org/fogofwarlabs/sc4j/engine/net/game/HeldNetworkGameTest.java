@@ -97,6 +97,7 @@ final class HeldNetworkGameTest {
             return Objects.requireNonNull(this.getNetworkSession().findWaitingState()).getOverduePeers();
         }
 
+
         private long computeStateHash() {
             return this.getSession().getSimulation().computeTickHash();
         }
@@ -185,8 +186,8 @@ final class HeldNetworkGameTest {
 
         @Override
         public void close() {
-            this.host.game.close();
             this.guest.game.close();
+            this.host.game.close();
         }
     }
 

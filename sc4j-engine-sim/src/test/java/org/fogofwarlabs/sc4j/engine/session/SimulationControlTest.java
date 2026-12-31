@@ -255,6 +255,7 @@ final class SimulationControlTest {
         public boolean runTick() {
             if (this.repeatedTicks > 0) {
                 this.repeatedTicks--;
+
                 this.simulation.tick();
 
                 return false;
@@ -381,10 +382,14 @@ final class SimulationControlTest {
         Assertions.assertEquals(List.of(42L, 84L, 100L), times);
         Assertions.assertEquals(List.of(0, 0, 1), ticks, "the tick runs in the last frame");
         Assertions.assertThrows(IllegalArgumentException.class, () -> loop.control.setMaximumFrameTime(-1));
+        Assertions.assertEquals(MAXIMUM_FRAME_MILLISECONDS, loop.control.getMaximumFrameTime());
 
         int framesBefore = loop.frames;
 
         loop.control.setMaximumFrameTime(SimulationControl.NO_FRAME_TIME_LIMIT);
+
+        Assertions.assertEquals(SimulationControl.NO_FRAME_TIME_LIMIT, loop.control.getMaximumFrameTime());
+
         loop.advance(TICKS);
 
         Assertions.assertEquals(TICKS, loop.frames - framesBefore, "one frame adds the whole length of a tick");
@@ -920,6 +925,7 @@ final class SimulationControlTest {
             long leftTime = loop.time;
 
             loop.session = null;
+
             loop.runFrame();
 
             Assertions.assertEquals(leftTime + FRAME_MILLISECONDS, loop.time, "the client time follows the host time after the game is left");
@@ -932,7 +938,9 @@ final class SimulationControlTest {
         SimulationAdvance advance = new SimulationAdvance.Builder(1).build();
 
         loop.stage.leave();
+
         loop.session = null;
+
         loop.control.advance(advance);
         loop.runFrame();
 
@@ -980,7 +988,9 @@ final class SimulationControlTest {
 
         decide(session, PlayerOutcome.VICTORY);
         loop.stage.leave();
+
         loop.session = null;
+
         loop.control.resume();
 
         SimulationAdvance advance = loop.advance(TICKS);

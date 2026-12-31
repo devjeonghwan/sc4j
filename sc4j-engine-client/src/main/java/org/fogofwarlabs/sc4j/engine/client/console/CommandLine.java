@@ -28,7 +28,7 @@ public class CommandLine {
      * Creates a closed {@link CommandLine} instance with an empty line.
      *
      * @param receiver      the receiver of a submitted line
-     * @param maximumLength the most code points the line takes, or {@link TextEditModel#UNLIMITED}
+     * @param maximumLength the most code points of the line, or {@link TextEditModel#UNLIMITED}
      * @param clipboard     the clipboard the line cuts to, copies to and pastes from
      */
     public CommandLine(@NotNull Consumer<@NotNull String> receiver, int maximumLength, @NotNull TextClipboard clipboard) {
@@ -84,9 +84,10 @@ public class CommandLine {
     }
 
     /**
-     * Handles an input event while the line is open: typed characters and committed composed text replace the selection or join the line at the
-     * caret, where a changed composition shows; the editing keys edit the line, with Shift extending the selection, and the keys of the edit
-     * operations ({@link TextEditOperation#ofKey}) apply them; Enter submits ({@link #submit}), Escape closes.
+     * Handles an input event while the line is open: typed characters and committed composed text replace the selection or are inserted at the
+     * caret, and a changed composition is shown there. The editing keys ({@link TextEditKey#ofKey}) edit the line, with Shift extending the
+     * selection, and the keys of the edit operations ({@link TextEditOperation#ofKey}) apply the operation. Enter submits ({@link #submit}),
+     * Escape closes.
      *
      * @param event the event
      * @return {@code true} if the line is open and used the event, {@code false} otherwise

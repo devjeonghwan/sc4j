@@ -89,7 +89,7 @@ final class SoundStreamFixture implements SoundStream {
      * @param samples    receives the samples
      * @param frameCount the most sample frames to read
      * @return the number of sample frames read, {@code 0} only at the end of the stream
-     * @throws IOException at the failing read
+     * @throws IOException if the read is the failing one
      */
     @Override
     public int read(short @NotNull [] samples, int frameCount) throws IOException {

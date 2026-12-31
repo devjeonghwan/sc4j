@@ -6473,6 +6473,7 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationControl {
   public boolean isTickDelayed();
   public boolean isTimeHeld();
   public long beginFrame(long);
+  public long getMaximumFrameTime();
   public long getTickTimeLimit();
   public long getTime(long);
   public org.fogofwarlabs.sc4j.engine.session.SimulationAdvance findAdvance();

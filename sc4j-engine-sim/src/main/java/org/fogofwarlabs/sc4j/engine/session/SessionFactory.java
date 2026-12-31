@@ -35,7 +35,7 @@ public final class SessionFactory {
         }
 
         /**
-         * @return the simulation the driver runs
+         * @return the current simulation of the game
          */
         @Override
         public @NotNull Simulation getSimulation() {
@@ -95,7 +95,7 @@ public final class SessionFactory {
 
     /**
      * Creates a {@link GameSession} instance of a local game with a mod's own command path: the local player's commands go to the mod's sink,
-     * and the mod's inputs hand over every command.
+     * and the mod's inputs submit every command.
      *
      * @param parent      the parent of the session's work scope
      * @param game        the game
@@ -203,7 +203,7 @@ public final class SessionFactory {
      * @param localPlayer the player of the person at this machine, or {@code null} for an observer
      * @param outgoing    the sink of the local player's commands, or {@code null} for an observer
      * @param status      the status of the driver's network session, or {@code null} for a driver that reports none
-     * @param events      the listeners that the driver calls for its desyncs and departures
+     * @param events      the events of the network game, which the driver calls for its desyncs and departures
      * @return the created {@link GameSession} instance
      * @throws IllegalArgumentException if only one of the local player and the sink is {@code null}
      * @throws IllegalStateException    if the parent scope is closed

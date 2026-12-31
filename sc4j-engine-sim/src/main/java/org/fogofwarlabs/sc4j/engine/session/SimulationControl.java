@@ -252,11 +252,19 @@ public final class SimulationControl {
      * <p>
      * Can be called on any thread.
      *
-     * @return the limit in milliseconds, or {@link SimulationAdvance#NO_TIME_LIMIT} while no game is shown and if the advance has no limit for its
-     *         ticks
+     * @return the limit in milliseconds, or {@link SimulationAdvance#NO_TIME_LIMIT} while no game is shown and if the advance has no limit for its ticks
      */
     public long getTickTimeLimit() {
         return this.tickTimeLimit;
+    }
+
+    /**
+     * @return the maximum client time that one frame of an advance adds in milliseconds, or {@link #NO_FRAME_TIME_LIMIT}
+     */
+    public long getMaximumFrameTime() {
+        long microseconds = this.maximumFrameMicroseconds;
+
+        return microseconds == Long.MAX_VALUE ? NO_FRAME_TIME_LIMIT : TimeUnit.MICROSECONDS.toMillis(microseconds);
     }
 
     /**

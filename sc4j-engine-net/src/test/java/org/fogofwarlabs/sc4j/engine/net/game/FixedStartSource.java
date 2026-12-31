@@ -8,7 +8,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Starts a game of its own without a lobby: the start it holds is there from its first poll on.
+ * Returns a given start from its first poll on, without a lobby.
  */
 final class FixedStartSource implements GameStartSource<NetworkAddress> {
     private final @NotNull GameNetwork<NetworkAddress> network;
@@ -31,11 +31,17 @@ final class FixedStartSource implements GameStartSource<NetworkAddress> {
         this.closed = false;
     }
 
+    /**
+     * @return the network of the game
+     */
     @Override
     public @NotNull GameNetwork<NetworkAddress> getNetwork() {
         return this.network;
     }
 
+    /**
+     * @return the given start, or {@code null} before the first poll
+     */
     @Override
     public @Nullable NetworkGameStart<NetworkAddress> findStart() {
         return this.polled ? this.start : null;
@@ -49,11 +55,17 @@ final class FixedStartSource implements GameStartSource<NetworkAddress> {
     }
 
 
+    /**
+     * Handles the waiting messages of the source: the start is returned from now on.
+     */
     @Override
     public void poll() {
         this.polled = true;
     }
 
+    /**
+     * Closes the source. The network stays open.
+     */
     @Override
     public void close() {
         this.closed = true;

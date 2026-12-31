@@ -72,7 +72,7 @@ public final class GameSession implements AutoCloseable {
      * @param commandSink   the sink of the local player's commands, or {@code null} for a session without local player
      * @param replayPlayer  the player of the replay, or {@code null} for a session without one
      * @param networkStatus the status of the network session of a network game, or {@code null} for a session without one
-     * @param networkEvents the listeners of the desyncs and departures of a network game, or {@code null} for another session
+     * @param networkEvents the events of a network game, or {@code null} for a session of another kind
      */
     GameSession(@NotNull Kind kind,
                 @NotNull WorkScope work,
@@ -173,7 +173,7 @@ public final class GameSession implements AutoCloseable {
     }
 
     /**
-     * @return the listeners of the desyncs and the departures of the network game, or {@code null} for a session of another kind
+     * @return the events of the network game, which call the listeners of its desyncs and departures, or {@code null} for a session of another kind
      */
     public @Nullable NetworkEvents findNetworkEvents() {
         return this.networkEvents;

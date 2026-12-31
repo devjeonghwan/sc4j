@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 /**
- * Tests that the frames of a script stack are read with their function, file, line and column, and that lines without a position are left out.
+ * Tests that the frames of a script stack are read with their function, file, line and column, and that lines without a position are skipped.
  */
 final class ScriptStackFrameTest {
     private static void assertFrame(@Nullable String functionName, @NotNull String fileName, int line, int column, @NotNull ScriptStackFrame frame) {
@@ -50,7 +50,7 @@ final class ScriptStackFrameTest {
     }
 
     @Test
-    void parse_should_leave_out_lines_without_a_position() {
+    void parse_should_skip_lines_without_a_position() {
         List<ScriptStackFrame> frames = ScriptStackFrame.parse("""
                                                                Error: failed (main.js:1:1)
                                                                    at forEach (native)

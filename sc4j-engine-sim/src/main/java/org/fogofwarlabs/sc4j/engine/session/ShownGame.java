@@ -111,12 +111,11 @@ final class ShownGame {
     }
 
     /**
-     * Creates the end of the game if its simulation failed, its replay finished, its outcome is decided or the other participants dropped the local
-     * one.
+     * Finds the end of the game: its simulation failed, its replay finished, its outcome is decided or the other participants dropped the local one.
+     * The outcome of a network game is evaluated only while the game is being left and after a drop of the local participant.
      *
-     * @param leaving {@code true} if the game is being left, {@code false} otherwise; the outcome of a network game is evaluated only then and
-     *                after a drop of the local participant
-     * @return the created {@link SimulationEnd} instance, or {@code null} if the game did not end
+     * @param leaving {@code true} if the game is being left, {@code false} otherwise
+     * @return the end, or {@code null} if the game did not end
      */
     @Nullable SimulationEnd findEnd(boolean leaving) {
         GameSession current = this.session;

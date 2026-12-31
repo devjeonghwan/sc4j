@@ -77,7 +77,7 @@ public class TextInput extends TextWidget {
     /**
      * Creates an empty {@link TextInput} instance.
      *
-     * @param maximumLength the most code points the text takes, or {@link TextEditModel#UNLIMITED}
+     * @param maximumLength the most code points of the text, or {@link TextEditModel#UNLIMITED}
      */
     public TextInput(int maximumLength) {
         super("");
@@ -172,36 +172,6 @@ public class TextInput extends TextWidget {
     @Override
     public boolean activate() {
         return false;
-    }
-
-    /**
-     * Moves the scroll so that the cursor shows and the text fills the field as far as it can.
-     */
-    private void updateScroll(@NotNull Theme theme) {
-        Font font = theme.get(FONT);
-        float shownWidth = this.getWidth() - 2 * FieldSkinUtils.getInset(theme, theme.getSize(TEXT_INSET)) - FieldSkinUtils.CARET_WIDTH;
-        String shown = this.model.getShownText();
-
-        if (font.measure(shown) <= shownWidth) {
-            this.scroll = 0;
-
-            return;
-        }
-
-        int cursor = this.model.getShownCaret();
-        // An edit before the first shown character may leave the index inside a surrogate pair.
-        int previous = shown.offsetByCodePoints(0, shown.codePointCount(0, Math.min(this.scroll, cursor)));
-        int first = cursor;
-
-        while (first > previous && font.measure(shown.substring(shown.offsetByCodePoints(first, -1), cursor)) <= shownWidth) {
-            first = shown.offsetByCodePoints(first, -1);
-        }
-
-        while (first > 0 && font.measure(shown.substring(shown.offsetByCodePoints(first, -1))) <= shownWidth) {
-            first = shown.offsetByCodePoints(first, -1);
-        }
-
-        this.scroll = first;
     }
 
     /**
@@ -398,6 +368,36 @@ public class TextInput extends TextWidget {
     @Override
     protected void onFocusLost() {
         this.model.cancelComposition();
+    }
+
+    /**
+     * Moves the scroll so that the cursor shows and the text fills the field as far as it can.
+     */
+    private void updateScroll(@NotNull Theme theme) {
+        Font font = theme.get(FONT);
+        float shownWidth = this.getWidth() - 2 * FieldSkinUtils.getInset(theme, theme.getSize(TEXT_INSET)) - FieldSkinUtils.CARET_WIDTH;
+        String shown = this.model.getShownText();
+
+        if (font.measure(shown) <= shownWidth) {
+            this.scroll = 0;
+
+            return;
+        }
+
+        int cursor = this.model.getShownCaret();
+        // An edit before the first shown character may leave the index inside a surrogate pair.
+        int previous = shown.offsetByCodePoints(0, shown.codePointCount(0, Math.min(this.scroll, cursor)));
+        int first = cursor;
+
+        while (first > previous && font.measure(shown.substring(shown.offsetByCodePoints(first, -1), cursor)) <= shownWidth) {
+            first = shown.offsetByCodePoints(first, -1);
+        }
+
+        while (first > 0 && font.measure(shown.substring(shown.offsetByCodePoints(first, -1))) <= shownWidth) {
+            first = shown.offsetByCodePoints(first, -1);
+        }
+
+        this.scroll = first;
     }
 
     /**

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.app.control;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.app.ClientLaunchScenario;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
@@ -69,7 +70,7 @@ final class ClientControlTest {
                 this.game.close();
             }
 
-            throw new IOException("no picture");
+            throw Exceptions.newIOException("no picture");
         }
     }
 
@@ -330,7 +331,7 @@ final class ClientControlTest {
             scenario.getClient().getScenes().switchTo(new ControlledClientScenario.RecordingScene() {
                 @Override
                 public void open(@NotNull SceneClient context) throws IOException {
-                    throw new IOException("no map");
+                    throw Exceptions.newIOException("no map");
                 }
             });
 
@@ -385,7 +386,7 @@ final class ClientControlTest {
             scenario.getClient().getScenes().switchTo(new ControlledClientScenario.RecordingScene() {
                 @Override
                 public void open(@NotNull SceneClient context) throws IOException {
-                    throw new IOException("no map");
+                    throw Exceptions.newIOException("no map");
                 }
             });
 
@@ -541,7 +542,7 @@ final class ClientControlTest {
              SceneClient client = ClientLaunchScenario.createClient(host, new LaunchRequest.Builder().setControlPort(taken.getLocalPort()).build(),
                                                                     canvas)) {
             IOException failure = Assertions.assertThrows(IOException.class, () -> client.start(started -> {
-                throw new IllegalStateException("the factory is called although the port is in use");
+                throw Exceptions.newIllegalStateException("the factory is called although the port is in use");
             }));
 
             Assertions.assertTrue(failure.getMessage().contains("control port " + taken.getLocalPort()), failure::getMessage);

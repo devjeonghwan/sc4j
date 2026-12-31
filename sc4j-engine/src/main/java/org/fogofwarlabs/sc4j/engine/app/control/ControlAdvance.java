@@ -63,7 +63,7 @@ final class ControlAdvance extends ControlOperation {
     @Override
     void start() {
         try {
-            this.game.getSimulation().advance(this.advance);
+            this.game.getSimulationControl().advance(this.advance);
         } catch (IllegalStateException exception) {
             this.closeCondition();
             this.fail(String.valueOf(exception.getMessage()));
@@ -86,7 +86,7 @@ final class ControlAdvance extends ControlOperation {
     @Override
     void abort() {
         if (this.advance.findStop() == null) {
-            this.game.getSimulation().hold();
+            this.game.getSimulationControl().hold();
         }
     }
 

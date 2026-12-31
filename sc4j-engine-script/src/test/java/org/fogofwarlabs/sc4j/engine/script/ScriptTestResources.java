@@ -27,11 +27,9 @@ final class ScriptTestResources {
      * @return the loaded library
      */
     static synchronized @NotNull WasmtimeLibrary requireWasmtimeLibrary() {
-        if (library != null) {
-            return library;
+        if (library == null) {
+            library = WasmtimeLibrary.load(WasmtimeTestResources.requireLibraryFile());
         }
-
-        library = WasmtimeLibrary.load(WasmtimeTestResources.requireLibraryFile());
 
         return library;
     }

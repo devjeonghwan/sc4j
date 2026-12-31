@@ -31,7 +31,7 @@ interface GameEnd {
     tick: number;
     /**
      * Named values of the end. The engine sets `result` to `"victory"`, `"defeat"` or `"draw"` for a decided game with a local player, and
-     * `milliseconds` to the time limit of the tick, if it is known, for the reason `"stalled"`. The mod can add other values.
+     * `milliseconds` to the time limit of the tick for the reason `"stalled"`. The mod can add other values.
      */
     details: Record<string, string | number | boolean>;
 }
@@ -42,9 +42,7 @@ interface GameEnd {
 interface GameDesync {
     /** The number of ticks the game of this client had run when it found the difference. */
     tick: number;
-    /**
-     * The number of the player whose state differs, `0` for the first. Absent if the participant is no player or is not known.
-     */
+    /** The number of the player whose state differs, `0` for the first. Absent if the participant is no player or is not known. */
     player?: number;
     /** A readable description with the tick whose states differ and the hashes. */
     message: string;
@@ -148,6 +146,7 @@ interface ScreenshotResult {
  */
 type ControlKey = string;
 
+/** A pointer button. `"back"` and `"forward"` are the side buttons. */
 type ControlButton = "left" | "middle" | "right" | "back" | "forward";
 
 /** A modifier key that an event reports as held, or a lock that it reports as on. `"meta"` is the Windows or Command key. */
@@ -344,6 +343,7 @@ declare const control: {
      * @returns a function that removes the listener
      */
     on(event: "tick", listener: (tick: number) => unknown): () => void;
+
     /**
      * Calls a function once for each game that ends. Each connection that called `Game.enable` receives the same values as the event `Game.ended`.
      *
@@ -351,6 +351,7 @@ declare const control: {
      * @returns a function that removes the listener
      */
     on(event: "ended", listener: (end: GameEnd) => unknown): () => void;
+
     /**
      * Calls a function for each difference between the states of two participants that the client finds in a network game, before the condition of
      * an advance is tested. Each connection that called `Game.enable` receives the same values as the event `Game.desynced`.
@@ -359,6 +360,7 @@ declare const control: {
      * @returns a function that removes the listener
      */
     on(event: "desynced", listener: (desync: GameDesync) => unknown): () => void;
+
     /**
      * Calls a function once for each other participant that departs from a network game, before the condition of an advance is tested. Each
      * connection that called `Game.enable` receives the same values as the event `Game.departed`.
@@ -367,6 +369,7 @@ declare const control: {
      * @returns a function that removes the listener
      */
     on(event: "departed", listener: (departure: GameDeparture) => unknown): () => void;
+
     /**
      * Calls a function for each event of the name that the mod sends to the script code.
      *

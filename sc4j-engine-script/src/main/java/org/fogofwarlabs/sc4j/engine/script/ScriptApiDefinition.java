@@ -97,7 +97,7 @@ public final class ScriptApiDefinition {
 
                 String message = exception.getMessage();
 
-                throw new ScriptException(Exceptions.format("{0} failed: {1}", call.getFunctionName(), message != null ? message : exception));
+                throw ScriptException.newError("{0} failed: {1}", call.getFunctionName(), message != null ? message : exception);
             }
         }
     }

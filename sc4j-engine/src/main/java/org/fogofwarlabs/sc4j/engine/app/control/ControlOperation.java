@@ -54,7 +54,7 @@ abstract class ControlOperation {
      *
      * @return {@code true} if the start cancels the pending operations, {@code false} otherwise
      */
-    boolean isCanceling() {
+    boolean isCancelling() {
         return false;
     }
 
@@ -108,7 +108,7 @@ abstract class ControlOperation {
      *
      * @param message the message
      */
-    final void fail(@NotNull String message) {
+    protected final void fail(@NotNull String message) {
         this.done = true;
 
         this.reply.fail(message);

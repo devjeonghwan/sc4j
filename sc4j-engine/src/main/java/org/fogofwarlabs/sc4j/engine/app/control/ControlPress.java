@@ -63,7 +63,7 @@ final class ControlPress extends ControlOperation {
      */
     @Override
     void start() {
-        SimulationControl simulation = this.game.getSimulation();
+        SimulationControl simulation = this.game.getSimulationControl();
 
         if (simulation.getState() == SimulationControl.State.HELD || simulation.findAdvance() != null) {
             SimulationAdvance started = new SimulationAdvance.Builder(this.ticks).build();
@@ -100,7 +100,7 @@ final class ControlPress extends ControlOperation {
         SimulationAdvance current = this.advance;
 
         if (current != null && current.findStop() == null) {
-            this.game.getSimulation().hold();
+            this.game.getSimulationControl().hold();
         }
     }
 

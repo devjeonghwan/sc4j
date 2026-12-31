@@ -218,7 +218,7 @@ final class InspectorEvaluator {
                        @NotNull InspectorObjects.Origin origin, @NotNull ScriptDebugValue state) {
         try {
             Map<String, Object> result = this.runConsole(target, origin, (debugger, scope) -> {
-                return this.createResult(target, debugger.callFunction(InspectorPromises.UNWRAP_FUNCTION, state), origin, request);
+                return this.createResult(request, target, origin, debugger.callFunction(InspectorPromises.UNWRAP_FUNCTION, state));
             });
 
             request.reply(Objects.requireNonNull(result));
@@ -236,7 +236,7 @@ final class InspectorEvaluator {
     private @Nullable Map<String, Object> evaluate(@NotNull ScriptInspectorRequest request, @NotNull InspectedTarget target) {
         String expression = request.getText("expression");
         InspectedTarget.ExecutionContext context = this.findContext(request, target, "contextId");
-        boolean throwOnSideEffect = request.getFlag("throwOnSideEffect", false);
+        boolean throwOnSideEffect = request.getBoolean("throwOnSideEffect", false);
 
         if (throwOnSideEffect && !PROPERTY_READS.matcher(expression).matches()) {
             return createRefusalResult(SIDE_EFFECT_DESCRIPTION);
@@ -244,7 +244,7 @@ final class InspectorEvaluator {
 
         String group = Objects.requireNonNullElse(request.findText("objectGroup"), "");
         InspectorObjects.Origin origin = new InspectorObjects.Origin(group, context, throwOnSideEffect);
-        boolean lastResult = request.getFlag("includeCommandLineAPI", false) && !throwOnSideEffect;
+        boolean lastResult = request.getBoolean("includeCommandLineAPI", false) && !throwOnSideEffect;
 
         return this.runConsole(target, origin, (debugger, scope) -> {
             ScriptDebugResult result = debugger.evaluate(scope, scope, expression);
@@ -253,7 +253,7 @@ final class InspectorEvaluator {
                 debugger.release(debugger.callFunction(SET_LAST_RESULT_FUNCTION, scope, result.getValue()).getValue());
             }
 
-            return this.createAwaitedResult(target, result, origin, request);
+            return this.createAwaitedResult(request, target, origin, result);
         });
     }
 
@@ -275,7 +275,7 @@ final class InspectorEvaluator {
             origin = new InspectorObjects.Origin(group, this.findContext(request, target, idKey), false);
         }
 
-        if (request.getFlag("throwOnSideEffect", false)) {
+        if (request.getBoolean("throwOnSideEffect", false)) {
             return createRefusalResult(SIDE_EFFECT_DESCRIPTION);
         }
 
@@ -293,7 +293,7 @@ final class InspectorEvaluator {
 
                 ScriptDebugValue thisValue = thisEntry == null ? scope : thisEntry.getValue();
 
-                return this.createAwaitedResult(target, debugger.callFunction(declaration, thisValue, values), origin, request);
+                return this.createAwaitedResult(request, target, origin, debugger.callFunction(declaration, thisValue, values));
             } finally {
                 for (ScriptDebugValue temporary : temporaries) {
                     debugger.release(temporary);
@@ -307,10 +307,10 @@ final class InspectorEvaluator {
      */
     private @NotNull Map<String, Object> getProperties(@NotNull ScriptInspectorRequest request, @NotNull InspectedTarget target) {
         InspectorObjects.Entry entry = this.requireEntry(request.getText("objectId"));
-        boolean ownProperties = request.getFlag("ownProperties", false);
-        boolean accessorPropertiesOnly = request.getFlag("accessorPropertiesOnly", false);
-        boolean nonIndexedOnly = request.getFlag("nonIndexedPropertiesOnly", false);
-        boolean preview = request.getFlag("generatePreview", false);
+        boolean ownProperties = request.getBoolean("ownProperties", false);
+        boolean accessorPropertiesOnly = request.getBoolean("accessorPropertiesOnly", false);
+        boolean nonIndexedOnly = request.getBoolean("nonIndexedPropertiesOnly", false);
+        boolean preview = request.getBoolean("generatePreview", false);
 
         InspectorObjects.Origin origin = entry.getOrigin();
 
@@ -339,7 +339,7 @@ final class InspectorEvaluator {
             throw Exceptions.newIllegalArgumentException(NO_CALL_FRAME_MESSAGE);
         }
 
-        if (request.getFlag("throwOnSideEffect", false) && !PROPERTY_READS.matcher(expression).matches()) {
+        if (request.getBoolean("throwOnSideEffect", false) && !PROPERTY_READS.matcher(expression).matches()) {
             return createRefusalResult(SIDE_EFFECT_DESCRIPTION);
         }
 
@@ -347,7 +347,7 @@ final class InspectorEvaluator {
         InspectorObjects.Origin origin = new InspectorObjects.Origin(group, target.getDefaultContext(), false);
 
         return this.runConsole(target, origin, (debugger, scope) -> {
-            return this.createResult(target, debugger.evaluate(frame, expression), origin, request);
+            return this.createResult(request, target, origin, debugger.evaluate(frame, expression));
         });
     }
 
@@ -371,13 +371,12 @@ final class InspectorEvaluator {
      * Creates the result of a call as {@link #createResult} does. Returns {@code null} if the call returned a promise and the request has
      * {@code awaitPromise}; {@link #answerSettled} then answers the request.
      */
-    private @Nullable Map<String, Object> createAwaitedResult(@NotNull InspectedTarget target, @NotNull ScriptDebugResult result,
-                                                              @NotNull InspectorObjects.Origin origin,
-                                                              @NotNull ScriptInspectorRequest request) throws ScriptException {
+    private @Nullable Map<String, Object> createAwaitedResult(@NotNull ScriptInspectorRequest request, @NotNull InspectedTarget target,
+                                                              @NotNull InspectorObjects.Origin origin, @NotNull ScriptDebugResult result) throws ScriptException {
         ScriptDebugValue promise = result.getValue();
 
-        if (result.isThrown() || promise.getSubtype() != ScriptDebugValue.Subtype.PROMISE || !request.getFlag("awaitPromise", false)) {
-            return this.createResult(target, result, origin, request);
+        if (result.isThrown() || promise.getSubtype() != ScriptDebugValue.Subtype.PROMISE || !request.getBoolean("awaitPromise", false)) {
+            return this.createResult(request, target, origin, result);
         }
 
         ScriptDebugger debugger = target.getDebugger();
@@ -386,7 +385,7 @@ final class InspectorEvaluator {
             ScriptDebugResult watched = debugger.callFunction(InspectorPromises.WATCH_FUNCTION, promise);
 
             if (watched.isThrown()) {
-                return this.createResult(target, watched, origin, request);
+                return this.createResult(request, target, origin, watched);
             }
 
             this.inspector.getPromises().add(request, origin, watched.getValue());
@@ -401,18 +400,17 @@ final class InspectorEvaluator {
      * Creates the result of a call: the value by reference, or as JSON if the request has {@code returnByValue}, or the thrown value with the
      * exception details.
      */
-    private @NotNull Map<String, Object> createResult(@NotNull InspectedTarget target, @NotNull ScriptDebugResult result,
-                                                      @NotNull InspectorObjects.Origin origin,
-                                                      @NotNull ScriptInspectorRequest request) throws ScriptException {
+    private @NotNull Map<String, Object> createResult(@NotNull ScriptInspectorRequest request, @NotNull InspectedTarget target,
+                                                      @NotNull InspectorObjects.Origin origin, @NotNull ScriptDebugResult result) throws ScriptException {
         if (result.isThrown()) {
             return createExceptionResult(this.objects.createExceptionDetails(target, result.getValue(), origin));
         }
 
         Map<String, Object> created = new LinkedHashMap<>();
 
-        created.put("result", request.getFlag("returnByValue", false) ? this.objects.createValueObject(target.getDebugger(), result.getValue())
+        created.put("result", request.getBoolean("returnByValue", false) ? this.objects.createValueObject(target.getDebugger(), result.getValue())
                                                                       : this.objects.createRemoteObject(target, result.getValue(), origin,
-                                                                                                        request.getFlag("generatePreview", false)));
+                                                                                                        request.getBoolean("generatePreview", false)));
 
         return created;
     }

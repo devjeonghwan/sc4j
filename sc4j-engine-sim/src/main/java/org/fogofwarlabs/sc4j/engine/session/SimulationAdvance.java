@@ -110,7 +110,7 @@ public final class SimulationAdvance {
          * @throws IllegalArgumentException if the time is negative
          */
         public @NotNull Builder setTimeLimit(long milliseconds) {
-            if (milliseconds < 0) {
+            if (milliseconds < 0L) {
                 throw Exceptions.newIllegalArgumentException("Invalid time limit of an advance: {0}", milliseconds);
             }
 
@@ -128,7 +128,7 @@ public final class SimulationAdvance {
          * @throws IllegalArgumentException if the time is negative
          */
         public @NotNull Builder setTickTimeLimit(long milliseconds) {
-            if (milliseconds < 0) {
+            if (milliseconds < 0L) {
                 throw Exceptions.newIllegalArgumentException("Invalid time limit of a tick: {0}", milliseconds);
             }
 

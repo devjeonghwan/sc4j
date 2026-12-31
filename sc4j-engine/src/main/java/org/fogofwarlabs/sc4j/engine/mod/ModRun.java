@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.file.GameFileFormat;
 import org.fogofwarlabs.sc4j.engine.file.GameFileLibrary;
 import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
+import org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
@@ -34,8 +35,8 @@ import java.util.List;
  * The run's settings ({@link ModContext#getSettings()}: the mod's pre-run settings and the engine's) and its options may change while it runs,
  * for example on the mod's options screen. The engine saves what changed in the mod's files by itself ({@link #saveChangedSettings}): the
  * client after each frame and the mod host when the run ends, so a mod only changes the values; {@link #saveSettings} saves both files at once,
- * for a mod that needs them on disk before a step of its own. The values of typed settings
- * ({@link org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions#getTypedSettings()}) are not saved.
+ * for a mod that needs them on disk before a step of its own. The values of typed settings ({@link ModHostOptions#getTypedSettings()}) are not
+ * saved.
  */
 public final class ModRun {
     private final @NotNull ModContext context;

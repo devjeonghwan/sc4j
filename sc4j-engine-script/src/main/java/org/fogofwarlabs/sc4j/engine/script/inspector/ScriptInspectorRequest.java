@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.script.inspector;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
 import org.fogofwarlabs.sc4j.base.permission.OpenToMods;
 import org.jetbrains.annotations.NotNull;
@@ -25,6 +26,11 @@ public final class ScriptInspectorRequest {
     private static final int INVALID_PARAMETERS = -32602;
 
     private static final char DOMAIN_SEPARATOR = '.';
+
+    private static final @NotNull String TEXT = "a string";
+    private static final @NotNull String WHOLE_NUMBER = "a whole number";
+    private static final @NotNull String NUMBER = "a number";
+    private static final @NotNull String BOOLEAN = "true or false";
 
     private final @NotNull InspectorSession session;
     private final long requestId;
@@ -121,7 +127,7 @@ public final class ScriptInspectorRequest {
         }
 
         if (!(value instanceof String text)) {
-            throw new ScriptInspectorParameterException(name, "a string");
+            throw new ScriptInspectorParameterException(name, TEXT);
         }
 
         return text;
@@ -138,10 +144,23 @@ public final class ScriptInspectorRequest {
         String text = this.findText(name);
 
         if (text == null) {
-            throw new ScriptInspectorParameterException(name, "a string");
+            throw new ScriptInspectorParameterException(name, TEXT);
         }
 
         return text;
+    }
+
+    /**
+     * Reads a whole number.
+     *
+     * @param name the name of the parameter
+     * @return the number
+     * @throws ScriptInspectorParameterException if the parameter is absent or no whole number of the range of an {@code int}
+     */
+    public int getInt(@NotNull String name) {
+        this.checkPresent(name, WHOLE_NUMBER);
+
+        return this.getInt(name, 0);
     }
 
     /**
@@ -160,10 +179,23 @@ public final class ScriptInspectorRequest {
         }
 
         if (!(value instanceof Number number) || number.doubleValue() != number.intValue()) {
-            throw new ScriptInspectorParameterException(name, "a whole number");
+            throw new ScriptInspectorParameterException(name, WHOLE_NUMBER);
         }
 
         return number.intValue();
+    }
+
+    /**
+     * Reads a number.
+     *
+     * @param name the name of the parameter
+     * @return the number
+     * @throws ScriptInspectorParameterException if the parameter is absent or no number
+     */
+    public double getDouble(@NotNull String name) {
+        this.checkPresent(name, NUMBER);
+
+        return this.getDouble(name, 0);
     }
 
     /**
@@ -174,7 +206,7 @@ public final class ScriptInspectorRequest {
      * @return the number
      * @throws ScriptInspectorParameterException if the parameter is no number
      */
-    public double getNumber(@NotNull String name, double defaultValue) {
+    public double getDouble(@NotNull String name, double defaultValue) {
         Object value = this.parameters.get(name);
 
         if (value == null) {
@@ -182,10 +214,23 @@ public final class ScriptInspectorRequest {
         }
 
         if (!(value instanceof Number number)) {
-            throw new ScriptInspectorParameterException(name, "a number");
+            throw new ScriptInspectorParameterException(name, NUMBER);
         }
 
         return number.doubleValue();
+    }
+
+    /**
+     * Reads a boolean parameter.
+     *
+     * @param name the name of the parameter
+     * @return the boolean
+     * @throws ScriptInspectorParameterException if the parameter is absent or no boolean
+     */
+    public boolean getBoolean(@NotNull String name) {
+        this.checkPresent(name, BOOLEAN);
+
+        return this.getBoolean(name, false);
     }
 
     /**
@@ -196,7 +241,7 @@ public final class ScriptInspectorRequest {
      * @return the boolean
      * @throws ScriptInspectorParameterException if the parameter is no boolean
      */
-    public boolean getFlag(@NotNull String name, boolean defaultValue) {
+    public boolean getBoolean(@NotNull String name, boolean defaultValue) {
         Object value = this.parameters.get(name);
 
         if (value == null) {
@@ -204,10 +249,16 @@ public final class ScriptInspectorRequest {
         }
 
         if (!(value instanceof Boolean flag)) {
-            throw new ScriptInspectorParameterException(name, "true or false");
+            throw new ScriptInspectorParameterException(name, BOOLEAN);
         }
 
         return flag;
+    }
+
+    private void checkPresent(@NotNull String name, @NotNull String expected) {
+        if (this.parameters.get(name) == null) {
+            throw new ScriptInspectorParameterException(name, expected);
+        }
     }
 
     /**
@@ -234,7 +285,7 @@ public final class ScriptInspectorRequest {
      * Answers the request with the error for an unknown method.
      */
     public void failUnknownMethod() {
-        this.fail(UNKNOWN_METHOD, "'" + this.qualifiedMethod + "' wasn't found");
+        this.fail(UNKNOWN_METHOD, Exceptions.format("'{0}' wasn't found", this.qualifiedMethod));
     }
 
     /**

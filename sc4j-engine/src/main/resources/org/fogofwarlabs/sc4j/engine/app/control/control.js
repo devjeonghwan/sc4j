@@ -13,7 +13,7 @@
 
     const readTicks = ticks => {
         if (!Number.isInteger(ticks) || ticks < 1 || ticks > MAXIMUM_TICKS) {
-            throw new RangeError("'ticks' must be a whole number, 1 or more.");
+            throw new RangeError("'ticks' must be a whole number of 1 or more.");
         }
 
         return ticks;

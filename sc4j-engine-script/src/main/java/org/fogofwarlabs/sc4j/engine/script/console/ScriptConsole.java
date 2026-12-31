@@ -209,54 +209,6 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
 
 
     /**
-     * Adds the prelude of the console and its host functions, before those of the APIs.
-     */
-    private void definePrelude() {
-        this.definition.createHostNamespace(CONSOLE_NAMESPACE)
-                       .defineFunction("writeLine", 2, call -> {
-                           this.inspector.sendConsoleMessage(this, Objects.requireNonNull(LogLevel.parse(call.getString(0))), call.getString(1));
-
-                           return null;
-                       })
-                       .defineFunction("reportError", 2, call -> {
-                           this.inspector.sendException(this, call.getString(0), call.isNull(1) ? null : call.getString(1));
-
-                           return null;
-                       });
-        this.definition.createHostNamespace(EVENTS_NAMESPACE)
-                       .defineFunction("reportListened", 1, call -> {
-                           this.listenedEvents.add(call.getString(0));
-
-                           return null;
-                       })
-                       .defineFunction("createConditionId", 0, call -> {
-                           int id = this.nextConditionId++;
-
-                           this.conditionIds.add(id);
-
-                           return id;
-                       })
-                       .defineFunction("getPromiseFunctions", 0, call -> this.definition.getPromiseFunctions());
-        this.definition.addPrelude(PRELUDE_FILE_NAME, ScriptConsole.class, PRELUDE_RESOURCE);
-    }
-
-    /**
-     * Creates a {@link ScriptFunction} instance that starts an operation and returns the id of its promise.
-     *
-     * @param operation the operation
-     * @return the created {@link ScriptFunction} instance
-     */
-    private @NotNull ScriptFunction createStart(@NotNull ScriptConsoleOperation operation) {
-        return call -> {
-            int id = this.nextPromiseId++;
-
-            operation.start(new ScriptConsoleCall(this, call), new ScriptConsolePromise(this, id));
-
-            return id;
-        };
-    }
-
-    /**
      * Calls the listeners of an event. An exception of a listener is sent to the clients and the remaining listeners run. Does nothing if the
      * event has no listener or the console is closed.
      *
@@ -284,6 +236,10 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
             if (!(this.machine.call(SEND_EVENT, arguments) instanceof Integer count) || count != 0) {
                 this.listenedEvents.add(event);
             }
+        } catch (IllegalArgumentException exception) {
+            this.listenedEvents.add(event);
+
+            throw exception;
         } catch (ScriptException exception) {
             this.report(exception);
             this.removeListeners(event, exception);
@@ -305,7 +261,7 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
             this.inspector.failAwaited(this, exception);
         }
 
-        String message = Exceptions.format("The listeners of the event {0} were removed: the call for the event exceeded a limit or trapped", event);
+        String message = Exceptions.format("The listeners of the event {0} were removed: the call for the event exceeded a limit or trapped.", event);
 
         LOGGER.warning("SCRIPT CONSOLE: {0}", message);
         this.inspector.sendConsoleMessage(this, LogLevel.WARNING, message);
@@ -313,36 +269,6 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
 
     private void report(@NotNull ScriptException exception) {
         this.inspector.sendException(this, String.valueOf(exception.getMessage()), exception.findScriptStack());
-    }
-
-    /**
-     * Resolves or rejects a promise and runs the script jobs that depend on it.
-     *
-     * @param promiseId the id of the promise
-     * @param failed    whether the promise is rejected
-     * @param value     the value, or the message of the error
-     * @throws IllegalArgumentException if the value is no plain value
-     * @throws IllegalStateException    if a host function of the console calls this method
-     */
-    void settle(int promiseId, boolean failed, @Nullable Object value) {
-        this.checkNoFunction();
-
-        if (this.closed) {
-            return;
-        }
-
-        try {
-            this.machine.call(SETTLE, promiseId, failed, value);
-        } catch (ScriptException exception) {
-            this.report(exception);
-            this.inspector.failAwaited(this, exception);
-        }
-    }
-
-    private void checkNoFunction() {
-        if (this.machine.isRunningHostFunction()) {
-            throw Exceptions.newIllegalStateException("A host function of the console {0} runs.", this.name);
-        }
     }
 
     /**
@@ -428,6 +354,84 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
         } catch (ScriptException exception) {
             this.report(exception);
         }
+    }
+
+    /**
+     * Resolves or rejects a promise and runs the script jobs that depend on it.
+     *
+     * @param promiseId the id of the promise
+     * @param failed    whether the promise is rejected
+     * @param value     the value, or the message of the error
+     * @throws IllegalArgumentException if the value is no plain value
+     * @throws IllegalStateException    if a host function of the console calls this method
+     */
+    void settle(int promiseId, boolean failed, @Nullable Object value) {
+        this.checkNoFunction();
+
+        if (this.closed) {
+            return;
+        }
+
+        try {
+            this.machine.call(SETTLE, promiseId, failed, value);
+        } catch (ScriptException exception) {
+            this.report(exception);
+            this.inspector.failAwaited(this, exception);
+        }
+    }
+
+    private void checkNoFunction() {
+        if (this.machine.isRunningHostFunction()) {
+            throw Exceptions.newIllegalStateException("A host function of the console {0} runs.", this.name);
+        }
+    }
+
+    /**
+     * Adds the prelude of the console and its host functions, before those of the APIs.
+     */
+    private void definePrelude() {
+        this.definition.createHostNamespace(CONSOLE_NAMESPACE)
+                       .defineFunction("writeLine", 2, call -> {
+                           this.inspector.sendConsoleMessage(this, Objects.requireNonNull(LogLevel.parse(call.getString(0))), call.getString(1));
+
+                           return null;
+                       })
+                       .defineFunction("reportError", 2, call -> {
+                           this.inspector.sendException(this, call.getString(0), call.isNull(1) ? null : call.getString(1));
+
+                           return null;
+                       });
+        this.definition.createHostNamespace(EVENTS_NAMESPACE)
+                       .defineFunction("reportListened", 1, call -> {
+                           this.listenedEvents.add(call.getString(0));
+
+                           return null;
+                       })
+                       .defineFunction("createConditionId", 0, call -> {
+                           int id = this.nextConditionId++;
+
+                           this.conditionIds.add(id);
+
+                           return id;
+                       })
+                       .defineFunction("getPromiseFunctions", 0, call -> this.definition.getPromiseFunctions());
+        this.definition.addPrelude(PRELUDE_FILE_NAME, ScriptConsole.class, PRELUDE_RESOURCE);
+    }
+
+    /**
+     * Creates a {@link ScriptFunction} instance that starts an operation and returns the id of its promise.
+     *
+     * @param operation the operation
+     * @return the created {@link ScriptFunction} instance
+     */
+    private @NotNull ScriptFunction createStart(@NotNull ScriptConsoleOperation operation) {
+        return call -> {
+            int id = this.nextPromiseId++;
+
+            operation.start(new ScriptConsoleCall(this, call), new ScriptConsolePromise(this, id));
+
+            return id;
+        };
     }
 
 

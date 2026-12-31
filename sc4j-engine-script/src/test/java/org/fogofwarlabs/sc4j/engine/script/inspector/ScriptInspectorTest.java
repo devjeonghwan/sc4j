@@ -778,11 +778,11 @@ final class ScriptInspectorTest {
             long rejected = client.post("Runtime.callFunctionOn", Map.of("functionDeclaration", "async function () { return (await wait('b')).name; }",
                                                                          "executionContextId", 1, "awaitPromise", true));
 
-            Assertions.assertEquals(5L, DevToolsClientScenario.asObject(client.call("Runtime.evaluate", Map.of("expression", "5", "awaitPromise", true))
-                                                                              .get("result")).get("value"));
-            Assertions.assertEquals(6L, DevToolsClientScenario.asObject(client.call("Runtime.evaluate", Map.of("expression", "Promise.resolve(6)",
-                                                                                                               "awaitPromise", true))
-                                                                              .get("result")).get("value"));
+            Map<String, Object> plain = client.call("Runtime.evaluate", Map.of("expression", "5", "awaitPromise", true));
+            Map<String, Object> resolved = client.call("Runtime.evaluate", Map.of("expression", "Promise.resolve(6)", "awaitPromise", true));
+
+            Assertions.assertEquals(5L, DevToolsClientScenario.asObject(plain.get("result")).get("value"));
+            Assertions.assertEquals(6L, DevToolsClientScenario.asObject(resolved.get("result")).get("value"));
             Assertions.assertFalse(client.isAnswered(fulfilled));
 
             Assertions.assertNull(scenario.runFrame(7));

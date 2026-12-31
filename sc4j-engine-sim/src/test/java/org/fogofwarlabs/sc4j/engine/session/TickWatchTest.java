@@ -4,11 +4,7 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
-import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
-import org.fogofwarlabs.sc4j.engine.game.GameSetup;
-import org.fogofwarlabs.sc4j.engine.game.MapReference;
-import org.fogofwarlabs.sc4j.engine.game.TickRate;
+import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
@@ -100,6 +96,7 @@ final class TickWatchTest {
                     WatchScenario.this.ignored.add(tick + ": " + elapsed);
                 }
             });
+
             this.stage.show(this.session, new SimulationPacer(TickRate.ofMilliseconds(1)));
         }
 
@@ -120,12 +117,14 @@ final class TickWatchTest {
         private void check(int periods) {
             for (int period = 0; period < periods; period++) {
                 this.watch.check();
+
                 this.milliseconds += PERIOD;
             }
         }
 
         private void runTick(@NotNull Runnable action) {
             this.action = action;
+
             this.session.runTick();
         }
 

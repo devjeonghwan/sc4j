@@ -135,8 +135,8 @@ public final class MusicChannel implements AudioBus.Member {
     /**
      * Replaces the current track with a stream. The channel takes ownership of the stream and closes it if it cannot play.
      * <p>
-     * The decoder of the channel decodes the track in parts while it plays, and the mixer's update ({@link AudioMixer#update}) feeds them to the
-     * device. A repeating track starts its stream again without a pause.
+     * The decoder of the channel decodes the track in parts while it plays, and the mixer's update ({@link AudioMixer#update}) queues the decoded
+     * parts on the device. A repeating track starts its stream again without a pause.
      *
      * @param track the samples of the track, at their first sample frame
      * @param loop  whether the track repeats
@@ -195,7 +195,8 @@ public final class MusicChannel implements AudioBus.Member {
     }
 
     /**
-     * Applies the current bus and master gains to the member's voices. A streamed track takes them itself, as a member of the bus.
+     * Applies the current bus and master gains to the member's voices. The {@link StreamingSound} of a streamed track is a bus
+     * member itself and applies them on its own.
      */
     @Override
     public void refreshGain() {

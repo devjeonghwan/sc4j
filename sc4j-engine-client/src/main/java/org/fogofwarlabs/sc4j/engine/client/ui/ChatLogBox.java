@@ -112,7 +112,8 @@ public final class ChatLogBox extends Widget {
     }
 
     /**
-     * Adds a line whose spans show in colours of their own at the bottom and scrolls to it; the oldest line goes once the log is full.
+     * Adds a line whose spans show in colours of their own at the bottom and scrolls to it. The oldest line is removed when
+     * the log is full.
      *
      * @param text  the line, wrapped when it is wider than the log
      * @param color the packed {@code 0xRRGGBBAA} colour of the text outside the spans

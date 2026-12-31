@@ -180,7 +180,7 @@ public final class FieldSkinUtils {
 
     /**
      * Draws an edited line from one of its characters on: the ground of its selection, its text with the composition of the input method, and a
-     * line under the composition. The caret is left to the caller, which draws it {@link #CARET_WIDTH} wide at the returned position.
+     * line under the composition. Does not draw the caret; the caller draws it {@link #CARET_WIDTH} wide at the returned position.
      *
      * @param canvas         the canvas that draws
      * @param font           the font of the line

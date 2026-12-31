@@ -18,7 +18,8 @@ public interface MessageDisplay extends HudPart {
     }
 
     /**
-     * Shows a message line whose spans show in colours of their own, for example the name of a chat line's writer, the oldest line making room.
+     * Shows a message line whose spans show in colours of their own, for example the name of a chat line's writer. The oldest line is removed when
+     * the display is full.
      *
      * @param message the message
      */

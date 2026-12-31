@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.script.ScriptException;
+import org.fogofwarlabs.sc4j.engine.script.ScriptMachine;
 import org.fogofwarlabs.sc4j.engine.script.console.ScriptConsole;
 import org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleApi;
 import org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleCondition;
@@ -89,7 +90,7 @@ final class ControlConsole {
         ScriptConsole current = this.console;
 
         if (current == null) {
-            throw new ScriptException("No script machine is attached.");
+            throw ScriptException.newError("No script machine is attached.");
         }
 
         return current.createCondition(expression);
@@ -99,7 +100,7 @@ final class ControlConsole {
      * Calls the listeners that script code added for an event. Does nothing if no console is open.
      *
      * @param event  the name of the event
-     * @param values the arguments of the listeners, plain values of {@link org.fogofwarlabs.sc4j.engine.script.ScriptMachine}
+     * @param values the arguments of the listeners, plain values of {@link ScriptMachine}
      * @throws IllegalArgumentException if a value is no plain value
      * @throws IllegalStateException    if a function of the script code runs
      */

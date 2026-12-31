@@ -2,7 +2,6 @@ package org.fogofwarlabs.sc4j.engine.script.inspector;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonReader;
-import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
 import org.fogofwarlabs.sc4j.base.work.ThreadSpec;
 import org.fogofwarlabs.sc4j.base.work.WorkScope;
 import org.fogofwarlabs.sc4j.engine.script.*;
@@ -356,7 +355,7 @@ final class InspectorSession {
                 request.reply(Map.of());
             }
             case "Debugger.setBreakpointsActive" -> {
-                debugger.setActive(request.getFlag("active", false));
+                debugger.setActive(request.getBoolean("active", false));
                 request.reply(Map.of());
             }
             case "Debugger.setPauseOnExceptions" -> {
@@ -457,7 +456,7 @@ final class InspectorSession {
         this.objects.clear();
 
         if (this.runtimeEnabled) {
-            this.send(Map.of("method", "Runtime.executionContextsCleared", "params", Map.of()));
+            this.sendEvent("Runtime.executionContextsCleared", Map.of());
             this.sendContexts(target);
         }
 
@@ -474,7 +473,7 @@ final class InspectorSession {
         this.objects.clear();
 
         if (this.runtimeEnabled) {
-            this.send(Map.of("method", "Runtime.executionContextsCleared", "params", Map.of()));
+            this.sendEvent("Runtime.executionContextsCleared", Map.of());
         }
     }
 
@@ -535,7 +534,7 @@ final class InspectorSession {
             parameters.put("data", this.objects.createRemoteObject(target, data, origin, true));
         }
 
-        this.send(Map.of("method", "Debugger.paused", "params", parameters));
+        this.sendEvent("Debugger.paused", parameters);
     }
 
     /**
@@ -547,7 +546,7 @@ final class InspectorSession {
         this.objects.releaseGroup(target, BACKTRACE_GROUP);
 
         if (this.isDebuggerEnabled()) {
-            this.send(Map.of("method", "Debugger.resumed", "params", Map.of()));
+            this.sendEvent("Debugger.resumed", Map.of());
         }
     }
 
@@ -558,7 +557,7 @@ final class InspectorSession {
      */
     void sendScripts(@NotNull InspectedTarget target) {
         for (Map<String, Object> script : target.createScriptDescriptions()) {
-            this.send(Map.of("method", "Debugger.scriptParsed", "params", script));
+            this.sendEvent("Debugger.scriptParsed", script);
         }
     }
 
@@ -569,7 +568,7 @@ final class InspectorSession {
      */
     void sendContexts(@NotNull InspectedTarget target) {
         for (InspectedTarget.ExecutionContext context : target.getContexts()) {
-            this.send(Map.of("method", "Runtime.executionContextCreated", "params", Map.of("context", context.createDescription())));
+            this.sendEvent("Runtime.executionContextCreated", Map.of("context", context.createDescription()));
         }
     }
 
@@ -585,12 +584,13 @@ final class InspectorSession {
     }
 
     /**
-     * Queues an event, as JSON, for the writer.
+     * Queues an event for the writer.
      *
-     * @param message the event
+     * @param method     the method of the event with its domain
+     * @param parameters the parameters
      */
-    private void send(@NotNull Map<String, Object> message) {
-        this.sendText(JsonWriterUtils.write(message));
+    private void sendEvent(@NotNull String method, @NotNull Map<String, Object> parameters) {
+        this.sendText(ScriptInspector.createEvent(method, parameters));
     }
 
     /**
@@ -601,7 +601,6 @@ final class InspectorSession {
      */
     void sendAnswer(@NotNull ScriptInspectorRequest request, @NotNull String message) {
         this.openRequests.remove(request);
-
         this.sendText(message);
     }
 

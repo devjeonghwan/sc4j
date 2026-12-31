@@ -223,7 +223,7 @@ final class ScriptConsoleTest {
     }
 
     @Test
-    void find_condition_returns_the_condition_of_an_argument() throws Exception {
+    void find_condition_should_return_the_condition_of_an_argument() throws Exception {
         this.console.close();
         this.console = this.open(definition -> {
             definition.definePromiseFunction(definition.createHostNamespace("test"), "start", 1, (call, promise) -> {
@@ -395,7 +395,19 @@ final class ScriptConsoleTest {
     }
 
     @Test
-    void send_event_calls_the_listeners_until_they_are_removed() {
+    void send_event_should_keep_the_listeners_when_a_value_is_not_plain() {
+        this.run("var hours = []; clock.onStrike(hour => hours.push(hour));");
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> this.console.sendEvent("strike", new Object()));
+        Assertions.assertTrue(this.console.isListened("strike"));
+
+        this.console.sendEvent("strike", 1);
+
+        Assertions.assertEquals(List.of(1L), this.evaluate("hours"));
+    }
+
+    @Test
+    void send_event_should_call_the_listeners_until_they_are_removed() {
         this.run("var hours = []; var stop = clock.onStrike(hour => hours.push(hour));");
         this.run("clock.onStrike(hour => { if (hour === 2) { throw new RangeError('two'); } });");
         this.run("clock.onStrike(async hour => { if (hour === 3) { throw new RangeError('three'); } }); clock.onStrike(hour => hours.push(-hour));");

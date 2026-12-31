@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
 import org.fogofwarlabs.sc4j.engine.script.WasmtimeTestResources;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -67,6 +68,8 @@ final class ScriptInspectorDomainTest {
             switch (request.getMethod()) {
                 case "add" -> request.reply(Map.of("ticks", request.getInt("ticks", 1) + 1, "label", request.getText("label")));
                 case "fill" -> request.reply(Map.of("text", "x".repeat(request.getInt("length", 0))));
+                case "set" -> request.reply(Map.of("hour", request.getInt("hour"), "speed", request.getDouble("speed"),
+                                                   "running", request.getBoolean("running")));
                 case "hold" -> this.held.add(request);
                 case "break" -> throw Exceptions.newIllegalStateException("The clock is broken.");
                 default -> request.failUnknownMethod();
@@ -194,6 +197,11 @@ final class ScriptInspectorDomainTest {
         this.inspector.addDomain(this.clock);
     }
 
+    @AfterEach
+    void stopInspector() {
+        this.inspector.stop();
+    }
+
     private @NotNull DevToolsClientScenario connect() throws IOException, InterruptedException {
         return DevToolsClientScenario.connect(this.inspector.start(0), this.inspector::runRequests);
     }
@@ -205,8 +213,6 @@ final class ScriptInspectorDomainTest {
             Assertions.assertEquals(Map.of("ticks", 6L, "label", "a"), client.call("Clock.add", Map.of("ticks", 5, "label", "a")));
             Assertions.assertEquals(Map.of("ticks", 2L, "label", "b"), client.call("Clock.add", Map.of("label", "b")));
             Assertions.assertSame(Thread.currentThread(), this.clock.thread);
-        } finally {
-            this.inspector.stop();
         }
     }
 
@@ -229,8 +235,6 @@ final class ScriptInspectorDomainTest {
 
             Assertions.assertTrue(request.isAnswered());
             Assertions.assertTrue(client.call("Clock.add", Map.of("label", "still open")).containsKey("ticks"));
-        } finally {
-            this.inspector.stop();
         }
     }
 
@@ -242,8 +246,6 @@ final class ScriptInspectorDomainTest {
             for (String method : List.of("Profiler.enable", "Clok.add", "Runtime.runScript", "Debugger.setBreakpoint", "add")) {
                 Assertions.assertEquals(List.of(-32601L, "'" + method + "' wasn't found"), readError(client.send(method, Map.of())));
             }
-        } finally {
-            this.inspector.stop();
         }
     }
 
@@ -256,8 +258,25 @@ final class ScriptInspectorDomainTest {
             }
 
             Assertions.assertEquals(List.of(-32602L, "'label' must be a string."), readError(client.send("Clock.add", Map.of("ticks", 5))));
-        } finally {
-            this.inspector.stop();
+        }
+    }
+
+    @Test
+    void an_absent_required_parameter_is_an_error_that_names_it() throws Exception {
+        Map<String, Object> parameters = Map.of("hour", 3, "speed", 1.5, "running", true);
+        Map<String, String> expected = Map.of("hour", "a whole number", "speed", "a number", "running", "true or false");
+
+        try (DevToolsClientScenario client = this.connect()) {
+            Assertions.assertEquals(Map.of("hour", 3L, "speed", 1.5, "running", true), client.call("Clock.set", parameters));
+
+            for (Map.Entry<String, String> entry : expected.entrySet()) {
+                Map<String, Object> incomplete = new HashMap<>(parameters);
+
+                incomplete.remove(entry.getKey());
+
+                Assertions.assertEquals(List.of(-32602L, "'" + entry.getKey() + "' must be " + entry.getValue() + "."),
+                                        readError(client.send("Clock.set", incomplete)));
+            }
         }
     }
 
@@ -277,8 +296,6 @@ final class ScriptInspectorDomainTest {
             this.inspector.sendEvent(this.clock, "struck", Map.of("hour", 4));
 
             Assertions.assertEquals(Map.of("hour", 4L), other.awaitEvent("Clock.struck"));
-        } finally {
-            this.inspector.stop();
         }
     }
 
@@ -289,13 +306,11 @@ final class ScriptInspectorDomainTest {
 
             Assertions.assertEquals(2L, client.call("Clock.add", Map.of("label", "a")).get("ticks"));
             Assertions.assertEquals(List.of(-32000L, "The clock is broken."), readError(client.awaitAnswer(broken)));
-        } finally {
-            this.inspector.stop();
         }
     }
 
     @Test
-    void is_connected_returns_false_after_the_connection_closed() throws Exception {
+    void is_connected_should_return_false_when_the_connection_is_closed() throws Exception {
         try (DevToolsClientScenario client = this.connect()) {
             client.post("Clock.hold", Map.of());
             client.call("Clock.add", Map.of("label", "after"));
@@ -311,11 +326,10 @@ final class ScriptInspectorDomainTest {
         Assertions.assertFalse(request.isAnswered());
 
         request.reply(Map.of());
-        this.inspector.stop();
     }
 
     @Test
-    void stop_sends_the_queued_messages() throws Exception {
+    void stop_should_send_the_queued_messages() throws Exception {
         int count = 2_000;
 
         try (DevToolsClientScenario client = this.connect()) {
@@ -365,12 +379,11 @@ final class ScriptInspectorDomainTest {
             });
         } finally {
             client.webSocket.abort();
-            this.inspector.stop();
         }
     }
 
     @Test
-    void stop_ends_within_its_time_limit_when_a_connection_does_not_read() throws Exception {
+    void stop_should_end_within_its_time_limit_when_a_connection_does_not_read() throws Exception {
         this.inspector.start(0);
 
         // The listener requests no message; the client reads nothing.

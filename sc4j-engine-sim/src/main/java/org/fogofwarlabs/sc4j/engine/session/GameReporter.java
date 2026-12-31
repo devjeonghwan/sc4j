@@ -144,7 +144,7 @@ final class GameReporter implements TickListener {
     /**
      * Calls the listeners for a desync of the shown game.
      *
-     * @param mismatch    what was compared and did not match
+     * @param mismatch    what was checked and did not match
      * @param tick        the tick about to run
      * @param desyncCount the number of desyncs of the game so far, this one included
      */

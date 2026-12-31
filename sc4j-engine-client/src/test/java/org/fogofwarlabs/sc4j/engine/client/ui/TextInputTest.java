@@ -66,9 +66,17 @@ final class TextInputTest {
      * Holds a focused text input in a layer of a stack with a clipboard and the texts it reported.
      */
     private static final class Field {
+        /**
+         * Finds the pointer position at a character boundary, counted from the first shown character.
+         */
+        private static float toX(int boundary) {
+            return INSET + boundary * CHARACTER_WIDTH + 1;
+        }
+
+
         private final @NotNull TextInput input;
-        private final @NotNull UiLayerStack stack;
         private final @NotNull TextClipboardFixture clipboard;
+        private final @NotNull UiLayerStack stack;
         private final @NotNull List<@NotNull String> reported;
 
         private Field(int shownCharacters, @NotNull String text) {
@@ -90,12 +98,10 @@ final class TextInputTest {
             this.stack.push(layer);
         }
 
-        /**
-         * Finds the pointer position at a character boundary, counted from the first shown character.
-         */
-        private static float toX(int boundary) {
-            return INSET + boundary * CHARACTER_WIDTH + 1;
+        private @NotNull String getSelected() {
+            return this.input.getText().substring(this.input.getSelectionStart(), this.input.getSelectionEnd());
         }
+
 
         private void press(int boundary, int modifiers, boolean doublePress) {
             this.stack.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, modifiers, toX(boundary), 1, doublePress));
@@ -125,10 +131,6 @@ final class TextInputTest {
             canvas.begin(CANVAS_SIZE, CANVAS_SIZE);
             this.stack.draw(canvas);
             canvas.end();
-        }
-
-        private @NotNull String getSelected() {
-            return this.input.getText().substring(this.input.getSelectionStart(), this.input.getSelectionEnd());
         }
     }
 

@@ -201,18 +201,20 @@ final class ClientControlScriptTest {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             scenario.startGame();
 
-            Assertions.assertEquals(List.of("RangeError", "RangeError", "RangeError", "No condition has the id 1."), runValue(scenario, """
-                                                                                                                                        const errors = [];
-                                                                                                                                        for (const [ticks, options] of [[0, () => true], [1.5, () => true], [1, {until: () => true, timeLimit: 0}]]) {
-                                                                                                                                            await control.advance(ticks, options).catch(error => errors.push(error.name));
-                                                                                                                                        }
-                                                                                                                                        try {
-                                                                                                                                            globalThis["sc4j.testCondition"](1);
-                                                                                                                                        } catch (error) {
-                                                                                                                                            errors.push(error.message);
-                                                                                                                                        }
-                                                                                                                                        return errors;
-                                                                                                                                        """));
+            Object value = runValue(scenario, """
+                                              const errors = [];
+                                              for (const [ticks, options] of [[0, () => true], [1.5, () => true], [1, {until: () => true, timeLimit: 0}]]) {
+                                                  await control.advance(ticks, options).catch(error => errors.push(error.name));
+                                              }
+                                              try {
+                                                  globalThis["sc4j.testCondition"](1);
+                                              } catch (error) {
+                                                  errors.push(error.message);
+                                              }
+                                              return errors;
+                                              """);
+
+            Assertions.assertEquals(List.of("RangeError", "RangeError", "RangeError", "No condition has the id 1."), value);
         }
     }
 
@@ -266,11 +268,12 @@ final class ClientControlScriptTest {
             scenario.advance(STOP_TICK);
 
             Map<String, Object> hashes = scenario.call("Game.getStateHash");
+            Object value = runValue(scenario, """
+                                              const state = control.getState();
+                                              return [state.state, state.tick, control.getTick()];
+                                              """);
 
-            Assertions.assertEquals(List.of("held", (long) STOP_TICK, (long) STOP_TICK), runValue(scenario, """
-                                                                                                            const state = control.getState();
-                                                                                                            return [state.state, state.tick, control.getTick()];
-                                                                                                            """));
+            Assertions.assertEquals(List.of("held", (long) STOP_TICK, (long) STOP_TICK), value);
             Assertions.assertEquals(List.of(hashes.get("stateHash"), hashes.get("sharedStateHash")),
                                     runValue(scenario, "return [control.getStateHash(), control.getSharedStateHash()];"));
         }
@@ -281,15 +284,17 @@ final class ClientControlScriptTest {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             scenario.startGame();
 
-            Assertions.assertEquals(List.of("running", "The game is not held.", "held"), runValue(scenario, """
-                                                                                                            const values = [];
-                                                                                                            await control.resume();
-                                                                                                            values.push(control.getState().state);
-                                                                                                            await control.advance(1).catch(error => values.push(error.message));
-                                                                                                            await control.hold();
-                                                                                                            values.push(control.getState().state);
-                                                                                                            return values;
-                                                                                                            """));
+            Object value = runValue(scenario, """
+                                              const values = [];
+                                              await control.resume();
+                                              values.push(control.getState().state);
+                                              await control.advance(1).catch(error => values.push(error.message));
+                                              await control.hold();
+                                              values.push(control.getState().state);
+                                              return values;
+                                              """);
+
+            Assertions.assertEquals(List.of("running", "The game is not held.", "held"), value);
         }
     }
 
@@ -408,11 +413,13 @@ final class ClientControlScriptTest {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             scenario.startGame();
 
-            Assertions.assertEquals("The press was cancelled.", runValue(scenario, """
-                                                                                   const press = control.press("Q", {ticks: 1000000}).catch(error => error.message);
-                                                                                   await control.hold();
-                                                                                   return await press;
-                                                                                   """));
+            Object value = runValue(scenario, """
+                                              const press = control.press("Q", {ticks: 1000000}).catch(error => error.message);
+                                              await control.hold();
+                                              return await press;
+                                              """);
+
+            Assertions.assertEquals("The press was cancelled.", value);
             Assertions.assertFalse(scenario.getClient().isKeyDown(Key.Q));
         }
     }
@@ -432,12 +439,14 @@ final class ClientControlScriptTest {
                 }
             }));
 
-            Assertions.assertEquals(List.of("RangeError", 1L, "stalled", 40L), runValue(scenario, """
-                                                                                                  const error = await control.advance(1, {tickTimeLimit: 0}).catch(thrown => thrown.name);
-                                                                                                  const first = await control.advance(1, {tickTimeLimit: null});
-                                                                                                  const {end} = await control.advance(100, {tickTimeLimit: 40});
-                                                                                                  return [error, first.tick, end.reason, end.details.milliseconds];
-                                                                                                  """));
+            Object value = runValue(scenario, """
+                                              const error = await control.advance(1, {tickTimeLimit: 0}).catch(thrown => thrown.name);
+                                              const first = await control.advance(1, {tickTimeLimit: null});
+                                              const {end} = await control.advance(100, {tickTimeLimit: 40});
+                                              return [error, first.tick, end.reason, end.details.milliseconds];
+                                              """);
+
+            Assertions.assertEquals(List.of("RangeError", 1L, "stalled", 40L), value);
         }
     }
 

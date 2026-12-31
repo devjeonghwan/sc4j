@@ -201,8 +201,7 @@ final class ControlScript implements ScriptConsoleApi {
 
     private void defineInput(@NotNull ScriptConsoleDefinition definition, @NotNull ScriptNamespace namespace,
                              @NotNull String name, int argumentCount, @NotNull InputReader reader) {
-        this.defineOperation(definition, namespace, name, argumentCount,
-                             (call, reply) -> ControlAction.of(reply, reader.read(call.getArguments())));
+        this.defineOperation(definition, namespace, name, argumentCount, (call, reply) -> ControlAction.of(reply, reader.read(call.getArguments())));
     }
 
     /**

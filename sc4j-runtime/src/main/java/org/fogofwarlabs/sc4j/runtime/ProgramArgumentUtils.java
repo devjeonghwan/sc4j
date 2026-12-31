@@ -78,8 +78,8 @@ final class ProgramArgumentUtils {
             MemorySegment getterSymbol = SymbolLookup.libraryLookup(KERNEL_LIBRARY, arena).findOrThrow(GET_COMMAND_LINE_FUNCTION);
             MemorySegment splitterSymbol = SymbolLookup.libraryLookup(SHELL_LIBRARY, arena).findOrThrow(SPLIT_FUNCTION);
             MethodHandle commandLineGetter = linker.downcallHandle(getterSymbol, FunctionDescriptor.of(ValueLayout.ADDRESS));
-            MethodHandle splitter = linker.downcallHandle(splitterSymbol, FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS,
-                                                                                                ValueLayout.ADDRESS));
+            MethodHandle splitter = linker.downcallHandle(splitterSymbol,
+                                                          FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
 
             MemorySegment count = arena.allocate(ValueLayout.JAVA_INT);
             MemorySegment commandLine = (MemorySegment) commandLineGetter.invokeExact();

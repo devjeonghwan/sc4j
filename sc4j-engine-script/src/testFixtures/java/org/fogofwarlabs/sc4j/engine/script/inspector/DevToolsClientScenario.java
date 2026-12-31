@@ -116,7 +116,7 @@ public final class DevToolsClientScenario implements AutoCloseable {
 
         this.webSocket = HttpClient.newHttpClient().newWebSocketBuilder().buildAsync(URI.create(url), new WebSocket.Listener() {
             @Override
-            public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
+            public @Nullable CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
                 message.append(data);
 
                 if (last) {

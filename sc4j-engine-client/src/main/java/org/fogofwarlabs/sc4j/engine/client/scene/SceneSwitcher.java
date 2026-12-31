@@ -13,8 +13,8 @@ import java.io.IOException;
  * <p>
  * A switch opens the next scene first. If it fails to open, the current scene stays and the listener is called with the failure; otherwise the
  * left scene is closed unless it is the retained scene, the next one becomes current and the running drag of the {@link PointerCapture} is
- * cancelled.
- * A requested scene ({@link #replace}) is switched to when the client applies it ({@link #applyPendingScene}), after its transition if it has one.
+ * cancelled. A requested scene ({@link #replace}) is switched to when the client applies it ({@link #applyPendingScene}), after its transition if
+ * it has one.
  * <p>
  * A covering scene ({@link #cover}) is the current scene until it is taken off ({@link #uncover}). The covered scene stays open, keeps the running
  * pointer drag and is neither updated nor drawn; the switches act on it with the same rules.

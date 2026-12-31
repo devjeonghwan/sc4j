@@ -29,21 +29,21 @@ final class ControlAction extends ControlOperation {
     }
 
 
-    private final boolean canceling;
+    private final boolean cancelling;
     private final @NotNull Supplier<@NotNull Map<@NotNull String, @Nullable Object>> action;
 
     /**
      * Creates a {@link ControlAction} instance that is not started.
      *
-     * @param reply     the reply that receives the result
-     * @param canceling {@code true} if the start cancels the pending operations that were added before, {@code false} otherwise
-     * @param action    the action, which returns the result
+     * @param reply      the reply that receives the result
+     * @param cancelling {@code true} if the start cancels the pending operations that were added before, {@code false} otherwise
+     * @param action     the action, which returns the result
      */
-    ControlAction(@NotNull ControlReply reply, boolean canceling, @NotNull Supplier<@NotNull Map<@NotNull String, @Nullable Object>> action) {
+    ControlAction(@NotNull ControlReply reply, boolean cancelling, @NotNull Supplier<@NotNull Map<@NotNull String, @Nullable Object>> action) {
         super(reply);
 
-        this.canceling = canceling;
-        this.action    = action;
+        this.cancelling = cancelling;
+        this.action     = action;
     }
 
     /**
@@ -52,8 +52,8 @@ final class ControlAction extends ControlOperation {
      * @return {@code true} if the start cancels the pending operations, {@code false} otherwise
      */
     @Override
-    boolean isCanceling() {
-        return this.canceling;
+    boolean isCancelling() {
+        return this.cancelling;
     }
 
 

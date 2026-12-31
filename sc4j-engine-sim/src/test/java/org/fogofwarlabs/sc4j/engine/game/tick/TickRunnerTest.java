@@ -330,7 +330,7 @@ final class TickRunnerTest {
     }
 
     @Test
-    void a_request_should_reach_only_the_running_tick() {
+    void a_request_reaches_only_the_running_tick() {
         ActionPhase phase = new ActionPhase();
         Simulation simulation = new Simulation(Game.create(new GameDefinition.Builder().addTickPhase(phase).build(), createSetup()));
         TickRunner runner = simulation.getGame().getTickRunner();
@@ -366,7 +366,7 @@ final class TickRunnerTest {
     }
 
     @Test
-    void a_tick_should_refuse_requests_until_its_end() {
+    void a_tick_refuses_requests_until_its_end() {
         ActionPhase phase = new ActionPhase();
         Simulation simulation = new Simulation(Game.create(new GameDefinition.Builder().addTickPhase(phase).build(), createSetup()));
         TickRunner runner = simulation.getGame().getTickRunner();
@@ -401,7 +401,7 @@ final class TickRunnerTest {
     }
 
     @Test
-    void a_setup_tick_should_receive_no_request() {
+    void a_setup_tick_receives_no_request() {
         ActionPhase phase = new ActionPhase();
         Simulation simulation = new Simulation(Game.create(new GameDefinition.Builder().addTickPhase(phase).build(), createSetup()));
 
@@ -415,7 +415,7 @@ final class TickRunnerTest {
     }
 
     @Test
-    void a_stopped_loop_should_fail_the_tick_until_a_restore() throws IOException {
+    void a_stopped_loop_fails_the_tick_until_a_restore() throws IOException {
         ActionPhase phase = new ActionPhase();
         Game game = Game.create(new GameDefinition.Builder().addTickPhase(phase).build(), createSetup());
         Simulation simulation = new Simulation(game);
@@ -442,6 +442,7 @@ final class TickRunnerTest {
         Assertions.assertSame(thrown, game.getTickRunner().findFailure(), "a refused tick keeps the failure");
 
         phase.action = running -> Assertions.assertFalse(running.isStopRequested());
+
         simulation.restore(start, false);
 
         Assertions.assertNull(game.getTickRunner().findFailure());

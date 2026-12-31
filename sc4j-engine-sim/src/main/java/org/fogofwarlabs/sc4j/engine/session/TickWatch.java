@@ -41,9 +41,9 @@ public final class TickWatch implements AutoCloseable {
     /**
      * The number of checks within one time limit.
      */
-    private static final long CHECKS_PER_LIMIT = 8;
-    private static final long MINIMUM_PERIOD_MILLISECONDS = 1;
-    private static final long MAXIMUM_PERIOD_MILLISECONDS = 250;
+    private static final long CHECKS_PER_LIMIT = 8L;
+    private static final long MINIMUM_PERIOD_MILLISECONDS = 1L;
+    private static final long MAXIMUM_PERIOD_MILLISECONDS = 250L;
 
     /**
      * Receives the ticks that do not return. The methods are called on the thread of the watch while the tick changes the game, so they must not read
@@ -142,19 +142,17 @@ public final class TickWatch implements AutoCloseable {
      * Creates a {@link TickWatch} instance that is not started and adds its listener to the stage.
      *
      * @param stage     the stage that shows the games
-     * @param timeLimit returns the time limit of the ticks that run now in milliseconds, or {@link SimulationAdvance#NO_TIME_LIMIT}; called on the
-     *                  thread of the watch
+     * @param timeLimit returns the time limit of the ticks that run now in milliseconds, or {@link SimulationAdvance#NO_TIME_LIMIT}; called on the thread of the watch
      */
     public TickWatch(@NotNull GameStage stage, @NotNull LongSupplier timeLimit) {
         this(stage, timeLimit, System::nanoTime);
     }
 
     /**
-     * Creates a {@link TickWatch} instance with another clock that is not started, and adds its listener to the stage.
+     * Creates a {@link TickWatch} instance that is not started and reads another clock, and adds its listener to the stage.
      *
      * @param stage     the stage that shows the games
-     * @param timeLimit returns the time limit of the ticks that run now in milliseconds, or {@link SimulationAdvance#NO_TIME_LIMIT}; called on the
-     *                  thread of the watch
+     * @param timeLimit returns the time limit of the ticks that run now in milliseconds, or {@link SimulationAdvance#NO_TIME_LIMIT}; called on the thread of the watch
      * @param nanoClock the clock in nanoseconds
      */
     TickWatch(@NotNull GameStage stage, @NotNull LongSupplier timeLimit, @NotNull LongSupplier nanoClock) {

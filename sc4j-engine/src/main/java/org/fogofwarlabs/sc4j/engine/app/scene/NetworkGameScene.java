@@ -53,6 +53,7 @@ public final class NetworkGameScene extends SessionScene {
     private static final int WHISPER_ARGUMENTS = 2;
     private static final @NotNull String WORD_SEPARATOR = " ";
     private static final @NotNull String NAME_SEPARATOR = ": ";
+
     private static final int OPAQUE_ALPHA = 0xFF;
 
     private static final @NotNull Logger LOGGER = Logger.of(NetworkGameScene.class);

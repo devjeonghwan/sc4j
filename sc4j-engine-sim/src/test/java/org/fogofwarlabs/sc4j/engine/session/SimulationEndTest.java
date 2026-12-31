@@ -1,11 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.game.Game;
-import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
-import org.fogofwarlabs.sc4j.engine.game.GameSetup;
-import org.fogofwarlabs.sc4j.engine.game.MapReference;
-import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
+import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
 import org.junit.jupiter.api.Assertions;
@@ -30,17 +26,6 @@ final class SimulationEndTest {
     }
 
     @Test
-    void to_builder_should_keep_the_reason_the_message_and_the_details() {
-        SimulationEnd end = SimulationEnd.ofOutcome(PlayerOutcome.VICTORY);
-        SimulationEnd extended = end.toBuilder().addDetail("score", TICK_TIME_LIMIT).build();
-
-        Assertions.assertEquals(end.getReason(), extended.getReason());
-        Assertions.assertEquals(end.getMessage(), extended.getMessage());
-        Assertions.assertEquals(Map.of(SimulationEnd.RESULT_DETAIL, "victory", "score", TICK_TIME_LIMIT), extended.getDetails());
-        Assertions.assertEquals(1, end.getDetails().size());
-    }
-
-    @Test
     void of_failure_should_have_the_stalled_reason_when_a_stalled_tick_caused_the_failure() {
         GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).build();
         TickRunner runner = Game.create(new GameDefinition.Builder().build(), setup).getTickRunner();
@@ -54,5 +39,16 @@ final class SimulationEndTest {
         Assertions.assertEquals(SimulationEnd.STALLED_REASON, end.getReason());
         Assertions.assertEquals(stalled.getMessage(), end.getMessage());
         Assertions.assertEquals(Map.of(SimulationEnd.MILLISECONDS_DETAIL, TICK_TIME_LIMIT), end.getDetails());
+    }
+
+    @Test
+    void to_builder_should_keep_the_reason_the_message_and_the_details() {
+        SimulationEnd end = SimulationEnd.ofOutcome(PlayerOutcome.VICTORY);
+        SimulationEnd extended = end.toBuilder().addDetail("score", TICK_TIME_LIMIT).build();
+
+        Assertions.assertEquals(end.getReason(), extended.getReason());
+        Assertions.assertEquals(end.getMessage(), extended.getMessage());
+        Assertions.assertEquals(Map.of(SimulationEnd.RESULT_DETAIL, "victory", "score", TICK_TIME_LIMIT), extended.getDetails());
+        Assertions.assertEquals(1, end.getDetails().size());
     }
 }

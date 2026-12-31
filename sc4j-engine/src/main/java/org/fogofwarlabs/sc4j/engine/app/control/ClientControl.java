@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.app.control;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.script.ScriptMachine;
 import org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleApi;
 import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector;
 import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorDomain;
@@ -68,6 +69,7 @@ public final class ClientControl {
         return socketUrl;
     }
 
+
     /**
      * Adds namespaces and preludes to the script console, after those of the object {@code control}. Must be called while the mod's factory
      * creates the first scene, before the console opens.
@@ -89,7 +91,6 @@ public final class ClientControl {
         this.inspector.addDomain(domain);
     }
 
-
     /**
      * Sends an event of an added domain to the connections that have the domain enabled.
      *
@@ -106,7 +107,7 @@ public final class ClientControl {
      * Calls the listeners that script code added for an event with {@code control.on}. Does nothing if no script console is open.
      *
      * @param event  the name of the event
-     * @param values the arguments of the listeners, plain values of {@link org.fogofwarlabs.sc4j.engine.script.ScriptMachine}
+     * @param values the arguments of the listeners, plain values of {@link ScriptMachine}
      * @throws IllegalArgumentException if a value is no plain value
      * @throws IllegalStateException    if a function of the script code runs
      */

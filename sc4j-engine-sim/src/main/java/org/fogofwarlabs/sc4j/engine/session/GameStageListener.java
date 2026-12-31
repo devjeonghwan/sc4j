@@ -45,7 +45,7 @@ public interface GameStageListener {
     /**
      * Called for each desync that the shown network game detects ({@link NetworkEvents#onDesynced}). The default does nothing.
      *
-     * @param mismatch    the participant whose sync value does not match and what was compared
+     * @param mismatch    what was checked and did not match
      * @param tick        the tick about to run when the sync value was checked
      * @param desyncCount the number of desyncs of the game so far, this one included
      */

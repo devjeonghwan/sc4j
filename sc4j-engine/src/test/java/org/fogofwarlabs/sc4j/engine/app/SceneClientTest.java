@@ -862,20 +862,29 @@ final class SceneClientTest {
             Assertions.assertEquals(FrameContext.GAME, display.getFrameContext());
             Assertions.assertEquals(GAME_FRAME_LIMIT, display.getAppliedFrameLimit());
 
+            display.setDisplayModeOverride(DisplayMode.WINDOWED);
             display.setVsyncOverride(VsyncMode.OFF);
             display.setFrameLimitOverride(0);
+            display.setDisplayMode(DisplayMode.BORDERLESS);
             display.setVsync(VsyncMode.ADAPTIVE);
 
+            Assertions.assertEquals(DisplayMode.WINDOWED, window.findDisplayMode(), "the override stays over a changed setting");
+            Assertions.assertEquals(DisplayMode.WINDOWED, display.findDisplayModeOverride());
+            Assertions.assertEquals(DisplayMode.WINDOWED, display.getAppliedDisplayMode());
             Assertions.assertEquals(VsyncMode.OFF, window.findVsync(), "the override stays over a changed setting");
             Assertions.assertEquals(VsyncMode.OFF, display.getAppliedVsync());
             Assertions.assertEquals(0, display.getAppliedFrameLimit());
+            Assertions.assertEquals(DisplayMode.BORDERLESS, settings.get(EngineSettings.WINDOW_MODE));
             Assertions.assertEquals(VsyncMode.ADAPTIVE, settings.get(EngineSettings.VSYNC));
             Assertions.assertEquals(GAME_FRAME_LIMIT, settings.get(EngineSettings.GAME_FRAME_LIMIT));
             Assertions.assertThrows(IllegalArgumentException.class, () -> display.setFrameLimitOverride(-1));
 
+            display.setDisplayModeOverride(null);
             display.setVsyncOverride(null);
             display.setFrameLimitOverride(null);
 
+            Assertions.assertEquals(DisplayMode.BORDERLESS, window.findDisplayMode());
+            Assertions.assertEquals(DisplayMode.BORDERLESS, display.getAppliedDisplayMode());
             Assertions.assertEquals(VsyncMode.ADAPTIVE, window.findVsync());
             Assertions.assertEquals(GAME_FRAME_LIMIT, display.getAppliedFrameLimit());
         }

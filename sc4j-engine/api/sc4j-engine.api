@@ -166,6 +166,8 @@ public final class org.fogofwarlabs.sc4j.engine.app.ClientDisplay implements jav
   public org.fogofwarlabs.sc4j.engine.app.ClientDisplay(org.fogofwarlabs.sc4j.engine.client.host.HostWindow, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues);
   public org.fogofwarlabs.sc4j.engine.app.FrameContext getFrameContext();
   public org.fogofwarlabs.sc4j.engine.client.host.HostWindow getWindow();
+  public org.fogofwarlabs.sc4j.manifest.settings.DisplayMode findDisplayModeOverride();
+  public org.fogofwarlabs.sc4j.manifest.settings.DisplayMode getAppliedDisplayMode();
   public org.fogofwarlabs.sc4j.manifest.settings.DisplayMode getDisplayMode();
   public org.fogofwarlabs.sc4j.manifest.settings.VsyncMode findVsyncOverride();
   public org.fogofwarlabs.sc4j.manifest.settings.VsyncMode getAppliedVsync();
@@ -173,6 +175,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.ClientDisplay implements jav
   public static org.fogofwarlabs.sc4j.engine.app.ClientDisplay createOffscreen(org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform, org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues, int, int);
   public void close();
   public void setDisplayMode(org.fogofwarlabs.sc4j.manifest.settings.DisplayMode);
+  public void setDisplayModeOverride(org.fogofwarlabs.sc4j.manifest.settings.DisplayMode);
   public void setFrameContext(org.fogofwarlabs.sc4j.engine.app.FrameContext);
   public void setFrameLimit(org.fogofwarlabs.sc4j.engine.app.FrameContext, int);
   public void setFrameLimitOverride(java.lang.Integer);

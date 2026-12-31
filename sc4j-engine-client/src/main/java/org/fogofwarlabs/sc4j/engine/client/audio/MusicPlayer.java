@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.audio;
 
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundStream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -243,9 +244,9 @@ public final class MusicPlayer implements AutoCloseable {
     }
 
     /**
-     * Plays a track on the channel and ends a running fade-out at full level.
+     * Plays a buffered track on the channel ({@link MusicChannel#play(AudioBuffer, boolean)}) and ends a running fade-out at full level.
      *
-     * @param track the decoded track
+     * @param track the samples of the whole track
      * @param loop  whether the track repeats
      * @throws RuntimeException if the channel cannot play the track
      */
@@ -256,11 +257,30 @@ public final class MusicPlayer implements AutoCloseable {
             return;
         }
 
-        if (this.fadingOut) {
-            this.fadingOut = false;
-            this.fadeLevel = FULL_LEVEL;
-            this.applyGain();
+        this.endFadeOut();
+
+        output.play(track, loop);
+        this.active = true;
+    }
+
+    /**
+     * Plays a streamed track on the channel ({@link MusicChannel#play(SoundStream, boolean)}) and ends a running fade-out at full level. The
+     * player owns the stream; without a channel it closes the stream.
+     *
+     * @param track the samples of the track, at their first sample frame
+     * @param loop  whether the track repeats
+     * @throws RuntimeException if the channel cannot play the track
+     */
+    public void play(@NotNull SoundStream track, boolean loop) {
+        MusicChannel output = this.channel;
+
+        if (output == null) {
+            track.close();
+
+            return;
         }
+
+        this.endFadeOut();
 
         output.play(track, loop);
         this.active = true;
@@ -290,11 +310,7 @@ public final class MusicPlayer implements AutoCloseable {
 
         this.active = false;
 
-        if (this.fadingOut) {
-            this.fadingOut = false;
-            this.fadeLevel = FULL_LEVEL;
-            this.applyGain();
-        }
+        this.endFadeOut();
     }
 
     /**
@@ -371,6 +387,14 @@ public final class MusicPlayer implements AutoCloseable {
 
         if (!audible) {
             this.stop();
+        }
+    }
+
+    private void endFadeOut() {
+        if (this.fadingOut) {
+            this.fadingOut = false;
+            this.fadeLevel = FULL_LEVEL;
+            this.applyGain();
         }
     }
 

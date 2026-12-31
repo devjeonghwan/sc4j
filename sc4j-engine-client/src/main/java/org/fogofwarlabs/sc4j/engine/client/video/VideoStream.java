@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.client.video;
 
-import org.jetbrains.annotations.NotNull;
+import org.fogofwarlabs.sc4j.engine.client.audio.AudioStream;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -8,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
  * has one.
  * <p>
  * {@link #readNextLoopedFrame()} loops and {@link #readNextFrame()} stops at the end. Timed playback uses {@link #readFrameAt(long)} and the
- * optional signed 16-bit audio of {@link #readAudio(long)}.
+ * optional audio of {@link #readAudio(long)}, whose clips an {@link AudioStream} queues.
  * <p>
  * {@link VideoDecoder#open} opens a stream; the caller closes it.
  */
@@ -49,12 +50,13 @@ public interface VideoStream extends AutoCloseable {
     boolean isFinished();
 
     /**
-     * Reads ahead until the audio is decoded up to a time and returns the PCM decoded since the last call.
+     * Reads ahead until the audio is decoded up to a time and returns the samples decoded since the last call, in the format of
+     * {@link #getAudioSampleRate} and {@link #getAudioChannels}.
      *
      * @param untilMilliseconds the time the audio should reach
-     * @return little-endian signed {@code 16}-bit interleaved samples, possibly empty
+     * @return the samples, or {@code null} if none were decoded
      */
-    byte @NotNull [] readAudio(long untilMilliseconds);
+    @Nullable SoundClip readAudio(long untilMilliseconds);
 
     /**
      * Decodes the frame that is due at a time: the last frame whose presentation time is not later.

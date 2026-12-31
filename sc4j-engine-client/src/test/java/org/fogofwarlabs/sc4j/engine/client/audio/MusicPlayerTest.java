@@ -78,7 +78,7 @@ final class MusicPlayerTest {
 
         try (AudioMixer mixer = new AudioMixer(new SilentAudioDevice(() -> time[0]))) {
             AudioBus bus = mixer.createBus();
-            MusicPlayer player = new MusicPlayer(mixer.createMusicChannel(bus), bus);
+            MusicPlayer player = new MusicPlayer(mixer.createMusicChannel(bus, Runnable::run), bus);
 
             player.setVolume(VOLUME, true);
 
@@ -113,7 +113,7 @@ final class MusicPlayerTest {
 
         try (AudioMixer mixer = new AudioMixer(new SilentAudioDevice(() -> time[0]))) {
             AudioBus bus = mixer.createBus();
-            MusicPlayer player = new MusicPlayer(mixer.createMusicChannel(bus), bus);
+            MusicPlayer player = new MusicPlayer(mixer.createMusicChannel(bus, Runnable::run), bus);
 
             player.setVolumeSource(volume);
             player.setDucked(true);
@@ -157,7 +157,7 @@ final class MusicPlayerTest {
 
         try (AudioMixer mixer = new AudioMixer(new SilentAudioDevice(() -> time[0]))) {
             AudioBus bus = mixer.createBus();
-            MusicPlayer player = new MusicPlayer(mixer.createMusicChannel(bus), bus);
+            MusicPlayer player = new MusicPlayer(mixer.createMusicChannel(bus, Runnable::run), bus);
 
             player.play(mixer.createBuffer(new SoundClip(SAMPLE_RATE, 1, new short[FRAMES])), true);
 
@@ -171,6 +171,44 @@ final class MusicPlayerTest {
 
             player.close();
         }
+    }
+
+    @Test
+    void play_should_stream_a_track_under_the_volume_and_the_fades() {
+        long[] time = {0};
+        SoundStreamFixture track = new SoundStreamFixture(SAMPLE_RATE, FRAMES, 0);
+
+        try (AudioMixer mixer = new AudioMixer(new SilentAudioDevice(() -> time[0]))) {
+            AudioBus bus = mixer.createBus();
+            MusicPlayer player = new MusicPlayer(mixer.createMusicChannel(bus, Runnable::run), bus);
+
+            player.setVolume(VOLUME, true);
+            player.play(track, true);
+            player.setDucked(true);
+
+            Assertions.assertTrue(player.isActive());
+            Assertions.assertTrue(player.isPlaying());
+            Assertions.assertEquals(VOLUME * MusicPlayer.DEFAULT_DUCKED_LEVEL, bus.getGain(), DELTA);
+
+            player.fadeOut();
+            player.update(START);
+            player.update(START + 100 * FADE_PERIOD);
+
+            Assertions.assertFalse(player.isActive(), "the silent track stops");
+            Assertions.assertFalse(player.isPlaying());
+            Assertions.assertTrue(track.isClosed());
+        }
+    }
+
+    @Test
+    void player_without_a_channel_closes_the_stream_of_a_track() {
+        SoundStreamFixture track = new SoundStreamFixture(SAMPLE_RATE, FRAMES, 0);
+        MusicPlayer player = new MusicPlayer(null, null);
+
+        player.play(track, false);
+
+        Assertions.assertFalse(player.isActive());
+        Assertions.assertTrue(track.isClosed());
     }
 
     @Test

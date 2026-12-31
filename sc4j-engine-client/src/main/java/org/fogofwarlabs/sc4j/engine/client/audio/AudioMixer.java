@@ -127,14 +127,15 @@ public final class AudioMixer implements AutoCloseable {
     /**
      * Creates a music channel on a bus.
      *
-     * @param bus the bus of the tracks
+     * @param bus     the bus of the tracks
+     * @param decoder runs the decoding of the streamed tracks, for example the background lane of the client's work
      * @return the created channel
      * @throws IllegalStateException if the mixer is closed
      */
-    public @NotNull MusicChannel createMusicChannel(@NotNull AudioBus bus) {
+    public @NotNull MusicChannel createMusicChannel(@NotNull AudioBus bus, @NotNull Executor decoder) {
         this.requireOpen();
 
-        MusicChannel channel = new MusicChannel(this, bus);
+        MusicChannel channel = new MusicChannel(this, bus, decoder);
 
         this.addMember(bus, channel);
 

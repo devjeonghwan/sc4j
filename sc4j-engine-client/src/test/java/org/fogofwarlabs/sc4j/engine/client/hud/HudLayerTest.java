@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.engine.client.text.Font;
 import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboardFixture;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
@@ -330,7 +331,7 @@ final class HudLayerTest {
         OrderAction move = new OrderAction(session.getGame(), new IssueOrderCommandType(COMMAND_ID), skirmish.getScenario().getMove(), true);
         EmptyFont font = new EmptyFont();
         List<String> chat = new ArrayList<>();
-        Console console = new Console(new ConsoleCommandRegistry(1), chat::add, MESSAGE_LINES);
+        Console console = new Console(new ConsoleCommandRegistry(1), chat::add, MESSAGE_LINES, new TextClipboardFixture(null));
         GameMinimap replaced = new GameMinimap();
         GameMinimap minimap = new GameMinimap();
         GameResources resources = new GameResources();
@@ -366,7 +367,7 @@ final class HudLayerTest {
             Assertions.assertSame(player, resources.findViewedPlayer());
             Assertions.assertEquals(List.of("Move"), commands.getButtons().stream().map(CommandButton::getLabel).toList());
             Assertions.assertEquals(UPDATE_MILLISECONDS, minimap.updatedMilliseconds, "the screen moves the minimap's time on");
-            Assertions.assertEquals(List.of("Hello."), console.getLines());
+            Assertions.assertEquals(List.of("Hello."), console.getMessages().getTexts());
             Assertions.assertEquals(0, resources.getY());
             Assertions.assertEquals(WIDTH, resources.getWidth(), "the resource display runs along the top");
             Assertions.assertEquals(StandardHudLayout.RESOURCE_BAR_HEIGHT, screen.getCamera().getViewInsetTop(), "the camera shows the free world");

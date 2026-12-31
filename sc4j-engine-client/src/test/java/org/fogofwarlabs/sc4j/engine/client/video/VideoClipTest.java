@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.client.video;
 
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -91,14 +92,15 @@ final class VideoClipTest {
         }
 
         /**
-         * Reads ahead until the audio is decoded up to a time and returns the PCM decoded since the last call.
+         * Reads ahead until the audio is decoded up to a time and returns the samples decoded since the last call, in the format of
+         * {@link #getAudioSampleRate} and {@link #getAudioChannels}.
          *
          * @param untilMilliseconds the time the audio should reach
-         * @return little-endian signed {@code 16}-bit interleaved samples, possibly empty
+         * @return the samples, or {@code null} if none were decoded
          */
         @Override
-        public byte @NotNull [] readAudio(long untilMilliseconds) {
-            return new byte[0];
+        public @Nullable SoundClip readAudio(long untilMilliseconds) {
+            return null;
         }
 
         /**

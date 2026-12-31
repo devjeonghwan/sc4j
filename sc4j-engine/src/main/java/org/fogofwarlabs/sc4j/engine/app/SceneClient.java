@@ -34,6 +34,7 @@ import org.fogofwarlabs.sc4j.engine.client.render.upload.UploadService;
 import org.fogofwarlabs.sc4j.engine.client.render.upload.UploadSettings;
 import org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
+import org.fogofwarlabs.sc4j.engine.client.ui.model.WindowClipboard;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.ModFiles;
@@ -583,7 +584,7 @@ public final class SceneClient implements AutoCloseable {
         this.cursor      = cursor;
         this.inputMethod = display.getWindow().getTextInputMethod();
 
-        this.layers = new UiLayerStack();
+        this.layers = new UiLayerStack(new WindowClipboard(display::getWindow));
         this.scenes = new SceneSwitcher<>(this, new SwitchListener(), this.layers.getPointerCapture());
 
         this.doublePresses = new DoublePressDetector();

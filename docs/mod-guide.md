@@ -1120,6 +1120,9 @@ Presses and hover:
 - It turns the input method on only while one of them takes text and cancels a composition that nothing shows.
 - The events are `COMPOSITION_CHANGED` (`findComposition()`: the text being composed and its cursor), `COMPOSITION_COMMITTED` (`getText()`) and `COMPOSITION_CANCELED`; a widget takes them in `handleCompositionChanged`, `handleCompositionCommitted` and `handleCompositionCanceled`.
 - `TextInput` and the `Console` show the composition at the cursor and insert the committed text.
+- Both edit through the model `TextEditModel` (`ui.model`): Left, Right, Home and End move the cursor and with Shift extend the selection, and Ctrl+A, X, C, V, Z and Ctrl+Shift+Z select all, cut, copy, paste, undo and redo (`TextEditOperation`).
+- In a `TextInput` a press places the cursor, a drag selects and a double press selects a word; a text wider than the field scrolls to the cursor (`getScroll()`). A skin of its own reads `getSelectionStart()` and `getSelectionEnd()`.
+- The clipboard comes from the layer (`UiLayer.getClipboard()`): the stack of the `SceneClient` gives each layer it opens the clipboard of the window. Tests pass a `TextClipboard` of their own to `new UiLayerStack(clipboard)` or `layer.setClipboard(clipboard)`.
 - A drop (`FILES_DROPPED` at the pointer: `getFiles()` as `LocalFile`s, `getFolders()` as `LocalFolder`s) goes where a press would go: the widget under the pointer (`handleFilesDropped(files, folders)`), else the scene. The mod may read what the user dropped for the rest of the run.
 - Key events carry the character their key types on the player's keyboard layout (`getKeyCharacter()`).
 - Tests drive compositions with the headless window's `HeadlessTextInputMethod` (`compose`, `commit`, `cancel`).
@@ -1235,7 +1238,9 @@ Hotkeys:
 - The engine card source shows a button without hotkey when an earlier button of the card binds the same key as those keys compare it (a character as the key that types it on a US layout).
 - Slash commands and key bindings: `ConsoleCommandRegistry`, `KeyBindingTable`.
 - `ConsoleCommandRegistry.register(command)` adds a command or replaces one of the same name; `unregister(command)` removes that command only (`false` once another replaced it), so one registry can outlive the screens whose commands come and go.
-- The engine `Console` bundles two models without drawing: a `MessageLog` (the latest message lines and their ages) and a `CommandLine` (the typed line, the input method composition, submit on Enter). It draws them, runs a submitted slash line in its registry and hands any other line to its chat handler.
+- The engine `Console` bundles two models without drawing: a `MessageLog` (the latest message lines and their ages) and a `CommandLine` (the typed line in its `TextEditModel`, `getEditor()`; submit on Enter). It draws them, runs a submitted slash line in its registry and passes any other line to its chat handler.
+- `new Console(registry, chat, maximumLines, clipboard)` takes the clipboard of the typed line, in a scene `client.getLayers().getClipboard()`; the constructor with a `MessageLog` also takes the longest line in code points.
+- A message line may be a `StyledText`, so a chat line can show its writer in the team colour: `Console.addLine`, `MessageLog.addLine`, `MessageDisplay.addMessage`, `SessionScene.addMessage` and `ChatLogBox.addLine` take one or a plain `String`. The engine's network game shows its chat this way.
 
 #### 2.5.10 Showing a game
 
@@ -1259,7 +1264,7 @@ Sessions:
 
 Camera:
 
-- The `Camera` keeps its view in one `ViewTransform` (`getTransform()`, world to screen and back); `CameraScroll` scrolls it (`ContinuousScrollRate`; stepped and scripted moves in `camera.scripted`), with `ViewJumps` and `CameraCommands`.
+- The `Camera` keeps its view in one `ViewTransform` (`getTransform()`, world to screen and back); `CameraScroll` scrolls it (`ContinuousScrollRate`; stepped and scripted moves in `camera.scripted`), with `ViewJumps` and `CameraCommands`. `ViewJumps` and the `/camera` command move the view through a `CameraControl`: the `Camera` itself, or a control of the game that limits or refuses the move.
 - A stepped rate (`ScrollRate.isStepped()`) moves one step per interface tick.
   - The game screen counts those ticks on the real time of the frames with its interface pacer, a `SimulationPacer` (`screen.getInterfacePacer()`, at the game's nominal tick rate and at most `GameScreen.INTERFACE_MAXIMUM_TICKS_PER_UPDATE` ticks per update; `setTickRate` for a rate of the game's own).
   - It calls the camera driver's `updateTick` once per tick before `update(milliseconds, ...)`; a game that counts its interface ticks itself calls `screen.update(milliseconds, interfaceTicks)`.
@@ -1412,13 +1417,14 @@ Update:
 - `TextureAtlas(device, pageSpec, sampling, spacing)` places rectangles on page textures it creates as they fill (`allocate`); a released place (`release`) is taken again by the next rectangle of its size. `GlyphAtlas` places its glyphs this way.
 - `BitmapFont(device, face, ...)` and `BitmapFont.load(device, provider, key, colors)` upload each face through `FontAtlasPreparation.upload(device, face, sampling)`, which prepares and commits at once on the current thread. `FontAtlasPreparation` makes one `R8` texture of coverage with the swizzle `(ONE, ONE, ONE, RED)`, white with the coverage as alpha; `INDEXED_8` pixels other than `0` are fully covered.
 - `HostWindow.setVsync(VsyncMode)`, `setWindowedSize` and `present()`: the shell calls them through `ClientDisplay`.
-- Audio streams play on `StreamVoice`s; `MusicPlayer.fadeOut` runs on `update`.
+- Audio streams play on `StreamVoice`s; `MusicPlayer.fadeOut` runs on `update`. `VideoStream.readAudio(time)` gives the next audio of a video as a `SoundClip` (`null` if none is due), which `AudioStream.queue(clip, gain)` plays.
 - A pack sound (`ResourceTypes.SOUND`) is an `EncodedSound`: the file with its `SoundEncoding`, sample rate, channels and length, not decoded. `SoundCodecs` decode it whole (`decode`, a `SoundClip`) or in parts (`open`, a `SoundStream`). A mod adds a format with its own `SoundEncoding` and `SoundCodec`.
 - `SoundBank(mixer, codecs)` decodes and uploads a sound on its first `load` and shares the buffer among equal sounds, such as two loads of one pack sound; channels borrow it (`owned` false) and the bank releases it (`release`, `close`).
 - `PlayingSound` changes its gain, pan and looping while it holds its channel, and `fadeTo(gain, milliseconds)` fades its gain linearly.
 - Buses form a tree under the master bus (`AudioBus.createChild()`); a sound plays at the gains of every bus above it, and `AudioBus.fadeTo` fades a bus. The fades run on `AudioMixer.update(time)`, which `SceneClient` calls each frame.
 - `AudioMixer.createStreamingSound(bus, stream, decoder)` plays a long sound without decoding it whole: the decoder, for example the background lane of `client.getWork()`, decodes the next part while one plays.
 - `client.getMusic()` is a `MusicPlaylist`: `play(resources, tracks)` streams a list of pack sounds and fades from the list before over `getFadeMilliseconds()`; an empty list fades out. The tracks of a list play in turn; a subclass picks the next one (`selectNextTrack`). The example mod's look plays its menu track this way.
+- `AudioMixer.createMusicChannel(bus, decoder)` gives a `MusicChannel` for one track at a time, which a `MusicPlayer` controls. `play(stream, loop)` of both streams a track that `SoundCodecs.open` opened; `play(buffer, loop)` plays a short loop from a buffer. The channel owns the track. `isPlaying()` returns `false` at the end of a track that does not loop, and the mod chooses the next one.
 - `MusicPlayer.setVolumeSource(volume)` makes the player follow a `VolumeSource` (for example a `SettingVolume` of the run's options), with its ducking and fades multiplied in. A silent volume stops the track; the mod starts a track again when it hears the volume rise, as a listener added after the player.
 - The platform packages for mods are `engine.client.platform` (`ClientPlatform`, `PlatformExtras`), `engine.client.render` (`HostWindow.getGraphicsDevice()`), `engine.client.audio` (`ClientPlatform.openAudio()`) and the `engine.client.host` interfaces (`ClientPlatform.createHost()`; `HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `setPointerClip` (a `PointerClip` the pointer stays in while the window is focused, in every pointer mode; `findPointerClip` gives it back), `createCursorSurface`, focus, clipboard, `getTextInputMethod`; `SystemPointerSpeed`, `HostTickClock`). The packages under `engine.client.lwjgl` are internal ([section 4.7](#47-api-and-versions)).
 

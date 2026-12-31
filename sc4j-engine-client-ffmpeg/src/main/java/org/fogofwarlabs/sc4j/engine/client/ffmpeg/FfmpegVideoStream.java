@@ -11,13 +11,14 @@ import org.bytedeco.ffmpeg.swscale.SwsContext;
 import org.bytedeco.javacpp.*;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.video.VideoStream;
+import org.fogofwarlabs.sc4j.engine.resource.audio.SoundClip;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -91,6 +92,7 @@ final class FfmpegVideoStream implements VideoStream {
     private static final double MILLISECONDS_PER_SECOND = 1000.0;
 
     private static final int MAXIMUM_AUDIO_CHANNELS = 2;
+    private static final int GROWTH_FACTOR = 2;
     private static final float MINIMUM_FLOAT_SAMPLE = -1f;
     private static final float MAXIMUM_FLOAT_SAMPLE = 1f;
     /**
@@ -219,7 +221,11 @@ final class FfmpegVideoStream implements VideoStream {
     private int position;
 
     private final @NotNull Deque<AVPacket> videoPackets;
-    private final @NotNull ByteArrayOutputStream audioSamples;
+    /**
+     * The decoded samples not yet returned, up to the sample count.
+     */
+    private short @NotNull [] audioSamples;
+    private int audioSampleCount;
     private long audioMilliseconds;
 
     private long frameTime;
@@ -265,7 +271,8 @@ final class FfmpegVideoStream implements VideoStream {
         STREAMS.put(this.streamId, this);
 
         this.videoPackets      = new ArrayDeque<>();
-        this.audioSamples      = new ByteArrayOutputStream();
+        this.audioSamples      = new short[0];
+        this.audioSampleCount  = 0;
         this.audioMilliseconds = 0;
 
         this.frameTime             = -1;
@@ -464,22 +471,27 @@ final class FfmpegVideoStream implements VideoStream {
     }
 
     /**
-     * Reads ahead until the audio is decoded up to a time and returns the PCM decoded since the last call.
+     * Reads ahead until the audio is decoded up to a time and returns the samples decoded since the last call, in the format of
+     * {@link #getAudioSampleRate} and {@link #getAudioChannels}.
      *
      * @param untilMilliseconds the time the audio should reach
-     * @return little-endian signed {@code 16}-bit interleaved samples, possibly empty
+     * @return the samples, or {@code null} if none were decoded
      */
     @Override
-    public byte @NotNull [] readAudio(long untilMilliseconds) {
+    public @Nullable SoundClip readAudio(long untilMilliseconds) {
         while (this.audioCodec != null && !this.inputEnded && this.audioMilliseconds < untilMilliseconds) {
             this.readPacket();
         }
 
-        byte[] samples = this.audioSamples.toByteArray();
+        if (this.audioSampleCount == 0) {
+            return null;
+        }
 
-        this.audioSamples.reset();
+        short[] samples = Arrays.copyOf(this.audioSamples, this.audioSampleCount);
 
-        return samples;
+        this.audioSampleCount = 0;
+
+        return new SoundClip(this.getAudioSampleRate(), this.getAudioChannels(), samples);
     }
 
     /**
@@ -636,8 +648,8 @@ final class FfmpegVideoStream implements VideoStream {
     }
 
     /**
-     * Decodes the read packet and appends the received audio frames as little-endian signed {@code 16}-bit samples, converted from the packed
-     * or planar FFmpeg sample format of each frame ({@link #readSample}).
+     * Decodes the read packet and appends the received audio frames as signed {@code 16}-bit samples, converted from the packed or planar
+     * FFmpeg sample format of each frame ({@link #readSample}).
      *
      * @param decoder the audio decoder
      */
@@ -655,22 +667,24 @@ final class FfmpegVideoStream implements VideoStream {
             int packedFormat = av_get_packed_sample_fmt(sampleFormat);
             int sampleBytes = av_get_bytes_per_sample(sampleFormat);
             int sourceChannels = this.frame.ch_layout().nb_channels();
-            byte[] block = new byte[sampleCount * channels * Short.BYTES];
-            int offset = 0;
+            int count = this.audioSampleCount;
+            int end = count + sampleCount * channels;
+
+            if (end > this.audioSamples.length) {
+                this.audioSamples = Arrays.copyOf(this.audioSamples, Math.max(end, this.audioSamples.length * GROWTH_FACTOR));
+            }
 
             for (int sample = 0; sample < sampleCount; sample++) {
                 for (int channel = 0; channel < channels; channel++) {
                     int plane = planar ? channel : 0;
                     int sampleIndex = planar ? sample : sample * sourceChannels + channel;
                     BytePointer planeData = this.frame.data(plane);
-                    int value = readSample(planeData, (long) sampleIndex * sampleBytes, packedFormat);
 
-                    block[offset++] = (byte) value;
-                    block[offset++] = (byte) (value >> Byte.SIZE);
+                    this.audioSamples[count++] = (short) readSample(planeData, (long) sampleIndex * sampleBytes, packedFormat);
                 }
             }
 
-            this.audioSamples.writeBytes(block);
+            this.audioSampleCount = end;
             this.audioMilliseconds += Math.round(MILLISECONDS_PER_SECOND * sampleCount / decoder.sample_rate());
         }
     }

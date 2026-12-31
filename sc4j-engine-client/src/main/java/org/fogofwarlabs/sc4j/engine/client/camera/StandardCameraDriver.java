@@ -183,7 +183,7 @@ public class StandardCameraDriver implements CameraDriver {
      * @return the created {@link CameraCommands} instance
      */
     public @NotNull CameraCommands createCommands() {
-        return new CameraCommands(this.camera, this.scroll);
+        return new CameraCommands(this.camera, this.camera, this.scroll);
     }
 
     /**

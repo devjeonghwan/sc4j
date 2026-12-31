@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.hud;
 import org.fogofwarlabs.sc4j.engine.client.console.Console;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.text.Font;
+import org.fogofwarlabs.sc4j.engine.client.text.StyledText;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
@@ -65,12 +66,13 @@ public final class MessagePanel extends Widget implements MessageDisplay {
 
 
     /**
-     * Shows a message line, the oldest line making room: adds it to the console.
+     * Shows a message line whose spans show in colours of their own, for example the name of a chat line's writer, the oldest line making room:
+     * adds it to the console.
      *
      * @param message the message
      */
     @Override
-    public void addMessage(@NotNull String message) {
+    public void addMessage(@NotNull StyledText message) {
         this.console.addLine(message);
     }
 

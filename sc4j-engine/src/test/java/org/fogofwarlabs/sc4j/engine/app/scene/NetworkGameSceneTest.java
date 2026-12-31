@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.app.scene;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.app.control.ClientControl;
+import org.fogofwarlabs.sc4j.engine.client.text.StyledText;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
@@ -13,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
 import org.fogofwarlabs.sc4j.engine.net.room.RoomSession;
+import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
 import org.fogofwarlabs.sc4j.engine.script.inspector.DevToolsClientScenario;
 import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
@@ -49,6 +51,7 @@ final class NetworkGameSceneTest {
     private static final int PLAYED_TICKS = 20;
     private static final int DESYNCED_TICKS = 80;
     private static final long WAIT_MILLISECONDS = 1000L;
+    private static final int OPAQUE_ALPHA = 0xFF;
 
     private static final @NotNull String HOST_NAME = "host";
     private static final @NotNull String JOINER_NAME = "joiner";
@@ -176,6 +179,15 @@ final class NetworkGameSceneTest {
     }
 
     /**
+     * Finds the opaque team colour a scene shows the player of a slot in.
+     */
+    private static int findTeamColor(@NotNull NetworkGameScene scene, @NotNull PlayerSlot slot) {
+        Player player = scene.getSession().getGame().getPlayer(slot.getSlotIndex());
+
+        return scene.getScreen().getView().getPlayerView(player).getColor() << Byte.SIZE | OPAQUE_ALPHA;
+    }
+
+    /**
      * Draws a random value of a game outside its ticks, so that its state differs from the states of the other machines.
      */
     private static void drawRandomValue(@NotNull Game game) {
@@ -259,7 +271,11 @@ final class NetworkGameSceneTest {
             waitUntil(() -> first.getMessages(hostScene).contains("joiner: gl hf") && second.getMessages(joinerScene).contains("host: gg"),
                       frames::run);
 
-            Assertions.assertTrue(second.getMessages(joinerScene).contains("joiner: gl hf"), "the writer sees its own line");
+            int joinerColor = findTeamColor(hostScene, findSlot(joinerScene));
+            StyledText joinerLine = StyledText.builder().append(JOINER_NAME, joinerColor).append(": gl hf").build();
+
+            Assertions.assertTrue(first.getStyledMessages(hostScene).contains(joinerLine), "the writer's name shows in its team colour");
+            Assertions.assertTrue(second.getStyledMessages(joinerScene).contains(joinerLine), "the writer sees its own line");
             Assertions.assertTrue(first.getMessages(hostScene).contains("To JOINER: gg"), first.getMessages(hostScene).toString());
             Assertions.assertTrue(first.getMessages(hostScene).contains("No player is named nobody."), first.getMessages(hostScene).toString());
 

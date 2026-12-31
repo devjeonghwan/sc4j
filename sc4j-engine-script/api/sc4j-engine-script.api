@@ -326,20 +326,64 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptTrapException exten
   public boolean isRecovered();
 }
 
+public final class org.fogofwarlabs.sc4j.engine.script.console.ScriptConsole implements org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget,java.lang.AutoCloseable {
+  public boolean isHostFile(java.lang.String);
+  public boolean isListened(java.lang.String);
+  public java.lang.String getName();
+  public java.util.Map<java.lang.String, java.lang.String> getSources();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptDebugger getDebugger();
+  public org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleCondition createCondition(java.lang.String) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+  public org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleCondition getCondition(int);
+  public static org.fogofwarlabs.sc4j.engine.script.console.ScriptConsole open(java.lang.String, org.fogofwarlabs.sc4j.base.work.WorkScope, org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector, java.util.List<? extends org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleApi>) throws java.io.IOException, org.fogofwarlabs.sc4j.engine.script.ScriptException;
+  public void close();
+  public void sendEvent(java.lang.String, java.lang.Object...);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleApi {
+  public abstract void define(org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleCondition implements java.lang.AutoCloseable {
+  public boolean test() throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+  public void close();
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition {
+  public org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition addPrelude(java.lang.String, java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition defineFunction(java.lang.String, int, org.fogofwarlabs.sc4j.engine.script.ScriptFunction);
+  public org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition definePromiseFunction(java.lang.String, int, org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleOperation);
+  public org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition setBudget(org.fogofwarlabs.sc4j.engine.script.ScriptBudget);
+  public org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition setMemoryLimit(long);
+}
+
+public interface org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleOperation {
+  public abstract void start(org.fogofwarlabs.sc4j.engine.script.ScriptCall, org.fogofwarlabs.sc4j.engine.script.console.ScriptConsolePromise) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.console.ScriptConsolePromise {
+  public boolean isSettled();
+  public void reject(java.lang.String);
+  public void resolve(java.lang.Object);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector {
   public boolean attach(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget);
   public boolean isRunning();
   public int getPort();
   public int start(int) throws java.io.IOException;
   public java.lang.String findFrontendUrl();
+  public java.lang.String findSocketUrl();
   public java.lang.String getName();
   public org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector(java.lang.String, org.fogofwarlabs.sc4j.base.work.WorkScope);
   public org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget findTarget();
   public static final java.lang.String HOST = "127.0.0.1";
+  public void addDomain(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorDomain);
   public void detach(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget);
   public void runRequests();
   public void sendConsoleMessage(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget, org.fogofwarlabs.sc4j.base.log.LogLevel, java.lang.String);
+  public void sendEvent(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorDomain, java.lang.String, java.util.Map<java.lang.String, java.lang.Object>);
   public void sendException(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget, java.lang.String, java.lang.String);
+  public void setRequestTimeout(java.time.Duration);
   public void stop();
 }
 
@@ -351,6 +395,29 @@ public interface org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorCo
 
 public interface org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorContext$ConsoleCall<T> {
   public abstract T run(org.fogofwarlabs.sc4j.engine.script.ScriptDebugValue) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+}
+
+public interface org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorDomain {
+  public abstract java.lang.String getName();
+  public abstract void handleRequest(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorRequest);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorParameterException extends java.lang.RuntimeException {
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorRequest {
+  public boolean getFlag(java.lang.String, boolean);
+  public boolean isAnswered();
+  public boolean isConnected();
+  public double getNumber(java.lang.String, double);
+  public int getInt(java.lang.String, int);
+  public java.lang.String findText(java.lang.String);
+  public java.lang.String getMethod();
+  public java.lang.String getText(java.lang.String);
+  public java.util.Map<java.lang.String, java.lang.Object> getParameters();
+  public void fail(java.lang.String);
+  public void failUnknownMethod();
+  public void reply(java.util.Map<java.lang.String, java.lang.Object>);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget {

@@ -447,7 +447,12 @@
             return evaluateConsole(scope, thisValue, source);
         }
 
-        return step.value;
+        // The generator keeps the array until the next source; without the value in it, the value lives no longer than its other references.
+        var result = [step.value[0], step.value[1]];
+
+        step.value[1] = undefined;
+
+        return result;
     }
 
     // Copies the own data properties of a scope object of a frame into an object without prototype.

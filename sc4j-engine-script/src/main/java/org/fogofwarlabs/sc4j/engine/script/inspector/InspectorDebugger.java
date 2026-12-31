@@ -548,7 +548,7 @@ final class InspectorDebugger implements ScriptDebugListener {
             return;
         }
 
-        this.inspector.runTasks(current);
+        this.inspector.runScriptTasks(current);
     }
 
     /**

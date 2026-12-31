@@ -12,10 +12,11 @@ import java.io.IOException;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 
 /**
@@ -23,17 +24,21 @@ import java.util.regex.Pattern;
  * <p>
  * The session answers the {@code Runtime} domain: {@code enable} and {@code disable}, {@code evaluate}, {@code callFunctionOn},
  * {@code getProperties}, {@code releaseObject} and {@code releaseObjectGroup}, which run on the host's thread between the calls of the
- * machine or within a pause of the debugger ({@link #runTask}), and {@code compileScript}, {@code globalLexicalScopeNames},
+ * machine or within a pause of the debugger ({@link #runRequest}), and {@code compileScript}, {@code globalLexicalScopeNames},
  * {@code getIsolateId} and {@code getHeapUsage}, which it answers at once. Of the {@code Debugger} domain it answers {@code enable}, which
  * sends a {@code Debugger.scriptParsed} event for each script file of the target, {@code getScriptSource}, the breakpoints by URL with their
  * conditions, the pause on exceptions, the pause request, {@code resume} and the steps at once, and {@code evaluateOnCallFrame} within the
- * pause ({@link InspectorDebugger}). Any other method, of any domain, gets an empty result.
+ * pause ({@link InspectorDebugger}). The methods of a domain that the host added ({@link ScriptInspectorDomain}) go to the domain, except
+ * {@code enable} and {@code disable}, which the session answers. Any other method, of any domain, gets an empty result.
+ * <p>
+ * {@code evaluate} and {@code callFunctionOn} with {@code awaitPromise} are answered when the promise settles ({@link InspectorPromises}).
  * <p>
  * An evaluation with {@code throwOnSideEffect}, which DevTools sends while the console's text is typed, runs only a name or a chain of property
  * reads, as an inspection; any other text is refused. A request that waits longer than the timeout, while the host runs no requests and the
  * debugger does not pause, is answered with an error.
  * <p>
- * One task of the server's lane reads the connection and one writes it; the host's thread or the pause runs the tasks.
+ * One task of the server's lane reads the connection and one writes it; the host's thread or the pause runs the tasks. When the inspector
+ * stops, the session answers its open requests with an error and sends what waits before the close frame.
  */
 final class InspectorSession {
     /**
@@ -41,13 +46,15 @@ final class InspectorSession {
      */
     static final int MAXIMUM_MESSAGE_LENGTH = 16 * 1024 * 1024;
 
-    private static final int OUTGOING_LIMIT = 10_000;
     private static final long WRITER_POLL_MILLISECONDS = 250;
     private static final @NotNull String WRITER_LABEL = "devtools-writer";
 
-    private static final int SERVER_ERROR = -32000;
+    private static final @NotNull String ENABLE_METHOD = "enable";
+    private static final @NotNull String DISABLE_METHOD = "disable";
+
     private static final @NotNull String NO_TARGET_MESSAGE = "No script machine is attached.";
     private static final @NotNull String NO_RUN_MESSAGE = "The host ran no requests: it is paused or has ended.";
+    private static final @NotNull String STOPPED_MESSAGE = "The inspector stopped.";
     private static final @NotNull String NO_OBJECT_MESSAGE = "Could not find object with given id";
     private static final @NotNull String NO_CONTEXT_MESSAGE = "Cannot find context with specified id";
     private static final @NotNull String NO_SCRIPT_MESSAGE = "No script for id: {0}";
@@ -74,29 +81,11 @@ final class InspectorSession {
     );
 
     /**
-     * Represents a call that the console runs and that answers a request.
+     * Represents a call that the console runs and that gives the result of a request, or {@code null} if the answer follows later.
      */
     @FunctionalInterface
     private interface ConsoleRequest {
-        @NotNull Map<String, Object> run(@NotNull ScriptDebugger debugger, @NotNull ScriptDebugValue scope) throws ScriptException;
-    }
-
-    private static @NotNull Map<String, Object> createResponse(long requestId, @NotNull String key, @NotNull Map<String, Object> value) {
-        Map<String, Object> response = new LinkedHashMap<>();
-
-        response.put("id", requestId);
-        response.put(key, value);
-
-        return response;
-    }
-
-    private static @NotNull Map<String, Object> createError(@NotNull String message) {
-        Map<String, Object> error = new LinkedHashMap<>();
-
-        error.put("code", SERVER_ERROR);
-        error.put("message", message);
-
-        return error;
+        @Nullable Map<String, Object> run(@NotNull ScriptDebugger debugger, @NotNull ScriptDebugValue scope) throws ScriptException;
     }
 
     /**
@@ -151,20 +140,17 @@ final class InspectorSession {
         return offset >= 0 && offset + Math.max(error.getColumn() - 1, 0) > source.stripTrailing().length() - 1;
     }
 
-    private static @Nullable String findString(@NotNull Map<String, Object> parameters, @NotNull String key) {
-        return parameters.get(key) instanceof String value ? value : null;
-    }
-
-    private static @NotNull String requireString(@NotNull Map<String, Object> parameters, @NotNull String key) {
-        if (!(parameters.get(key) instanceof String value)) {
-            throw Exceptions.newIllegalArgumentException("Invalid parameters: {0} is missing.", key);
+    /**
+     * Answers a request that cannot run: an evaluation with an error result, a release with an empty result, anything else with an error.
+     */
+    private static void answerUnavailable(@NotNull ScriptInspectorRequest request, @NotNull String message) {
+        switch (request.getQualifiedMethod()) {
+            case "Runtime.evaluate",
+                 "Runtime.callFunctionOn",
+                 "Debugger.evaluateOnCallFrame" -> request.reply(createRefusalResult("Error: " + message));
+            case "Runtime.releaseObject", "Runtime.releaseObjectGroup" -> request.reply(Map.of());
+            default -> request.fail(message);
         }
-
-        return value;
-    }
-
-    private static boolean isSet(@NotNull Map<String, Object> parameters, @NotNull String key) {
-        return Boolean.TRUE.equals(parameters.get(key));
     }
 
     @SuppressWarnings("unchecked")
@@ -181,15 +167,19 @@ final class InspectorSession {
     private final @NotNull String targetId;
     private final @NotNull WorkLane lane;
 
-    private final @NotNull BlockingQueue<String> outgoing;
-    private final @NotNull Queue<InspectorTask> pending;
+    private final @NotNull InspectorOutput output;
+    private final @NotNull Set<@NotNull ScriptInspectorRequest> openRequests;
+    private final @NotNull Queue<@NotNull InspectorScriptTask> pending;
 
     private final @NotNull InspectorObjects objects;
 
     private volatile boolean runtimeEnabled;
     private volatile boolean debuggerEnabled;
+    private final @NotNull Set<@NotNull String> enabledDomains;
 
-    private volatile boolean closed;
+    private volatile boolean finishing;
+    private final @NotNull CountDownLatch written;
+    private final @NotNull AtomicBoolean closed;
 
     /**
      * Creates an {@link InspectorSession} instance over a connection whose WebSocket handshake is done.
@@ -210,15 +200,26 @@ final class InspectorSession {
         this.targetId = targetId;
         this.lane     = lane;
 
-        this.outgoing = new LinkedBlockingQueue<>(OUTGOING_LIMIT);
-        this.pending  = new ConcurrentLinkedQueue<>();
+        this.output       = new InspectorOutput(inspector::createDroppedLinesMessage);
+        this.openRequests = ConcurrentHashMap.newKeySet();
+        this.pending      = new ConcurrentLinkedQueue<>();
 
         this.objects = new InspectorObjects();
 
         this.runtimeEnabled  = false;
         this.debuggerEnabled = false;
+        this.enabledDomains  = ConcurrentHashMap.newKeySet();
 
-        this.closed = false;
+        this.finishing = false;
+        this.written   = new CountDownLatch(1);
+        this.closed    = new AtomicBoolean(false);
+    }
+
+    /**
+     * @return {@code true} if the connection closed, {@code false} otherwise
+     */
+    boolean isClosed() {
+        return this.closed.get();
     }
 
     /**
@@ -241,7 +242,7 @@ final class InspectorSession {
      * @return {@code true} if the session receives the {@code Debugger} events, {@code false} otherwise
      */
     boolean isDebuggerEnabled() {
-        return this.debuggerEnabled && !this.closed;
+        return this.debuggerEnabled && !this.isClosed();
     }
 
     /**
@@ -251,6 +252,16 @@ final class InspectorSession {
      */
     void setDebuggerEnabled(boolean debuggerEnabled) {
         this.debuggerEnabled = debuggerEnabled;
+    }
+
+    /**
+     * Tells whether the session receives the events of an added domain.
+     *
+     * @param domainName the name of the domain
+     * @return {@code true} if the session has the domain enabled, {@code false} otherwise
+     */
+    boolean isDomainEnabled(@NotNull String domainName) {
+        return this.enabledDomains.contains(domainName);
     }
 
 
@@ -268,7 +279,7 @@ final class InspectorSession {
         }
 
         try {
-            for (String message = this.connection.readMessage(); message != null && !this.closed; message = this.connection.readMessage()) {
+            for (String message = this.connection.readMessage(); message != null && !this.isClosed(); message = this.connection.readMessage()) {
                 this.handleMessage(message);
             }
         } catch (IOException exception) {
@@ -278,10 +289,13 @@ final class InspectorSession {
         }
     }
 
+    /**
+     * Writes the messages until the connection closes, or until the output ended and is empty; then sends the close frame.
+     */
     private void writeMessages() {
         try {
-            while (!this.closed) {
-                String message = this.outgoing.poll(WRITER_POLL_MILLISECONDS, TimeUnit.MILLISECONDS);
+            while (!this.isClosed() && !this.output.isFinished()) {
+                String message = this.output.poll(WRITER_POLL_MILLISECONDS);
 
                 if (message != null) {
                     this.connection.writeText(message);
@@ -289,11 +303,17 @@ final class InspectorSession {
 
                 this.expireTasks();
             }
+
+            if (!this.isClosed()) {
+                this.connection.close(WebSocketConnection.CLOSE_GOING_AWAY);
+            }
         } catch (IOException exception) {
             this.close();
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             this.close();
+        } finally {
+            this.written.countDown();
         }
     }
 
@@ -302,15 +322,16 @@ final class InspectorSession {
      */
     private void expireTasks() {
         long now = System.nanoTime();
+        long timeout = this.inspector.getRequestTimeoutNanoseconds();
 
-        for (Iterator<InspectorTask> iterator = this.pending.iterator(); iterator.hasNext(); ) {
-            InspectorTask task = iterator.next();
+        for (Iterator<InspectorScriptTask> iterator = this.pending.iterator(); iterator.hasNext(); ) {
+            InspectorScriptTask task = iterator.next();
 
             if (task.isClaimed()) {
                 iterator.remove();
-            } else if (now - task.getCreatedNanoseconds() > ScriptInspector.TASK_TIMEOUT_NANOSECONDS && task.claim()) {
+            } else if (now - task.getCreatedNanoseconds() > timeout && task.claim()) {
                 iterator.remove();
-                this.answerUnavailable(task.getRequestId(), task.getMethod(), NO_RUN_MESSAGE);
+                answerUnavailable(task.getRequest(), NO_RUN_MESSAGE);
             }
         }
     }
@@ -328,116 +349,133 @@ final class InspectorSession {
             return;
         }
 
-        long requestId = id.longValue();
-        Map<String, Object> parameters = findObject(message.get("params"));
+        ScriptInspectorRequest request = new ScriptInspectorRequest(this, id.longValue(), method, findObject(message.get("params")));
+
+        this.openRequests.add(request);
+
+        if (this.finishing) {
+            request.fail(STOPPED_MESSAGE);
+
+            return;
+        }
+
+        ScriptInspectorDomain domain = this.inspector.findDomain(request.getDomainName());
 
         try {
-            this.dispatch(requestId, method, parameters);
+            if (domain == null) {
+                this.dispatch(request);
+            } else {
+                this.dispatch(request, domain);
+            }
         } catch (RuntimeException exception) {
-            this.send(createResponse(requestId, "error", createError(String.valueOf(exception.getMessage()))));
+            request.fail(exception);
         }
     }
 
-    private void dispatch(long requestId, @NotNull String method, @NotNull Map<String, Object> parameters) {
+    /**
+     * Answers whether an added domain is enabled, and queues any other request of the domain for the host's thread.
+     */
+    private void dispatch(@NotNull ScriptInspectorRequest request, @NotNull ScriptInspectorDomain domain) {
+        switch (request.getMethod()) {
+            case ENABLE_METHOD -> {
+                this.enabledDomains.add(domain.getName());
+                request.reply(Map.of());
+            }
+            case DISABLE_METHOD -> {
+                this.enabledDomains.remove(domain.getName());
+                request.reply(Map.of());
+            }
+            default -> this.inspector.queue(domain, request);
+        }
+    }
+
+    private void dispatch(@NotNull ScriptInspectorRequest request) {
         InspectorDebugger debugger = this.inspector.getDebugger();
 
-        switch (method) {
+        switch (request.getQualifiedMethod()) {
             case "Runtime.enable" -> {
                 this.inspector.enableRuntime(this);
-                this.reply(requestId, Map.of());
+                request.reply(Map.of());
             }
             case "Runtime.disable" -> {
                 this.runtimeEnabled = false;
-                this.reply(requestId, Map.of());
+                request.reply(Map.of());
             }
             case "Runtime.evaluate",
                  "Runtime.callFunctionOn",
                  "Runtime.getProperties",
                  "Runtime.releaseObject",
                  "Runtime.releaseObjectGroup",
-                 "Debugger.evaluateOnCallFrame" -> this.queueTask(requestId, method, parameters);
-            case "Runtime.compileScript" -> this.reply(requestId, this.compileScript(parameters));
-            case "Runtime.globalLexicalScopeNames" -> this.reply(requestId, Map.of("names", List.of()));
-            case "Runtime.getIsolateId" -> this.reply(requestId, Map.of("id", this.targetId));
-            case "Runtime.getHeapUsage" -> this.reply(requestId, Map.of("usedSize", 0, "totalSize", 0));
+                 "Debugger.evaluateOnCallFrame" -> this.queueTask(request);
+            case "Runtime.compileScript" -> request.reply(this.compileScript(request));
+            case "Runtime.globalLexicalScopeNames" -> request.reply(Map.of("names", List.of()));
+            case "Runtime.getIsolateId" -> request.reply(Map.of("id", this.targetId));
+            case "Runtime.getHeapUsage" -> request.reply(Map.of("usedSize", 0, "totalSize", 0));
             case "Debugger.enable" -> {
-                this.reply(requestId, Map.of("debuggerId", this.targetId));
+                request.reply(Map.of("debuggerId", this.targetId));
                 this.inspector.enableDebugger(this);
             }
             case "Debugger.disable" -> {
                 this.debuggerEnabled = false;
-                this.reply(requestId, Map.of());
+                request.reply(Map.of());
                 debugger.updateEnabled();
             }
             case "Debugger.getScriptSource" -> {
-                String source = this.findScriptSource(requireString(parameters, "scriptId"));
+                String source = this.findScriptSource(request.getText("scriptId"));
 
-                this.reply(requestId, Map.of("scriptSource", source));
+                request.reply(Map.of("scriptSource", source));
             }
-            case "Debugger.getPossibleBreakpoints" -> this.reply(requestId, Map.of("locations", List.of()));
-            case "Debugger.setBreakpointByUrl" -> this.reply(requestId, this.setBreakpointByUrl(parameters));
+            case "Debugger.getPossibleBreakpoints" -> request.reply(Map.of("locations", List.of()));
+            case "Debugger.setBreakpointByUrl" -> request.reply(this.setBreakpointByUrl(request));
             case "Debugger.removeBreakpoint" -> {
-                debugger.removeBreakpoint(requireString(parameters, "breakpointId"));
-                this.reply(requestId, Map.of());
+                debugger.removeBreakpoint(request.getText("breakpointId"));
+                request.reply(Map.of());
             }
             case "Debugger.setBreakpointsActive" -> {
-                debugger.setActive(isSet(parameters, "active"));
-                this.reply(requestId, Map.of());
+                debugger.setActive(request.getFlag("active", false));
+                request.reply(Map.of());
             }
             case "Debugger.setPauseOnExceptions" -> {
-                debugger.setExceptionPause(EXCEPTION_PAUSES.getOrDefault(findString(parameters, "state"), ScriptDebugger.ExceptionPause.NONE));
-                this.reply(requestId, Map.of());
+                debugger.setExceptionPause(EXCEPTION_PAUSES.getOrDefault(request.getText("state"), ScriptDebugger.ExceptionPause.NONE));
+                request.reply(Map.of());
             }
             case "Debugger.pause" -> {
                 debugger.requestPause();
-                this.reply(requestId, Map.of());
+                request.reply(Map.of());
             }
             case "Debugger.resume" -> {
                 debugger.resume(InspectorDebugger.Step.NONE);
-                this.reply(requestId, Map.of());
+                request.reply(Map.of());
             }
             case "Debugger.stepOver" -> {
                 debugger.resume(InspectorDebugger.Step.OVER);
-                this.reply(requestId, Map.of());
+                request.reply(Map.of());
             }
             case "Debugger.stepInto" -> {
                 debugger.resume(InspectorDebugger.Step.INTO);
-                this.reply(requestId, Map.of());
+                request.reply(Map.of());
             }
             case "Debugger.stepOut" -> {
                 debugger.resume(InspectorDebugger.Step.OUT);
-                this.reply(requestId, Map.of());
+                request.reply(Map.of());
             }
             case "Debugger.setBreakpoint",
-                 "Debugger.setBreakpointOnFunctionCall" -> this.send(createResponse(requestId, "error", createError(NO_BREAKPOINTS_MESSAGE)));
-            default -> this.reply(requestId, Map.of());
+                 "Debugger.setBreakpointOnFunctionCall" -> request.fail(NO_BREAKPOINTS_MESSAGE);
+            default -> request.reply(Map.of());
         }
     }
 
-    private void queueTask(long requestId, @NotNull String method, @NotNull Map<String, Object> parameters) {
+    private void queueTask(@NotNull ScriptInspectorRequest request) {
         if (this.inspector.findInspected() == null) {
-            this.answerUnavailable(requestId, method, NO_TARGET_MESSAGE);
+            answerUnavailable(request, NO_TARGET_MESSAGE);
 
             return;
         }
 
-        InspectorTask task = new InspectorTask(this, requestId, method, parameters, System.nanoTime());
+        InspectorScriptTask task = new InspectorScriptTask(request, System.nanoTime());
 
         this.pending.add(task);
         this.inspector.queue(task);
-    }
-
-    /**
-     * Answers a request that cannot run: an evaluation with an error result, a release with an empty result, anything else with an error.
-     */
-    private void answerUnavailable(long requestId, @NotNull String method, @NotNull String message) {
-        switch (method) {
-            case "Runtime.evaluate",
-                 "Runtime.callFunctionOn",
-                 "Debugger.evaluateOnCallFrame" -> this.reply(requestId, createRefusalResult("Error: " + message));
-            case "Runtime.releaseObject", "Runtime.releaseObjectGroup" -> this.reply(requestId, Map.of());
-            default -> this.send(createResponse(requestId, "error", createError(message)));
-        }
     }
 
     /**
@@ -445,8 +483,8 @@ final class InspectorSession {
      * compiles the text without running it, at once on the session's thread: within a pause as a task of the pause, else as one machine call
      * between the calls of the host's thread.
      */
-    private @NotNull Map<String, Object> compileScript(@NotNull Map<String, Object> parameters) {
-        String expression = requireString(parameters, "expression");
+    private @NotNull Map<String, Object> compileScript(@NotNull ScriptInspectorRequest request) {
+        String expression = request.getText("expression");
         InspectedTarget target = this.inspector.findInspected();
 
         if (target == null) {
@@ -482,17 +520,17 @@ final class InspectorSession {
      * first lines with code from that line on, in each script file of the attached target that it matches and whose code at that line the
      * machine holds ({@link InspectorDebugger#findLocations}).
      */
-    private @NotNull Map<String, Object> setBreakpointByUrl(@NotNull Map<String, Object> parameters) {
-        String url = findString(parameters, "url");
-        String urlRegex = findString(parameters, "urlRegex");
+    private @NotNull Map<String, Object> setBreakpointByUrl(@NotNull ScriptInspectorRequest request) {
+        String url = request.findText("url");
+        String urlRegex = request.findText("urlRegex");
 
-        if (url == null && urlRegex == null || !(parameters.get("lineNumber") instanceof Number lineNumber)) {
+        if (url == null && urlRegex == null || !(request.getParameters().get("lineNumber") instanceof Number lineNumber)) {
             throw Exceptions.newIllegalArgumentException("Invalid parameters: url or urlRegex and lineNumber are missing.");
         }
 
         int line = lineNumber.intValue();
         String id = this.inspector.getDebugger().addBreakpoint(this, url, url == null ? Pattern.compile(urlRegex) : null, line + 1,
-                                                               findString(parameters, "condition"));
+                                                               request.findText("condition"));
         InspectedTarget target = this.inspector.findInspected();
         List<Object> locations = new ArrayList<>();
         Map<String, Object> result = new LinkedHashMap<>();
@@ -651,57 +689,89 @@ final class InspectorSession {
     }
 
     /**
-     * Runs a task on the host's thread between the calls of the machine or within a pause, and answers it.
+     * Runs a request on the host's thread between the calls of the machine or within a pause, and answers it, unless it waits for a promise.
      *
-     * @param task   the task, claimed by the caller
-     * @param target the attached target
+     * @param request the request
+     * @param target  the attached target
      */
-    void runTask(@NotNull InspectorTask task, @NotNull InspectedTarget target) {
-        Map<String, Object> parameters = task.getParameters();
-
-        this.pending.remove(task);
-
+    void runRequest(@NotNull ScriptInspectorRequest request, @NotNull InspectedTarget target) {
         try {
-            Map<String, Object> result = switch (task.getMethod()) {
-                case "Runtime.evaluate" -> this.evaluate(parameters, target);
-                case "Runtime.callFunctionOn" -> this.callFunctionOn(parameters, target);
-                case "Runtime.getProperties" -> this.getProperties(parameters, target);
-                case "Debugger.evaluateOnCallFrame" -> this.evaluateOnCallFrame(parameters, target);
+            Map<String, Object> result = switch (request.getQualifiedMethod()) {
+                case "Runtime.evaluate" -> this.evaluate(request, target);
+                case "Runtime.callFunctionOn" -> this.callFunctionOn(request, target);
+                case "Runtime.getProperties" -> this.getProperties(request, target);
+                case "Debugger.evaluateOnCallFrame" -> this.evaluateOnCallFrame(request, target);
                 case "Runtime.releaseObject" -> {
-                    this.objects.release(target, requireString(parameters, "objectId"));
+                    this.objects.release(target, request.getText("objectId"));
 
                     yield Map.of();
                 }
                 case "Runtime.releaseObjectGroup" -> {
-                    this.objects.releaseGroup(target, requireString(parameters, "objectGroup"));
+                    this.objects.releaseGroup(target, request.getText("objectGroup"));
 
                     yield Map.of();
                 }
                 default -> Map.of();
             };
 
-            this.reply(task.getRequestId(), result);
+            if (result != null) {
+                request.reply(result);
+            }
         } catch (RuntimeException exception) {
-            this.send(createResponse(task.getRequestId(), "error", createError(String.valueOf(exception.getMessage()))));
+            request.fail(exception);
         }
+    }
+
+    /**
+     * Answers a request whose promise settled, on the host's thread between the calls of the machine.
+     *
+     * @param request the request
+     * @param target  the attached target
+     * @param origin  the group and execution context of the result
+     * @param state   the state object of the promise, which is released
+     */
+    void answerSettled(@NotNull ScriptInspectorRequest request, @NotNull InspectedTarget target, @NotNull InspectorObjects.Origin origin,
+                       @NotNull ScriptDebugValue state) {
+        try {
+            Map<String, Object> result = this.runConsole(target, origin, (debugger, scope) -> {
+                return this.createResult(target, debugger.callFunction(InspectorPromises.UNWRAP_FUNCTION, state), origin, request);
+            });
+
+            request.reply(Objects.requireNonNull(result));
+        } catch (RuntimeException exception) {
+            request.fail(exception);
+        } finally {
+            target.getDebugger().release(state);
+        }
+    }
+
+    /**
+     * Releases the objects of the session and drops its waits for promises, on the host's thread between the calls of the machine or within
+     * a pause.
+     *
+     * @param target the attached target
+     */
+    void releaseObjects(@NotNull InspectedTarget target) {
+        this.inspector.getPromises().drop(target, this);
+        this.objects.releaseAll(target);
     }
 
     /**
      * Runs {@code Runtime.evaluate}: the expression in the scope of the requested execution context; with the command line API its value
      * becomes {@code $_} of the scope.
      */
-    private @NotNull Map<String, Object> evaluate(@NotNull Map<String, Object> parameters, @NotNull InspectedTarget target) {
-        String expression = requireString(parameters, "expression");
-        InspectedTarget.ExecutionContext context = this.findContext(parameters, target, "contextId");
-        boolean throwOnSideEffect = isSet(parameters, "throwOnSideEffect");
+    private @Nullable Map<String, Object> evaluate(@NotNull ScriptInspectorRequest request, @NotNull InspectedTarget target) {
+        String expression = request.getText("expression");
+        InspectedTarget.ExecutionContext context = this.findContext(request, target, "contextId");
+        boolean throwOnSideEffect = request.getFlag("throwOnSideEffect", false);
 
         if (throwOnSideEffect && !PROPERTY_READS.matcher(expression).matches()) {
             return createRefusalResult(SIDE_EFFECT_DESCRIPTION);
         }
 
-        String group = Objects.requireNonNullElse(findString(parameters, "objectGroup"), "");
+        String group = Objects.requireNonNullElse(request.findText("objectGroup"), "");
         InspectorObjects.Origin origin = new InspectorObjects.Origin(group, context, throwOnSideEffect);
-        boolean lastResult = isSet(parameters, "includeCommandLineAPI") && !throwOnSideEffect;
+        boolean lastResult = request.getFlag("includeCommandLineAPI", false) && !throwOnSideEffect;
 
         return this.runConsole(target, origin, (debugger, scope) -> {
             ScriptDebugResult result = debugger.evaluate(scope, scope, expression);
@@ -710,33 +780,33 @@ final class InspectorSession {
                 debugger.release(debugger.callFunction(SET_LAST_RESULT_FUNCTION, scope, result.getValue()).getValue());
             }
 
-            return this.createResult(target, result, origin, parameters);
+            return this.createAwaitedResult(target, result, origin, request);
         });
     }
 
     /**
      * Runs {@code Runtime.callFunctionOn}: a function declaration called on an object by id, or on the console's scope.
      */
-    private @NotNull Map<String, Object> callFunctionOn(@NotNull Map<String, Object> parameters, @NotNull InspectedTarget target) {
-        String declaration = requireString(parameters, "functionDeclaration");
-        String objectId = findString(parameters, "objectId");
+    private @Nullable Map<String, Object> callFunctionOn(@NotNull ScriptInspectorRequest request, @NotNull InspectedTarget target) {
+        String declaration = request.getText("functionDeclaration");
+        String objectId = request.findText("objectId");
         InspectorObjects.Entry thisEntry = objectId == null ? null : this.requireEntry(objectId);
-        String group = Objects.requireNonNullElse(findString(parameters, "objectGroup"), "");
+        String group = Objects.requireNonNullElse(request.findText("objectGroup"), "");
         InspectorObjects.Origin origin;
 
         if (thisEntry != null) {
             origin = new InspectorObjects.Origin(group, thisEntry.getOrigin().getContext(), thisEntry.getOrigin().isInspection());
         } else {
-            String idKey = parameters.containsKey("executionContextId") ? "executionContextId" : "contextId";
+            String idKey = request.getParameters().containsKey("executionContextId") ? "executionContextId" : "contextId";
 
-            origin = new InspectorObjects.Origin(group, this.findContext(parameters, target, idKey), false);
+            origin = new InspectorObjects.Origin(group, this.findContext(request, target, idKey), false);
         }
 
-        if (isSet(parameters, "throwOnSideEffect")) {
+        if (request.getFlag("throwOnSideEffect", false)) {
             return createRefusalResult(SIDE_EFFECT_DESCRIPTION);
         }
 
-        List<?> arguments = parameters.get("arguments") instanceof List<?> list ? list : List.of();
+        List<?> arguments = request.getParameters().get("arguments") instanceof List<?> list ? list : List.of();
 
         return this.runConsole(target, origin, (debugger, scope) -> {
             List<ScriptDebugValue> temporaries = new ArrayList<>();
@@ -750,7 +820,7 @@ final class InspectorSession {
 
                 ScriptDebugValue thisValue = thisEntry == null ? scope : thisEntry.getValue();
 
-                return this.createResult(target, debugger.callFunction(declaration, thisValue, values), origin, parameters);
+                return this.createAwaitedResult(target, debugger.callFunction(declaration, thisValue, values), origin, request);
             } finally {
                 for (ScriptDebugValue temporary : temporaries) {
                     debugger.release(temporary);
@@ -762,12 +832,12 @@ final class InspectorSession {
     /**
      * Runs {@code Runtime.getProperties}: the properties of an object by id, read in the object's execution context.
      */
-    private @NotNull Map<String, Object> getProperties(@NotNull Map<String, Object> parameters, @NotNull InspectedTarget target) {
-        InspectorObjects.Entry entry = this.requireEntry(requireString(parameters, "objectId"));
-        boolean ownProperties = isSet(parameters, "ownProperties");
-        boolean accessorPropertiesOnly = isSet(parameters, "accessorPropertiesOnly");
-        boolean nonIndexedOnly = isSet(parameters, "nonIndexedPropertiesOnly");
-        boolean preview = isSet(parameters, "generatePreview");
+    private @NotNull Map<String, Object> getProperties(@NotNull ScriptInspectorRequest request, @NotNull InspectedTarget target) {
+        InspectorObjects.Entry entry = this.requireEntry(request.getText("objectId"));
+        boolean ownProperties = request.getFlag("ownProperties", false);
+        boolean accessorPropertiesOnly = request.getFlag("accessorPropertiesOnly", false);
+        boolean nonIndexedOnly = request.getFlag("nonIndexedPropertiesOnly", false);
+        boolean preview = request.getFlag("generatePreview", false);
 
         InspectorObjects.Origin origin = entry.getOrigin();
 
@@ -788,23 +858,23 @@ final class InspectorSession {
     /**
      * Runs {@code Debugger.evaluateOnCallFrame}: the expression in the scopes of a frame of the paused call, within the default context.
      */
-    private @NotNull Map<String, Object> evaluateOnCallFrame(@NotNull Map<String, Object> parameters, @NotNull InspectedTarget target) {
-        ScriptDebugFrame frame = this.inspector.getDebugger().findPausedFrame(requireString(parameters, "callFrameId"));
-        String expression = requireString(parameters, "expression");
+    private @Nullable Map<String, Object> evaluateOnCallFrame(@NotNull ScriptInspectorRequest request, @NotNull InspectedTarget target) {
+        ScriptDebugFrame frame = this.inspector.getDebugger().findPausedFrame(request.getText("callFrameId"));
+        String expression = request.getText("expression");
 
         if (frame == null) {
             throw Exceptions.newIllegalArgumentException(NO_CALL_FRAME_MESSAGE);
         }
 
-        if (isSet(parameters, "throwOnSideEffect") && !PROPERTY_READS.matcher(expression).matches()) {
+        if (request.getFlag("throwOnSideEffect", false) && !PROPERTY_READS.matcher(expression).matches()) {
             return createRefusalResult(SIDE_EFFECT_DESCRIPTION);
         }
 
-        String group = Objects.requireNonNullElse(findString(parameters, "objectGroup"), "");
+        String group = Objects.requireNonNullElse(request.findText("objectGroup"), "");
         InspectorObjects.Origin origin = new InspectorObjects.Origin(group, target.getDefaultContext(), false);
 
         return this.runConsole(target, origin, (debugger, scope) -> {
-            return this.createResult(target, debugger.evaluate(frame, expression), origin, parameters);
+            return this.createResult(target, debugger.evaluate(frame, expression), origin, request);
         });
     }
 
@@ -812,15 +882,45 @@ final class InspectorSession {
      * Runs a call of console code in the origin's execution context; an error that ends the call, such as the step limit, becomes the result's
      * exception details.
      */
-    private @NotNull Map<String, Object> runConsole(@NotNull InspectedTarget target, @NotNull InspectorObjects.Origin origin,
-                                                    @NotNull ConsoleRequest request) {
+    private @Nullable Map<String, Object> runConsole(@NotNull InspectedTarget target, @NotNull InspectorObjects.Origin origin,
+                                                     @NotNull ConsoleRequest request) {
         ScriptDebugger debugger = target.getDebugger();
         ScriptInspectorContext context = origin.getContext().getContext();
 
         try {
-            return Objects.requireNonNull(context.run(debugger, origin.isInspection(), scope -> request.run(debugger, scope)));
+            return context.run(debugger, origin.isInspection(), scope -> request.run(debugger, scope));
         } catch (ScriptException exception) {
             return createExceptionResult(this.objects.createExceptionDetails(target, exception));
+        }
+    }
+
+    /**
+     * Creates the result of a call as {@link #createResult} does, or returns {@code null} when the request awaits the promise that the call
+     * returned: the request is then answered when the promise settles.
+     */
+    private @Nullable Map<String, Object> createAwaitedResult(@NotNull InspectedTarget target, @NotNull ScriptDebugResult result,
+                                                              @NotNull InspectorObjects.Origin origin,
+                                                              @NotNull ScriptInspectorRequest request) throws ScriptException {
+        ScriptDebugValue promise = result.getValue();
+
+        if (result.isThrown() || promise.getSubtype() != ScriptDebugValue.Subtype.PROMISE || !request.getFlag("awaitPromise", false)) {
+            return this.createResult(target, result, origin, request);
+        }
+
+        ScriptDebugger debugger = target.getDebugger();
+
+        try {
+            ScriptDebugResult watched = debugger.callFunction(InspectorPromises.WATCH_FUNCTION, promise);
+
+            if (watched.isThrown()) {
+                return this.createResult(target, watched, origin, request);
+            }
+
+            this.inspector.getPromises().add(request, origin, watched.getValue());
+
+            return null;
+        } finally {
+            debugger.release(promise);
         }
     }
 
@@ -830,16 +930,16 @@ final class InspectorSession {
      */
     private @NotNull Map<String, Object> createResult(@NotNull InspectedTarget target, @NotNull ScriptDebugResult result,
                                                       @NotNull InspectorObjects.Origin origin,
-                                                      @NotNull Map<String, Object> parameters) throws ScriptException {
+                                                      @NotNull ScriptInspectorRequest request) throws ScriptException {
         if (result.isThrown()) {
             return createExceptionResult(this.objects.createExceptionDetails(target, result.getValue(), origin));
         }
 
         Map<String, Object> created = new LinkedHashMap<>();
 
-        created.put("result", isSet(parameters, "returnByValue") ? this.objects.createValueObject(target.getDebugger(), result.getValue())
+        created.put("result", request.getFlag("returnByValue", false) ? this.objects.createValueObject(target.getDebugger(), result.getValue())
                                                                  : this.objects.createRemoteObject(target, result.getValue(), origin,
-                                                                                                   isSet(parameters, "generatePreview")));
+                                                                                                   request.getFlag("generatePreview", false)));
 
         return created;
     }
@@ -893,10 +993,10 @@ final class InspectorSession {
         return entry;
     }
 
-    private @NotNull InspectedTarget.ExecutionContext findContext(@NotNull Map<String, Object> parameters, @NotNull InspectedTarget target,
+    private @NotNull InspectedTarget.ExecutionContext findContext(@NotNull ScriptInspectorRequest request, @NotNull InspectedTarget target,
                                                                   @NotNull String idKey) {
-        int contextId = parameters.get(idKey) instanceof Number number ? number.intValue() : -1;
-        InspectedTarget.ExecutionContext context = target.findContext(contextId, findString(parameters, "uniqueContextId"));
+        int contextId = request.getInt(idKey, -1);
+        InspectedTarget.ExecutionContext context = target.findContext(contextId, request.findText("uniqueContextId"));
 
         if (context == null) {
             throw Exceptions.newIllegalArgumentException(NO_CONTEXT_MESSAGE);
@@ -905,54 +1005,105 @@ final class InspectorSession {
         return context;
     }
 
-    private void reply(long requestId, @NotNull Map<String, Object> result) {
-        this.send(createResponse(requestId, "result", result));
-    }
-
     /**
-     * Sends a message, as JSON, through the writer thread; a session whose writer falls too far behind is closed.
+     * Sends an event, as JSON, through the writer.
      *
-     * @param message the message
+     * @param message the event
      */
-    void send(@NotNull Map<String, Object> message) {
+    private void send(@NotNull Map<String, Object> message) {
         this.sendText(JsonWriterUtils.write(message));
     }
 
     /**
-     * Sends a message, already JSON, through the writer thread; a session whose writer falls too far behind is closed without a close frame;
-     * the caller never waits for the connection.
+     * Sends the answer of a request through the writer.
+     *
+     * @param request the request
+     * @param message the answer, already JSON
+     */
+    void sendAnswer(@NotNull ScriptInspectorRequest request, @NotNull String message) {
+        this.openRequests.remove(request);
+
+        this.sendText(message);
+    }
+
+    /**
+     * Sends a message, already JSON, through the writer; a session whose writer falls too far behind is closed without a close frame; the
+     * caller never waits for the connection.
      *
      * @param message the message
      */
     void sendText(@NotNull String message) {
-        if (!this.closed && !this.outgoing.offer(message)) {
-            this.closed = true;
-
-            this.closeSocket();
-            this.inspector.removeSession(this);
+        if (!this.isClosed() && !this.output.add(message)) {
+            this.cut();
         }
     }
 
     /**
-     * Closes the connection and leaves the inspector's sessions; the tasks that wait are answered by no one.
+     * Sends a log line, already JSON, through the writer, which drops the oldest lines when it falls too far behind.
+     *
+     * @param message the log line
      */
-    void close() {
-        if (this.closed) {
-            return;
-        }
-
-        this.closed = true;
-
-        this.connection.close(WebSocketConnection.CLOSE_GOING_AWAY);
-        this.closeSocket();
-        this.inspector.removeSession(this);
+    void sendLogLine(@NotNull String message) {
+        this.output.addLogLine(message);
     }
 
-    private void closeSocket() {
+    /**
+     * Ends the session when the inspector stops: answers the open requests with an error and takes no new ones; the writer sends what waits,
+     * then the close frame.
+     */
+    void finish() {
+        this.finishing = true;
+
+        for (ScriptInspectorRequest request : this.openRequests) {
+            request.fail(STOPPED_MESSAGE);
+        }
+
+        this.output.end();
+    }
+
+    /**
+     * Waits until the writer sent the last message, then closes the connection.
+     *
+     * @param deadline the end of the wait, from {@link System#nanoTime()}
+     */
+    void awaitFinished(long deadline) {
+        try {
+            this.written.await(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+        }
+
+        this.cut();
+    }
+
+    /**
+     * Sends the close frame, closes the connection and leaves the inspector's sessions; the requests that wait are answered by no one.
+     */
+    void close() {
+        if (this.closed.compareAndSet(false, true)) {
+            this.connection.close(WebSocketConnection.CLOSE_GOING_AWAY);
+            this.leave();
+        }
+    }
+
+    /**
+     * Closes the connection without a close frame and leaves the inspector's sessions.
+     */
+    private void cut() {
+        if (this.closed.compareAndSet(false, true)) {
+            this.leave();
+        }
+    }
+
+    private void leave() {
         try {
             this.socket.close();
         } catch (IOException exception) {
             // The socket is closed either way.
         }
+
+        this.written.countDown();
+        this.openRequests.clear();
+        this.inspector.removeSession(this);
     }
 }

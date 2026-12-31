@@ -1563,15 +1563,57 @@ machine.run("main.js", "log('hello');");
 - `setDebuggable(true)`의 스크립트 머신은 QuickJS의 디버그 빌드로 돌며, 메모리, 연료, 상태 해시가 릴리즈 빌드와 다릅니다.
 - `machine.findDebugger()`는 그 `ScriptDebugger`를 줍니다: 중단점, 단계 실행, 프레임, 범위, 값(`ScriptDebugValue`)을 가진 일시 정지. 자세한 것은 Javadoc에 있습니다.
 - DevTools 검사기(`org.fogofwarlabs.sc4j.engine.script.inspector`): `ScriptInspector`는 Chrome DevTools Protocol의 `Runtime`과 `Debugger` 도메인으로 디버그 가능한 머신(`ScriptMachineSettings.Builder.setDebuggable(true)`)에 Chrome과 Edge DevTools의 콘솔과 디버거를 줍니다.
-- 모드가 실행의 작업 범위로 검사기를 만들고(`new ScriptInspector(name, context.getWork())`) `start(port)`로 포트에서 시작합니다. 포트를 쓸 수 없으면 `IOException`을 던집니다. 권한은 필요 없습니다. 포트에 닿는 쪽은 스크립트 머신 안에서 코드를 돌릴 수 있으므로, 시작 옵션처럼 사용자가 요청할 때만 시작하세요.
-- 실행이 끝날 때까지 `127.0.0.1`에서만 듣고(포트 `0`은 빈 포트를 고름. 로그와 `findFrontendUrl()`이 `devtools://` 주소를 줌), 루프백 호스트와, 출처 없음, `devtools://`, 올바른 포트의 `http://127.0.0.1`/`http://localhost` 출처만 받습니다.
+- 모드가 실행의 작업 범위로 검사기를 만들고(`new ScriptInspector(name, context.getWork())`) `start(port)`로 포트에서 시작합니다. 포트를 쓸 수 없으면 `IOException`을 던집니다. 권한은 필요 없습니다. 포트에 닿는 쪽은 스크립트 머신 안에서 코드를 돌리고 추가된 도메인을 쓸 수 있으므로, 시작 옵션처럼 사용자가 요청할 때만 시작하세요.
+- 실행이 끝날 때까지 `127.0.0.1`에서만 듣고(포트 `0`은 빈 포트를 고름. 로그와 `findFrontendUrl()`이 `devtools://` 주소를, `findSocketUrl()`이 다른 프로그램이 쓸 프로토콜의 `ws://` 주소를 줌), 루프백 호스트와, 출처 없음, `devtools://`, 올바른 포트의 `http://127.0.0.1`/`http://localhost` 출처만 받습니다.
 - 모드는 한 번에 대상 하나를 붙입니다(`attach(ScriptInspectorTarget)`, `detach(target)`):
   - 대상의 이름과 디버거;
   - 스크립트 파일의 소스(DevTools가 나열하고 거기에 중단점을 둠);
   - 선택적으로 실행 컨텍스트(`ScriptInspectorContext`: 콘솔 코드의 범위와 규칙. 콘솔의 입력 미리 보기 같은 검사를 다른 코드와 구별함. 기본값은 전역의 컨텍스트 하나);
   - 모드 자신의 코드 파일(`isHostFile`). 오류 스택에서 빠지며, 그 `toString`과 `get`/`is`/`has` 메서드가 호스트 객체를 설명합니다.
 - 콘솔 요청은 모드가 자기 스레드에서 머신의 호출 사이에 `runRequests()`를 부를 때까지 기다리거나, 디버거의 일시 정지 안에서 돕니다. `sendConsoleMessage`와 `sendException`은 머신의 로그 줄과 잡히지 않은 오류를 보냅니다.
+- 5초 넘게 기다린 콘솔 요청은 실패합니다. `setRequestTimeout(duration)`으로 시간을 바꾸고, `null`이면 제한이 없습니다.
+- `awaitPromise`를 준 `Runtime.evaluate`와 `Runtime.callFunctionOn`은 코드의 프로미스가 끝날 때 답하며, 얼마나 걸리든 기다립니다. `returnByValue`를 주었는데 JSON으로 나타낼 수 없는 값이면 오류로 답합니다.
+- 너무 느리게 읽는 연결에서는 가장 오래된 로그 줄부터 버려지고, 버려진 줄 수를 알리는 줄이 하나 남습니다. 답과 오류, 도메인의 이벤트는 버려지지 않습니다.
+- `addDomain(ScriptInspectorDomain)`은 모드의 도메인을 프로토콜에 더합니다. 클라이언트는 그 메서드를 `<도메인>.<메서드>`로 부릅니다:
+  - `handleRequest`가 요청(`ScriptInspectorRequest`)을 하나씩 `runRequests()`의 스레드에서 받습니다. 붙은 대상이 없을 때도 받지만, 디버거의 일시 정지 안에서는 받지 않습니다;
+  - `getText`, `getInt`, `getNumber`, `getFlag`로 매개변수를 읽습니다. 잘못된 매개변수가 있으면 그 이름을 담은 오류로 요청에 답합니다;
+  - `reply(result)`, `fail(message)`, `failUnknownMethod()`로 바로 답하거나, 나중에 아무 스레드에서나 답합니다. `isConnected()`는 요청의 연결이 아직 열려 있는지 알려 줍니다;
+  - `sendEvent(domain, event, parameters)`는 `<도메인>.enable`을 부른 연결에 이벤트를 보냅니다.
 - 머신은 콘솔 코드가 참가자를 갈라놓을 수 없는 곳(싱글 플레이 게임, 리플레이)에서만 드러내고, 디버그 빌드는 검사기가 붙을 수 있는 동안만 씁니다.
+
+#### 2.7.6 스크립트 콘솔
+
+- `ScriptConsole`(`org.fogofwarlabs.sc4j.engine.script.console`)은 `ScriptInspector`의 연결에서 온 코드를 돌리는 별도의 스크립트 머신입니다. 밖에서 모드를 움직이는 테스트 코드 등에 씁니다.
+- `ScriptConsole.open(name, work, inspector, apis)`은 스크립트 런타임을 시작하고 검사기의 대상이 됩니다. 검사기의 서버가 돌고 있어야 합니다. wasmtime 라이브러리가 없으면 `IOException`을 던집니다.
+- 콘솔은 게임의 일부가 아닙니다. 저장 게임, 리플레이, 스냅샷, 상태 해시에 들어가지 않으며, 게임이 몇 번 바뀌어도 `close()`를 부를 때까지 남습니다.
+- `ScriptConsoleApi`는 저마다 코드에 함수를 줍니다. `define(definition)`에서 `ScriptConsoleDefinition`의 메서드를 부릅니다:
+  - `defineFunction(name, argumentCount, function)`: 바로 돌아오는 함수. 모드의 스레드가 기다리는 동안 돌므로 모드의 상태를 읽어도 됩니다. 함수가 던진 예외는 스크립트의 오류가 됩니다;
+  - `definePromiseFunction(name, argumentCount, operation)`: 프로미스를 돌려주는 함수. 여기서는 할 일을 적어 두기만 하고, 모드가 나중에 그 일을 한 뒤 `ScriptConsolePromise`의 `resolve(value)`나 `reject(message)`를 부릅니다;
+  - `addPrelude(fileName, source)`: 시작할 때 한 번 도는 스크립트 코드(프렐류드);
+  - `setBudget`과 `setMemoryLimit`: 제한. 기본값은 호출마다 5,000,000스텝, 메모리 64 MiB입니다.
+- 이 함수들은 프렐류드에서만 보이고, 연결의 코드는 프렐류드가 `globalThis`에 둔 것을 봅니다:
+
+```java
+ScriptConsoleApi clockApi = definition -> definition.defineFunction("hostReadTime", 0, call -> clock.getTime())
+                                                    .definePromiseFunction("hostWait", 1, (call, promise) -> clock.addWait(call.getInt(0), promise))
+                                                    .addPrelude("clock.js", """
+                                                                            (function (hostReadTime, hostWait) {
+                                                                                globalThis.clock = {
+                                                                                    readTime: () => hostReadTime(),
+                                                                                    wait: ticks => hostWait(ticks),
+                                                                                    onStrike: listener => sc4j.on('strike', listener)
+                                                                                };
+                                                                            })(hostReadTime, hostWait);
+                                                                            """);
+```
+
+- 이벤트: 프렐류드가 `sc4j.on(event, listener)`로 듣고(돌려받은 함수를 부르면 그만 들음), 모드가 `console.sendEvent(event, values...)`를 부릅니다. 듣는 코드가 없는 이벤트는 스크립트를 돌리지 않습니다. 값을 만드는 비용이 크면 먼저 `isListened(event)`를 확인하세요.
+- 조건: `console.createCondition(expression)`은 식을 컴파일하고, `test()`가 그 식을 계산합니다. 프렐류드는 `sc4j.addCondition(function)`으로 함수를 더하고, 모드는 돌려받은 번호로 `getCondition(id)`에서 찾습니다.
+- 콘솔을 열고 닫기, `runRequests()`, 이벤트 보내기, 조건 확인, 프로미스 끝내기는 모드의 한 스레드에서 합니다. 콘솔의 함수 안에서는 이벤트를 보내거나 프로미스를 끝낼 수 없습니다.
+- `console.log` 등의 로그 줄은 연결로만 가고 로그 파일에는 남지 않습니다.
+- 리스너의 오류는 연결에 예외로 전달되고 다른 리스너는 그대로 돕니다. 리스너가 제한을 넘으면 콘솔은 그 이벤트의 리스너를 모두 없애고 로그 줄로 알립니다.
+- `var`와 `function`으로 선언한 이름은 코드가 제한을 넘기 전까지 다음 코드와 조건에서 계속 보입니다. `let`, `const`, `class`의 이름은 그 평가가 끝나면 사라집니다. `globalThis`의 속성은 더 오래 남습니다.
+- async 함수를 부르는 코드에는 `awaitPromise`를 주세요. 주지 않으면 함수의 오류가 사라집니다. 함수 밖에서 `await`를 쓰는 파일은 `(async () => {`, 줄바꿈, 파일 내용, 줄바꿈, `})()`를 이어 붙여, 역시 `awaitPromise`와 함께 보냅니다.
 
 ### 2.8 리플레이와 저장 게임
 

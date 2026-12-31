@@ -128,6 +128,7 @@ final class InspectorObjects {
      * The function that gives the JSON text of its {@code this} value.
      */
     private static final @NotNull String JSON_FUNCTION = "function () { return JSON.stringify(this); }";
+    private static final @NotNull String NO_JSON_MESSAGE = "Object couldn't be returned by value";
 
     /**
      * Where a mirrored object belongs: its object group, which gives it an id, and the execution context whose code reads its properties, for
@@ -285,6 +286,14 @@ final class InspectorObjects {
         }
 
         return remote;
+    }
+
+    private static void putBigInt(@NotNull Map<String, Object> remote, @NotNull ScriptDebugValue value) {
+        String text = value.getDescription() + BIG_INT_SUFFIX;
+
+        remote.put("type", "bigint");
+        remote.put("unserializableValue", text);
+        remote.put("description", text);
     }
 
     private static @Nullable String findUnserializableNumber(double value) {
@@ -500,6 +509,25 @@ final class InspectorObjects {
     }
 
     /**
+     * Releases every object.
+     *
+     * @param target the target whose debugger holds the objects
+     */
+    void releaseAll(@NotNull InspectedTarget target) {
+        List<Entry> released;
+
+        synchronized (this) {
+            released = List.copyOf(this.entries.values());
+
+            this.entries.clear();
+        }
+
+        for (Entry entry : released) {
+            target.getDebugger().release(entry.value);
+        }
+    }
+
+    /**
      * Forgets every object, as when the target changes: the objects stay with the machine of the previous target.
      */
     synchronized void clear() {
@@ -531,9 +559,7 @@ final class InspectorObjects {
         try {
             switch (value.getType()) {
                 case BIG_INT -> {
-                    remote.put("type", "bigint");
-                    remote.put("unserializableValue", value.getDescription() + BIG_INT_SUFFIX);
-                    remote.put("description", value.getDescription() + BIG_INT_SUFFIX);
+                    putBigInt(remote, value);
 
                     debugger.release(value);
 
@@ -848,8 +874,9 @@ final class InspectorObjects {
      *
      * @param debugger the debugger that holds the value
      * @param value    the value
-     * @return the remote object, with the value as the JSON value of {@code JSON.stringify}, or without a value if it gives none
-     * @throws ScriptException if the memory or the budget runs out
+     * @return the remote object, with the value as the JSON value of {@code JSON.stringify}
+     * @throws ScriptException          if the memory or the budget runs out
+     * @throws IllegalArgumentException if JSON cannot hold the value, such as a cyclic object, a function or a symbol
      */
     @NotNull Map<String, Object> createValueObject(@NotNull ScriptDebugger debugger, @NotNull ScriptDebugValue value) throws ScriptException {
         Map<String, Object> primitive = createPrimitiveObject(value);
@@ -860,23 +887,34 @@ final class InspectorObjects {
 
         Map<String, Object> remote = new LinkedHashMap<>();
 
-        remote.put("type", value.getType() == ScriptDebugValue.Type.FUNCTION ? "function" : "object");
-
         try {
+            if (value.getType() == ScriptDebugValue.Type.BIG_INT) {
+                putBigInt(remote, value);
+
+                return remote;
+            }
+
+            if (value.getType() == ScriptDebugValue.Type.SYMBOL) {
+                throw Exceptions.newIllegalArgumentException(NO_JSON_MESSAGE);
+            }
+
             ScriptDebugResult json = debugger.callFunction(JSON_FUNCTION, value);
 
             debugger.release(json.getValue());
 
-            if (!json.isThrown() && json.getValue().findPrimitive() instanceof String text) {
-                remote.put("value", JsonReader.parse(text.getBytes(StandardCharsets.UTF_8)));
+            if (json.isThrown() || !(json.getValue().findPrimitive() instanceof String text)) {
+                throw Exceptions.newIllegalArgumentException(NO_JSON_MESSAGE);
             }
+
+            remote.put("type", value.getType() == ScriptDebugValue.Type.FUNCTION ? "function" : "object");
+            remote.put("value", JsonReader.parse(text.getBytes(StandardCharsets.UTF_8)));
+
+            return remote;
         } catch (IOException exception) {
             throw Exceptions.newIllegalStateException(exception, "JSON.stringify wrote no JSON: {0}", exception.getMessage());
         } finally {
             debugger.release(value);
         }
-
-        return remote;
     }
 
     /**

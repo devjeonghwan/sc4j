@@ -115,7 +115,7 @@ final class ScriptDebuggerTest {
     }
 
     private static @NotNull ScriptMachine createMachine() throws IOException, ScriptException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
         ScriptMachine machine = runtime.createMachine(new ScriptMachineSettings.Builder(SEED).setDebuggable(true).build());
 
         try {
@@ -171,7 +171,7 @@ final class ScriptDebuggerTest {
 
     @Test
     void a_machine_without_the_debug_build_has_no_debugger() throws IOException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
 
         try (ScriptMachine machine = runtime.createMachine(new ScriptMachineSettings.Builder(SEED).build())) {
             Assertions.assertNull(machine.findDebugger());
@@ -512,7 +512,7 @@ final class ScriptDebuggerTest {
             Assertions.assertEquals(2.0, debugger.evaluate("1 + 1").getValue().findPrimitive());
         }
 
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
 
         try (ScriptMachine release = runtime.createMachine(new ScriptMachineSettings.Builder(SEED).build());
              ScriptMachine debuggable = createMachine()) {
@@ -681,7 +681,7 @@ final class ScriptDebuggerTest {
 
     @Test
     void the_debug_build_runs_the_steps_of_the_release_build() throws IOException, ScriptException {
-        ScriptRuntime runtime = ScriptTestResources.requireScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.requireScriptRuntime();
 
         try (ScriptMachine release = runtime.createMachine(new ScriptMachineSettings.Builder(SEED).build());
              ScriptMachine debuggable = createMachine()) {

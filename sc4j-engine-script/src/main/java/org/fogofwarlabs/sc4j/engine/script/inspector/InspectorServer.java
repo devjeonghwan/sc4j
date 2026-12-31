@@ -56,6 +56,7 @@ final class InspectorServer implements Closeable {
     private static final @NotNull String VERSION_PATH = "/json/version";
     private static final @NotNull List<@NotNull String> LIST_PATHS = List.of("/json", "/json/list");
     private static final @NotNull String PROTOCOL_VERSION = "1.3";
+    private static final @NotNull String SOCKET_SCHEME = "ws://";
     private static final @NotNull String COMPATIBLE_FRONTEND_URL = "devtools://devtools/bundled/inspector.html?experiments=true&v8only=true&ws=";
 
     /**
@@ -303,6 +304,20 @@ final class InspectorServer implements Closeable {
         return this.targetId;
     }
 
+    /**
+     * @return the address of the target without a scheme: the host, the port and the target id
+     */
+    @NotNull String getTargetAddress() {
+        return ScriptInspector.HOST + ":" + this.getPort() + "/" + this.targetId;
+    }
+
+    /**
+     * @return the address of the target's WebSocket
+     */
+    @NotNull String getSocketUrl() {
+        return SOCKET_SCHEME + this.getTargetAddress();
+    }
+
 
     private void acceptConnections() {
         while (!this.serverSocket.isClosed()) {
@@ -352,9 +367,7 @@ final class InspectorServer implements Closeable {
             }
 
             if (request.path.equals(VERSION_PATH)) {
-                Map<String, Object> version = Map.of("Browser", this.inspector.getName(), "Protocol-Version", PROTOCOL_VERSION);
-
-                writeResponse(output, "200 OK", JSON_TYPE, JsonWriterUtils.write(version));
+                writeResponse(output, "200 OK", JSON_TYPE, JsonWriterUtils.write(this.createVersion()));
             } else if (LIST_PATHS.contains(request.path)) {
                 writeResponse(output, "200 OK", JSON_TYPE, JsonWriterUtils.write(List.of(this.createTarget())));
             } else if (request.path.equals("/" + this.targetId) && WEB_SOCKET_UPGRADE.equalsIgnoreCase(request.findHeader("Upgrade"))) {
@@ -397,12 +410,22 @@ final class InspectorServer implements Closeable {
         session.run();
     }
 
+    private @NotNull Map<String, Object> createVersion() {
+        Map<String, Object> version = new LinkedHashMap<>();
+
+        version.put("Browser", this.inspector.getName());
+        version.put("Protocol-Version", PROTOCOL_VERSION);
+        version.put("webSocketDebuggerUrl", this.getSocketUrl());
+
+        return version;
+    }
+
     /**
      * Creates the target of the discovery list, in the form of the Node.js inspector: titled with the name of the attached target, or with the
      * inspector's name while none is attached.
      */
     private @NotNull Map<String, Object> createTarget() {
-        String address = ScriptInspector.HOST + ":" + this.getPort() + "/" + this.targetId;
+        String address = this.getTargetAddress();
         Map<String, Object> target = new LinkedHashMap<>();
         ScriptInspectorTarget attached = this.inspector.findTarget();
 
@@ -414,7 +437,7 @@ final class InspectorServer implements Closeable {
         target.put("title", attached == null ? this.inspector.getName() : attached.getName());
         target.put("type", "node");
         target.put("url", "");
-        target.put("webSocketDebuggerUrl", "ws://" + address);
+        target.put("webSocketDebuggerUrl", this.getSocketUrl());
 
         return target;
     }

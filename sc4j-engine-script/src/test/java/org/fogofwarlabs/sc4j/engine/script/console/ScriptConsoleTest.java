@@ -1,0 +1,381 @@
+package org.fogofwarlabs.sc4j.engine.script.console;
+
+import org.fogofwarlabs.sc4j.engine.script.*;
+import org.fogofwarlabs.sc4j.engine.script.inspector.DevToolsClientScenario;
+import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Tests {@link ScriptConsole} with a client of the inspector: the functions, promises, events and conditions of the code, and what happens
+ * after an error, a limit and a trap.
+ */
+@RequiresWasmtime
+final class ScriptConsoleTest {
+    private static final @NotNull String PRELUDE_NAME = "clock.js";
+    private static final @NotNull String PRELUDE = """
+                                                   (function (hostAdd, hostWait, hostBreak, hostTrap) {
+                                                       globalThis.add = (first, second) => hostAdd(first, second);
+                                                       globalThis.wait = name => hostWait(name);
+                                                       globalThis.breakDown = () => hostBreak();
+                                                       globalThis.trap = () => hostTrap();
+                                                       globalThis.onStrike = listener => sc4j.on('strike', listener);
+                                                   })(hostAdd, hostWait, hostBreak, hostTrap);
+                                                   """;
+    /**
+     * The step limit of a call, low enough for a loop without end to stop soon.
+     */
+    private static final long STEP_LIMIT = 200_000L;
+    private static final long HARD_FUEL_LIMIT = STEP_LIMIT * 40_000L;
+
+    private static final long OPERATION_TIMEOUT_NANOSECONDS = 10_000_000_000L;
+
+    private static @NotNull Object readValue(@NotNull Map<String, Object> result) {
+        Assertions.assertNull(result.get("exceptionDetails"), result::toString);
+
+        return DevToolsClientScenario.asObject(result.get("result")).get("value");
+    }
+
+    private static @NotNull String readDescription(@NotNull Map<String, Object> details) {
+        return (String) DevToolsClientScenario.asObject(details.get("exception")).get("description");
+    }
+
+
+    private final @NotNull ScriptInspector inspector;
+    private final @NotNull List<ScriptConsolePromise> waiting;
+
+    private ScriptConsole console;
+    private DevToolsClientScenario client;
+
+    ScriptConsoleTest() {
+        this.inspector = new ScriptInspector("Test inspector", WasmtimeTestResources.getWork());
+        this.waiting   = new ArrayList<>();
+    }
+
+    private void define(@NotNull ScriptConsoleDefinition definition) {
+        definition.defineFunction("hostAdd", 2, call -> call.getInt(0) + call.getInt(1))
+                  .definePromiseFunction("hostWait", 1, (call, promise) -> {
+                      call.getString(0);
+                      this.waiting.add(promise);
+                  })
+                  .defineFunction("hostBreak", 0, call -> {
+                      throw new IllegalStateException("the clock is broken");
+                  })
+                  .defineFunction("hostTrap", 0, call -> {
+                      throw new AssertionError("The host failed.");
+                  })
+                  .addPrelude(PRELUDE_NAME, PRELUDE)
+                  .setBudget(ScriptBudget.of(STEP_LIMIT, ScriptBudget.UNLIMITED_FUEL, HARD_FUEL_LIMIT));
+    }
+
+    private @NotNull ScriptConsole open(@NotNull ScriptConsoleApi @NotNull ... apis) throws IOException, ScriptException {
+        return ScriptConsole.open("Test console", WasmtimeTestResources.getWork(), this.inspector, List.of(apis));
+    }
+
+    @BeforeEach
+    void openConsole() throws Exception {
+        int port = this.inspector.start(0);
+
+        this.console = this.open(this::define);
+        this.client  = DevToolsClientScenario.connect(port, this.inspector::runRequests);
+
+        this.client.call("Runtime.enable", Map.of());
+    }
+
+    @AfterEach
+    void closeConsole() {
+        this.client.close();
+        this.console.close();
+        this.inspector.stop();
+    }
+
+    private @NotNull Object evaluate(@NotNull String expression) {
+        return readValue(this.client.call("Runtime.evaluate", Map.of("expression", expression, "returnByValue", true)));
+    }
+
+    /**
+     * Runs statements, whose value may be any value.
+     */
+    private void run(@NotNull String statements) {
+        this.evaluate(statements + "\ntrue");
+    }
+
+    private long postAwaited(@NotNull String expression) {
+        return this.client.post("Runtime.evaluate", Map.of("expression", expression, "awaitPromise", true, "returnByValue", true));
+    }
+
+    private @NotNull Map<String, Object> awaitResult(long request) {
+        return DevToolsClientScenario.asObject(this.client.awaitAnswer(request).get("result"));
+    }
+
+    /**
+     * Runs the requests until code called the promise function, without another evaluation.
+     */
+    private void awaitOperation() {
+        long deadline = System.nanoTime() + OPERATION_TIMEOUT_NANOSECONDS;
+
+        while (this.waiting.isEmpty() && System.nanoTime() < deadline) {
+            this.inspector.runRequests();
+        }
+
+        Assertions.assertEquals(1, this.waiting.size());
+    }
+
+    private @NotNull String awaitLogLine() {
+        List<Object> arguments = DevToolsClientScenario.asList(this.client.awaitEvent("Runtime.consoleAPICalled").get("args"));
+
+        return (String) DevToolsClientScenario.asObject(arguments.getFirst()).get("value");
+    }
+
+    private @NotNull String awaitException() {
+        return readDescription(DevToolsClientScenario.asObject(this.client.awaitEvent("Runtime.exceptionThrown").get("exceptionDetails")));
+    }
+
+
+    @Test
+    void declared_names_are_seen_by_later_code_and_by_conditions() throws Exception {
+        this.run("var count = 1; function twice(value) { return value * 2; }");
+
+        Assertions.assertEquals(6L, this.evaluate("count = 3; twice(count)"));
+
+        ScriptConsoleCondition condition = this.console.createCondition("twice(count) >= 10 // at least ten");
+
+        Assertions.assertFalse(condition.test());
+
+        this.run("count = 5;");
+
+        Assertions.assertTrue(condition.test());
+
+        condition.close();
+
+        Assertions.assertThrows(ScriptException.class, condition::test);
+        Assertions.assertThrows(ScriptException.class, () -> this.console.createCondition("count >"));
+
+        ScriptConsoleCondition missing = this.console.createCondition("missing.length");
+        ScriptConsoleCondition promised = this.console.createCondition("Promise.resolve(false)");
+
+        Assertions.assertTrue(Assertions.assertThrows(ScriptException.class, missing::test).getMessage().contains("missing"));
+        Assertions.assertThrows(ScriptException.class, promised::test);
+    }
+
+    @Test
+    void the_apis_share_one_machine_and_their_functions_stay_out_of_the_code() throws Exception {
+        this.console.close();
+        this.console = this.open(this::define, definition -> {
+            definition.defineFunction("hostName", 0, call -> "second")
+                      .addPrelude("second.js", """
+                                                globalThis.sum = add(2, 3);
+                                                globalThis.readName = hostName;
+                                                globalThis.id = sc4j.addCondition(() => sum === 5);
+                                                """);
+        });
+
+        Assertions.assertEquals(5L, this.evaluate("sum"));
+        Assertions.assertEquals("second", this.evaluate("readName()"));
+        Assertions.assertEquals(List.of(), this.evaluate("['hostAdd', 'hostWait', 'hostName'].filter(name => name in globalThis)"));
+        Assertions.assertEquals(List.of(), this.evaluate("Object.keys(globalThis).filter(name => /sc4j|console/.test(name))"));
+        Assertions.assertTrue(this.console.getCondition(((Number) this.evaluate("id")).intValue()).test());
+    }
+
+    @Test
+    void a_failing_prelude_and_a_taken_name_refuse_the_console() {
+        ScriptException failure = Assertions.assertThrows(ScriptException.class, () -> {
+            this.open(definition -> definition.addPrelude("broken.js", "null.name;"));
+        });
+
+        Assertions.assertTrue(failure.getMessage().startsWith("The prelude broken.js failed: "), failure.getMessage());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> this.open(this::define, this::define));
+        Assertions.assertSame(this.console, this.inspector.findTarget());
+    }
+
+    @Test
+    void a_promise_function_continues_the_code_when_it_is_settled() {
+        long request = this.postAwaited("(async () => { const first = await wait('a'); const second = await wait('b'); return [first, second]; })()");
+
+        this.evaluate("1");
+
+        Assertions.assertFalse(this.client.isAnswered(request));
+        Assertions.assertEquals(1, this.waiting.size());
+
+        this.waiting.getFirst().resolve(Map.of("ticks", 4));
+
+        Assertions.assertTrue(this.waiting.getFirst().isSettled());
+        Assertions.assertEquals(2, this.waiting.size());
+
+        this.waiting.getFirst().resolve(5);
+        this.waiting.get(1).resolve("done");
+
+        Assertions.assertEquals(List.of(Map.of("ticks", 4L), "done"), readValue(this.awaitResult(request)));
+
+        long rejected = this.postAwaited("wait('c')");
+
+        this.evaluate("1");
+        this.waiting.get(2).reject("The clock stopped.");
+
+        Assertions.assertTrue(readDescription(DevToolsClientScenario.asObject(this.awaitResult(rejected).get("exceptionDetails")))
+                                      .startsWith("Error: The clock stopped."));
+
+        long wrong = this.postAwaited("wait(5)");
+
+        Assertions.assertTrue(readDescription(DevToolsClientScenario.asObject(this.awaitResult(wrong).get("exceptionDetails")))
+                                      .startsWith("TypeError: "));
+    }
+
+    @Test
+    void code_that_exceeds_the_budget_after_an_await_answers_an_error() {
+        long request = this.postAwaited("(async () => { await wait('a'); for (;;) {} })()");
+
+        this.awaitOperation();
+        this.waiting.getFirst().resolve(null);
+
+        Assertions.assertFalse(this.awaitException().isEmpty());
+        Assertions.assertEquals("The promise was lost: nothing can settle it",
+                                DevToolsClientScenario.asObject(this.client.awaitAnswer(request).get("error")).get("message"));
+    }
+
+    @Test
+    void an_exception_of_a_function_is_a_script_error() {
+        Assertions.assertEquals(5L, this.evaluate("add(2, 3)"));
+        Assertions.assertEquals("hostBreak failed: the clock is broken",
+                                this.evaluate("(() => { try { breakDown(); } catch (error) { return error.message; } })()"));
+        Assertions.assertEquals("TypeError", this.evaluate("(() => { try { add('a', 3); } catch (error) { return error.name; } })()"));
+    }
+
+    @Test
+    void the_console_refuses_the_calls_of_a_function() throws Exception {
+        List<ScriptConsole> opened = new ArrayList<>();
+
+        this.console.close();
+        this.console = this.open(definition -> {
+            definition.defineFunction("send", 0, call -> {
+                opened.getFirst().sendEvent("strike");
+
+                return null;
+            }).addPrelude("send.js", "const hostSend = send; globalThis.sendNow = () => hostSend();");
+        });
+
+        opened.add(this.console);
+
+        Assertions.assertTrue(((String) this.evaluate("(() => { try { sendNow(); } catch (error) { return error.message; } })()"))
+                                      .startsWith("send failed: "));
+    }
+
+    @Test
+    void events_reach_the_listeners_until_they_are_removed() {
+        this.run("var hours = []; var stop = onStrike(hour => hours.push(hour));");
+        this.run("onStrike(hour => { if (hour === 2) { throw new RangeError('two'); } });");
+        this.run("onStrike(async hour => { if (hour === 3) { throw new RangeError('three'); } }); onStrike(hour => hours.push(-hour));");
+
+        Assertions.assertTrue(this.console.isListened("strike"));
+
+        this.console.sendEvent("strike", 1);
+        this.console.sendEvent("strike", 2);
+
+        String first = this.awaitException();
+
+        this.console.sendEvent("strike", 3);
+
+        String second = this.awaitException();
+
+        Assertions.assertTrue(first.startsWith("RangeError: two"), first);
+        Assertions.assertTrue(second.startsWith("RangeError: three"), second);
+        Assertions.assertEquals(List.of(1L, -1L, 2L, -2L, 3L, -3L), this.evaluate("hours"));
+
+        this.run("stop();");
+        this.console.sendEvent("strike", 4);
+
+        Assertions.assertEquals(-4L, this.evaluate("hours.pop()"));
+        Assertions.assertEquals(-3L, this.evaluate("hours.pop()"));
+    }
+
+    @Test
+    void an_event_without_listeners_runs_no_script_code() {
+        this.run("var stop = onStrike(() => {});");
+
+        ScriptCallUsage before = this.console.getDebugger().getMachine().getLastCallUsage();
+
+        Assertions.assertFalse(this.console.isListened("other"));
+
+        this.console.sendEvent("other", 1);
+
+        Assertions.assertSame(before, this.console.getDebugger().getMachine().getLastCallUsage());
+
+        this.run("stop();");
+        this.console.sendEvent("strike");
+
+        Assertions.assertFalse(this.console.isListened("strike"));
+    }
+
+    @Test
+    void a_listener_past_its_budget_is_removed_and_reported() {
+        this.run("globalThis.calls = 0; onStrike(() => { calls++; }); onStrike(() => { for (;;) {} });");
+
+        this.console.sendEvent("strike");
+
+        Assertions.assertFalse(this.awaitException().isEmpty());
+        Assertions.assertTrue(this.awaitLogLine().startsWith("The listeners of the event strike were removed"));
+        Assertions.assertFalse(this.console.isListened("strike"));
+
+        this.console.sendEvent("strike");
+
+        Assertions.assertEquals(1L, this.evaluate("calls"));
+
+        this.run("onStrike(() => { calls = 10; });");
+        this.console.sendEvent("strike");
+
+        Assertions.assertEquals(10L, this.evaluate("calls"));
+    }
+
+    @Test
+    void log_lines_and_errors_reach_the_connection() {
+        this.run("""
+                 const cyclic = {};
+                 cyclic.self = cyclic;
+                 console.log('tick', 5, {name: 'a'}, undefined);
+                 console.warn(cyclic);
+                 console.log('x'.repeat(20000));
+                 console.assert(1 > 2, 'order');
+                 console.error(new RangeError('far'));
+                 """);
+
+        Assertions.assertEquals("tick 5 {\"name\":\"a\"} undefined", this.awaitLogLine());
+
+        Map<String, Object> warning = this.client.awaitEvent("Runtime.consoleAPICalled");
+
+        Assertions.assertEquals("warning", warning.get("type"));
+        Assertions.assertEquals("[object Object]",
+                                DevToolsClientScenario.asObject(DevToolsClientScenario.asList(warning.get("args")).getFirst()).get("value"));
+        Assertions.assertEquals(10_000, this.awaitLogLine().length());
+        Assertions.assertEquals("Assertion failed order", this.awaitLogLine());
+        Assertions.assertTrue(this.awaitLogLine().startsWith("RangeError: far\n"));
+    }
+
+    @Test
+    void the_console_works_again_after_a_trap() {
+        this.run("globalThis.kept = 7; onStrike(() => { kept++; });");
+
+        Map<String, Object> trapped = this.client.call("Runtime.evaluate", Map.of("expression", "kept = 100; trap()"));
+
+        Assertions.assertNotNull(trapped.get("exceptionDetails"));
+        Assertions.assertEquals(7L, this.evaluate("kept"));
+
+        this.console.sendEvent("strike");
+
+        Assertions.assertEquals(8L, this.evaluate("kept"));
+
+        long request = this.postAwaited("wait('a')");
+
+        this.evaluate("1");
+        this.waiting.getFirst().resolve("back");
+
+        Assertions.assertEquals("back", readValue(this.awaitResult(request)));
+    }
+}

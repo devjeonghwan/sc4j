@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.script.inspector;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.json.JsonWriterUtils;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
@@ -9,8 +10,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
 
@@ -18,19 +22,24 @@ import java.util.regex.Pattern;
  * Gives Chrome and Edge DevTools a console and a debugger on a script machine: a server on {@code 127.0.0.1} that speaks the {@code Runtime}
  * and {@code Debugger} domains of the Chrome DevTools Protocol ({@link InspectorServer}, {@link InspectorSession}).
  * <p>
- * Whoever reaches the port runs code in the machine, so a mod starts the server ({@link #start}) only when the user asks for it.
+ * Whoever reaches the port runs code in the machine and uses the added domains, so a mod starts the server ({@link #start}) only when the user
+ * asks for it.
  * <p>
  * The host attaches the target it exposes ({@link #attach}): a debuggable machine with its script files and execution contexts
  * ({@link ScriptInspectorTarget}). The inspector serves one target at a time; attaching another one leaves the previous one. Console code of
  * DevTools waits in a queue until the host calls {@link #runRequests} on its thread between the calls of the machine, or until a pause of the
  * debugger ({@link InspectorDebugger}); it runs there and its answer goes back on the session's thread. The host sends the log messages and
- * uncaught errors of the target with {@link #sendConsoleMessage} and {@link #sendException}.
+ * uncaught errors of the target with {@link #sendConsoleMessage} and {@link #sendException}. A connection that reads too slowly loses the
+ * oldest console messages; one line counts them.
  * <p>
- * The host's thread calls {@link #attach}, {@link #detach}, {@link #runRequests} and the send methods; any thread calls {@link #start} and
- * {@link #stop}. The server's accept loop, connections and session writers run on the blocking lane of a child scope of the inspector's work
+ * The host may add domains of its own to the protocol ({@link #addDomain}). Their requests run in {@link #runRequests} too, in one order with
+ * the console code, also while no target is attached, but never within a pause of the debugger.
+ * <p>
+ * The host's thread calls {@link #attach}, {@link #detach}, {@link #runRequests}, {@link #sendConsoleMessage} and {@link #sendException}; any
+ * thread calls the other methods. The server's accept loop, connections and session writers run on the blocking lane of a child scope of the inspector's work
  * scope, which {@link #stop} closes.
  */
-@OpenToMods("Only this computer reaches the server, and its code runs only in the script machine.")
+@OpenToMods("Only this computer reaches the server. Script code runs in the script machine, and a domain does only what its owner offers.")
 public final class ScriptInspector {
     /**
      * The address the server listens on.
@@ -38,26 +47,128 @@ public final class ScriptInspector {
     public static final @NotNull String HOST = "127.0.0.1";
 
     /**
-     * The time in nanoseconds a request waits for the host or a pause before it is answered with an error: five seconds.
-     */
-    static final long TASK_TIMEOUT_NANOSECONDS = 5_000_000_000L;
-    /**
      * The address of the DevTools frontend for Node.js, without the server's address, which follows it.
      */
     static final @NotNull String FRONTEND_URL = "devtools://devtools/bundled/js_app.html?experiments=true&v8only=true&ws=";
+
+    private static final @NotNull Duration DEFAULT_REQUEST_TIMEOUT = Duration.ofSeconds(5);
+    private static final long STOP_TIMEOUT_NANOSECONDS = 1_000_000_000L;
+
+    private static final @NotNull Set<@NotNull String> OWN_DOMAINS = Set.of("Runtime", "Debugger");
+
+    private static final @NotNull String WARNING_TYPE = "warning";
+    private static final @NotNull String DETACHED_MESSAGE = "The script machine was detached";
 
     private static final @NotNull Logger LOGGER = Logger.of(ScriptInspector.class);
 
     private static final @NotNull String ERROR_CLASS = "Error";
     private static final @NotNull Pattern ERROR_NAME = Pattern.compile("[A-Za-z_$][\\w$]*");
 
+    /**
+     * A request of an added domain that waits for the host's thread.
+     */
+    private static final class DomainTask implements InspectorTask {
+        private final @NotNull ScriptInspectorDomain domain;
+        private final @NotNull ScriptInspectorRequest request;
+
+        private DomainTask(@NotNull ScriptInspectorDomain domain, @NotNull ScriptInspectorRequest request) {
+            this.domain  = domain;
+            this.request = request;
+        }
+
+        /**
+         * @return {@code true} if the task is one of the script machine, {@code false} if it is one of an added domain
+         */
+        @Override
+        public boolean isScriptTask() {
+            return false;
+        }
+
+        /**
+         * Runs the task.
+         *
+         * @param target the attached target, or {@code null} if a task of an added domain runs while none is attached
+         */
+        @Override
+        public void run(@Nullable InspectedTarget target) {
+            try {
+                this.domain.handleRequest(this.request);
+            } catch (ScriptInspectorParameterException exception) {
+                this.request.fail(exception);
+            } catch (RuntimeException exception) {
+                LOGGER.exception(LogLevel.ERROR, exception, "INSPECTOR: the request {0} failed", this.request.getQualifiedMethod());
+
+                this.request.fail(exception);
+            }
+        }
+    }
+
+    /**
+     * Releases what a closed session holds in the machine.
+     */
+    private static final class ReleaseTask implements InspectorTask {
+        private final @NotNull InspectorSession session;
+
+        private ReleaseTask(@NotNull InspectorSession session) {
+            this.session = session;
+        }
+
+        /**
+         * @return {@code true} if the task is one of the script machine, {@code false} if it is one of an added domain
+         */
+        @Override
+        public boolean isScriptTask() {
+            return true;
+        }
+
+        /**
+         * Runs the task.
+         *
+         * @param target the attached target, or {@code null} if a task of an added domain runs while none is attached
+         */
+        @Override
+        public void run(@Nullable InspectedTarget target) {
+            if (target != null) {
+                this.session.releaseObjects(target);
+            }
+        }
+    }
+
+
     private static @NotNull String findLogType(@NotNull LogLevel level) {
         return switch (level) {
             case ERROR -> "error";
-            case WARNING -> "warning";
+            case WARNING -> WARNING_TYPE;
             case DEBUG, TRACE -> "debug";
             default -> "log";
         };
+    }
+
+    private static @NotNull String createEvent(@NotNull String method, @NotNull Map<String, Object> parameters) {
+        Map<String, Object> event = new LinkedHashMap<>();
+
+        event.put("method", method);
+        event.put("params", parameters);
+
+        return JsonWriterUtils.write(event);
+    }
+
+    /**
+     * Creates the event of a console message.
+     */
+    private static @NotNull String createLogLine(int contextId, @NotNull String type, @NotNull String text) {
+        Map<String, Object> argument = new LinkedHashMap<>();
+        Map<String, Object> parameters = new LinkedHashMap<>();
+
+        argument.put("type", "string");
+        argument.put("value", text);
+
+        parameters.put("type", type);
+        parameters.put("args", List.of(argument));
+        parameters.put("executionContextId", contextId);
+        parameters.put("timestamp", (double) System.currentTimeMillis());
+
+        return createEvent("Runtime.consoleAPICalled", parameters);
     }
 
 
@@ -67,6 +178,10 @@ public final class ScriptInspector {
 
     private final @NotNull List<InspectorSession> sessions;
     private final @NotNull Queue<InspectorTask> tasks;
+    private final @NotNull InspectorPromises promises;
+    private final @NotNull ConcurrentMap<@NotNull String, @NotNull ScriptInspectorDomain> domains;
+
+    private volatile long requestTimeoutNanoseconds;
 
     /**
      * The objects of the console messages and exceptions, which give no object an id.
@@ -92,6 +207,10 @@ public final class ScriptInspector {
 
         this.sessions = new CopyOnWriteArrayList<>();
         this.tasks    = new ConcurrentLinkedQueue<>();
+        this.promises = new InspectorPromises();
+        this.domains  = new ConcurrentHashMap<>();
+
+        this.requestTimeoutNanoseconds = DEFAULT_REQUEST_TIMEOUT.toNanos();
 
         this.logObjects = new InspectorObjects();
         this.debugger   = new InspectorDebugger(this);
@@ -131,7 +250,17 @@ public final class ScriptInspector {
     public @Nullable String findFrontendUrl() {
         InspectorServer current = this.server;
 
-        return current == null ? null : FRONTEND_URL + HOST + ":" + current.getPort() + "/" + current.getTargetId();
+        return current == null ? null : FRONTEND_URL + current.getTargetAddress();
+    }
+
+    /**
+     * @return the address of the WebSocket of the server's target ({@code ws://}), or {@code null} if the server does not run; each start of
+     *         the server gives a new one
+     */
+    public @Nullable String findSocketUrl() {
+        InspectorServer current = this.server;
+
+        return current == null ? null : current.getSocketUrl();
     }
 
     /**
@@ -162,6 +291,40 @@ public final class ScriptInspector {
     }
 
     /**
+     * @return the requests that wait for a promise
+     */
+    @NotNull InspectorPromises getPromises() {
+        return this.promises;
+    }
+
+    /**
+     * Finds an added domain.
+     *
+     * @param domainName the name of the domain
+     * @return the domain, or {@code null} if the host added none of the name
+     */
+    @Nullable ScriptInspectorDomain findDomain(@NotNull String domainName) {
+        return this.domains.get(domainName);
+    }
+
+    /**
+     * @return the time in nanoseconds that a request to the script machine waits for the host or a pause
+     */
+    long getRequestTimeoutNanoseconds() {
+        return this.requestTimeoutNanoseconds;
+    }
+
+    /**
+     * Sets how long a request to the script machine waits for the host or a pause before it is answered with an error; five seconds at the
+     * start. A request of an added domain waits without a limit.
+     *
+     * @param requestTimeout the longest wait, or {@code null} for no limit
+     */
+    public void setRequestTimeout(@Nullable Duration requestTimeout) {
+        this.requestTimeoutNanoseconds = requestTimeout == null ? Long.MAX_VALUE : requestTimeout.toNanos();
+    }
+
+    /**
      * @return the sessions of the server
      */
     @NotNull List<InspectorSession> getSessions() {
@@ -181,6 +344,20 @@ public final class ScriptInspector {
         return false;
     }
 
+
+    /**
+     * Adds a domain to every connection.
+     *
+     * @param domain the domain
+     * @throws IllegalArgumentException if the name of the domain is one of the inspector's own domains or of an added one
+     */
+    public void addDomain(@NotNull ScriptInspectorDomain domain) {
+        String domainName = domain.getName();
+
+        if (OWN_DOMAINS.contains(domainName) || this.domains.putIfAbsent(domainName, domain) != null) {
+            throw Exceptions.newIllegalArgumentException("The inspector has a domain {0} already.", domainName);
+        }
+    }
 
     /**
      * Starts the server on a port of {@value #HOST}, after stopping a server that runs on another port.
@@ -219,11 +396,12 @@ public final class ScriptInspector {
     }
 
     /**
-     * Stops the server: stops listening, closes its sessions, leaves the attached target, whose pause resumes, then closes the server's work
-     * scope.
+     * Stops the server: stops listening, leaves the attached target, whose pause resumes, answers the open requests with an error, sends what
+     * waits to the connections, for one second at most, closes them, then closes the server's work scope.
      */
     public void stop() {
         InspectorServer stopped;
+        List<InspectorSession> open;
 
         synchronized (this.lock) {
             stopped = this.server;
@@ -237,15 +415,26 @@ public final class ScriptInspector {
 
             stopped.stopListening();
 
-            for (InspectorSession session : this.sessions) {
-                session.close();
-            }
+            open = List.copyOf(this.sessions);
 
             this.sessions.clear();
             this.tasks.clear();
         }
 
         this.debugger.detach();
+
+        for (InspectorSession session : open) {
+            session.finish();
+        }
+
+        this.promises.failAll(DETACHED_MESSAGE);
+
+        long deadline = System.nanoTime() + STOP_TIMEOUT_NANOSECONDS;
+
+        for (InspectorSession session : open) {
+            session.awaitFinished(deadline);
+        }
+
         stopped.close();
     }
 
@@ -270,6 +459,7 @@ public final class ScriptInspector {
             this.nextContextId += attached.getContexts().size();
             this.inspected = attached;
 
+            this.promises.failAll(DETACHED_MESSAGE);
             this.debugger.attach(attached);
 
             for (InspectorSession session : this.sessions) {
@@ -300,53 +490,75 @@ public final class ScriptInspector {
             for (InspectorSession session : this.sessions) {
                 session.onTargetDetached();
             }
+
+            this.promises.failAll(DETACHED_MESSAGE);
         }
 
         this.debugger.detach();
     }
 
     /**
-     * Runs the requests that wait, on the host's thread between the calls of the attached target's machine; does nothing while no target is
-     * attached.
+     * Runs the requests that wait, on the host's thread between the calls of the attached target's machine, and answers the ones whose awaited
+     * promises settled. While no target is attached, only the requests of the added domains run. A request that arrives meanwhile waits for
+     * the next call.
      */
     public void runRequests() {
+        for (InspectorTask task : List.copyOf(this.tasks)) {
+            InspectedTarget target = this.inspected;
+
+            if ((target != null || !task.isScriptTask()) && this.tasks.remove(task)) {
+                task.run(target);
+            }
+        }
+
         InspectedTarget current = this.inspected;
 
         if (current != null) {
-            this.runTasks(current);
+            this.promises.answerSettled(current);
         }
     }
 
     /**
-     * Runs the requests that wait, on the host's thread or within a pause of the debugger.
+     * Runs the requests to the script machine that wait, within a pause of the debugger; the requests of the added domains keep their places.
      *
      * @param target the attached target
      */
-    void runTasks(@NotNull InspectedTarget target) {
-        for (InspectorTask task = this.tasks.poll(); task != null; task = this.tasks.poll()) {
-            if (task.claim()) {
-                task.getSession().runTask(task, target);
+    void runScriptTasks(@NotNull InspectedTarget target) {
+        for (InspectorTask task : List.copyOf(this.tasks)) {
+            if (task.isScriptTask() && this.tasks.remove(task)) {
+                task.run(target);
             }
         }
     }
 
     /**
-     * Adds a request that runs when the host runs the requests, or at once within the pause when the debugger pauses the machine.
+     * Adds a request to the script machine, which runs when the host runs the requests, or at once within the pause when the debugger pauses
+     * the machine.
      *
      * @param task the request
      */
-    void queue(@NotNull InspectorTask task) {
+    void queue(@NotNull InspectorScriptTask task) {
         this.tasks.add(task);
 
         InspectedTarget current = this.inspected;
 
         if (current != null && current.getDebugger().isPaused()) {
             try {
-                current.getDebugger().runInPause(() -> this.runTasks(current));
+                current.getDebugger().runInPause(() -> this.runScriptTasks(current));
             } catch (IllegalStateException exception) {
                 // The machine closed during the pause; the request times out.
             }
         }
+    }
+
+    /**
+     * Adds a request of an added domain, which runs when the host runs the requests.
+     *
+     * @param domain  the domain
+     * @param request the request
+     */
+    void queue(@NotNull ScriptInspectorDomain domain, @NotNull ScriptInspectorRequest request) {
+        this.tasks.add(new DomainTask(domain, request));
     }
 
     /**
@@ -359,13 +571,19 @@ public final class ScriptInspector {
     }
 
     /**
-     * Removes a closed session with its breakpoints; a pause resumes when no session debugs any more.
+     * Removes a closed session with its breakpoints and, with the next requests, its objects in the machine; a pause resumes when no session
+     * debugs any more.
      *
      * @param session the session
      */
     void removeSession(@NotNull InspectorSession session) {
         this.sessions.remove(session);
         this.debugger.removeBreakpoints(session);
+
+        if (this.inspected != null) {
+            this.tasks.add(new ReleaseTask(session));
+        }
+
         this.debugger.updateEnabled();
     }
 
@@ -421,18 +639,25 @@ public final class ScriptInspector {
             return;
         }
 
-        Map<String, Object> argument = new LinkedHashMap<>();
-        Map<String, Object> parameters = new LinkedHashMap<>();
+        String line = createLogLine(current.getDefaultContext().getId(), findLogType(level), text);
 
-        argument.put("type", "string");
-        argument.put("value", text);
+        for (InspectorSession session : this.sessions) {
+            if (session.isRuntimeEnabled()) {
+                session.sendLogLine(line);
+            }
+        }
+    }
 
-        parameters.put("type", findLogType(level));
-        parameters.put("args", List.of(argument));
-        parameters.put("executionContextId", current.getDefaultContext().getId());
-        parameters.put("timestamp", (double) System.currentTimeMillis());
+    /**
+     * Creates the console message that stands for the console messages that a connection lost.
+     *
+     * @param count the number of the lost messages
+     * @return the event, as JSON
+     */
+    @NotNull String createDroppedLinesMessage(int count) {
+        InspectedTarget current = this.inspected;
 
-        this.sendEvent("Runtime.consoleAPICalled", parameters);
+        return createLogLine(current == null ? 0 : current.getDefaultContext().getId(), WARNING_TYPE, count + " older log lines were dropped");
     }
 
     /**
@@ -462,20 +687,36 @@ public final class ScriptInspector {
         parameters.put("timestamp", (double) System.currentTimeMillis());
         parameters.put("exceptionDetails", details);
 
-        this.sendEvent("Runtime.exceptionThrown", parameters);
-    }
-
-    private void sendEvent(@NotNull String method, @NotNull Map<String, Object> parameters) {
-        Map<String, Object> event = new LinkedHashMap<>();
-
-        event.put("method", method);
-        event.put("params", parameters);
-
-        String text = JsonWriterUtils.write(event);
+        String event = createEvent("Runtime.exceptionThrown", parameters);
 
         for (InspectorSession session : this.sessions) {
             if (session.isRuntimeEnabled()) {
-                session.sendText(text);
+                session.sendText(event);
+            }
+        }
+    }
+
+    /**
+     * Sends an event of an added domain to the connections that have the domain enabled.
+     *
+     * @param domain     the domain
+     * @param event      the name of the event without the domain
+     * @param parameters the parameters of the event, of JSON values as in {@link ScriptInspectorRequest#reply}
+     * @throws IllegalArgumentException if the domain was not added or the parameters hold another value
+     */
+    public void sendEvent(@NotNull ScriptInspectorDomain domain, @NotNull String event,
+                          @NotNull Map<@NotNull String, @Nullable Object> parameters) {
+        String domainName = domain.getName();
+
+        if (this.domains.get(domainName) != domain) {
+            throw Exceptions.newIllegalArgumentException("The domain {0} was not added to the inspector.", domainName);
+        }
+
+        String message = createEvent(domainName + "." + event, parameters);
+
+        for (InspectorSession session : this.sessions) {
+            if (session.isDomainEnabled(domainName)) {
+                session.sendText(message);
             }
         }
     }

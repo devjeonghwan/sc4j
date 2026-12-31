@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.script.ScriptDebugger;
 import org.fogofwarlabs.sc4j.engine.script.ScriptException;
 import org.fogofwarlabs.sc4j.engine.script.ScriptMachine;
 import org.fogofwarlabs.sc4j.engine.script.ScriptMachineSettings;
+import org.fogofwarlabs.sc4j.engine.script.WasmtimeTestResources;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -127,9 +128,9 @@ final class InspectedMachineScenario implements AutoCloseable {
     private final int port;
 
     private InspectedMachineScenario(@NotNull Map<String, String> sources, @NotNull List<ScriptInspectorContext> contexts) throws IOException, ScriptException {
-        this.machine   = InspectorTestResources.requireScriptRuntime()
+        this.machine   = WasmtimeTestResources.requireScriptRuntime()
                                                .createMachine(new ScriptMachineSettings.Builder(SEED).setDebuggable(true).build());
-        this.inspector = new ScriptInspector(INSPECTOR_NAME, InspectorTestResources.getWork());
+        this.inspector = new ScriptInspector(INSPECTOR_NAME, WasmtimeTestResources.getWork());
 
         ScriptDebugger debugger = Objects.requireNonNull(this.machine.findDebugger());
 

@@ -1563,15 +1563,57 @@ Budgets:
 - A script machine of `setDebuggable(true)` runs the debug build of QuickJS, whose memory, fuel and state hash differ from those of the release build.
 - `machine.findDebugger()` gives its `ScriptDebugger`: breakpoints, stepping, pauses with frames, scopes and values (`ScriptDebugValue`); their Javadoc describes them.
 - The DevTools inspector (`org.fogofwarlabs.sc4j.engine.script.inspector`): `ScriptInspector` gives Chrome and Edge DevTools a console and a debugger on a debuggable machine (`ScriptMachineSettings.Builder.setDebuggable(true)`) through the `Runtime` and `Debugger` domains of the Chrome DevTools Protocol.
-- The mod creates one with the run's work scope (`new ScriptInspector(name, context.getWork())`) and starts it on a port with `start(port)`, which throws an `IOException` if the port cannot be used. It needs no permission. Start it only when the user asks for it, such as with a launch option, since whoever reaches the port runs code in the script machine.
-- It listens on `127.0.0.1` only until the run ends (port `0` picks a free one; the log and `findFrontendUrl()` give the `devtools://` address) and accepts only loopback hosts and no origin, `devtools://` or `http://127.0.0.1`/`http://localhost` with a valid port.
+- The mod creates one with the run's work scope (`new ScriptInspector(name, context.getWork())`) and starts it on a port with `start(port)`, which throws an `IOException` if the port cannot be used. It needs no permission. Start it only when the user asks for it, such as with a launch option, since whoever reaches the port runs code in the script machine and uses the added domains.
+- It listens on `127.0.0.1` only until the run ends (port `0` picks a free one; the log and `findFrontendUrl()` give the `devtools://` address, `findSocketUrl()` the `ws://` address of the protocol for other programs) and accepts only loopback hosts and no origin, `devtools://` or `http://127.0.0.1`/`http://localhost` with a valid port.
 - The mod attaches one target at a time (`attach(ScriptInspectorTarget)`, `detach(target)`):
   - its name and its debugger;
   - the sources of its script files (DevTools lists them and sets breakpoints in them);
   - optionally its execution contexts (`ScriptInspectorContext`: the scope and rules of console code, which also tells an inspection, such as the console's typing preview, from other code; by default one context of the globals);
   - the files of the mod's own code (`isHostFile`), which stay out of error stacks and whose `toString` and `get`/`is`/`has` methods describe host objects.
 - Console requests wait until the mod calls `runRequests()` on its thread between the machine's calls, or run within a pause of the debugger; `sendConsoleMessage` and `sendException` send the machine's log lines and uncaught errors.
+- A console request that waits longer than five seconds fails; `setRequestTimeout(duration)` changes the time, `null` removes the limit.
+- `Runtime.evaluate` and `Runtime.callFunctionOn` with `awaitPromise` answer when the promise of the code settles, however long it takes. With `returnByValue`, a value that JSON cannot hold is an error.
+- A connection that reads too slowly loses the oldest log lines, and one line counts them; answers, errors and the events of the domains are never dropped.
+- `addDomain(ScriptInspectorDomain)` adds a domain of the mod to the protocol. A client calls its methods as `<domain>.<method>`:
+  - `handleRequest` gets each request (`ScriptInspectorRequest`) on the thread of `runRequests()`, also while no target is attached, but never within a pause of the debugger;
+  - `getText`, `getInt`, `getNumber` and `getFlag` read the parameters, and a wrong one answers the request with an error that names it;
+  - `reply(result)`, `fail(message)` or `failUnknownMethod()` answers it, at once or later and from any thread; `isConnected()` tells whether its connection is still open;
+  - `sendEvent(domain, event, parameters)` sends an event to the connections that called `<domain>.enable`.
 - Expose a machine only where console code cannot make participants differ (single-player games, replays), and use the debug build only while the inspector may attach.
+
+#### 2.7.6 Script console
+
+- A `ScriptConsole` (`org.fogofwarlabs.sc4j.engine.script.console`) is a script machine of its own whose code comes from the connection of a `ScriptInspector`, such as test code that drives the mod from outside.
+- `ScriptConsole.open(name, work, inspector, apis)` starts the script runtime and becomes the target of the inspector, whose server must run. Without the wasmtime library it throws an `IOException`.
+- The console is no part of a game: saves, replays, snapshots and state hashes do not hold it, and it lives until `close()`, over any number of games.
+- Each `ScriptConsoleApi` gives the code functions; its `define(definition)` calls the methods of `ScriptConsoleDefinition`:
+  - `defineFunction(name, argumentCount, function)`: a function that returns at once. It runs while the thread of the mod waits, so it may read the state of the mod. An exception of it becomes an error of the script;
+  - `definePromiseFunction(name, argumentCount, operation)`: a function that returns a promise. The operation only records the work; the mod does it later and calls `resolve(value)` or `reject(message)` of the `ScriptConsolePromise`;
+  - `addPrelude(fileName, source)`: script code that runs once at the start;
+  - `setBudget` and `setMemoryLimit`: the limits, by default 5,000,000 steps per call and 64 MiB.
+- The functions are visible to the preludes only, and the code of the connection sees what the preludes put on `globalThis`:
+
+```java
+ScriptConsoleApi clockApi = definition -> definition.defineFunction("hostReadTime", 0, call -> clock.getTime())
+                                                    .definePromiseFunction("hostWait", 1, (call, promise) -> clock.addWait(call.getInt(0), promise))
+                                                    .addPrelude("clock.js", """
+                                                                            (function (hostReadTime, hostWait) {
+                                                                                globalThis.clock = {
+                                                                                    readTime: () => hostReadTime(),
+                                                                                    wait: ticks => hostWait(ticks),
+                                                                                    onStrike: listener => sc4j.on('strike', listener)
+                                                                                };
+                                                                            })(hostReadTime, hostWait);
+                                                                            """);
+```
+
+- Events: a prelude listens with `sc4j.on(event, listener)`, which returns a function that ends the listening, and the mod calls `console.sendEvent(event, values...)`. An event without a listener runs no script code; ask `isListened(event)` before building costly values.
+- Conditions: `console.createCondition(expression)` compiles an expression that `test()` evaluates; a prelude adds a function with `sc4j.addCondition(function)`, and the mod finds it by the returned id with `getCondition(id)`.
+- One thread of the mod opens and closes the console, calls `runRequests()`, sends the events, tests the conditions and settles the promises. The functions themselves cannot send an event or settle a promise.
+- `console.log` and its relatives send log lines to the connection only, not to the log file.
+- An error of a listener reaches the connection as an exception, and the other listeners run. When a listener exceeds a limit, the console removes all listeners of that event and says so in a log line.
+- Names declared with `var` and `function` stay for later code and for conditions until the code exceeds a limit; those of `let`, `const` and `class` end with their evaluation. Properties of `globalThis` stay longer.
+- Set `awaitPromise` when code calls an async function; without it an error of the function is lost. A file with an `await` outside of a function is sent as `(async () => {`, a new line, the file, a new line and `})()`, also with `awaitPromise`.
 
 ### 2.8 Replays and saved games
 

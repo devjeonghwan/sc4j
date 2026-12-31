@@ -14,7 +14,7 @@ final class ScriptRuntimeTest {
 
     @Test
     void runtime_refuses_to_close_while_a_machine_is_open() throws IOException {
-        ScriptRuntime runtime = ScriptTestResources.openScriptRuntime();
+        ScriptRuntime runtime = WasmtimeTestResources.openScriptRuntime();
         ScriptMachineSettings settings = new ScriptMachineSettings.Builder(SEED).build();
         ScriptMachine machine = runtime.createMachine(settings);
 

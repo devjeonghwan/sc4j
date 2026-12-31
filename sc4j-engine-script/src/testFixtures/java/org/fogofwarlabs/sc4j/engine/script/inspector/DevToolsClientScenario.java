@@ -24,7 +24,7 @@ import java.util.function.Predicate;
  * Plays DevTools against an inspector: finds the target through {@code /json/list}, opens its WebSocket with the JDK's client, sends Chrome
  * DevTools Protocol requests and waits for their answers and for events. While it waits it runs the host's part, a pump that the test gives.
  */
-final class DevToolsClientScenario implements AutoCloseable {
+public final class DevToolsClientScenario implements AutoCloseable {
     private static final long TIMEOUT_MILLISECONDS = 20_000;
     private static final long POLL_MILLISECONDS = 5;
 
@@ -36,7 +36,7 @@ final class DevToolsClientScenario implements AutoCloseable {
      * @throws IOException          if the request fails
      * @throws InterruptedException if the thread is interrupted while it waits for the answer
      */
-    static @NotNull List<Map<String, Object>> readTargets(int port) throws IOException, InterruptedException {
+    public static @NotNull List<Map<String, Object>> readTargets(int port) throws IOException, InterruptedException {
         HttpClient client = HttpClient.newHttpClient();
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/json/list")).build();
         HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
@@ -61,20 +61,32 @@ final class DevToolsClientScenario implements AutoCloseable {
      * @throws IOException          if the discovery list cannot be read
      * @throws InterruptedException if the thread is interrupted while it waits for the discovery list
      */
-    static @NotNull DevToolsClientScenario connect(int port, @NotNull Runnable pump) throws IOException, InterruptedException {
+    public static @NotNull DevToolsClientScenario connect(int port, @NotNull Runnable pump) throws IOException, InterruptedException {
         String url = (String) readTargets(port).getFirst().get("webSocketDebuggerUrl");
 
         return new DevToolsClientScenario(url, pump);
     }
 
+    /**
+     * Reads a JSON value as an object, failing when it is none.
+     *
+     * @param value the value
+     * @return the object
+     */
     @SuppressWarnings("unchecked")
-    static @NotNull Map<String, Object> asObject(@Nullable Object value) {
+    public static @NotNull Map<String, Object> asObject(@Nullable Object value) {
         Assertions.assertInstanceOf(Map.class, value);
 
         return (Map<String, Object>) value;
     }
 
-    static @NotNull List<Object> asList(@Nullable Object value) {
+    /**
+     * Reads a JSON value as an array, failing when it is none.
+     *
+     * @param value the value
+     * @return the elements
+     */
+    public static @NotNull List<Object> asList(@Nullable Object value) {
         Assertions.assertInstanceOf(List.class, value);
 
         return new ArrayList<>((List<?>) value);
@@ -83,6 +95,7 @@ final class DevToolsClientScenario implements AutoCloseable {
 
     private final @NotNull BlockingQueue<Map<String, Object>> received;
     private final @NotNull List<Map<String, Object>> events;
+    private final @NotNull Map<Long, Map<String, Object>> answers;
 
     private final @NotNull Runnable pump;
 
@@ -93,6 +106,7 @@ final class DevToolsClientScenario implements AutoCloseable {
     private DevToolsClientScenario(@NotNull String url, @NotNull Runnable pump) {
         this.received = new LinkedBlockingQueue<>();
         this.events   = new ArrayList<>();
+        this.answers  = new HashMap<>();
 
         this.pump = pump;
 
@@ -123,13 +137,13 @@ final class DevToolsClientScenario implements AutoCloseable {
     }
 
     /**
-     * Sends a request and waits for its answer.
+     * Sends a request without waiting for its answer.
      *
      * @param method     the method
      * @param parameters the parameters
-     * @return the answer: {@code result} or {@code error}
+     * @return the id of the request
      */
-    @NotNull Map<String, Object> send(@NotNull String method, @NotNull Map<String, Object> parameters) {
+    public long post(@NotNull String method, @NotNull Map<String, Object> parameters) {
         long id = this.nextId++;
         Map<String, Object> request = new LinkedHashMap<>();
 
@@ -139,7 +153,46 @@ final class DevToolsClientScenario implements AutoCloseable {
 
         this.webSocket.sendText(JsonWriterUtils.write(request), true).join();
 
-        return this.await(message -> message.get("id") instanceof Number number && number.longValue() == id, method);
+        return id;
+    }
+
+    /**
+     * Waits for the answer to a sent request; an answer that came before counts too.
+     *
+     * @param id the id of the request
+     * @return the answer: {@code result} or {@code error}
+     */
+    public @NotNull Map<String, Object> awaitAnswer(long id) {
+        Map<String, Object> answer = this.answers.remove(id);
+
+        return answer != null ? answer : this.await(message -> Long.valueOf(id).equals(message.get("id")), "request " + id);
+    }
+
+    /**
+     * Tells whether the answer to a sent request came, after one step of waiting.
+     *
+     * @param id the id of the request
+     * @return {@code true} if the answer came, {@code false} otherwise
+     */
+    public boolean isAnswered(long id) {
+        Map<String, Object> message = this.poll();
+
+        if (message != null) {
+            this.keep(message);
+        }
+
+        return this.answers.containsKey(id);
+    }
+
+    /**
+     * Sends a request and waits for its answer.
+     *
+     * @param method     the method
+     * @param parameters the parameters
+     * @return the answer: {@code result} or {@code error}
+     */
+    public @NotNull Map<String, Object> send(@NotNull String method, @NotNull Map<String, Object> parameters) {
+        return this.awaitAnswer(this.post(method, parameters));
     }
 
     /**
@@ -149,7 +202,7 @@ final class DevToolsClientScenario implements AutoCloseable {
      * @param parameters the parameters
      * @return the result
      */
-    @NotNull Map<String, Object> call(@NotNull String method, @NotNull Map<String, Object> parameters) {
+    public @NotNull Map<String, Object> call(@NotNull String method, @NotNull Map<String, Object> parameters) {
         Map<String, Object> answer = this.send(method, parameters);
 
         Assertions.assertNull(answer.get("error"), () -> method + " failed: " + answer);
@@ -163,7 +216,7 @@ final class DevToolsClientScenario implements AutoCloseable {
      * @param expression the expression
      * @return the result of {@code Runtime.evaluate}
      */
-    @NotNull Map<String, Object> evaluate(@NotNull String expression) {
+    public @NotNull Map<String, Object> evaluate(@NotNull String expression) {
         return this.call("Runtime.evaluate", Map.of("expression", expression, "objectGroup", "console", "includeCommandLineAPI", true,
                                                     "generatePreview", true));
     }
@@ -174,7 +227,7 @@ final class DevToolsClientScenario implements AutoCloseable {
      * @param expression the expression
      * @return the remote object
      */
-    @NotNull Map<String, Object> evaluateValue(@NotNull String expression) {
+    public @NotNull Map<String, Object> evaluateValue(@NotNull String expression) {
         Map<String, Object> result = this.evaluate(expression);
 
         Assertions.assertNull(result.get("exceptionDetails"), () -> expression + " threw: " + result);
@@ -188,7 +241,7 @@ final class DevToolsClientScenario implements AutoCloseable {
      * @param method the method of the event
      * @return the parameters of the event
      */
-    @NotNull Map<String, Object> awaitEvent(@NotNull String method) {
+    public @NotNull Map<String, Object> awaitEvent(@NotNull String method) {
         for (Iterator<Map<String, Object>> iterator = this.events.iterator(); iterator.hasNext(); ) {
             Map<String, Object> event = iterator.next();
 
@@ -203,7 +256,7 @@ final class DevToolsClientScenario implements AutoCloseable {
     }
 
     /**
-     * Waits for a message that matches, keeping the events before it.
+     * Waits for a message that matches, keeping the messages before it.
      *
      * @param matching    tests whether a message is the awaited one
      * @param description the awaited message, for the failure message
@@ -213,17 +266,7 @@ final class DevToolsClientScenario implements AutoCloseable {
         long deadline = System.currentTimeMillis() + TIMEOUT_MILLISECONDS;
 
         while (System.currentTimeMillis() < deadline) {
-            this.pump.run();
-
-            Map<String, Object> message;
-
-            try {
-                message = this.received.poll(POLL_MILLISECONDS, TimeUnit.MILLISECONDS);
-            } catch (InterruptedException exception) {
-                Thread.currentThread().interrupt();
-
-                return Assertions.fail(exception);
-            }
+            Map<String, Object> message = this.poll();
 
             if (message == null) {
                 continue;
@@ -233,17 +276,41 @@ final class DevToolsClientScenario implements AutoCloseable {
                 return message;
             }
 
-            if (message.containsKey("method")) {
-                this.events.add(message);
-            }
+            this.keep(message);
         }
 
         return Assertions.fail("No answer to " + description);
     }
 
+    /**
+     * Runs the pump, then waits a moment for a message.
+     */
+    private @Nullable Map<String, Object> poll() {
+        this.pump.run();
 
+        try {
+            return this.received.poll(POLL_MILLISECONDS, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+
+            return Assertions.fail(exception);
+        }
+    }
+
+    private void keep(@NotNull Map<String, Object> message) {
+        if (message.get("id") instanceof Long id) {
+            this.answers.put(id, message);
+        } else {
+            this.events.add(message);
+        }
+    }
+
+
+    /**
+     * Sends the close frame, unless the server closed the connection.
+     */
     @Override
     public void close() {
-        this.webSocket.sendClose(WebSocket.NORMAL_CLOSURE, "").join();
+        this.webSocket.sendClose(WebSocket.NORMAL_CLOSURE, "").exceptionally(failure -> null).join();
     }
 }

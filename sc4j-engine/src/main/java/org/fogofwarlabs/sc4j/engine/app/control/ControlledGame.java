@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.app.control;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.GameStage;
 import org.fogofwarlabs.sc4j.engine.session.NetworkEvents;
@@ -81,19 +82,33 @@ final class ControlledGame {
 
 
     /**
-     * Computes the state hash of the shown game ({@link org.fogofwarlabs.sc4j.engine.game.Game#computeStateHash()}).
+     * Computes the state hash of the shown game ({@link Game#computeStateHash()}).
      *
      * @return the hash, 16 hexadecimal digits in lower case
      * @throws IllegalStateException if no game is shown
      */
     @NotNull String computeStateHash() {
+        return HexFormat.of().toHexDigits(this.requireGame().computeStateHash());
+    }
+
+    /**
+     * Computes the shared state hash of the shown game ({@link Game#computeSharedStateHash()}).
+     *
+     * @return the hash, 16 hexadecimal digits in lower case
+     * @throws IllegalStateException if no game is shown
+     */
+    @NotNull String computeSharedStateHash() {
+        return HexFormat.of().toHexDigits(this.requireGame().computeSharedStateHash());
+    }
+
+    private @NotNull Game requireGame() {
         GameSession session = this.stage.findSession();
 
         if (session == null) {
             throw Exceptions.newIllegalStateException("No game is shown.");
         }
 
-        return HexFormat.of().toHexDigits(session.getSimulation().computeTickHash());
+        return session.getGame();
     }
 
     /**

@@ -258,4 +258,35 @@ final class TextInputTest {
 
         Assertions.assertEquals(4, field.input.getScroll(), "the shorter text fills the field");
     }
+
+    @Test
+    void a_drag_past_either_edge_selects_the_hidden_characters_and_scrolls() {
+        Field field = new Field(SHOWN_CHARACTERS, "0123456789");
+
+        field.draw();
+        field.press(2, 0, false);
+        field.drag(-2);
+        field.draw();
+
+        Assertions.assertEquals("3456", field.getSelected());
+        Assertions.assertEquals(3, field.input.getScroll());
+
+        field.drag(-2);
+        field.draw();
+
+        Assertions.assertEquals("123456", field.getSelected(), "each move of the pointer goes on from the scrolled text");
+        Assertions.assertEquals(1, field.input.getScroll());
+
+        field.drag(-9);
+        field.draw();
+
+        Assertions.assertEquals("0123456", field.getSelected());
+        Assertions.assertEquals(0, field.input.getScroll());
+
+        field.drag(SHOWN_CHARACTERS + 4);
+        field.draw();
+
+        Assertions.assertEquals("78", field.getSelected());
+        Assertions.assertEquals(4, field.input.getScroll());
+    }
 }

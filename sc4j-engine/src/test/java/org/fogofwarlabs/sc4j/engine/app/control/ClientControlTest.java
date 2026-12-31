@@ -39,6 +39,9 @@ final class ClientControlTest {
     private static final int IDLE_FRAMES = 20;
     private static final int LOADING_FRAMES = 7;
 
+    private static final int FIRST_SELECTION = 1;
+    private static final int SECOND_SELECTION = 2;
+
     private static final int STALLED_TICK = 3;
     private static final long TICK_TIME_LIMIT = 40L;
 
@@ -642,7 +645,7 @@ final class ClientControlTest {
     }
 
     @Test
-    void get_state_hash_returns_the_hash_of_the_shown_game(@TempDir @NotNull Path storage) throws Exception {
+    void get_state_hash_returns_the_hashes_of_the_shown_game(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             ControlledClientScenario.GameScene scene = scenario.createGameScene();
 
@@ -654,8 +657,27 @@ final class ClientControlTest {
             scenario.advance(TICKS);
 
             String hash = HexFormat.of().toHexDigits(scene.getGame().computeStateHash());
+            String sharedHash = HexFormat.of().toHexDigits(scene.getGame().computeSharedStateHash());
 
-            Assertions.assertEquals(Map.of("tick", (long) TICKS, "stateHash", hash), scenario.call("Game.getStateHash"));
+            Assertions.assertEquals(Map.of("tick", (long) TICKS, "stateHash", hash, "sharedStateHash", sharedHash),
+                                    scenario.call("Game.getStateHash"));
+        }
+    }
+
+    @Test
+    void two_clients_with_different_selections_return_the_same_shared_state_hash(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario first = new ControlledClientScenario(storage.resolve("first"));
+             ControlledClientScenario second = new ControlledClientScenario(storage.resolve("second"))) {
+            first.startGame().select(FIRST_SELECTION);
+            second.startGame().select(SECOND_SELECTION);
+            first.advance(TICKS);
+            second.advance(TICKS);
+
+            Map<String, Object> firstHashes = first.call("Game.getStateHash");
+            Map<String, Object> secondHashes = second.call("Game.getStateHash");
+
+            Assertions.assertNotEquals(firstHashes.get("stateHash"), secondHashes.get("stateHash"));
+            Assertions.assertEquals(firstHashes.get("sharedStateHash"), secondHashes.get("sharedStateHash"));
         }
     }
 

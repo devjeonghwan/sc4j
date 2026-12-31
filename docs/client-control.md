@@ -146,13 +146,22 @@ Parameters without "required" are optional. A method without a listed result ret
 | Method | Parameters | Result |
 |---|---|---|
 | `Game.getState` | - | `state` (section 5); `tick`; `kind`: `local`, `replay` or `network`, absent while no game is shown; `desyncCount`: the number of events `Game.desynced` of the shown network game, absent for other games; `end`: the end as in the event `Game.ended`, absent if there is none; `engineVersion`, `modId`, `modVersion` |
-| `Game.getStateHash` | - | `tick`; `stateHash`: 16 hexadecimal digits in lower case. Equal game states have equal hashes. Error if no game is shown |
+| `Game.getStateHash` | - | `tick`; `stateHash` and `sharedStateHash`, each 16 hexadecimal digits in lower case, see below. Error if no game is shown |
 | `Game.advance` | `ticks` (required), `until`, `timeLimit`, `tickTimeLimit` | `ticksRun`, `tick`, `stoppedBy`, `end`, `exceptionDetails` |
 | `Game.hold` | - | `tick`. Holds the game and cancels an advance of any connection. If no game is shown, the next one is held. No effect after the end of a game |
 | `Game.resume` | - | The game follows the host time; cancels an advance. If no game is shown, the next one is not held. After the end of a game only the client time follows the host time again |
 | `Game.quit` | - | The client ends after the current frame; cancels an advance |
 
 `tick` is the number of ticks that the shown game ran, or the last game while none is shown; `0` before the first game.
+
+The two state hashes of `Game.getStateHash`:
+
+| Hash | Content | Use |
+|---|---|---|
+| `stateHash` | the whole state of the game, including the machine state: the state that belongs to this client only, for example a selection that the mod keeps in the game | compare runs of the same client |
+| `sharedStateHash` | the state of the game without the machine state | compare the clients of a network game after the same tick |
+
+Equal states have equal hashes. If the game holds no machine state, the two hashes of a client are equal. How a mod declares machine state: [mod author guide, section 3.1.2](mod-guide.md#312-state-scopes).
 
 Parameters of `Game.advance`:
 
@@ -336,7 +345,8 @@ These functions return their value directly:
 |---|---|
 | `control.getState()` | the result of `Game.getState` |
 | `control.getTick()` | the number of ticks, as `getState().tick` |
-| `control.getStateHash()` | the state hash as text; throws an error if no game is shown |
+| `control.getStateHash()` | the state hash as text (section 6.1); throws an error if no game is shown |
+| `control.getSharedStateHash()` | the shared state hash as text (section 6.1); throws an error if no game is shown |
 | `control.on(event, listener)` | adds a listener and returns a function that removes it |
 
 These functions return a promise:
@@ -539,7 +549,7 @@ console.log(`exit code ${await client.exitCode}`);
 
 ### 13.2 Two clients in one network game
 
-The program starts two clients, runs their network game in steps of 100 ticks and compares the state hashes after each step. It uses `startClient` and `connect` of section 13.1.
+The program starts two clients, runs their network game in steps of 100 ticks and compares the shared state hashes after each step. It uses `startClient` and `connect` of section 13.1.
 
 ```js
 const TICKS = 100;
@@ -558,7 +568,7 @@ try {
         const results = await callAll("Game.advance", {ticks: TICKS, timeLimit: TIME_LIMIT});
         const [first, second] = await callAll("Game.getStateHash");
 
-        console.log(results.map(result => result.stoppedBy), first.tick, first.stateHash === second.stateHash);
+        console.log(results.map(result => result.stoppedBy), first.tick, first.sharedStateHash === second.sharedStateHash);
     }
 } finally {
     await Promise.allSettled(calls.map(call => call("Game.quit")));
@@ -568,4 +578,5 @@ try {
 - `startNetworkGame` is a function of the program that opens a room with the first client, joins it with the second one and starts the game, with the input of section 6.3 or with the domains and script functions of the mod. If the mod uses the scenes of the engine, a client also joins a room on start with `--join <host:port>` (section 2).
 - `--storage` gives each client its own folder for replays and saved games.
 - Both advances are requested before the program waits for a response, since each client waits for the commands of the other one (section 5.1).
+- `stateHash` can differ between the clients of an equal game, since it includes the machine state of each client.
 - In a rollback game the hashes of the last ticks can differ until the last commands arrived. `Game.desynced` reports only differences of ticks whose commands are complete.

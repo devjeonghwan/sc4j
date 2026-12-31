@@ -3221,6 +3221,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 - Beacon.Link는 `--seeds`, `--seed`, `--peers`가 있을 때만 제공됩니다.
 - 런처는 모드의 설정, 저장, 로그 폴더와 자기 표시 언어(`--language`)로 런타임을 시작하고, 실행의 권한 창, 파일 창, 웹사이트 창을 런처 링크로 보여 줍니다.
 - 명령줄과 종료 코드는 모듈 `sc4j-runtime-link`의 계약 하나이며(`RuntimeArguments`, `RuntimeExitCode`), 런처가 쓰고 런타임이 읽습니다.
+- Windows에서 런타임은 시스템의 ANSI 코드 페이지에 없는 문자를 포함해 인자의 모든 문자를 받습니다. 그런 문자가 있는 인자가 있으면 인자의 `*`와 `?`는 파일 이름으로 확장되지 않습니다. 코드 페이지가 UTF-8이 아닌 JDK에서는 예외가 있습니다. Java 인자 파일(`java @file`)의 인자와 Gradle 명령줄의 `--args`에 적은 텍스트입니다. 태스크 `run`의 이런 인자는 `build.gradle`에 적으세요: `tasks.named('run') { args '--setting', 'title=지도' }`.
 
 | 종료 코드 | 뜻 |
 |---|---|

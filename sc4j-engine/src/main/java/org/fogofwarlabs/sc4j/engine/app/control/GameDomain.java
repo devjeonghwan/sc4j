@@ -14,7 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Handles the domain {@code Game}, which returns the state and the state hash of a client's games and holds, advances and resumes them
+ * Handles the domain {@code Game}, which returns the state and the state hashes of a client's games and holds, advances and resumes them
  * ({@link ControlledGame}). {@link #sendEvents()} sends the event {@code Game.ended} once for each game that ends, {@code Game.desynced} for each
  * desync of a network game and {@code Game.departed} once for each other participant that departed. The event {@code Game.stopIgnored} is sent once
  * for a tick that did not end after its time limit ({@link #sendStopIgnored}).
@@ -93,7 +93,7 @@ final class GameDomain implements ScriptInspectorDomain {
 
         switch (request.getMethod()) {
             case "getState" -> this.operations.start(new ControlAction(reply, false, this.game::describeState));
-            case "getStateHash" -> this.operations.start(new ControlAction(reply, false, this::describeStateHash));
+            case "getStateHash" -> this.operations.start(new ControlAction(reply, false, this::describeStateHashes));
             case "advance" -> this.advance(request, reply);
             case "hold" -> this.operations.start(this.game.createHold(reply));
             case "resume" -> this.operations.start(this.game.createResume(reply));
@@ -126,11 +126,12 @@ final class GameDomain implements ScriptInspectorDomain {
         this.inspector.sendEvent(this, STOP_IGNORED_EVENT, Map.of("tick", tick, "milliseconds", milliseconds));
     }
 
-    private @NotNull Map<@NotNull String, @Nullable Object> describeStateHash() {
+    private @NotNull Map<@NotNull String, @Nullable Object> describeStateHashes() {
         Map<String, Object> described = new LinkedHashMap<>();
 
         described.put("tick", this.game.getTick());
         described.put("stateHash", this.game.computeStateHash());
+        described.put("sharedStateHash", this.game.computeSharedStateHash());
 
         return described;
     }

@@ -178,11 +178,22 @@ declare const control: {
     getTick(): number;
 
     /**
-     * Returns the state hash of the shown game: 16 hexadecimal digits in lower case. Equal game states have equal hashes.
+     * Returns the state hash of the shown game: 16 hexadecimal digits in lower case. Equal game states have equal hashes. The hash includes the
+     * machine state, which belongs to this client only, for example a selection that the mod keeps in the game. Use it to compare runs of the
+     * same client.
      *
      * @throws Error if no game is shown
      */
     getStateHash(): string;
+
+    /**
+     * Returns the shared state hash of the shown game: 16 hexadecimal digits in lower case. It is the state hash without the machine state. Use it
+     * to compare the clients of a network game after the same tick. In a rollback game the hashes of the last ticks can differ until the last
+     * commands arrived.
+     *
+     * @throws Error if no game is shown
+     */
+    getSharedStateHash(): string;
 
     /**
      * Holds the game between two ticks. A running advance stops with `"cancelled"`, and pending operations that were added before are cancelled.

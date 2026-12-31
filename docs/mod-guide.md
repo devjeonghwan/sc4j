@@ -3221,6 +3221,7 @@ A mod that registers its games has these tasks; a mod that registers only its pl
 - Beacon.Link is offered only with `--seeds`, `--seed` or `--peers`.
 - The launcher starts the runtime with the mod's settings, storage and log folders and its own display language (`--language`), and shows the run's permission, file and website windows over the launcher link.
 - The command line and the exit codes are one contract of the module `sc4j-runtime-link` (`RuntimeArguments`, `RuntimeExitCode`), which the launcher writes and the runtime reads.
+- On Windows the runtime receives every character of its arguments, also outside the ANSI code page of the system. If an argument has such a character, `*` and `?` in the arguments are not expanded to file names. Exceptions with a JDK whose code page is not UTF-8: arguments in a Java argument file (`java @file`), and the text of `--args` on a Gradle command line. Set those arguments of the task `run` in `build.gradle`: `tasks.named('run') { args '--setting', 'title=지도' }`.
 
 | Exit code | Meaning |
 |---|---|

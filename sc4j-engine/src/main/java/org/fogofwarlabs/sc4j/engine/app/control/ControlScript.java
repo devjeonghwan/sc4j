@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.engine.session.SimulationAdvance;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * Defines the namespace {@code control} of the script code, declared in {@code control.d.ts}. The functions that return a promise add
@@ -117,6 +118,17 @@ final class ControlScript implements ScriptConsoleApi {
         return modifiers;
     }
 
+    /**
+     * Computes a state hash of the shown game. Without a shown game the script code receives an error.
+     */
+    private static @NotNull String computeStateHash(@NotNull Supplier<@NotNull String> hash) throws ScriptException {
+        try {
+            return hash.get();
+        } catch (IllegalStateException exception) {
+            throw new ScriptException(String.valueOf(exception.getMessage()));
+        }
+    }
+
 
     private final @NotNull ScriptInspector inspector;
     private final @NotNull PageDomain page;
@@ -156,7 +168,8 @@ final class ControlScript implements ScriptConsoleApi {
 
         control.defineFunction("getState", 0, arguments -> this.game.describeState())
                .defineFunction("getTick", 0, arguments -> this.game.getTick())
-               .defineFunction("getStateHash", 0, arguments -> this.computeStateHash());
+               .defineFunction("getStateHash", 0, arguments -> computeStateHash(this.game::computeStateHash))
+               .defineFunction("getSharedStateHash", 0, arguments -> computeStateHash(this.game::computeSharedStateHash));
 
         this.defineOperation(definition, control, "hold", 0, (call, reply) -> this.game.createHold(reply));
         this.defineOperation(definition, control, "resume", 0, (call, reply) -> this.game.createResume(reply));
@@ -190,14 +203,6 @@ final class ControlScript implements ScriptConsoleApi {
                              @NotNull String name, int argumentCount, @NotNull InputReader reader) {
         this.defineOperation(definition, namespace, name, argumentCount,
                              (call, reply) -> ControlAction.of(reply, reader.read(call.getArguments())));
-    }
-
-    private @NotNull String computeStateHash() throws ScriptException {
-        try {
-            return this.game.computeStateHash();
-        } catch (IllegalStateException exception) {
-            throw new ScriptException(String.valueOf(exception.getMessage()));
-        }
     }
 
     /**

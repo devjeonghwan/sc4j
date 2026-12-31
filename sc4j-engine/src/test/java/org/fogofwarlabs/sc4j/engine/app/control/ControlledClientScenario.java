@@ -12,6 +12,8 @@ import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.game.system.GameSystem;
+import org.fogofwarlabs.sc4j.engine.game.system.SystemKey;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickPhase;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
@@ -26,6 +28,9 @@ import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorRequest;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
+import org.fogofwarlabs.sc4j.engine.state.StateHash;
+import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
+import org.fogofwarlabs.sc4j.engine.state.StateScope;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -126,6 +131,29 @@ final class ControlledClientScenario implements AutoCloseable {
     }
 
     /**
+     * Holds the selection of the local player, a machine part of the state of a game.
+     */
+    private static final class SelectionSystem implements GameSystem, StateHashContributor {
+        private static final @NotNull SystemKey<SelectionSystem> KEY = SystemKey.of("selection", SelectionSystem.class);
+
+        private int selected;
+
+        private SelectionSystem() {
+            this.selected = 0;
+        }
+
+        @Override
+        public void attach(@NotNull Game game) {
+            game.addStateContributor(KEY.getName(), this, StateScope.MACHINE);
+        }
+
+        @Override
+        public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
+            hash.mix(this.selected);
+        }
+    }
+
+    /**
      * Plays a game of computer players and records the elapsed time of each update and the client time of each tick. The scene stays open after a
      * tick that fails.
      */
@@ -177,6 +205,15 @@ final class ControlledClientScenario implements AutoCloseable {
         void decide() {
             this.game.getOutcome().decide(this.game.getPlayer(WARDEN_SLOT), PlayerOutcome.VICTORY);
             this.game.getOutcome().decide(this.game.getPlayer(RAIDER_SLOT), PlayerOutcome.DEFEAT);
+        }
+
+        /**
+         * Selects a unit for the local player of this machine.
+         *
+         * @param selected the number of the unit
+         */
+        void select(int selected) {
+            this.game.getSystem(SelectionSystem.KEY).selected = selected;
         }
 
         @Override
@@ -348,7 +385,12 @@ final class ControlledClientScenario implements AutoCloseable {
                 .setSeed(SEED)
                 .build();
 
-        return new GameScene(Game.create(content.createDefinition(map).addTickPhase(phase).build(), setup));
+        GameDefinition definition = content.createDefinition(map)
+                                           .useSystem(SelectionSystem.KEY, context -> new SelectionSystem())
+                                           .addTickPhase(phase)
+                                           .build();
+
+        return new GameScene(Game.create(definition, setup));
     }
 
     /**

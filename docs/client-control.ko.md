@@ -146,13 +146,22 @@
 | 메서드 | 매개변수 | 결과 |
 |---|---|---|
 | `Game.getState` | - | `state`(5절). `tick`. `kind`: `local`, `replay`, `network`. 표시된 게임이 없으면 없음. `desyncCount`: 표시된 네트워크 게임의 이벤트 `Game.desynced` 수. 다른 게임에서는 없음. `end`: 이벤트 `Game.ended`와 같은 끝. 끝이 없으면 없음. `engineVersion`, `modId`, `modVersion` |
-| `Game.getStateHash` | - | `tick`. `stateHash`: 소문자 16진수 16자리. 게임 상태가 같으면 해시도 같음. 표시된 게임이 없으면 오류 |
+| `Game.getStateHash` | - | `tick`. `stateHash`와 `sharedStateHash`: 각각 소문자 16진수 16자리. 아래 설명을 보세요. 표시된 게임이 없으면 오류 |
 | `Game.advance` | `ticks`(필수), `until`, `timeLimit`, `tickTimeLimit` | `ticksRun`, `tick`, `stoppedBy`, `end`, `exceptionDetails` |
 | `Game.hold` | - | `tick`. 게임을 정지하고 모든 연결의 진행을 취소함. 표시된 게임이 없으면 다음 게임이 정지함. 게임이 끝난 뒤에는 효과가 없음 |
 | `Game.resume` | - | 게임이 호스트 시간을 따르고, 진행은 취소됨. 표시된 게임이 없으면 다음 게임이 정지하지 않음. 게임이 끝난 뒤에는 클라이언트 시간만 다시 호스트 시간을 따름 |
 | `Game.quit` | - | 현재 프레임 뒤에 클라이언트가 종료되고, 진행은 취소됨 |
 
 `tick`은 표시된 게임이 실행한 틱 수이며, 표시된 게임이 없으면 마지막 게임의 틱 수입니다. 첫 게임 전에는 `0`입니다.
+
+`Game.getStateHash`의 두 상태 해시:
+
+| 해시 | 내용 | 용도 |
+|---|---|---|
+| `stateHash` | 머신 상태를 포함한 게임의 전체 상태. 머신 상태는 모드가 게임에 두는 선택처럼 이 클라이언트에만 속하는 상태 | 같은 클라이언트의 실행을 서로 비교 |
+| `sharedStateHash` | 머신 상태를 뺀 게임 상태 | 같은 틱 뒤에 네트워크 게임의 클라이언트를 서로 비교 |
+
+상태가 같으면 해시도 같습니다. 게임에 머신 상태가 없으면 한 클라이언트의 두 해시는 같습니다. 모드가 머신 상태를 선언하는 방법: [모드 제작 가이드 3.1.2절](mod-guide.ko.md#312-상태-범위).
 
 `Game.advance`의 매개변수:
 
@@ -336,7 +345,8 @@
 |---|---|
 | `control.getState()` | `Game.getState`의 결과 |
 | `control.getTick()` | 틱 수. `getState().tick`과 같음 |
-| `control.getStateHash()` | 상태 해시(텍스트). 표시된 게임이 없으면 오류를 던짐 |
+| `control.getStateHash()` | 상태 해시(텍스트, 6.1절). 표시된 게임이 없으면 오류를 던짐 |
+| `control.getSharedStateHash()` | 공유 상태 해시(텍스트, 6.1절). 표시된 게임이 없으면 오류를 던짐 |
 | `control.on(event, listener)` | 리스너를 추가하고, 그 리스너를 제거하는 함수를 반환함 |
 
 다음 함수는 프로미스를 반환합니다:
@@ -539,7 +549,7 @@ console.log(`exit code ${await client.exitCode}`);
 
 ### 13.2 네트워크 게임의 두 클라이언트
 
-이 프로그램은 클라이언트 두 개를 시작하고, 두 클라이언트의 네트워크 게임을 100틱씩 실행하고, 그때마다 상태 해시를 비교합니다. 13.1절의 `startClient`와 `connect`를 씁니다.
+이 프로그램은 클라이언트 두 개를 시작하고, 두 클라이언트의 네트워크 게임을 100틱씩 실행하고, 그때마다 공유 상태 해시를 비교합니다. 13.1절의 `startClient`와 `connect`를 씁니다.
 
 ```js
 const TICKS = 100;
@@ -558,7 +568,7 @@ try {
         const results = await callAll("Game.advance", {ticks: TICKS, timeLimit: TIME_LIMIT});
         const [first, second] = await callAll("Game.getStateHash");
 
-        console.log(results.map(result => result.stoppedBy), first.tick, first.stateHash === second.stateHash);
+        console.log(results.map(result => result.stoppedBy), first.tick, first.sharedStateHash === second.sharedStateHash);
     }
 } finally {
     await Promise.allSettled(calls.map(call => call("Game.quit")));
@@ -568,4 +578,5 @@ try {
 - `startNetworkGame`은 첫 클라이언트로 방을 열고, 둘째 클라이언트로 참가하고, 게임을 시작하는 프로그램의 함수입니다. 6.3절의 입력이나 모드의 도메인과 스크립트 함수를 씁니다. 모드가 엔진의 씬을 쓰면 `--join <host:port>`로 시작한 클라이언트가 바로 방에 참가할 수도 있습니다(2절).
 - `--storage`는 클라이언트마다 리플레이와 저장 게임의 폴더를 따로 정합니다.
 - 각 클라이언트는 상대의 커맨드를 기다리므로(5.1절), 두 진행을 모두 요청한 뒤에 응답을 기다립니다.
+- `stateHash`는 각 클라이언트의 머신 상태를 포함하므로, 게임이 같아도 클라이언트마다 다를 수 있습니다.
 - 롤백 게임에서는 마지막 커맨드가 도착할 때까지 마지막 틱들의 해시가 다를 수 있습니다. `Game.desynced`는 커맨드가 모두 도착한 틱의 차이만 알립니다.

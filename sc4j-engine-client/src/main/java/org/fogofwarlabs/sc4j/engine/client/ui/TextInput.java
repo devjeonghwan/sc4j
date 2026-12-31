@@ -24,7 +24,7 @@ import org.jetbrains.annotations.Nullable;
  * A press puts the cursor under the pointer and a drag selects from there; a double press selects a word. Shift with a press or a cursor key
  * extends the selection, which shows while the input has the focus. The keys of {@link TextEditOperation#ofKey} select all, cut, copy, paste,
  * undo and redo with the clipboard of the layer ({@link UiLayer#getClipboard}). A text wider than the field scrolls so that the cursor shows
- * ({@link #getScroll}).
+ * ({@link #getScroll}), also while a drag past the left or right edge selects the characters hidden there.
  * <p>
  * Its look is the theme's {@link #SKIN}.
  */
@@ -205,7 +205,8 @@ public class TextInput extends TextWidget {
     }
 
     /**
-     * Finds the index of the text under a position in the widget; a position on the composition is the cursor's.
+     * Finds the index of the text at a position in the widget; a position on the composition is the cursor's. A position past the left or right
+     * edge of the field finds the characters that the scroll hides there.
      */
     private int findIndexAt(float x) {
         Theme theme = this.getTheme();
@@ -213,8 +214,9 @@ public class TextInput extends TextWidget {
         String shown = this.model.getShownText();
         int first = Math.min(this.scroll, shown.length());
         int cursor = this.getCursor();
-        int index = first + TextBoundaryUtils.findIndexAt(shown.substring(first), x - FieldSkinUtils.getInset(theme, theme.getSize(TEXT_INSET)),
-                                                          font::measure);
+        float hiddenWidth = font.measure(shown.substring(0, first));
+        float position = hiddenWidth + x - FieldSkinUtils.getInset(theme, theme.getSize(TEXT_INSET));
+        int index = TextBoundaryUtils.findIndexAt(shown, position, font::measure);
 
         return index <= cursor ? index : Math.max(cursor, index - (shown.length() - this.getText().length()));
     }

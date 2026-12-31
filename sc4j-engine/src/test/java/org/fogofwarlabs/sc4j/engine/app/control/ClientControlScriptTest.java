@@ -250,7 +250,7 @@ final class ClientControlScriptTest {
     }
 
     @Test
-    void a_script_reads_the_state_and_the_state_hash_of_the_shown_game(@TempDir @NotNull Path storage) throws Exception {
+    void a_script_reads_the_state_and_the_state_hashes_of_the_shown_game(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             scenario.start(new ControlledClientScenario.RecordingScene());
 
@@ -265,12 +265,14 @@ final class ClientControlScriptTest {
             scenario.getClient().getScenes().switchTo(scenario.createGameScene());
             scenario.advance(STOP_TICK);
 
-            Object hash = scenario.call("Game.getStateHash").get("stateHash");
+            Map<String, Object> hashes = scenario.call("Game.getStateHash");
 
-            Assertions.assertEquals(List.of("held", (long) STOP_TICK, (long) STOP_TICK, hash), runValue(scenario, """
-                                                                                                                  const state = control.getState();
-                                                                                                                  return [state.state, state.tick, control.getTick(), control.getStateHash()];
-                                                                                                                  """));
+            Assertions.assertEquals(List.of("held", (long) STOP_TICK, (long) STOP_TICK), runValue(scenario, """
+                                                                                                            const state = control.getState();
+                                                                                                            return [state.state, state.tick, control.getTick()];
+                                                                                                            """));
+            Assertions.assertEquals(List.of(hashes.get("stateHash"), hashes.get("sharedStateHash")),
+                                    runValue(scenario, "return [control.getStateHash(), control.getSharedStateHash()];"));
         }
     }
 

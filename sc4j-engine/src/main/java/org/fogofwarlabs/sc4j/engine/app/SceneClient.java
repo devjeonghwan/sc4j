@@ -40,6 +40,8 @@ import org.fogofwarlabs.sc4j.engine.mod.ModFiles;
 import org.fogofwarlabs.sc4j.engine.mod.ModRun;
 import org.fogofwarlabs.sc4j.engine.profile.Profile;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileSection;
+import org.fogofwarlabs.sc4j.engine.session.GameStage;
+import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
@@ -82,10 +84,12 @@ import java.util.function.LongSupplier;
  * An input script ({@link InputScript}, the launch request's {@link LaunchRequest#findInputScript()} or {@link #runInputScript}) feeds input
  * events through the same route each frame; the keys it holds down count as down for {@link #isKeyDown}, with those of the window.
  * <p>
+ * The client has a {@link GameStage} ({@link #getStage()}), on which the scenes show their games and whose listeners receive the ticks and the ends
+ * of the games. A {@link FrameDriver} determines the client time of the frames.
+ * <p>
  * If the launch request has a control port ({@link LaunchRequest#findControlPort()}), the client has a {@link ClientControl}, through which an
- * external program holds and advances the shown game. A {@link FrameDriver} determines the client time of the frames. In a client with a control
- * the frames of an advance are not drawn, except its last one, window input reaches the scenes only while the client time follows the host time,
- * and a drag does not clip the window's pointer.
+ * external program holds and advances the shown game. In a client with a control the frames of an advance are not drawn, except its last one, window
+ * input reaches the scenes only while the client time follows the host time, and a drag does not clip the window's pointer.
  * <p>
  * The client connects the window's input method and file drops to the scenes: the composition events of the input method
  * ({@link InputEvent#isCompositionEvent}) go to the layers when one takes text ({@link UiLayerStack#isTakingText}), else to the current scene
@@ -146,7 +150,7 @@ public final class SceneClient implements AutoCloseable {
     private static final @NotNull Duration FRAME_WORK_BUDGET = Duration.ofMillis(4);
 
     /**
-     * Logs the switches of the client's scenes and reports the start and the result of each opening to the {@link FrameDriver}.
+     * Logs the switches of the client's scenes and reports the start and the result of each opening to the {@link GameStage}.
      */
     private final class SwitchListener implements SceneSwitcher.Listener<ClientScene> {
         /**
@@ -158,7 +162,7 @@ public final class SceneClient implements AutoCloseable {
          */
         @Override
         public void onOpening(@NotNull ClientScene scene) {
-            SceneClient.this.driver.beginOpening();
+            SceneClient.this.stage.beginOpening();
         }
 
         /**
@@ -173,7 +177,7 @@ public final class SceneClient implements AutoCloseable {
         public void onSwitched(@Nullable ClientScene previous, @NotNull ClientScene next) {
             LOGGER.info("SCENE: {0}", next.getClass().getSimpleName());
 
-            SceneClient.this.driver.endOpening();
+            SceneClient.this.stage.endOpening();
         }
 
         /**
@@ -187,7 +191,7 @@ public final class SceneClient implements AutoCloseable {
         public void onCoveredSwitched(@NotNull ClientScene previous, @NotNull ClientScene next) {
             LOGGER.info("COVERED SCENE: {0}", next.getClass().getSimpleName());
 
-            SceneClient.this.driver.endOpening();
+            SceneClient.this.stage.endOpening();
         }
 
         /**
@@ -200,7 +204,7 @@ public final class SceneClient implements AutoCloseable {
         public void onOpenFailed(@NotNull ClientScene scene, @NotNull Exception exception) {
             LOGGER.exception(LogLevel.ERROR, exception, "SCENE OPEN FAILED: {0}", scene.getClass().getSimpleName());
 
-            SceneClient.this.driver.failOpening(exception);
+            SceneClient.this.stage.failOpening(SimulationEnd.ofFailure(exception));
         }
     }
 
@@ -466,6 +470,7 @@ public final class SceneClient implements AutoCloseable {
     private final @NotNull InjectedInput injectedInput;
     private final @NotNull ScriptRoute scriptRoute;
 
+    private final @NotNull GameStage stage;
     private final @NotNull FrameDriver driver;
 
     private final @NotNull List<@NotNull FrameListener> frameListeners;
@@ -579,13 +584,14 @@ public final class SceneClient implements AutoCloseable {
         this.layers = new UiLayerStack();
         this.scenes = new SceneSwitcher<>(this, new SwitchListener(), this.layers.getPointerCapture());
 
-        Integer controlPort = request.findControlPort();
-
         this.doublePresses = new DoublePressDetector();
         this.inputHandlers = new CopyOnWriteArrayList<>();
-        this.injectedInput = new InjectedInput(this::handleInput, this.doublePresses, controlPort != null, this::readInputTime);
+        this.injectedInput = new InjectedInput(this::handleInput, this.doublePresses, this::readInputTime);
         this.scriptRoute   = new ScriptRoute();
 
+        Integer controlPort = request.findControlPort();
+
+        this.stage  = new GameStage();
         this.driver = controlPort != null ? new ControlledFrameDriver(this, controlPort) : new HostFrameDriver();
 
         this.frameListeners = new CopyOnWriteArrayList<>();
@@ -805,6 +811,16 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
+     * Returns the stage of the client. A {@link org.fogofwarlabs.sc4j.engine.app.scene.SceneSession} shows its games on it. A scene that does not use
+     * one must call {@link GameStage#show}, {@link GameStage#leave} and {@link GameStage#end}; the client calls the methods of the frame loop.
+     *
+     * @return the stage, the same for the whole run
+     */
+    public @NotNull GameStage getStage() {
+        return this.stage;
+    }
+
+    /**
      * @return the control of the client, or {@code null} if the launch request has no control port ({@link LaunchRequest#findControlPort()})
      */
     public @Nullable ClientControl findControl() {
@@ -871,6 +887,16 @@ public final class SceneClient implements AutoCloseable {
      */
     public long getTime() {
         return this.driver.getTime();
+    }
+
+    /**
+     * Returns whether the client time is held. A held client time changes only through an advance of the control ({@link #findControl()}); otherwise
+     * the client time follows the host time.
+     *
+     * @return {@code true} if the client time is held, {@code false} otherwise
+     */
+    public boolean isTimeHeld() {
+        return this.driver.isTimeHeld();
     }
 
     /**
@@ -989,7 +1015,7 @@ public final class SceneClient implements AutoCloseable {
         try {
             this.scenes.start(first);
         } catch (IOException | RuntimeException exception) {
-            this.driver.failOpening(exception);
+            this.stage.failOpening(SimulationEnd.ofFailure(exception));
 
             throw exception;
         }
@@ -1257,6 +1283,7 @@ public final class SceneClient implements AutoCloseable {
 
         try {
             this.driver.beginFrame(time, framebufferWidth, framebufferHeight);
+            this.stage.beginUpdate();
 
             if (!hidden) {
                 this.advanceInputScript(framebufferWidth, framebufferHeight);
@@ -1286,6 +1313,7 @@ public final class SceneClient implements AutoCloseable {
             this.updateTextInput();
             this.updateDragClip();
 
+            this.stage.endUpdate();
             this.driver.endUpdate();
         } finally {
             this.updateSection.end();
@@ -1592,10 +1620,10 @@ public final class SceneClient implements AutoCloseable {
 
     /**
      * Disposes resources: stops taking the window's file drops and composition events and disables text input, then closes the layers, then
-     * every scene, then the control, which sends the pending game ends and answers the pending operations with an error, then gives the window back
-     * its own pointer clip if a drag ran, then ends a session of the profile still running, then closes the upload service, then stops the music and
-     * closes its tracks, then cancels the captures of frames that were not drawn, then closes the client's work scope, stops following the bound
-     * volumes and the run's settings, and closes an offscreen display the client made.
+     * every scene, then reports the end of a game that is not reported yet, then closes the control, which sends the pending game ends and answers
+     * the pending operations with an error, then gives the window back its own pointer clip if a drag ran, then ends a session of the profile still
+     * running, then closes the upload service, then stops the music and closes its tracks, then cancels the captures of frames that were not drawn,
+     * then closes the client's work scope, stops following the bound volumes and the run's settings, and closes an offscreen display the client made.
      */
     @OpenToMods("The window of the game itself.")
     @Override
@@ -1608,6 +1636,7 @@ public final class SceneClient implements AutoCloseable {
                 () -> this.inputMethod.setEnabled(false),
                 this.layers::close,
                 this.scenes::close,
+                this.stage::endOpening,
                 this.driver::close,
                 this::updateDragClip,
                 this.profile::endSession,

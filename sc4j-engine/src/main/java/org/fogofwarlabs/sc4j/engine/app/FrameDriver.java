@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.app;
 import org.fogofwarlabs.sc4j.engine.app.control.ClientControl;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
+import org.fogofwarlabs.sc4j.engine.session.GameStage;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -14,9 +15,8 @@ import java.util.function.LongSupplier;
  * Determines the client time of the frames of a {@link SceneClient}, whether window input reaches the client, whether a frame is drawn and how
  * the frame loop waits after it. A client in host time and a client that an external program controls have different drivers.
  * <p>
- * The client calls {@link #start()}, {@link #openConsole()} and, for each scene, {@link #beginOpening()} and {@link #endOpening()} or
- * {@link #failOpening}. In each frame it calls, in this order, {@link #beginFrame}, {@link #endUpdate()}, {@link #isFrameDrawn} and
- * {@link #endFrame}. All methods are called on the client thread.
+ * The client calls {@link #start()} and {@link #openConsole()} once. In each frame it calls, in this order, {@link #beginFrame},
+ * {@link #endUpdate()}, {@link #isFrameDrawn} and {@link #endFrame}. All methods are called on the client thread.
  */
 @ApiStatus.Internal
 public interface FrameDriver {
@@ -49,6 +49,13 @@ public interface FrameDriver {
      * @return the client time in milliseconds
      */
     long getTime();
+
+    /**
+     * Returns whether the client time is held. A held client time does not follow the host time.
+     *
+     * @return {@code true} if the client time is held, {@code false} otherwise
+     */
+    boolean isTimeHeld();
 
     /**
      * Returns whether new window input reaches the client ({@link #acceptWindowInput}).
@@ -88,23 +95,6 @@ public interface FrameDriver {
     void openConsole() throws ModException;
 
     /**
-     * Begins the opening of a scene.
-     */
-    void beginOpening();
-
-    /**
-     * Ends the opening of a scene that did not fail.
-     */
-    void endOpening();
-
-    /**
-     * Ends the opening of a scene that failed.
-     *
-     * @param failure the exception that the scene threw
-     */
-    void failOpening(@NotNull Exception failure);
-
-    /**
      * Begins a frame and sets the client time.
      *
      * @param hostTime          the time in milliseconds that the frame loop passes to the frame
@@ -130,7 +120,7 @@ public interface FrameDriver {
     boolean acceptWindowInput(@NotNull InputEvent event);
 
     /**
-     * Ends the update of the frame, after the scenes updated.
+     * Ends the update of the frame, after the scenes and the stage updated ({@link GameStage#endUpdate}).
      */
     void endUpdate();
 

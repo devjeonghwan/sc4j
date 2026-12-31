@@ -777,8 +777,8 @@ public abstract class SessionScene implements ClientScene {
     }
 
     /**
-     * Ends the game of the session for the control of the client ({@link SceneSession#end}), for an end that the engine does not detect, such as a
-     * network failure. The scene keeps the session. Does nothing if the client has no control.
+     * Ends the game of the session on the stage of the client ({@link SceneSession#end}), for an end that the engine does not detect, such as a
+     * network failure. The scene keeps the session.
      *
      * @param end the end
      */

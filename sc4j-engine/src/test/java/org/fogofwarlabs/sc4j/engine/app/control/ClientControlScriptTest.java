@@ -1,14 +1,32 @@
 package org.fogofwarlabs.sc4j.engine.app.control;
 
+import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
+import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
+import org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind;
+import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
+import org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork;
+import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
+import org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession;
+import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
+import org.fogofwarlabs.sc4j.engine.lockstep.SyncMismatch;
+import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
+import org.fogofwarlabs.sc4j.engine.rules.StandardCommands;
 import org.fogofwarlabs.sc4j.engine.script.RequiresWasmtime;
 import org.fogofwarlabs.sc4j.engine.script.inspector.DevToolsClientScenario;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.NetworkEvents;
+import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
+import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
 import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
+import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -19,6 +37,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Tests the object {@code control} of the script code of a controlled client on the script runtime.
@@ -26,6 +45,63 @@ import java.util.Map;
 @RequiresWasmtime
 final class ClientControlScriptTest {
     private static final int STOP_TICK = 7;
+    private static final int EVENT_TICK = 3;
+
+    /**
+     * Shows a network game with one participant and reports a desync and a departure in the update of its tick {@value #EVENT_TICK}.
+     */
+    private static final class NetworkScene extends ControlledClientScenario.RecordingScene {
+        private final @NotNull Game game;
+        private final @NotNull SimulationPacer pacer;
+        private final @NotNull NetworkEvents events;
+
+        private @Nullable GameSession session;
+
+        private NetworkScene(@NotNull Game game) {
+            this.game   = game;
+            this.pacer  = new SimulationPacer(game.getDefinition().getTickRate());
+            this.events = new NetworkEvents();
+
+            this.session = null;
+        }
+
+        @Override
+        public void open(@NotNull SceneClient context) {
+            LockstepPeer local = new LockstepPeer(0);
+            CommandRegistry<CommandType<?>> commands = new StandardCommands.Builder().build().getRegistry();
+            SessionRoster roster = SessionRoster.of(List.of(local), List.of(this.game.getPlayer(0)), local);
+            LockstepSession lockstep = new LockstepSession(this.game, new InMemoryLockstepNetwork(List.of(local)).getTransport(local), commands,
+                                                           roster, new TurnSchedule(1, 1), null, null);
+            GameSession opened = SessionFactory.createNetwork(context.getWork(), lockstep, commands, null, this.events);
+
+            this.session = opened;
+
+            context.getStage().show(opened, this.pacer);
+        }
+
+        @Override
+        public void update(long time) {
+            LockstepPeer other = new LockstepPeer(1);
+
+            this.pacer.update(0, Objects.requireNonNull(this.session)::runTick);
+
+            if (this.game.getClock().getTick() == EVENT_TICK && this.events.getDesyncCount() == 0) {
+                this.events.onDesync(SyncMismatch.ofUnreadableValue(other, "no value"), EVENT_TICK, 1);
+                this.events.onDeparture(new PeerDeparture(other, DepartureKind.LEFT, DepartureReason.LEAVE), EVENT_TICK);
+            }
+        }
+
+        @Override
+        public void close() {
+            GameSession opened = this.session;
+
+            if (opened != null) {
+                opened.close();
+            }
+
+            this.game.close();
+        }
+    }
 
     /**
      * Evaluates an async function and returns the awaited result.
@@ -156,6 +232,23 @@ final class ClientControlScriptTest {
     }
 
     @Test
+    void the_listeners_of_desyncs_and_departures_run_before_the_condition_of_an_advance(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            scenario.start(new NetworkScene(scenario.createGameScene().getGame()));
+
+            Object values = runValue(scenario, """
+                                               const values = [];
+                                               control.on("desynced", desync => values.push(desync));
+                                               control.on("departed", departure => values.push(departure));
+                                               const {ticksRun, stoppedBy} = await control.advance(100, () => values.length === 2);
+                                               return [ticksRun, stoppedBy, control.getState().desyncCount, values[0].count, values[1].kind];
+                                               """);
+
+            Assertions.assertEquals(List.of((long) EVENT_TICK, "until", 1L, 1L, "left"), values);
+        }
+    }
+
+    @Test
     void a_script_reads_the_state_and_the_state_hash_of_the_shown_game(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             scenario.start(new ControlledClientScenario.RecordingScene());
@@ -274,7 +367,7 @@ final class ClientControlScriptTest {
 
             Assertions.assertFalse(scenario.getClient().isKeyDown(Key.Q));
 
-            ClientControl control = scenario.getControl();
+            SimulationControl control = scenario.getControl().getSimulationControl();
 
             scenario.getProgram().evaluateValue("var clicked; control.click(1, 1, {ticks: 1000000}).then(result => { clicked = result; }); 0");
             scenario.runUntil(() -> control.getState() == SimulationControl.State.ADVANCING);
@@ -307,7 +400,7 @@ final class ClientControlScriptTest {
 
                 while (runner.getRunningTick() == STOP_TICK) {
                     if (runner.isStopRequested()) {
-                        throw StalledTickException.create(STOP_TICK);
+                        throw StalledTickException.create(runner);
                     }
 
                     Thread.onSpinWait();
@@ -329,7 +422,7 @@ final class ClientControlScriptTest {
             scenario.startGame();
             scenario.getProgram().evaluateValue("control.advance(1000000); 0");
 
-            ClientControl control = scenario.getControl();
+            SimulationControl control = scenario.getControl().getSimulationControl();
 
             scenario.runUntil(() -> control.getState() == SimulationControl.State.ADVANCING);
             scenario.getProgram().close();

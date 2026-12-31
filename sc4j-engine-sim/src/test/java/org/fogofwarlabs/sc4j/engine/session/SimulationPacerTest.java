@@ -255,6 +255,23 @@ final class SimulationPacerTest {
     }
 
     @Test
+    void skip_tick_should_do_nothing_while_the_pacer_is_held() {
+        SimulationPacer pacer = new SimulationPacer(TickRate.ofTicksPerSecond(SIXTY_TICKS_PER_SECOND));
+        long length = pacer.getNextTickMicroseconds();
+
+        pacer.setHeld(true);
+        pacer.grantTick();
+
+        for (int tick = 0; tick < SIXTY_TICKS_PER_SECOND; tick++) {
+            pacer.skipTick();
+
+            Assertions.assertEquals(length, pacer.getNextTickMicroseconds());
+        }
+
+        Assertions.assertTrue(pacer.isTickGranted());
+    }
+
+    @Test
     void an_untimed_tick_runs_regardless_of_the_time_up_to_its_ticks_per_update_and_drops_the_owed_time() {
         SimulationPacer pacer = new SimulationPacer(TickRate.ofMilliseconds(LIVE_MILLISECONDS), LIVE_TICKS_PER_UPDATE);
         SwitchedUntimedTicks untimed = new SwitchedUntimedTicks(UNTIMED_TICKS_PER_UPDATE);

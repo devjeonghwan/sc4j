@@ -1,87 +1,261 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Receives the games that a client shows. The code that runs a game calls {@link #show} when the game opens, {@link #leave} when it is left and
- * {@link #end} for an end that the stage does not detect. A {@link SimulationControl} is the stage that holds the shown game and the client time.
+ * Stores the game that a client shows, detects how it ended ({@link #findEnd}) and calls the {@link GameStageListener}s. It changes neither the
+ * pace of the game nor the client time, opens no window and starts no thread.
  * <p>
- * All methods are called on the thread that runs the frames, at any point of a frame. {@link #end} can also be called during a tick.
+ * All methods are called on the thread that runs the frames. There are two callers:
+ * <ul>
+ *     <li>The code that runs a game calls {@link #show} when the game opens, {@link #leave} when it is left and {@link #end} for an end that the
+ *     stage does not detect, at any point of a frame. {@link #end} can also be called during a tick.</li>
+ *     <li>The frame loop calls {@link #beginUpdate} before the update of the scene and {@link #endUpdate} after it, in each frame. It also calls
+ *     {@link #beginOpening} before a scene opens and {@link #endOpening} or {@link #failOpening} after it.</li>
+ * </ul>
+ * <p>
+ * <b>Ends.</b> Each shown game has at most one end; later ends are ignored, except that {@link #failOpening} replaces the end of a game that was
+ * shown and left while its scene opened. {@link #endUpdate} and {@link #leave} detect these ends:
+ * {@link SimulationEnd#ERROR_REASON} for a failed simulation, {@link SimulationEnd#STALLED_REASON} if a
+ * {@link org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException} failed it, {@link SimulationEnd#OUTCOME_REASON} for a decided local game with
+ * participants, {@link SimulationEnd#FINISHED_REASON} for a replay whose {@link ReplayPlayer} reached the replay's end. The outcome of a network
+ * game is evaluated only in {@link #leave}. The stage does not stop a game that ended.
  */
-public interface GameStage {
+public final class GameStage {
+    private final @NotNull GameReporter reporter;
+
+    private @Nullable ShownGame shown;
+    private @Nullable SimulationEnd end;
+    private int lastTick;
+
     /**
-     * The value of {@link #setMaximumFrameTime} for no limit.
+     * Creates a {@link GameStage} instance without a game and without listeners.
      */
-    long NO_FRAME_TIME_LIMIT = 0L;
+    public GameStage() {
+        this.reporter = new GameReporter();
+
+        this.shown    = null;
+        this.end      = null;
+        this.lastTick = 0;
+    }
 
     /**
      * @return the session of the shown game, also after its end, or {@code null} while none is shown
      */
-    @Nullable GameSession findSession();
+    public @Nullable GameSession findSession() {
+        ShownGame game = this.shown;
+
+        return game != null ? game.getSession() : null;
+    }
 
     /**
-     * Returns the client time at a host time. The call changes nothing.
+     * Returns the number of ticks the shown game ran ({@link Simulation#getTick()}). After {@link #leave} the last number is returned until the
+     * next game is shown.
      *
-     * @param hostTime the host time in milliseconds, that of the frame or a later one
-     * @return the client time in milliseconds, the same for every host time while the client time is held
+     * @return the number of ticks, {@code 0} before the first game and after a game that could not start
      */
-    long getTime(long hostTime);
+    public int getTick() {
+        ShownGame game = this.shown;
+
+        return game != null ? game.getSession().getSimulation().getTick() : this.lastTick;
+    }
 
     /**
-     * @return {@code true} if the client time is held and changes only through an advance, {@code false} otherwise
+     * @return the end of the shown game, or the last end while none is shown; {@code null} if the shown game did not end or no end is known
      */
-    boolean isClockHeld();
+    public @Nullable SimulationEnd findEnd() {
+        return this.end;
+    }
 
     /**
-     * Returns the time limit of the ticks that run now. The limit is that of the running advance ({@link SimulationAdvance#getTickTimeLimit()}),
-     * otherwise {@link SimulationAdvance#DEFAULT_TICK_TIME_LIMIT}. The stage does not measure the time and does not end a tick.
+     * Adds a listener after the others. A listener added during a call of the listeners is called from the next call on.
      *
-     * @return the limit, or {@code null} while no game is shown, for a network game and if the advance has no limit for its ticks
+     * @param listener the listener
      */
-    @Nullable TickTimeLimit findTickTimeLimit();
+    public void addListener(@NotNull GameStageListener listener) {
+        this.reporter.addListener(listener);
+    }
 
     /**
-     * Sets the maximum client time that one frame of an advance adds. The length of a longer tick is added in several frames, and the tick runs in
-     * the last of them. Without a limit, which is the default, the length of a tick is added in the frame that runs it. The value applies to the
-     * shown game and to all later ones.
+     * Removes a listener.
      *
-     * @param milliseconds the time in milliseconds, or {@link #NO_FRAME_TIME_LIMIT}
-     * @throws IllegalArgumentException if the time is negative
+     * @param listener the listener; a listener that was not added changes nothing
      */
-    void setMaximumFrameTime(long milliseconds);
+    public void removeListener(@NotNull GameStageListener listener) {
+        this.reporter.removeListener(listener);
+    }
 
 
     /**
      * Sets the shown game. Must be called before the first update of the pacer. A previously shown game is left first ({@link #leave}).
      * <p>
-     * For a held game the client time is set to the next multiple of ten minutes above the current one, and a pending advance runs its ticks in
-     * this game. A network game is not held; a pending advance stops with {@link SimulationAdvance.Stop#BLOCKED}.
-     * <p>
-     * If the session plays the same game as the shown one ({@link GameSession#isSameGame}), only the session and the pacer are replaced; the end,
-     * the hold, the client time and a running advance are kept. A replay that a seek back restarts within its {@link ReplayPlayer} needs no call.
+     * If the session plays the same game as the shown one ({@link GameSession#isSameGame}), only the session and the pacer are replaced and the end
+     * is kept. A replay that a seek back restarts within its {@link ReplayPlayer} needs no call.
      *
      * @param session the session of the game
      * @param pacer   the pacer that runs the game's ticks
      */
-    void show(@NotNull GameSession session, @NotNull SimulationPacer pacer);
+    public void show(@NotNull GameSession session, @NotNull SimulationPacer pacer) {
+        ShownGame previous = this.shown;
+
+        if (previous != null && previous.getSession().isSameGame(session)) {
+            this.followSession(previous, session, pacer);
+
+            return;
+        }
+
+        this.leave();
+        this.reporter.beginGame();
+
+        this.shown = new ShownGame(this.reporter, session, pacer);
+        this.end   = null;
+
+        this.reporter.reportShown(session, pacer);
+    }
 
     /**
      * Removes the shown game. Must be called before its session is closed. If the game has no end, its end is set: the detected one, or one with
-     * {@link SimulationEnd#LEFT_REASON}; a running advance then stops with {@link SimulationAdvance.Stop#ENDED}. The pacer is no longer held, the
-     * end is kept, and the client time follows the host time from its current value. Does nothing while no game is shown.
+     * {@link SimulationEnd#LEFT_REASON}. The end is kept. Does nothing while no game is shown.
      */
-    void leave();
+    public void leave() {
+        ShownGame game = this.shown;
+
+        if (game == null) {
+            return;
+        }
+
+        this.followSession(game, game.getSession(), game.getPacer());
+
+        if (this.end == null) {
+            SimulationEnd found = game.findEnd(true);
+
+            if (found != null) {
+                this.end(found);
+            } else {
+                this.end = new SimulationEnd.Builder(SimulationEnd.LEFT_REASON).setMessage("The game was left.").build();
+
+                this.reporter.reportLeftEnd(this.end);
+            }
+        }
+
+        this.lastTick = game.getSession().getSimulation().getTick();
+        this.shown    = null;
+
+        game.release();
+
+        this.reporter.reportLeft();
+    }
 
     /**
      * Sets an end that the stage does not detect. If the shown game already has an end, the call does nothing. While no game is shown, for example
-     * after a game could not start, the end replaces the stored one.
-     * <p>
-     * An end holds the shown game and the client time, except for a network game, and stops an advance with
-     * {@link SimulationAdvance.Stop#ENDED}. A tick that is running during the call is counted for the advance. The listeners are called last
-     * ({@link SimulationControlListener#onEnded}).
+     * after a game could not start, the end replaces the stored one. The listeners are called last ({@link GameStageListener#onEnded}).
      *
      * @param end the end
      */
-    void end(@NotNull SimulationEnd end);
+    public void end(@NotNull SimulationEnd end) {
+        if (this.shown != null && this.end != null) {
+            return;
+        }
+
+        this.reporter.reportDelayedEnd();
+
+        this.end = end;
+
+        if (this.shown == null) {
+            this.lastTick = 0;
+        }
+
+        this.reporter.reportEnd(end);
+    }
+
+
+    /**
+     * Begins the opening of a scene, or of other code that can show a game and fail. An opening that has not ended is ended first
+     * ({@link #endOpening}).
+     * <p>
+     * If a game is shown and left during the opening and its end has the reason {@link SimulationEnd#LEFT_REASON}, the listeners are not called for
+     * this end until the result of the opening is known: {@link #endOpening} reports it and {@link #failOpening} replaces it. {@link #findEnd}
+     * returns it immediately.
+     */
+    public void beginOpening() {
+        this.reporter.beginOpening();
+    }
+
+    /**
+     * Ends the opening of a scene that did not fail. Calls the listeners for the end of a game that was shown and left during the opening, if they
+     * were not called yet. Does nothing without an opening.
+     */
+    public void endOpening() {
+        this.reporter.endOpening();
+    }
+
+    /**
+     * Ends the opening of a scene that failed. The game of the scene gets the supplied end:
+     * <ul>
+     *     <li>a game that was shown during the opening and is still shown ends and is left;</li>
+     *     <li>for a game that was shown and left during the opening the end replaces the one with {@link SimulationEnd#LEFT_REASON};</li>
+     *     <li>if no game is shown and none was shown during the opening, the end is set as for a game that could not start ({@link #end}).</li>
+     * </ul>
+     * A game of the scene that ended for another reason keeps its end, and a game that was shown before the opening is not changed.
+     *
+     * @param end the end, for example of a failure ({@link SimulationEnd#ofFailure})
+     */
+    public void failOpening(@NotNull SimulationEnd end) {
+        boolean sceneGame = this.reporter.isShownInOpening();
+        boolean replaced = this.reporter.discardDelayedEnd();
+
+        this.reporter.endOpening();
+
+        if (replaced) {
+            this.end = end;
+
+            this.reporter.reportEnd(end);
+        } else if (sceneGame == (this.shown != null)) {
+            this.end(end);
+            this.leave();
+        }
+    }
+
+
+    /**
+     * Begins the update of the frame. Must be called before the scene's update. If a replay restarted its simulation since the last call, the ticks
+     * of the new simulation are reported from here on.
+     */
+    public void beginUpdate() {
+        ShownGame game = this.shown;
+
+        if (game != null) {
+            this.followSession(game, game.getSession(), game.getPacer());
+        }
+    }
+
+    /**
+     * Ends the update of the frame. Must be called after the scene's update returned. Detects the end of the game.
+     */
+    public void endUpdate() {
+        ShownGame game = this.shown;
+
+        if (game == null) {
+            return;
+        }
+
+        this.followSession(game, game.getSession(), game.getPacer());
+
+        SimulationEnd found = this.end == null ? game.findEnd(false) : null;
+
+        if (found != null) {
+            this.end(found);
+        }
+    }
+
+    /**
+     * Sets the current session and pacer of the shown game and calls the listeners if one of them or the simulation changed.
+     */
+    private void followSession(@NotNull ShownGame game, @NotNull GameSession session, @NotNull SimulationPacer pacer) {
+        if (game.follow(session, pacer)) {
+            this.reporter.reportSessionChange(session, pacer);
+        }
+    }
 }

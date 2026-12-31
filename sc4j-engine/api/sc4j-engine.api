@@ -273,6 +273,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.SceneClient implements java.
   public boolean isInputScripted();
   public boolean isKeyDown(org.fogofwarlabs.sc4j.engine.client.input.Key);
   public boolean isQuitRequested();
+  public boolean isTimeHeld();
   public boolean removeFrameListener(org.fogofwarlabs.sc4j.engine.app.FrameListener);
   public boolean removeInputHandler(org.fogofwarlabs.sc4j.engine.client.input.InputHandler);
   public boolean unbindVolume(org.fogofwarlabs.sc4j.engine.client.audio.AudioBus);
@@ -312,6 +313,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.SceneClient implements java.
   public org.fogofwarlabs.sc4j.engine.profile.ProfileSection getDrawSection();
   public org.fogofwarlabs.sc4j.engine.profile.ProfileSection getPresentSection();
   public org.fogofwarlabs.sc4j.engine.profile.ProfileSection getUpdateSection();
+  public org.fogofwarlabs.sc4j.engine.session.GameStage getStage();
   public static final java.lang.String DRAW_SECTION = "draw";
   public static final java.lang.String PROFILE_LOOP_NAME = "client";
   public static final java.lang.String UPDATE_SECTION = "update";
@@ -352,15 +354,10 @@ public final class org.fogofwarlabs.sc4j.engine.app.SettingVolume implements org
 }
 
 public final class org.fogofwarlabs.sc4j.engine.app.control.ClientControl {
-  public int getTick();
   public java.lang.String getSocketUrl();
-  public org.fogofwarlabs.sc4j.engine.session.GameStage getStage();
-  public org.fogofwarlabs.sc4j.engine.session.SimulationControl$State getState();
-  public org.fogofwarlabs.sc4j.engine.session.SimulationEnd findEnd();
+  public org.fogofwarlabs.sc4j.engine.session.SimulationControl getSimulationControl();
   public void addConsoleApi(org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleApi);
   public void addDomain(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorDomain);
-  public void addListener(org.fogofwarlabs.sc4j.engine.session.SimulationControlListener);
-  public void removeListener(org.fogofwarlabs.sc4j.engine.session.SimulationControlListener);
   public void sendEvent(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorDomain, java.lang.String, java.util.Map<java.lang.String, java.lang.Object>);
   public void sendScriptEvent(java.lang.String, java.lang.Object...);
 }

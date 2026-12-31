@@ -157,7 +157,7 @@ public final class TickWatch implements AutoCloseable {
         }
 
         if (!this.stopRequested) {
-            this.stopRequested       = runner.requestStop(this.tick);
+            this.stopRequested       = runner.requestStop(this.tick, milliseconds);
             this.requestMilliseconds = elapsed;
 
             return;

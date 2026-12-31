@@ -17,6 +17,16 @@ public interface SimulationDriver {
     @NotNull Simulation getSimulation();
 
     /**
+     * Returns the number of ticks the game ran. It does not change while the driver goes back and runs earlier ticks again.
+     *
+     * @return the number of ticks
+     * @implSpec Returns the number of ticks of the simulation ({@link Simulation#getTick()}).
+     */
+    default int getPresentTick() {
+        return this.getSimulation().getTick();
+    }
+
+    /**
      * Sets the compute lane of the driver's data-parallel work, such as the captures of its timeline. The game session that holds the driver
      * sets the lane of its work scope and clears it when it closes.
      *

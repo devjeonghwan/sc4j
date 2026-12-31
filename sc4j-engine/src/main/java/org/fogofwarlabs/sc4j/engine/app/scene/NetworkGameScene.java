@@ -200,7 +200,7 @@ public final class NetworkGameScene extends SessionScene {
      * <p>
      * Runs the ticks due once every machine is ready and until the game is over ({@link RoomSession#runDueTicks(long)}), shows the received chat
      * lines and, once the game is decided ({@link RoomSession#isDecided()}), shows its outcome. After a network failure the scene ends the
-     * game with {@link SimulationEnd#ERROR_REASON} for the control of the client ({@link #endGame}) and leaves it.
+     * game with {@link SimulationEnd#ERROR_REASON} ({@link #endGame}) and leaves it.
      *
      * @param elapsedMilliseconds the time since the last update in milliseconds
      */

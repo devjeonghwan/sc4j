@@ -34,6 +34,7 @@ import org.fogofwarlabs.sc4j.engine.production.ProductionSystem;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplay;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.NetworkEvents;
 import org.fogofwarlabs.sc4j.engine.session.NetworkSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
@@ -307,7 +308,7 @@ final class ModRoomLockstepTest {
             LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), scenario.getCommands(),
                                                            SessionRoster.of(peers, peerPlayers, peer), schedule, null, null);
             GameSession session = SessionFactory.createNetwork(new DirectWorkService().getRoot(), lockstep, scenario.getCommands(),
-                                                               peerPlayers.get(peer.getNumber()));
+                                                               peerPlayers.get(peer.getNumber()), new NetworkEvents());
             GameRecording recording = scenario.getReplayFormat().createRecording(GameFileStart.of(game), CHECKPOINT_INTERVAL);
 
             session.getSimulation().setRecorder(recording);

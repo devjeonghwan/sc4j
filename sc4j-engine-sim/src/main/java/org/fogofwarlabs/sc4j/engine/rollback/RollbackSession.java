@@ -301,6 +301,16 @@ public final class RollbackSession implements NetworkSession {
     }
 
     /**
+     * Returns the number of ticks the game ran. It does not change while the driver goes back and runs earlier ticks again.
+     *
+     * @return the number of ticks
+     */
+    @Override
+    public int getPresentTick() {
+        return this.timeline.getPresentTick();
+    }
+
+    /**
      * @return the exchange of the confirmed state hashes, with the desync detection of the received ones
      */
     @Override

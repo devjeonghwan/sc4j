@@ -27,7 +27,7 @@ final class InjectedInputTest {
         this.events        = new ArrayList<>();
         this.time          = 0;
         this.windowPresses = new DoublePressDetector(TIME_LIMIT, DISTANCE_LIMIT);
-        this.input         = new InjectedInput(this.events::add, this.windowPresses, false, () -> this.time);
+        this.input         = new InjectedInput(this.events::add, this.windowPresses, () -> this.time);
     }
 
     private @NotNull List<InputEvent.@NotNull Type> getTypes() {
@@ -71,8 +71,9 @@ final class InjectedInputTest {
 
     @Test
     void a_separate_detector_uses_the_interval_and_distance_of_the_window_and_ignores_its_presses() {
-        InjectedInput separate = new InjectedInput(this.events::add, this.windowPresses, true, () -> this.time);
+        InjectedInput separate = new InjectedInput(this.events::add, this.windowPresses, () -> this.time);
 
+        separate.separateDoublePresses();
         separate.pressButton(PointerButton.LEFT, 0);
         this.windowPresses.press(PointerButton.LEFT, this.time, 200, 200);
         separate.pressButton(PointerButton.LEFT, 0);

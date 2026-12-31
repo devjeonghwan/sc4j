@@ -15,12 +15,12 @@ import java.util.Map;
 
 /**
  * Handles the domain {@code Game}, which returns the state and the state hash of a client's games and holds, advances and resumes them
- * ({@link ControlledGame}). The event {@code Game.ended} is sent once for each game that ends ({@link #sendEnds()}), the event
- * {@code Game.tickStalled} once for a tick that did not end after its time limit ({@link #sendTickStalled}).
+ * ({@link ControlledGame}). {@link #sendEvents()} sends the event {@code Game.ended} once for each game that ends, {@code Game.desynced} for each
+ * desync of a network game and {@code Game.departed} once for each other participant that departed. The event {@code Game.tickStalled} is sent once
+ * for a tick that did not end after its time limit ({@link #sendTickStalled}).
  */
 final class GameDomain implements ScriptInspectorDomain {
     private static final @NotNull String NAME = "Game";
-    private static final @NotNull String ENDED_EVENT = "ended";
     private static final @NotNull String TICK_STALLED_EVENT = "tickStalled";
 
     private static final @NotNull String TIME_LIMIT_PARAMETER = "timeLimit";
@@ -55,10 +55,10 @@ final class GameDomain implements ScriptInspectorDomain {
      * Creates a {@link GameDomain} instance.
      *
      * @param inspector  the inspector of the requests
-     * @param console    the console that evaluates the conditions of advances and whose script code receives the ends
+     * @param console    the console that evaluates the conditions of advances and whose script code receives the events
      * @param operations the operations of the client
      * @param game       the game operations
-     * @param events     the events of the games, which hold the ends that are not sent
+     * @param events     the events of the games, which hold those that are not sent
      */
     GameDomain(@NotNull ScriptInspector inspector, @NotNull ControlConsole console,
                @NotNull ControlOperations operations, @NotNull ControlledGame game, @NotNull GameEvents events) {
@@ -103,13 +103,15 @@ final class GameDomain implements ScriptInspectorDomain {
     }
 
     /**
-     * Sends the ends that were reported since the last call to the connections that have the domain enabled, as the event {@code Game.ended}, and
-     * to the script code, as the event {@code ended}.
+     * Sends the ends, desyncs and departures that were reported since the last call, in the order of their reports: to the connections that have
+     * the domain enabled, as an event of the domain, and to the script code, as the event with the same name and values.
      */
-    void sendEnds() {
-        for (Map<String, Object> end : this.events.removePendingEnds()) {
-            this.inspector.sendEvent(this, ENDED_EVENT, end);
-            this.console.sendEvent(ENDED_EVENT, end);
+    void sendEvents() {
+        for (GameEvents.PendingEvent event : this.events.removePendingEvents()) {
+            Map<String, Object> values = event.describe();
+
+            this.inspector.sendEvent(this, event.getName(), values);
+            this.console.sendEvent(event.getName(), values);
         }
     }
 

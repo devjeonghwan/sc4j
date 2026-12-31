@@ -72,7 +72,7 @@ public final class SessionFactory {
                                                    @NotNull CommandRegistry<? extends CommandType<?>> commands) {
         SimulationDriver driver = new ConfirmingDriver(new Simulation(game, new LocalInputs()));
 
-        return new GameSession(GameSession.Kind.LOCAL, openWork(parent), driver, commands, null, null, null);
+        return new GameSession(GameSession.Kind.LOCAL, openWork(parent), driver, commands, null, null, null, null);
     }
 
     /**
@@ -110,7 +110,7 @@ public final class SessionFactory {
                                                    @NotNull CommandSink local, @NotNull TickInputs inputs) {
         SimulationDriver driver = new ConfirmingDriver(new Simulation(game, inputs));
 
-        return new GameSession(GameSession.Kind.LOCAL, openWork(parent), driver, commands, localPlayer, local, null);
+        return new GameSession(GameSession.Kind.LOCAL, openWork(parent), driver, commands, localPlayer, local, null, null);
     }
 
     /**
@@ -128,7 +128,7 @@ public final class SessionFactory {
     public static @NotNull GameSession createLocal(@NotNull WorkScope parent, @NotNull SimulationDriver driver,
                                                    @NotNull CommandRegistry<? extends CommandType<?>> commands, @NotNull Player localPlayer,
                                                    @NotNull CommandSink local) {
-        return new GameSession(GameSession.Kind.LOCAL, openWork(parent), driver, commands, localPlayer, local, null);
+        return new GameSession(GameSession.Kind.LOCAL, openWork(parent), driver, commands, localPlayer, local, null, null);
     }
 
     /**
@@ -142,7 +142,7 @@ public final class SessionFactory {
      */
     public static @NotNull GameSession createReplay(@NotNull WorkScope parent, @NotNull SimulationDriver driver,
                                                     @NotNull CommandRegistry<? extends CommandType<?>> commands) {
-        return new GameSession(GameSession.Kind.REPLAY, openWork(parent), driver, commands, null, null, null);
+        return new GameSession(GameSession.Kind.REPLAY, openWork(parent), driver, commands, null, null, null, null);
     }
 
     /**
@@ -153,32 +153,39 @@ public final class SessionFactory {
      * @param session     the network session of this machine
      * @param commands    the command types of the game by id
      * @param localPlayer the player of the person at this machine, or {@code null} for an observer
+     * @param events      the listeners that the network session calls for its desyncs and departures
      * @return the created {@link GameSession} instance
      * @throws IllegalStateException if the parent scope is closed
      */
     public static @NotNull GameSession createNetwork(@NotNull WorkScope parent, @NotNull NetworkSession session,
-                                                     @NotNull CommandRegistry<? extends CommandType<?>> commands, @Nullable Player localPlayer) {
-        return new GameSession(GameSession.Kind.NETWORK, openWork(parent), session, commands, localPlayer, session.getOutgoingSink(), session);
+                                                     @NotNull CommandRegistry<? extends CommandType<?>> commands, @Nullable Player localPlayer,
+                                                     @NotNull NetworkEvents events) {
+        return new GameSession(GameSession.Kind.NETWORK, openWork(parent), session, commands, localPlayer, session.getOutgoingSink(), session,
+                               events);
     }
 
     /**
      * Creates a {@link GameSession} instance of a network game whose ticks the game's own network driver runs, without an engine
      * {@link NetworkSession}. The local player's commands go to the game's outgoing sink; the session reports the driver's status
      * ({@link GameSession#findNetworkStatus()}).
+     * <p>
+     * The driver calls {@link NetworkEvents#onDesync} for every desync it detects and {@link NetworkEvents#onDeparture} once for the departure of
+     * each participant. A driver without a status must not report the departure of the local participant.
      *
      * @param parent      the parent of the session's work scope
      * @param driver      the game's network driver
      * @param commands    the command types of the game by id
      * @param localPlayer the player of the person at this machine, or {@code null} for an observer
      * @param outgoing    the sink of the local player's commands
-     * @param status      the status of the driver's network session, or {@code null} for a driver that tells none
+     * @param status      the status of the driver's network session, or {@code null} for a driver that reports none
+     * @param events      the listeners that the driver calls for its desyncs and departures
      * @return the created {@link GameSession} instance
      * @throws IllegalStateException if the parent scope is closed
      */
     public static @NotNull GameSession createNetwork(@NotNull WorkScope parent, @NotNull SimulationDriver driver,
                                                      @NotNull CommandRegistry<? extends CommandType<?>> commands, @Nullable Player localPlayer,
-                                                     @NotNull CommandSink outgoing, @Nullable SessionStatus status) {
-        return new GameSession(GameSession.Kind.NETWORK, openWork(parent), driver, commands, localPlayer, outgoing, status);
+                                                     @NotNull CommandSink outgoing, @Nullable SessionStatus status, @NotNull NetworkEvents events) {
+        return new GameSession(GameSession.Kind.NETWORK, openWork(parent), driver, commands, localPlayer, outgoing, status, events);
     }
 
     private static @NotNull WorkScope openWork(@NotNull WorkScope parent) {

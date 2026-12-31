@@ -13,6 +13,8 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
 import org.fogofwarlabs.sc4j.engine.net.room.RoomSession;
+import org.fogofwarlabs.sc4j.engine.random.DeterministicRandom;
+import org.fogofwarlabs.sc4j.engine.script.inspector.DevToolsClientScenario;
 import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
 import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
 import org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork;
@@ -26,9 +28,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
@@ -36,16 +40,21 @@ import java.util.stream.Stream;
 
 /**
  * Tests the engine default network game scene: two clients in one process start the game of a room over an in-memory network, wait for each
- * other, chat in it and show the outcome of the decided game, and a scene that fails to open closes its room.
+ * other, chat in it and show the outcome of the decided game, clients with a control hold and advance it, and a scene that fails to open closes its
+ * room.
  */
 final class NetworkGameSceneTest {
     private static final long SEED = 0x5C4A_2026_1218L;
     private static final long WAIT_SECONDS = 60L;
     private static final int PLAYED_TICKS = 20;
+    private static final int DESYNCED_TICKS = 80;
+    private static final long WAIT_MILLISECONDS = 1000L;
 
     private static final @NotNull String HOST_NAME = "host";
     private static final @NotNull String JOINER_NAME = "joiner";
     private static final @NotNull String NO_PASSWORD = "";
+
+    private static final @NotNull LaunchRequest CONTROLLED = new LaunchRequest.Builder().setControlPort(0).build();
 
     /**
      * Runs the frames of two clients in turns at a shared client time.
@@ -166,6 +175,48 @@ final class NetworkGameSceneTest {
         return Assertions.fail("The local player has no slot.");
     }
 
+    /**
+     * Draws a random value of a game outside its ticks, so that its state differs from the states of the other machines.
+     */
+    private static void drawRandomValue(@NotNull Game game) {
+        DeterministicRandom random = game.getRandom();
+
+        random.setActive(true);
+        random.next();
+        random.setActive(false);
+    }
+
+    /**
+     * Connects a program to the control of a client. Frames of both clients run while the program waits for an answer.
+     */
+    private static @NotNull DevToolsClientScenario connect(@NotNull GameSceneScenario scenario, @NotNull Frames frames) throws IOException,
+                                                                                                                               InterruptedException {
+        ClientControl control = Objects.requireNonNull(scenario.getClient().findControl());
+
+        return DevToolsClientScenario.connect(URI.create(control.getSocketUrl()).getPort(), frames::run);
+    }
+
+    /**
+     * Advances both games to a tick and asserts that both stopped there.
+     */
+    private static void advanceTo(@NotNull DevToolsClientScenario first, @NotNull DevToolsClientScenario second, int tick) {
+        long firstId = postAdvance(first, tick);
+        long secondId = postAdvance(second, tick);
+
+        for (Map<String, Object> answer : List.of(first.awaitAnswer(firstId), second.awaitAnswer(secondId))) {
+            Map<String, Object> result = DevToolsClientScenario.asObject(answer.get("result"));
+
+            Assertions.assertEquals("ticks", result.get("stoppedBy"));
+            Assertions.assertEquals((long) tick, result.get("tick"));
+        }
+    }
+
+    private static long postAdvance(@NotNull DevToolsClientScenario program, int tick) {
+        long current = (long) program.call("Game.getState", Map.of()).get("tick");
+
+        return program.post("Game.advance", Map.of("ticks", tick - current));
+    }
+
     private static long countFiles(@NotNull Path directory) throws IOException {
         try (Stream<Path> files = Files.list(directory)) {
             return files.count();
@@ -241,10 +292,88 @@ final class NetworkGameSceneTest {
     }
 
     @Test
-    void a_network_failure_ends_a_controlled_game_with_an_error(@TempDir @NotNull Path storage) throws IOException, ModException {
-        LaunchRequest controlled = new LaunchRequest.Builder().setControlPort(0).build();
+    void two_controlled_clients_advance_to_the_same_tick_and_report_desyncs_and_a_departure(@TempDir @NotNull Path storage) throws Exception {
+        try (GameSceneScenario first = new GameSceneScenario(storage.resolve(HOST_NAME), CONTROLLED);
+             GameSceneScenario second = new GameSceneScenario(storage.resolve(JOINER_NAME), CONTROLLED)) {
+            StartedRooms rooms = startRooms(first, second);
+            Frames frames = new Frames(first, second);
 
-        try (GameSceneScenario first = new GameSceneScenario(storage.resolve(HOST_NAME), controlled);
+            first.startNetworkGame(rooms.host);
+
+            NetworkGameScene joinerScene = second.startNetworkGame(rooms.joiner);
+
+            try (DevToolsClientScenario host = connect(first, frames);
+                 DevToolsClientScenario joiner = connect(second, frames)) {
+                long joinerSlot = findSlot(joinerScene).getSlotIndex();
+                Map<String, Object> state = host.call("Game.getState", Map.of());
+
+                Assertions.assertEquals(List.of("held", "network", 0L, 0L),
+                                        List.of(state.get("state"), state.get("kind"), state.get("tick"), state.get("desyncCount")));
+
+                Map<String, Object> waiting = host.call("Game.advance", Map.of("ticks", PLAYED_TICKS, "timeLimit", WAIT_MILLISECONDS));
+
+                Assertions.assertEquals("timeLimit", waiting.get("stoppedBy"));
+                Assertions.assertTrue((long) waiting.get("tick") < PLAYED_TICKS, waiting.toString());
+
+                advanceTo(host, joiner, PLAYED_TICKS);
+
+                Assertions.assertEquals(host.call("Game.getStateHash", Map.of()), joiner.call("Game.getStateHash", Map.of()));
+
+                host.call("Game.enable", Map.of());
+                drawRandomValue(joinerScene.getGame());
+                advanceTo(host, joiner, DESYNCED_TICKS);
+
+                Map<String, Object> desync = host.awaitEvent("Game.desynced");
+                long desyncCount = (long) host.call("Game.getState", Map.of()).get("desyncCount");
+
+                Assertions.assertEquals(List.of(joinerSlot, 1L), List.of(desync.get("player"), desync.get("count")));
+                Assertions.assertFalse(String.valueOf(desync.get("message")).isEmpty());
+                Assertions.assertTrue((long) desync.get("tick") > PLAYED_TICKS && (long) desync.get("tick") <= DESYNCED_TICKS, desync.toString());
+                Assertions.assertTrue(desyncCount > 1L);
+                Assertions.assertEquals(desyncCount - 1L, host.countEvents("Game.desynced"), "every desync is reported");
+
+                joinerScene.leave();
+
+                Assertions.assertEquals("ticks", host.call("Game.advance", Map.of("ticks", PLAYED_TICKS)).get("stoppedBy"));
+
+                Map<String, Object> departure = host.awaitEvent("Game.departed");
+
+                Assertions.assertEquals(List.of(joinerSlot, "left", 1L),
+                                        List.of(departure.get("player"), departure.get("kind"), departure.get("reason")));
+                Assertions.assertEquals(0, host.countEvents("Game.departed"));
+                Assertions.assertEquals("held", host.call("Game.getState", Map.of()).get("state"));
+            }
+        }
+    }
+
+    @Test
+    void a_client_without_a_control_waits_for_a_held_one(@TempDir @NotNull Path storage) throws Exception {
+        try (GameSceneScenario first = new GameSceneScenario(storage.resolve(HOST_NAME), CONTROLLED);
+             GameSceneScenario second = new GameSceneScenario(storage.resolve(JOINER_NAME))) {
+            StartedRooms rooms = startRooms(first, second);
+            Frames frames = new Frames(first, second);
+            Game hostGame = first.startNetworkGame(rooms.host).getGame();
+            Game joinerGame = second.startNetworkGame(rooms.joiner).getGame();
+
+            try (DevToolsClientScenario host = connect(first, frames)) {
+                Assertions.assertEquals((long) PLAYED_TICKS, host.call("Game.advance", Map.of("ticks", PLAYED_TICKS)).get("tick"));
+
+                for (int frame = 0; frame < DESYNCED_TICKS; frame++) {
+                    frames.run();
+                }
+
+                Assertions.assertEquals(PLAYED_TICKS, hostGame.getClock().getTick());
+                Assertions.assertTrue(joinerGame.getClock().getTick() < DESYNCED_TICKS, "the joiner waits for the host");
+
+                host.call("Game.resume", Map.of());
+                waitUntil(() -> hostGame.getClock().getTick() >= DESYNCED_TICKS && joinerGame.getClock().getTick() >= DESYNCED_TICKS, frames::run);
+            }
+        }
+    }
+
+    @Test
+    void a_network_failure_ends_a_controlled_game_with_an_error(@TempDir @NotNull Path storage) throws IOException, ModException {
+        try (GameSceneScenario first = new GameSceneScenario(storage.resolve(HOST_NAME), CONTROLLED);
              GameSceneScenario second = new GameSceneScenario(storage.resolve(JOINER_NAME))) {
             StartedRooms rooms = startRooms(first, second);
             ClientControl control = Objects.requireNonNull(first.getClient().findControl());
@@ -252,12 +381,12 @@ final class NetworkGameSceneTest {
             first.addMenu();
             first.startNetworkGame(rooms.host);
 
-            Assertions.assertEquals(SimulationControl.State.RUNNING, control.getState());
+            Assertions.assertEquals(SimulationControl.State.HELD, control.getSimulationControl().getState());
 
             rooms.hostEndpoint.close();
             first.runFrame(GameSceneScenario.TICK_MILLISECONDS);
 
-            SimulationEnd end = Objects.requireNonNull(control.findEnd());
+            SimulationEnd end = Objects.requireNonNull(first.getClient().getStage().findEnd());
 
             Assertions.assertEquals(SimulationEnd.ERROR_REASON, end.getReason());
             Assertions.assertFalse(end.getMessage().isEmpty());

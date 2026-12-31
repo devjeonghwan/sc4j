@@ -6,7 +6,7 @@ import org.fogofwarlabs.sc4j.engine.game.GameDefinition;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.MapReference;
 import org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException;
-import org.jetbrains.annotations.NotNull;
+import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -16,14 +16,7 @@ import java.util.Map;
  * Tests the reasons, messages and details of the {@link SimulationEnd}s that the factory methods create.
  */
 final class SimulationEndTest {
-    private static final int STALLED_TICK = 3;
     private static final long TICK_TIME_LIMIT = 200L;
-
-    private static @NotNull TickTimeLimit createLimit() {
-        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).build();
-
-        return new TickTimeLimit(Game.create(new GameDefinition.Builder().build(), setup).getTickRunner(), TICK_TIME_LIMIT);
-    }
 
     @Test
     void of_failure_should_use_the_message_of_the_failure_or_its_class_name() {
@@ -37,17 +30,17 @@ final class SimulationEndTest {
 
     @Test
     void of_failure_should_have_the_stalled_reason_when_a_stalled_tick_caused_the_failure() {
-        StalledTickException stalled = StalledTickException.create(STALLED_TICK);
-        IllegalStateException failure = Exceptions.newIllegalStateException(stalled, "The game failed.");
-        SimulationEnd limited = SimulationEnd.ofFailure(failure, createLimit());
-        SimulationEnd unlimited = SimulationEnd.ofFailure(failure);
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).build();
+        TickRunner runner = Game.create(new GameDefinition.Builder().build(), setup).getTickRunner();
+        StalledTickException stalled = Assertions.assertThrows(StalledTickException.class, () -> runner.runTick(() -> {
+            Assertions.assertTrue(runner.requestStop(runner.getRunningTick(), TICK_TIME_LIMIT));
 
-        Assertions.assertEquals(SimulationEnd.STALLED_REASON, limited.getReason());
-        Assertions.assertEquals(stalled.getMessage(), limited.getMessage());
-        Assertions.assertEquals(Map.of(SimulationEnd.MILLISECONDS_DETAIL, TICK_TIME_LIMIT), limited.getDetails());
+            throw StalledTickException.create(runner);
+        }));
+        SimulationEnd end = SimulationEnd.ofFailure(Exceptions.newIllegalStateException(stalled, "The game failed."));
 
-        Assertions.assertEquals(SimulationEnd.STALLED_REASON, unlimited.getReason());
-        Assertions.assertEquals(stalled.getMessage(), unlimited.getMessage());
-        Assertions.assertEquals(Map.of(), unlimited.getDetails());
+        Assertions.assertEquals(SimulationEnd.STALLED_REASON, end.getReason());
+        Assertions.assertEquals(stalled.getMessage(), end.getMessage());
+        Assertions.assertEquals(Map.of(SimulationEnd.MILLISECONDS_DETAIL, TICK_TIME_LIMIT), end.getDetails());
     }
 }

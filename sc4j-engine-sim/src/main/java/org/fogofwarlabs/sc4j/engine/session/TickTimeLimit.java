@@ -5,8 +5,8 @@ import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Describes the maximum host time of one tick of a game ({@link GameStage#findTickTimeLimit()}). The time of a tick includes its commands and its
- * phases, and not the listeners that are called after them.
+ * Describes the maximum host time of one tick of a game ({@link SimulationControl#findTickTimeLimit()}). The time of a tick includes its
+ * commands and its phases, and not the listeners that are called after them.
  * <p>
  * A limit is immutable.
  */

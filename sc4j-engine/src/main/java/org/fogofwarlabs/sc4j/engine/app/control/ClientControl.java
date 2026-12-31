@@ -2,14 +2,11 @@ package org.fogofwarlabs.sc4j.engine.app.control;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
-import org.fogofwarlabs.sc4j.engine.app.scene.SceneSession;
 import org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleApi;
 import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector;
 import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorDomain;
 import org.fogofwarlabs.sc4j.engine.session.GameStage;
 import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
-import org.fogofwarlabs.sc4j.engine.session.SimulationControlListener;
-import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -20,9 +17,8 @@ import java.util.Map;
  * and the pictures of the client with the domains {@code Game}, {@code Page} and {@code Input} or with script code and its object
  * {@code control}. A client has a control if its launch request has a control port ({@link SceneClient#findControl()}).
  * <p>
- * Each game is held before its first tick and advances on request. A {@link SceneSession} shows its games on the stage of the control
- * ({@link #getStage()}). A scene that does not use a {@link SceneSession} must call {@link GameStage#show}, {@link GameStage#leave} and
- * {@link GameStage#end}.
+ * Each game that the client shows on its {@link GameStage} ({@link SceneClient#getStage()}) is held before its first tick and advances on request
+ * ({@link #getSimulationControl()}).
  * <p>
  * A mod can add script functions while its factory creates the first scene ({@link #addConsoleApi}) and domains at any time
  * ({@link #addDomain}). If the script runtime is not available, for example on a platform without its native library, the domains are available
@@ -50,34 +46,10 @@ public final class ClientControl {
     }
 
     /**
-     * @return the stage that receives the games the client shows
+     * @return the control of the client time and of the ticks of the shown game, whose frame methods the client calls
      */
-    public @NotNull GameStage getStage() {
+    public @NotNull SimulationControl getSimulationControl() {
         return this.simulation;
-    }
-
-    /**
-     * @return the current state of the game
-     */
-    public SimulationControl.@NotNull State getState() {
-        return this.simulation.getState();
-    }
-
-    /**
-     * Returns the number of ticks the shown game ran ({@link SimulationControl#getTick}). After the game is left the last number is returned until
-     * the next game is shown.
-     *
-     * @return the number of ticks, {@code 0} before the first game and after a game that could not start
-     */
-    public int getTick() {
-        return this.simulation.getTick();
-    }
-
-    /**
-     * @return the end of the shown game, or the last end while none is shown; {@code null} if the shown game did not end or no end is known
-     */
-    public @Nullable SimulationEnd findEnd() {
-        return this.simulation.findEnd();
     }
 
     /**
@@ -94,24 +66,6 @@ public final class ClientControl {
         }
 
         return socketUrl;
-    }
-
-    /**
-     * Adds a listener of the ticks and the ends of the games after the others.
-     *
-     * @param listener the listener
-     */
-    public void addListener(@NotNull SimulationControlListener listener) {
-        this.simulation.addListener(listener);
-    }
-
-    /**
-     * Removes a listener.
-     *
-     * @param listener the listener; a listener that was not added changes nothing
-     */
-    public void removeListener(@NotNull SimulationControlListener listener) {
-        this.simulation.removeListener(listener);
     }
 
     /**

@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession;
 import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.NetworkEvents;
 import org.fogofwarlabs.sc4j.engine.session.ReplayPlayer;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
@@ -374,7 +375,7 @@ final class StandardCommandIssuerTest {
         SessionRoster roster = SessionRoster.of(List.of(peer), List.of(local), peer);
         LockstepSession lockstep = new LockstepSession(game, network.getTransport(peer), commands, roster, new TurnSchedule(1, LATENCY_TURNS),
                                                        null, null);
-        GameSession session = SessionFactory.createNetwork(new DirectWorkService().getRoot(), lockstep, commands, local);
+        GameSession session = SessionFactory.createNetwork(new DirectWorkService().getRoot(), lockstep, commands, local, new NetworkEvents());
         CommandSink sink = session.findCommandSink();
 
         for (int tick = 0; tick < TICKS; tick++) {

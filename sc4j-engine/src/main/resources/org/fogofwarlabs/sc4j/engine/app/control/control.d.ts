@@ -4,7 +4,7 @@
  * - `"loading"`: no game is shown, for example in a menu or while a game loads. The next game is held before its first tick unless
  *   `control.resume` was called.
  * - `"held"`: the game is held and runs no tick.
- * - `"running"`: an advance runs, or the game is not held and follows the host time. A network game is never held.
+ * - `"running"`: an advance runs, or the game is not held and follows the host time.
  * - `"ended"`: the game ended, or it could not start.
  */
 type GameStateName = "loading" | "held" | "running" | "ended";
@@ -36,6 +36,36 @@ interface GameEnd {
 }
 
 /**
+ * A difference between the states of two participants of a network game.
+ */
+interface GameDesync {
+    /** The number of ticks the game of this client had run when it found the difference. */
+    tick: number;
+    /**
+     * The number of the player whose state differs, `0` for the first. Absent if the participant is no player or is not known.
+     */
+    player?: number;
+    /** A readable description with the tick whose states differ and the hashes. */
+    message: string;
+    /** The number of differences that were found in this game, this one included. */
+    count: number;
+}
+
+/**
+ * The departure of another participant of a network game.
+ */
+interface GameDeparture {
+    /** The number of ticks the game ran before the departure. */
+    tick: number;
+    /** The number of the player who departed, `0` for the first. Absent if the participant is no player or is not known. */
+    player?: number;
+    /** `"left"` if the participant left the game, `"dropped"` if the other participants removed it. */
+    kind: "left" | "dropped";
+    /** The number that the participant sent: `0` for none, `1` for leaving the game. The mod defines other values. */
+    reason: number;
+}
+
+/**
  * The state of the client.
  */
 interface GameState {
@@ -45,6 +75,8 @@ interface GameState {
     tick: number;
     /** The kind of the shown game: a game on this computer, a replay or a network game. Absent while no game is shown. */
     kind?: "local" | "replay" | "network";
+    /** The number of differences between participants that were found in the shown network game. Absent for other games. */
+    desyncCount?: number;
     /** The end of the shown game, or of the last game while none is shown. Absent if there is none. */
     end?: GameEnd;
     /** The version of the engine, for example `"1.2.3"`. */
@@ -70,7 +102,7 @@ interface AdvanceResult {
      * - `"until"`: the condition was true.
      * - `"ended"`: the game ended. `end` describes the end.
      * - `"timeLimit"`: the time limit elapsed.
-     * - `"blocked"`: the game did not run a requested tick, for example while a menu pauses it, or a network game was shown, which cannot be held.
+     * - `"blocked"`: the game did not run a requested tick, for example while a menu pauses it. A network game waits instead.
      * - `"canceled"`: `hold`, `resume` or `quit` stopped the advance.
      */
     stoppedBy: "ticks" | "until" | "ended" | "timeLimit" | "blocked" | "canceled";
@@ -84,7 +116,10 @@ interface AdvanceResult {
 interface AdvanceOptions {
     /** A condition that is called after each tick. The advance stops if it returns a true value. It must not return a promise. */
     until?: () => unknown;
-    /** The maximum host time of the advance in milliseconds, above `0`. It is checked between two ticks. The default is no limit. */
+    /**
+     * The maximum host time of the advance in milliseconds, above `0`. It is checked between two ticks. The default is no limit. In a network game
+     * it also ends the wait for the commands of another participant, for example of a held client.
+     */
     timeLimit?: number;
     /**
      * The maximum host time of one tick in milliseconds, above `0`, or `null` for no limit. The default is 10000. A tick that exceeds it ends the
@@ -152,7 +187,7 @@ declare const control: {
      * Holds the game between two ticks. A running advance stops with `"canceled"`, and pending operations that were added before are canceled. If no
      * game is shown, the next one is held before its first tick. Does nothing after the end of the game.
      *
-     * @returns the number of ticks the game ran. The promise is settled at the start of a frame. It is rejected if the game is a network game.
+     * @returns the number of ticks the game ran. The promise is settled at the start of a frame.
      */
     hold(): Promise<{ tick: number }>;
 
@@ -290,7 +325,8 @@ declare const control: {
     screenshot(name: string): Promise<ScreenshotResult>;
 
     /**
-     * Calls a function after each tick, before the condition of an advance is tested. A tick that a replay repeats is reported again.
+     * Calls a function after each tick, before the condition of an advance is tested. A tick that a replay repeats or a network game corrects is
+     * reported again.
      *
      * @param listener the function. It receives the number of ticks the game ran, this one included.
      * @returns a function that removes the listener
@@ -303,6 +339,22 @@ declare const control: {
      * @returns a function that removes the listener
      */
     on(event: "ended", listener: (end: GameEnd) => unknown): () => void;
+    /**
+     * Calls a function for each difference between the states of two participants that the client finds in a network game, before the condition of
+     * an advance is tested. Each connection that called `Game.enable` receives the same values as the event `Game.desynced`.
+     *
+     * @param listener the function. It receives the difference.
+     * @returns a function that removes the listener
+     */
+    on(event: "desynced", listener: (desync: GameDesync) => unknown): () => void;
+    /**
+     * Calls a function once for each other participant that departs from a network game, before the condition of an advance is tested. Each
+     * connection that called `Game.enable` receives the same values as the event `Game.departed`.
+     *
+     * @param listener the function. It receives the departure.
+     * @returns a function that removes the listener
+     */
+    on(event: "departed", listener: (departure: GameDeparture) => unknown): () => void;
     /**
      * Calls a function for each event of the name that the mod sends to the script code.
      *

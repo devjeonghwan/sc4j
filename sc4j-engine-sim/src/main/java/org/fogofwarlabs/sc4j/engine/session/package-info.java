@@ -9,15 +9,16 @@
  * {@link org.fogofwarlabs.sc4j.engine.session.TickWatch} requests the end of a tick that exceeds the
  * {@link org.fogofwarlabs.sc4j.engine.session.TickTimeLimit} of a {@link org.fogofwarlabs.sc4j.engine.session.SimulationControl}.
  * <p>
- * A {@link org.fogofwarlabs.sc4j.engine.session.SimulationControl} holds the shown game and the client time, runs a requested number of ticks
- * ({@link org.fogofwarlabs.sc4j.engine.session.SimulationAdvance}) and reports how each shown game ended
- * ({@link org.fogofwarlabs.sc4j.engine.session.SimulationEnd}). The code that runs a game shows it through the
- * {@link org.fogofwarlabs.sc4j.engine.session.GameStage} that the control implements.
+ * The code that runs a game shows it on a {@link org.fogofwarlabs.sc4j.engine.session.GameStage}, which detects how the game ended
+ * ({@link org.fogofwarlabs.sc4j.engine.session.SimulationEnd}) and calls the {@link org.fogofwarlabs.sc4j.engine.session.GameStageListener}s. A
+ * {@link org.fogofwarlabs.sc4j.engine.session.SimulationControl} holds the game of a stage and the client time and runs a requested number of ticks
+ * ({@link org.fogofwarlabs.sc4j.engine.session.SimulationAdvance}).
  * <p>
  * A {@link org.fogofwarlabs.sc4j.engine.session.NetworkSession} runs one machine's part of a network game under its
  * {@link org.fogofwarlabs.sc4j.engine.session.SessionRules} and reports its {@link org.fogofwarlabs.sc4j.engine.session.SessionStatus}. The
  * engine's sessions share the participants ({@link org.fogofwarlabs.sc4j.engine.session.SessionRoster}), the state hash exchange
  * ({@link org.fogofwarlabs.sc4j.engine.session.HashExchange}) and the departures ({@link org.fogofwarlabs.sc4j.engine.session.DepartureLog}).
+ * The {@link org.fogofwarlabs.sc4j.engine.session.NetworkEvents} of a network game call the listeners of its desyncs and departures.
  * A tick-stamped session runs over a {@link org.fogofwarlabs.sc4j.engine.session.TickInputTransport}.
  */
 package org.fogofwarlabs.sc4j.engine.session;

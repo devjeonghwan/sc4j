@@ -57,6 +57,7 @@ public final class GameSession implements AutoCloseable {
     private final @Nullable CommandSink commandSink;
 
     private final @Nullable SessionStatus networkStatus;
+    private final @Nullable NetworkEvents networkEvents;
 
     /**
      * Creates a {@link GameSession} instance.
@@ -68,6 +69,7 @@ public final class GameSession implements AutoCloseable {
      * @param localPlayer   the player that this machine plays, or {@code null} for a session without local player
      * @param commandSink   the sink of the local player's commands, or {@code null} for a session without local player
      * @param networkStatus the status of the network session of a network game, or {@code null} for a session without one
+     * @param networkEvents the listeners of the desyncs and departures of a network game, or {@code null} for another session
      */
     GameSession(@NotNull Kind kind,
                 @NotNull WorkScope work,
@@ -75,7 +77,8 @@ public final class GameSession implements AutoCloseable {
                 @NotNull CommandRegistry<? extends CommandType<?>> commands,
                 @Nullable Player localPlayer,
                 @Nullable CommandSink commandSink,
-                @Nullable SessionStatus networkStatus) {
+                @Nullable SessionStatus networkStatus,
+                @Nullable NetworkEvents networkEvents) {
         this.kind = kind;
         this.work = work;
 
@@ -86,6 +89,7 @@ public final class GameSession implements AutoCloseable {
         this.commandSink = commandSink;
 
         this.networkStatus = networkStatus;
+        this.networkEvents = networkEvents;
 
         driver.setCompute(work.getCompute());
     }
@@ -151,6 +155,13 @@ public final class GameSession implements AutoCloseable {
      */
     public @Nullable SessionStatus findNetworkStatus() {
         return this.networkStatus;
+    }
+
+    /**
+     * @return the listeners of the desyncs and the departures of the network game, or {@code null} for a session of another kind
+     */
+    public @Nullable NetworkEvents findNetworkEvents() {
+        return this.networkEvents;
     }
 
     /**

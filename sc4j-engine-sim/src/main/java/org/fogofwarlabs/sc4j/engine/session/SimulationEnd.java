@@ -12,8 +12,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Describes why a game shown to a {@link SimulationControl} ended: a reason key, a human-readable message and named details. The engine defines
- * the reasons {@link #OUTCOME_REASON}, {@link #FINISHED_REASON}, {@link #ERROR_REASON}, {@link #STALLED_REASON} and {@link #LEFT_REASON}; a game can
+ * Describes why a game shown on a {@link GameStage} ended: a reason key, a human-readable message and named details. The engine defines the
+ * reasons {@link #OUTCOME_REASON}, {@link #FINISHED_REASON}, {@link #ERROR_REASON}, {@link #STALLED_REASON} and {@link #LEFT_REASON}; a game can
  * use other keys for its own reasons.
  * <p>
  * An end is immutable.
@@ -129,44 +129,27 @@ public final class SimulationEnd {
     }
 
     /**
-     * Creates a {@link SimulationEnd} instance of a game that failed or could not start, without a known time limit of its ticks
-     * ({@link #ofFailure(Throwable, TickTimeLimit)}). The reason is {@link #STALLED_REASON} if the failure is or was caused by a
-     * {@link StalledTickException}, otherwise {@link #ERROR_REASON}.
+     * Creates a {@link SimulationEnd} instance of a game that failed or could not start.
+     * <p>
+     * If the failure is or was caused by a {@link StalledTickException}, the end has the reason {@link #STALLED_REASON}, the message of that
+     * exception and the detail {@link #MILLISECONDS_DETAIL}. Otherwise it has the reason {@link #ERROR_REASON} and the message of the failure, or
+     * its class name if it has none.
      *
      * @param failure the failure
      * @return the created {@link SimulationEnd} instance
      */
     public static @NotNull SimulationEnd ofFailure(@NotNull Throwable failure) {
-        return ofFailure(failure, null);
-    }
-
-    /**
-     * Creates a {@link SimulationEnd} instance of a game that failed or could not start.
-     * <p>
-     * If the failure is or was caused by a {@link StalledTickException}, the end has the reason {@link #STALLED_REASON}, the message of that
-     * exception and, if the limit is given, the detail {@link #MILLISECONDS_DETAIL}. Otherwise it has the reason {@link #ERROR_REASON} and the
-     * message of the failure, or its class name if it has none.
-     *
-     * @param failure   the failure
-     * @param timeLimit the time limit of the tick that failed, or {@code null} if it is not known
-     * @return the created {@link SimulationEnd} instance
-     */
-    public static @NotNull SimulationEnd ofFailure(@NotNull Throwable failure, @Nullable TickTimeLimit timeLimit) {
         StalledTickException stalled = StalledTickException.find(failure);
 
-        if (stalled == null) {
-            String message = failure.getMessage();
-
-            return new Builder(ERROR_REASON).setMessage(message != null ? message : failure.getClass().getName()).build();
+        if (stalled != null) {
+            return new Builder(STALLED_REASON).setMessage(String.valueOf(stalled.getMessage()))
+                                              .addDetail(MILLISECONDS_DETAIL, stalled.getTimeLimit())
+                                              .build();
         }
 
-        Builder builder = new Builder(STALLED_REASON).setMessage(String.valueOf(stalled.getMessage()));
+        String message = failure.getMessage();
 
-        if (timeLimit != null) {
-            builder.addDetail(MILLISECONDS_DETAIL, timeLimit.getMilliseconds());
-        }
-
-        return builder.build();
+        return new Builder(ERROR_REASON).setMessage(message != null ? message : failure.getClass().getName()).build();
     }
 
 

@@ -60,6 +60,10 @@ public final class TickRunner {
      * tick runs.
      */
     private final @NotNull AtomicLong run;
+    /**
+     * The time limit of the last stop request in milliseconds. Written before the request is visible in {@link #run}.
+     */
+    private volatile long stopTimeLimit;
 
     /**
      * Creates a {@link TickRunner} instance.
@@ -75,7 +79,8 @@ public final class TickRunner {
         this.failedTick = NO_FAILED_TICK;
         this.failure    = null;
 
-        this.run = new AtomicLong(NO_RUN);
+        this.run           = new AtomicLong(NO_RUN);
+        this.stopTimeLimit = 0L;
     }
 
     /**
@@ -117,6 +122,15 @@ public final class TickRunner {
      */
     public boolean isStopRequested() {
         return (this.run.get() & STOP_MASK) == STOP_REQUESTED;
+    }
+
+    /**
+     * Returns the time limit that the tick of the last stop request exceeded ({@link #requestStop}). Can be called on any thread.
+     *
+     * @return the time in milliseconds, {@code 0} before the first request
+     */
+    public long getStopTimeLimit() {
+        return this.stopTimeLimit;
     }
 
 
@@ -198,13 +212,20 @@ public final class TickRunner {
      * The request changes nothing if the tick does not run, or if {@link #refuseStop()} was called during the tick. The tick ends only if a loop of
      * the game tests {@link #isStopRequested()}.
      *
-     * @param tick the tick ({@link #getRunningTick()})
+     * @param tick      the tick ({@link #getRunningTick()})
+     * @param timeLimit the time limit that the tick exceeded, in milliseconds
      * @return {@code true} if the tick runs and its end is requested, {@code false} otherwise
      */
-    public boolean requestStop(int tick) {
+    public boolean requestStop(int tick, long timeLimit) {
+        if (tick < 0 || this.getRunningTick() != tick) {
+            return false;
+        }
+
         long running = (long) tick << STOP_BITS;
 
-        return tick >= 0 && (this.run.compareAndSet(running, running | STOP_REQUESTED) || this.run.get() == (running | STOP_REQUESTED));
+        this.stopTimeLimit = timeLimit;
+
+        return this.run.compareAndSet(running, running | STOP_REQUESTED) || this.run.get() == (running | STOP_REQUESTED);
     }
 
     /**

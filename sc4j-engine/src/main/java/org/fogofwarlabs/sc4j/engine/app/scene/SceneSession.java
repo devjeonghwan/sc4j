@@ -1,7 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
-import org.fogofwarlabs.sc4j.engine.app.control.ClientControl;
 import org.fogofwarlabs.sc4j.engine.profile.SessionProfile;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.GameStage;
@@ -19,8 +18,7 @@ import org.jetbrains.annotations.Nullable;
  * the profile until {@link #leave()} or {@link #close()} ends it with the report of the whole session. The holder is used from the thread of
  * the client.
  * <p>
- * If the client has a control ({@link SceneClient#findControl()}), the holder shows each opened session on its stage
- * ({@link ClientControl#getStage()}) and leaves the stage when the game is left.
+ * The holder shows each opened session on the stage of the client ({@link SceneClient#getStage()}) and leaves the stage when the game is left.
  */
 public final class SceneSession implements AutoCloseable {
     private final @NotNull SceneClient client;
@@ -79,7 +77,7 @@ public final class SceneSession implements AutoCloseable {
 
     /**
      * Leaves the game of the held session: ends the profile's session with the report of the whole session and stops measuring the held session,
-     * which stays held. If the control of the client shows the session, the game is left there ({@link GameStage#leave}).
+     * which stays held. If the stage of the client shows the session, the game is left there ({@link GameStage#leave}).
      */
     public void leave() {
         this.profile.end();
@@ -87,16 +85,13 @@ public final class SceneSession implements AutoCloseable {
     }
 
     /**
-     * Ends the game of the held session for the control of the client ({@link GameStage#end}). Does nothing if the client has no control or the
-     * control shows the session of another holder.
+     * Ends the game of the held session on the stage of the client ({@link GameStage#end}). Does nothing if the stage does not show the held session.
      *
      * @param end the end
      */
     public void end(@NotNull SimulationEnd end) {
-        GameStage stage = this.findStage();
-
-        if (stage != null) {
-            stage.end(end);
+        if (this.isShown()) {
+            this.client.getStage().end(end);
         }
     }
 
@@ -118,7 +113,7 @@ public final class SceneSession implements AutoCloseable {
 
     /**
      * Holds a session, the scene's own or not, closes the session the scene owned before unless it is the new one, measures the session and shows
-     * it on the stage of the control. A held session of another game is left on the stage before it is closed.
+     * it on the stage of the client. A held session of another game is left on the stage before it is closed.
      */
     private void replace(@NotNull GameSession opened, @Nullable GameSession ownedSession, @NotNull SimulationPacer pacer) {
         GameSession held = this.session;
@@ -137,34 +132,19 @@ public final class SceneSession implements AutoCloseable {
 
         this.profile.start(opened, pacer);
 
-        ClientControl control = this.client.findControl();
-
-        if (control != null) {
-            control.getStage().show(opened, pacer);
-        }
+        this.client.getStage().show(opened, pacer);
     }
 
     private void leaveStage() {
-        GameStage stage = this.findStage();
-
-        if (stage != null) {
-            stage.leave();
+        if (this.isShown()) {
+            this.client.getStage().leave();
         }
     }
 
     /**
-     * Finds the stage of the control if it shows the held session. Returns {@code null} if the client has no control or the control shows no session
-     * or the session of another holder.
+     * Checks whether the stage of the client shows the held session, not that of another holder.
      */
-    private @Nullable GameStage findStage() {
-        ClientControl control = this.client.findControl();
-
-        if (control == null || this.session == null) {
-            return null;
-        }
-
-        GameStage stage = control.getStage();
-
-        return stage.findSession() == this.session ? stage : null;
+    private boolean isShown() {
+        return this.session != null && this.client.getStage().findSession() == this.session;
     }
 }

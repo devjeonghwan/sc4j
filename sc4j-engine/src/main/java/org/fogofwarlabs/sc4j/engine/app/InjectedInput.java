@@ -14,15 +14,16 @@ import java.util.function.LongSupplier;
  * button and wheel events use, and the keys and buttons that were pressed and not released. Positions are framebuffer pixels and may lie outside the
  * framebuffer.
  * <p>
- * Double presses are detected with the detector of the window, or with a separate detector that has the same interval and distance and ignores the
- * presses of the window.
+ * Double presses are detected with the detector of the window, or, after {@link #separateDoublePresses()}, with a separate detector that has the same
+ * interval and distance and ignores the presses of the window.
  */
 @ApiStatus.Internal
 public final class InjectedInput {
     private final @NotNull InputListener listener;
     private final @NotNull DoublePressDetector windowPresses;
-    private final @NotNull DoublePressDetector doublePresses;
     private final @NotNull LongSupplier clock;
+
+    private @NotNull DoublePressDetector doublePresses;
 
     private final @NotNull Set<@NotNull Key> heldKeys;
     private final @NotNull Set<@NotNull PointerButton> heldButtons;
@@ -31,19 +32,19 @@ public final class InjectedInput {
     private float pointerY;
 
     /**
-     * Creates an {@link InjectedInput} instance with the pointer at (0, 0) and without pressed keys and buttons.
+     * Creates an {@link InjectedInput} instance with the pointer at (0, 0) and without pressed keys and buttons, which uses the double-press
+     * detector of the window.
      *
-     * @param listener         receives the events, their positions in framebuffer pixels
-     * @param windowPresses    the double-press detector of the window, whose interval and distance are used
-     * @param separateDetector {@code true} to use a separate double-press detector, {@code false} to use the detector of the window
-     * @param clock            the clock of the button presses in milliseconds
+     * @param listener      receives the events, their positions in framebuffer pixels
+     * @param windowPresses the double-press detector of the window
+     * @param clock         the clock of the button presses in milliseconds
      */
-    InjectedInput(@NotNull InputListener listener, @NotNull DoublePressDetector windowPresses, boolean separateDetector,
-                  @NotNull LongSupplier clock) {
+    InjectedInput(@NotNull InputListener listener, @NotNull DoublePressDetector windowPresses, @NotNull LongSupplier clock) {
         this.listener      = listener;
         this.windowPresses = windowPresses;
-        this.doublePresses = separateDetector ? new DoublePressDetector() : windowPresses;
         this.clock         = clock;
+
+        this.doublePresses = windowPresses;
 
         this.heldKeys    = EnumSet.noneOf(Key.class);
         this.heldButtons = EnumSet.noneOf(PointerButton.class);
@@ -68,6 +69,13 @@ public final class InjectedInput {
         return this.heldButtons.contains(button);
     }
 
+
+    /**
+     * Uses a separate double-press detector from the next press on. It has the interval and the distance of the detector of the window.
+     */
+    public void separateDoublePresses() {
+        this.doublePresses = new DoublePressDetector();
+    }
 
     /**
      * Presses a key and holds it down.

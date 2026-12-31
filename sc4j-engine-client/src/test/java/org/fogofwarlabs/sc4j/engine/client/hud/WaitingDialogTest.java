@@ -21,6 +21,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.NetworkEvents;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
 import org.fogofwarlabs.sc4j.engine.session.SessionStatus;
@@ -160,7 +161,7 @@ final class WaitingDialogTest {
         SessionRoster roster = SessionRoster.of(List.of(local, remote), List.of(localPlayer, game.getPlayer(REMOTE_SLOT)), local);
         LockstepSession lockstep = new LockstepSession(game, transport, commands, roster, new TurnSchedule(1, 1), null, null);
 
-        return SessionFactory.createNetwork(new DirectWorkService().getRoot(), lockstep, commands, localPlayer);
+        return SessionFactory.createNetwork(new DirectWorkService().getRoot(), lockstep, commands, localPlayer, new NetworkEvents());
     }
 
     /**

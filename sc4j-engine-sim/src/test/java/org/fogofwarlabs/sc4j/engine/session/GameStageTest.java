@@ -1,0 +1,229 @@
+package org.fogofwarlabs.sc4j.engine.session;
+
+import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
+import org.fogofwarlabs.sc4j.base.work.WorkScope;
+import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
+import org.fogofwarlabs.sc4j.engine.command.CommandType;
+import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.lockstep.*;
+import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * Tests that a {@link GameStage} without a control reports the shown games, their ticks and their ends and does not change their pace.
+ */
+final class GameStageTest {
+    private static final int TICK_MILLISECONDS = 10;
+    private static final int TICKS = 3;
+
+    /**
+     * Records the calls of a stage.
+     */
+    private static final class StageLog implements GameStageListener {
+        private final @NotNull List<@NotNull String> calls;
+
+        private StageLog() {
+            this.calls = new ArrayList<>();
+        }
+
+        @Override
+        public void onShown(@NotNull GameSession session, @NotNull SimulationPacer pacer) {
+            this.calls.add("shown");
+        }
+
+        @Override
+        public void onSessionChanged(@NotNull GameSession session, @NotNull SimulationPacer pacer) {
+            this.calls.add("changed");
+        }
+
+        @Override
+        public void onTick(int tick) {
+            this.calls.add("tick " + tick);
+        }
+
+        @Override
+        public void onDesynced(@NotNull SyncMismatch mismatch, int tick, int desyncCount) {
+            this.calls.add("desynced " + tick + " " + desyncCount);
+        }
+
+        @Override
+        public void onDeparted(@NotNull PeerDeparture departure, int tick) {
+            this.calls.add("departed " + departure.getPeer().getNumber() + " " + tick);
+        }
+
+        @Override
+        public void onEnded(@NotNull SimulationEnd end) {
+            this.calls.add("ended " + end.getReason());
+        }
+
+        @Override
+        public void onLeft() {
+            this.calls.add("left");
+        }
+    }
+
+    private static @NotNull Game createGame() {
+        GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0]))
+                .addPlayer(new PlayerSlot(0, ControllerKind.HUMAN, Team.NONE, 0, null))
+                .build();
+
+        return Game.create(new GameDefinition.Builder().build(), setup);
+    }
+
+    private static @NotNull CommandRegistry<CommandType<?>> createCommands() {
+        CommandRegistry<CommandType<?>> commands = new CommandRegistry<>(0);
+
+        commands.freeze();
+
+        return commands;
+    }
+
+    private static @NotNull GameSession createLocal() {
+        Game game = createGame();
+
+        return SessionFactory.createLocal(new DirectWorkService().getRoot(), game, createCommands(), game.getPlayer(0));
+    }
+
+    private static @NotNull SimulationPacer createPacer() {
+        return new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS));
+    }
+
+    private final @NotNull GameStage stage;
+    private final @NotNull StageLog log;
+
+    GameStageTest() {
+        this.stage = new GameStage();
+        this.log   = new StageLog();
+
+        this.stage.addListener(this.log);
+    }
+
+    @Test
+    void a_shown_game_runs_at_the_pace_of_its_pacer_also_after_its_end() {
+        GameSession session = createLocal();
+        SimulationPacer pacer = createPacer();
+
+        this.stage.show(session, pacer);
+        this.stage.beginUpdate();
+
+        Assertions.assertFalse(pacer.isHeld());
+        Assertions.assertEquals(TICKS, pacer.update(TICKS * TICK_MILLISECONDS, session::runTick));
+
+        session.getGame().getOutcome().decide(session.getGame().getPlayer(0), PlayerOutcome.VICTORY);
+
+        this.stage.endUpdate();
+
+        Assertions.assertEquals(List.of("shown", "tick 1", "tick 2", "tick 3", "ended outcome"), this.log.calls);
+
+        this.stage.beginUpdate();
+
+        Assertions.assertEquals(1, pacer.update(TICK_MILLISECONDS, session::runTick), "an ended game runs until it is left");
+
+        this.stage.endUpdate();
+        this.stage.leave();
+        this.stage.leave();
+
+        Assertions.assertEquals(List.of("shown", "tick 1", "tick 2", "tick 3", "ended outcome", "tick 4", "left"), this.log.calls);
+        Assertions.assertEquals(TICKS + 1, this.stage.getTick());
+        Assertions.assertNull(this.stage.findSession());
+    }
+
+    @Test
+    void show_should_leave_another_game_and_report_only_changes_of_the_same_game() throws IOException {
+        ReplayStart.Factory starts = () -> new ReplayStart(new Simulation(createGame()), TickInputs.NONE, ReplayEnd.atTick(TICKS));
+        ReplayPlayer player = new ReplayPlayer(starts, ReplayPlayer.PauseMode.NO_TICKS, TICKS);
+        GameSession replay = SessionFactory.createReplay(new DirectWorkService().getRoot(), player, createCommands());
+        GameSession next = SessionFactory.createReplay(new DirectWorkService().getRoot(), player, createCommands());
+
+        this.stage.show(createLocal(), createPacer());
+        this.stage.show(replay, player.getPacer());
+
+        Assertions.assertEquals(List.of("shown", "ended left", "left", "shown"), this.log.calls);
+
+        this.log.calls.clear();
+        this.stage.show(replay, player.getPacer());
+
+        Assertions.assertEquals(List.of(), this.log.calls, "nothing changed");
+
+        this.stage.show(next, player.getPacer());
+
+        Assertions.assertEquals(List.of("changed"), this.log.calls);
+        Assertions.assertSame(next, this.stage.findSession());
+    }
+
+    @Test
+    void the_desyncs_and_the_departures_of_other_participants_are_reported_while_the_game_is_shown() {
+        LockstepPeer local = new LockstepPeer(0);
+        LockstepPeer other = new LockstepPeer(1);
+        Game game = createGame();
+        SessionRoster roster = SessionRoster.of(List.of(local, other), Arrays.asList(game.getPlayer(0), null), local);
+        LockstepSession lockstep = new LockstepSession(game, new InMemoryLockstepNetwork(List.of(local, other)).getTransport(local), createCommands(),
+                                                       roster, new TurnSchedule(1, 1), null, null);
+        NetworkEvents events = new NetworkEvents();
+        NetworkEvents changedEvents = new NetworkEvents();
+        WorkScope work = new DirectWorkService().getRoot();
+        SimulationPacer pacer = createPacer();
+        SyncMismatch mismatch = SyncMismatch.ofNoLocalValue(other, 1, 1L);
+
+        this.stage.show(SessionFactory.createNetwork(work, lockstep, createCommands(), game.getPlayer(0), events), pacer);
+
+        events.onDesync(mismatch, 2, 1);
+        events.onDesync(mismatch, 3, 2);
+        events.onDeparture(new PeerDeparture(other, DepartureKind.LEFT, DepartureReason.LEAVE), 4);
+        events.onDeparture(new PeerDeparture(local, DepartureKind.DROPPED, DepartureReason.NONE), 5);
+
+        Assertions.assertEquals(List.of("shown", "desynced 2 1", "desynced 3 2", "departed 1 4"), this.log.calls);
+
+        this.log.calls.clear();
+        this.stage.show(SessionFactory.createNetwork(work, lockstep, createCommands(), game.getPlayer(0), changedEvents), pacer);
+
+        events.onDesync(mismatch, 6, 3);
+        changedEvents.onDesync(mismatch, 7, 4);
+
+        this.stage.leave();
+
+        changedEvents.onDesync(mismatch, 8, 5);
+
+        Assertions.assertEquals(List.of("changed", "desynced 7 4", "ended left", "left"), this.log.calls);
+    }
+
+    @Test
+    void the_end_of_a_game_left_in_an_opening_follows_its_removal() {
+        this.stage.beginOpening();
+        this.stage.show(createLocal(), createPacer());
+        this.stage.leave();
+
+        Assertions.assertEquals(List.of("shown", "left"), this.log.calls);
+
+        this.stage.endOpening();
+
+        Assertions.assertEquals(List.of("shown", "left", "ended left"), this.log.calls);
+    }
+
+    @Test
+    void a_listener_can_remove_itself_during_a_call() {
+        GameStageListener once = new GameStageListener() {
+            @Override
+            public void onShown(@NotNull GameSession session, @NotNull SimulationPacer pacer) {
+                GameStageTest.this.log.calls.add("once");
+                GameStageTest.this.stage.removeListener(this);
+            }
+        };
+
+        this.stage.removeListener(this.log);
+        this.stage.addListener(once);
+        this.stage.addListener(this.log);
+        this.stage.show(createLocal(), createPacer());
+        this.stage.show(createLocal(), createPacer());
+
+        Assertions.assertEquals(List.of("once", "shown", "ended left", "left", "shown"), this.log.calls);
+    }
+}

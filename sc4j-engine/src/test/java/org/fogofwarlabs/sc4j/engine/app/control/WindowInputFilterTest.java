@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.*;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.GameStage;
 import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
 import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
@@ -39,7 +40,8 @@ final class WindowInputFilterTest {
 
     @Test
     void accept_should_pass_only_input_that_starts_while_the_client_time_follows_the_host_time() {
-        SimulationControl simulation = new SimulationControl();
+        GameStage stage = new GameStage();
+        SimulationControl simulation = new SimulationControl(stage);
         WindowInputFilter filter = new WindowInputFilter(simulation);
 
         try (GameSession session = createSession()) {
@@ -47,7 +49,7 @@ final class WindowInputFilterTest {
             Assertions.assertTrue(filter.accept(createKey(InputEvent.Type.KEY_PRESSED, Key.Q)), "no game is held");
             Assertions.assertTrue(filter.accept(InputEvent.createButtonPressed(PointerButton.LEFT, 0, 1, 1, false)));
 
-            simulation.show(session, new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS)));
+            stage.show(session, new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS)));
 
             Assertions.assertFalse(filter.isOpen());
             Assertions.assertFalse(filter.accept(createKey(InputEvent.Type.KEY_PRESSED, Key.W)));
@@ -61,7 +63,7 @@ final class WindowInputFilterTest {
             Assertions.assertFalse(filter.accept(createKey(InputEvent.Type.KEY_RELEASED, Key.W)), "its press was dropped");
             Assertions.assertTrue(filter.accept(InputEvent.createCharacterTyped('w')));
 
-            simulation.leave();
+            stage.leave();
         }
     }
 }

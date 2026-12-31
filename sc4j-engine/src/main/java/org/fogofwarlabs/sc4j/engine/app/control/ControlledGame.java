@@ -3,6 +3,8 @@ package org.fogofwarlabs.sc4j.engine.app.control;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.GameStage;
+import org.fogofwarlabs.sc4j.engine.session.NetworkEvents;
 import org.fogofwarlabs.sc4j.engine.session.SimulationAdvance;
 import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
 import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
@@ -43,6 +45,7 @@ final class ControlledGame {
 
 
     private final @NotNull SceneClient client;
+    private final @NotNull GameStage stage;
     private final @NotNull SimulationControl simulation;
     private final @NotNull GameEvents events;
 
@@ -50,11 +53,14 @@ final class ControlledGame {
      * Creates a {@link ControlledGame} instance.
      *
      * @param client     the client
+     * @param stage      the stage of the client
      * @param simulation the simulation control of the client
      * @param events     the events of the games, which hold the last end
      */
-    ControlledGame(@NotNull SceneClient client, @NotNull SimulationControl simulation, @NotNull GameEvents events) {
+    ControlledGame(@NotNull SceneClient client, @NotNull GameStage stage, @NotNull SimulationControl simulation,
+                   @NotNull GameEvents events) {
         this.client     = client;
+        this.stage      = stage;
         this.simulation = simulation;
         this.events     = events;
     }
@@ -67,10 +73,10 @@ final class ControlledGame {
     }
 
     /**
-     * @return the number of ticks the game ran ({@link SimulationControl#getTick})
+     * @return the number of ticks the game ran ({@link GameStage#getTick})
      */
     int getTick() {
-        return this.simulation.getTick();
+        return this.stage.getTick();
     }
 
 
@@ -81,7 +87,7 @@ final class ControlledGame {
      * @throws IllegalStateException if no game is shown
      */
     @NotNull String computeStateHash() {
-        GameSession session = this.simulation.findSession();
+        GameSession session = this.stage.findSession();
 
         if (session == null) {
             throw Exceptions.newIllegalStateException("No game is shown.");
@@ -91,26 +97,31 @@ final class ControlledGame {
     }
 
     /**
-     * Describes the state of the game, the engine and the mod: {@code state}, {@code tick}, {@code kind} if a game is shown, {@code end} if the
-     * game ended, {@code engineVersion}, {@code modId} and {@code modVersion}.
+     * Describes the state of the game, the engine and the mod: {@code state}, {@code tick}, {@code kind} if a game is shown, {@code desyncCount}
+     * if it is a network game, {@code end} if the game ended, {@code engineVersion}, {@code modId} and {@code modVersion}.
      *
      * @return the values by name
      */
     @NotNull Map<@NotNull String, @Nullable Object> describeState() {
         ModManifest manifest = this.client.getRun().getContext().getManifest();
-        GameSession session = this.simulation.findSession();
-        SimulationEnd end = this.simulation.findEnd();
+        GameSession session = this.stage.findSession();
+        NetworkEvents networkEvents = session != null ? session.findNetworkEvents() : null;
+        SimulationEnd end = this.stage.findEnd();
         Map<String, Object> state = new LinkedHashMap<>();
 
         state.put("state", getStateName(this.simulation.getState()));
-        state.put("tick", this.simulation.getTick());
+        state.put("tick", this.stage.getTick());
 
         if (session != null) {
             state.put("kind", session.getKind().name().toLowerCase(Locale.ROOT));
         }
 
+        if (networkEvents != null) {
+            state.put("desyncCount", networkEvents.getDesyncCount());
+        }
+
         if (end != null) {
-            state.put("end", GameEvents.describeEnd(end, this.simulation.getTick()));
+            state.put("end", GameEvents.describeEnd(end, this.stage.getTick()));
         }
 
         state.put("engineVersion", EngineVersion.CURRENT.toString());
@@ -133,7 +144,7 @@ final class ControlledGame {
 
         result.put("ticksRun", advance.getTicksRun());
         // Another game can be shown in the frame in which the game ended.
-        result.put("tick", end != null ? end.get("tick") : this.simulation.getTick());
+        result.put("tick", end != null ? end.get("tick") : this.stage.getTick());
         result.put("stoppedBy", getStopName(stop));
 
         if (end != null) {
@@ -153,7 +164,7 @@ final class ControlledGame {
         return new ControlAction(reply, true, () -> {
             this.simulation.hold();
 
-            return Map.of("tick", this.simulation.getTick());
+            return Map.of("tick", this.stage.getTick());
         });
     }
 

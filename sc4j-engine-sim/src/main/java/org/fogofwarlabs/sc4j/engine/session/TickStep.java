@@ -20,9 +20,15 @@ final class TickStep {
      */
     private boolean due;
 
-    private boolean granted;
-    private boolean ran;
+    /**
+     * The simulation whose tick was granted in this frame and was not counted, or {@code null} for none.
+     */
+    private @Nullable Simulation granted;
+    /**
+     * The number of ticks the game ran in {@link #granted} before the granted tick ({@link PacedGame#getPresentTick}).
+     */
     private int tickBefore;
+    private boolean ran;
 
     /**
      * Creates a {@link TickStep} instance between two ticks.
@@ -31,9 +37,9 @@ final class TickStep {
         this.owedMicroseconds = 0L;
         this.due              = false;
 
-        this.granted    = false;
-        this.ran        = false;
+        this.granted    = null;
         this.tickBefore = 0;
+        this.ran        = false;
     }
 
     /**
@@ -51,13 +57,17 @@ final class TickStep {
     }
 
     /**
-     * Checks after an update of the scene whether the tick granted in this frame did not run and the game did not advance otherwise.
+     * Checks after an update of the scene whether the tick granted in this frame did not run and the game did not advance otherwise. A game whose
+     * simulation was replaced since the grant has its own tick count and is not blocked.
      *
-     * @param game the shown game
+     * @param game the game
      * @return {@code true} if the tick did not run, {@code false} otherwise
      */
-    boolean isBlocked(@NotNull ShownGame game) {
-        return this.granted && game.getSimulation().getTick() == this.tickBefore && !game.isSeeking();
+    boolean isBlocked(@NotNull PacedGame game) {
+        Simulation simulation = this.granted;
+
+        return simulation != null && simulation == game.getSession().getSimulation() &&
+               game.getPresentTick(simulation) == this.tickBefore && !game.isSeeking();
     }
 
 
@@ -65,18 +75,18 @@ final class TickStep {
      * Begins a frame, in which no tick is granted and none ran yet.
      */
     void beginFrame() {
-        this.granted = false;
+        this.granted = null;
         this.ran     = false;
     }
 
     /**
      * Adds the next part of the client time of the next tick and grants the tick if its full time was added.
      *
-     * @param game                the shown game, whose pacer is held
+     * @param game                the game, whose pacer is held
      * @param clock               the held client time
      * @param maximumMicroseconds the maximum client time to add, in microseconds
      */
-    void advance(@NotNull ShownGame game, @NotNull ClientClock clock, long maximumMicroseconds) {
+    void advance(@NotNull PacedGame game, @NotNull ClientClock clock, long maximumMicroseconds) {
         SimulationPacer pacer = game.getPacer();
 
         if (!this.due) {
@@ -97,26 +107,30 @@ final class TickStep {
         }
 
         if (this.due) {
-            this.tickBefore = game.getSimulation().getTick();
-            this.granted    = true;
+            Simulation simulation = game.getSession().getSimulation();
+
+            this.granted    = simulation;
+            this.tickBefore = game.getPresentTick(simulation);
 
             pacer.grantTick();
         }
     }
 
     /**
-     * Checks whether the granted tick ran: the pacer was updated and {@link Simulation#getTick()} increased. A tick counts once.
+     * Checks whether the granted tick ran: the pacer was updated and the number of ticks the game ran increased. A tick counts once.
      *
-     * @param game the shown game
+     * @param game the game, with the pacer to which the tick was granted
      * @return {@code true} if the tick ran and was not counted before, {@code false} otherwise
      */
-    boolean countRun(@NotNull ShownGame game) {
-        if (!this.granted || game.getPacer().isTickGranted() || game.getSimulation().getTick() <= this.tickBefore) {
+    boolean countRun(@NotNull PacedGame game) {
+        Simulation simulation = this.granted;
+
+        if (simulation == null || game.getPacer().isTickGranted() || game.getPresentTick(simulation) <= this.tickBefore) {
             return false;
         }
 
         this.due     = false;
-        this.granted = false;
+        this.granted = null;
         this.ran     = true;
 
         return true;
@@ -126,23 +140,23 @@ final class TickStep {
      * Drops the grant of this frame, so that the tick is granted again in the next frame.
      */
     void dropGrant() {
-        this.granted = false;
+        this.granted = null;
     }
 
     /**
      * Discards the remaining client time of the next tick and revokes a granted tick for which no update was called. A tick that is running
      * during the call can still be counted.
      *
-     * @param game the shown game, or {@code null} for none
+     * @param pacer the pacer of the game, or {@code null} for none
      */
-    void cancel(@Nullable ShownGame game) {
+    void cancel(@Nullable SimulationPacer pacer) {
         this.owedMicroseconds = 0L;
         this.due              = false;
 
-        if (game != null && game.getPacer().isTickGranted()) {
-            this.granted = false;
+        if (pacer != null && pacer.isTickGranted()) {
+            this.granted = null;
 
-            game.getPacer().revokeTick();
+            pacer.revokeTick();
         }
     }
 }

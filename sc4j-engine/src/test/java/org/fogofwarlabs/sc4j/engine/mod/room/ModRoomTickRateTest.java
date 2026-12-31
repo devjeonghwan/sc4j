@@ -259,7 +259,7 @@ final class ModRoomTickRateTest {
             }
 
             GameSession session = SessionFactory.createNetwork(new DirectWorkService().getRoot(), network, scenario.getCommands(),
-                                                               peerPlayers.get(peer.getNumber()));
+                                                               peerPlayers.get(peer.getNumber()), new NetworkEvents());
             GameRecording recording = scenario.getReplayFormat().createRecording(GameFileStart.of(game), CHECKPOINT_INTERVAL);
 
             Assertions.assertEquals(scenario.getDefinition().getTickRate(), game.getClock().getTickRate(), "the game starts at its tick rate");

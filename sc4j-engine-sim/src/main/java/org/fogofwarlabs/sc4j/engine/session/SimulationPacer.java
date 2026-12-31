@@ -626,9 +626,14 @@ public final class SimulationPacer {
     /**
      * Uses the time of the next tick without running it, as a tick that ran would: the owed time drops by the next tick's time, at least to
      * none, and the tick after it uses the next share of the tick rate's period. A game that holds a tick back while the other participants
-     * catch up runs its later ticks one tick duration later.
+     * catch up runs its later ticks one tick duration later. Does nothing while the pacer is held, because a held pacer has no owed time and its
+     * next tick is granted again.
      */
     public void skipTick() {
+        if (this.held) {
+            return;
+        }
+
         this.owedMicroseconds = Math.max(0L, this.owedMicroseconds - this.getTickMicroseconds());
         this.periodTick       = (this.periodTick + 1) % this.tickRate.getPeriodTicks();
     }

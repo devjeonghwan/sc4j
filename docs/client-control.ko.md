@@ -38,6 +38,7 @@
 | `--control <port>` | `127.0.0.1`에 제어 포트를 엶. `0`이면 빈 포트를 씀. `--input-script`, `--task`, `--tool`과 함께 쓸 수 없음 |
 | `--hidden` | 창을 표시하지 않고 소리를 재생하지 않음. 스크린샷과 입력은 창이 있을 때와 같음 |
 | `--replay <file>` | 모드가 리플레이를 재생하면 메인 메뉴 대신 리플레이를 엶 |
+| `--join <host:port>` | 메인 메뉴 대신 이 주소의 방에 참가함(모드가 지원하는 경우) |
 | `--allow <permission>` | 이 실행 동안 모드에 권한을 허용함. 런처 없는 실행에서는 사용자가 항상 허용한 권한 외의 다른 권한이 거부됨 |
 | `-- <arguments>` | 모드의 인수 |
 
@@ -105,11 +106,11 @@
 |---|---|---|
 | `loading` | 표시된 게임이 없음. 예: 메뉴, 게임을 불러오는 중, 게임에서 나간 뒤 | 게임이 표시될 때까지 대기한 뒤 틱을 실행 |
 | `held` | 표시된 게임이 정지함 | 틱을 실행 |
-| `running` | 진행이 실행 중이거나, `Game.resume` 뒤에 게임이 호스트 시간을 따르거나, 네트워크 게임임 | 오류 |
+| `running` | 진행이 실행 중이거나, `Game.resume` 뒤에 게임이 호스트 시간을 따름 | 오류 |
 | `ended` | 표시된 게임이 끝났거나, 표시된 게임이 없고 마지막 게임이 `left`가 아닌 이유로 끝남(7절). 예: 게임을 시작할 수 없었음 | `ticksRun` 0과 `stoppedBy` `ended`로 바로 응답 |
 
 - 각 게임은 첫 틱 전에 정지합니다. 표시된 게임이 없을 때 `Game.resume`을 호출했으면 정지하지 않습니다. 게임이 끝난 뒤 다음 게임은 다시 정지합니다.
-- 네트워크 게임은 정지할 수 없습니다. 항상 호스트 시간을 따릅니다.
+- 네트워크 게임도 같은 방법으로 정지하고 진행합니다. 각 클라이언트는 자기 자신만 정지합니다(5.1절).
 - `loading` 상태에서 메뉴가 시작하는 게임을 기다리려면 `Game.advance`를 보내세요. 게임이 표시되고 틱이 실행된 뒤에 응답이 옵니다.
 - `ended` 상태는 다음 게임이 표시될 때까지 유지됩니다. 끝난 게임에서 나간 뒤의 메뉴에서도 같습니다. 다음 게임을 기다리려면 상태가 `held`가 될 때까지 `Game.getState`를 반복하세요.
 - 게임의 끝이 표시된 동안 클라이언트 시간은 변하지 않습니다. `Game.resume` 뒤에는 다시 호스트 시간을 따릅니다. 결과 화면의 애니메이션 등에 필요합니다.
@@ -119,10 +120,21 @@
 | 표시된 게임이 없음 | 호스트 시간을 따름 | 받음 |
 | 게임이 정지했거나 게임의 끝이 표시됨 | 변하지 않음 | 무시함 |
 | 진행이 실행 중 | 틱마다 그 틱의 길이만큼 증가 | 무시함 |
-| `Game.resume` 뒤에 게임이 실행 중이거나 네트워크 게임임 | 호스트 시간을 따름 | 받음 |
+| `Game.resume` 뒤에 게임이 실행 중임 | 호스트 시간을 따름 | 받음 |
 
 - 정지한 게임이 표시될 때 클라이언트 시간은 다음 10분의 배수로 설정됩니다.
-- 정지한 게임의 틱은 호스트 시간과 관계없습니다. 시작 조건(맵, 설정, 난수 시드)이 같고 같은 틱에 같은 요청을 보내면 상태 해시가 같습니다. `timeLimit`과 `tickTimeLimit`은 호스트 시간으로 재므로, 진행이 멈추는 틱이 실행마다 다를 수 있습니다.
+- 정지한 게임의 틱은 호스트 시간과 관계없습니다. 시작 조건(맵, 설정, 난수 시드)이 같고 같은 틱에 같은 요청을 보내면 상태 해시가 같습니다. `timeLimit`과 `tickTimeLimit`은 호스트 시간으로 재므로, 진행이 멈추는 틱이 실행마다 다를 수 있습니다. 네트워크 게임에서는 다른 참가자의 커맨드와 그 커맨드가 실행되는 틱도 다를 수 있습니다.
+
+### 5.1 네트워크 게임
+
+네트워크 게임의 참가자는 각각 하나의 클라이언트입니다. 여러 참가자를 제어하는 프로그램은 클라이언트마다 제어 포트를 따로 열어 시작하고 각각에 연결합니다.
+
+- 정지한 클라이언트는 다른 참가자와의 연결을 유지합니다. 메시지를 받고 응답하지만 새 틱의 커맨드는 보내지 않습니다. 따라서 다른 참가자는 그 커맨드 없이 실행할 수 있는 틱까지만 실행하고 기다립니다.
+- 다음 틱의 커맨드가 아직 도착하지 않았으면 진행은 멈추지 않고 기다립니다. 대기에는 제한이 없으며, 그동안 클라이언트 시간은 변하지 않습니다. 다른 참가자들이 이 클라이언트를 내보낸 경우 등에 대기를 끝내려면 `timeLimit`을 주세요. 이때 결과의 `stoppedBy`는 `timeLimit`이고 `ticksRun`은 그 전에 실행한 틱 수입니다.
+- 제어하는 모든 클라이언트에 같은 틱 수의 `Game.advance`를 보낸 뒤에 응답을 기다리세요. 한 클라이언트만 진행하면 다른 클라이언트를 기다립니다.
+- 제어 포트가 없는 참가자는 자기 호스트 시간을 따릅니다. 다른 참가자가 정지한 동안 기다리며, 게임이 허용하면 그 사용자가 정지한 참가자를 내보낼 수 있습니다.
+- 모든 커맨드가 도착하기 전에 틱을 실행하는 게임(롤백)에서 마지막 틱들은 예측입니다. 커맨드가 도착하면 정지한 동안에도 클라이언트가 예측을 바로잡으므로, 같은 틱의 상태와 상태 해시가 바뀔 수 있습니다. 진행의 조건과 `control.on("tick", ...)`의 리스너는 예측된 상태를 보고, 바로잡은 틱은 다시 알립니다.
+- 이벤트 `Game.desynced`는 두 참가자의 상태가 다름을 알리고, `Game.departed`는 게임에서 나갔거나 내보내진 참가자를 알립니다(7절).
 
 ## 6. 메서드
 
@@ -132,10 +144,10 @@
 
 | 메서드 | 매개변수 | 결과 |
 |---|---|---|
-| `Game.getState` | - | `state`(5절). `tick`. `kind`: `local`, `replay`, `network`. 표시된 게임이 없으면 없음. `end`: 이벤트 `Game.ended`와 같은 끝. 끝이 없으면 없음. `engineVersion`, `modId`, `modVersion` |
+| `Game.getState` | - | `state`(5절). `tick`. `kind`: `local`, `replay`, `network`. 표시된 게임이 없으면 없음. `desyncCount`: 표시된 네트워크 게임의 이벤트 `Game.desynced` 수. 다른 게임에서는 없음. `end`: 이벤트 `Game.ended`와 같은 끝. 끝이 없으면 없음. `engineVersion`, `modId`, `modVersion` |
 | `Game.getStateHash` | - | `tick`. `stateHash`: 소문자 16진수 16자리. 게임 상태가 같으면 해시도 같음. 표시된 게임이 없으면 오류 |
 | `Game.advance` | `ticks`(필수), `until`, `timeLimit`, `tickTimeLimit` | `ticksRun`, `tick`, `stoppedBy`, `end`, `exceptionDetails` |
-| `Game.hold` | - | `tick`. 게임을 정지하고 모든 연결의 진행을 취소함. 표시된 게임이 없으면 다음 게임이 정지함. 게임이 끝난 뒤에는 효과가 없고, 네트워크 게임에서는 오류 |
+| `Game.hold` | - | `tick`. 게임을 정지하고 모든 연결의 진행을 취소함. 표시된 게임이 없으면 다음 게임이 정지함. 게임이 끝난 뒤에는 효과가 없음 |
 | `Game.resume` | - | 게임이 호스트 시간을 따르고, 진행은 취소됨. 표시된 게임이 없으면 다음 게임이 정지하지 않음. 게임이 끝난 뒤에는 클라이언트 시간만 다시 호스트 시간을 따름 |
 | `Game.quit` | - | 현재 프레임 뒤에 클라이언트가 종료되고, 진행은 취소됨 |
 
@@ -147,7 +159,7 @@
 |---|---|---|
 | `ticks` | 틱 수. 1 이상 2147483647 이하의 정수 | 필수 |
 | `until` | JavaScript 식(텍스트). 틱마다 틱 뒤에 계산하며 값이 참이면 진행이 멈춤. 값이 프로미스이면 안 됨 | 조건 없음 |
-| `timeLimit` | 호스트 시간의 밀리초. 0보다 커야 함. 요청 뒤의 첫 프레임부터 재고, 게임이 표시될 때까지의 시간을 포함하며, 틱과 틱 사이에 검사함 | 제한 없음 |
+| `timeLimit` | 호스트 시간의 밀리초. 0보다 커야 함. 요청 뒤의 첫 프레임부터 재고, 게임이 표시될 때까지의 시간과 네트워크 게임의 대기(5.1절)를 포함하며, 틱과 틱 사이에 검사함 | 제한 없음 |
 | `tickTimeLimit` | 틱 하나가 실행될 수 있는 호스트 시간의 밀리초. 0보다 커야 함. `null`이면 제한 없음 | 10000 |
 
 | `stoppedBy` | 이유 |
@@ -157,7 +169,7 @@
 | `ended` | 게임이 끝남. `end`에 이벤트 `Game.ended`와 같은 끝이 있음 |
 | `timeLimit` | 시간 제한이 지남 |
 | `error` | 조건이 오류를 던졌거나 값이 프로미스임. `exceptionDetails`에 오류가 있음 |
-| `blocked` | 게임이 요청된 틱을 실행하지 않음. 예: 메뉴가 게임을 일시 정지함, 네트워크 게임이 표시됨 |
+| `blocked` | 게임이 요청된 틱을 실행하지 않음. 예: 메뉴가 게임을 일시 정지함. 네트워크 게임은 멈추지 않고 기다림(5.1절) |
 | `canceled` | `Game.hold`, `Game.resume`, `Game.quit`가 진행을 멈춤 |
 
 - 한 틱 뒤에 여러 이유가 해당하면 `ended`, `error`, `until`, `ticks` 순서로 정합니다. 조건은 첫 틱 전과 게임을 끝낸 틱 뒤에는 계산하지 않습니다.
@@ -171,7 +183,7 @@
 - 어떤 틱도 넘지 않은 제한은 게임과 상태 해시를 바꾸지 않습니다.
 - 틱은 중단 요청을 확인하는 모드의 반복문에서만 중단됩니다. 제한 시간이 한 번 더 지나도 틱이 실행 중이면 클라이언트가 이벤트 `Game.tickStalled`(7절)를 보냅니다. 클라이언트는 틱이 끝날 때까지 다른 요청을 처리하지 않습니다. 기다리지 않으려면 프로그램이 클라이언트의 프로세스를 종료합니다.
 - 디버거가 일시 정지한 틱은 모드가 제한에서 제외할 수 있습니다.
-- 네트워크 게임의 틱, 틱 뒤에 실행되는 리스너, 게임을 불러오는 동안의 작업에는 제한이 없습니다.
+- 틱 뒤에 실행되는 리스너와 게임을 불러오는 동안의 작업에는 제한이 없습니다.
 
 ### 6.2 `Page`
 
@@ -257,6 +269,8 @@
 | 이벤트 | 필요한 호출 | 매개변수 |
 |---|---|---|
 | `Game.ended` | `Game.enable` | `reason`, `message`, `tick`, `details` |
+| `Game.desynced` | `Game.enable` | `tick`, `player`, `message`, `count` |
+| `Game.departed` | `Game.enable` | `tick`, `player`, `kind`, `reason` |
 | `Game.tickStalled` | `Game.enable` | `tick`: 실행 중인 틱 전에 게임이 실행한 틱 수. `milliseconds`: 그 틱이 실행된 시간 |
 | `Page.screenshotTaken` | `Page.enable` | `name`, `data`(PNG 파일, Base64), `width`, `height`, `tick`. `control.screenshot`의 스크린샷 |
 | `Runtime.consoleAPICalled` | `Runtime.enable` | `console.log` 등 콘솔 함수의 출력. Chrome DevTools Protocol과 같음 |
@@ -269,9 +283,25 @@
 | `reason` | `outcome`: 게임의 승패가 정해짐. `finished`: 리플레이가 끝까지 재생됨. `error`: 게임이 실패했거나 시작할 수 없었음. `stalled`: 틱이 시간 제한을 넘음(6.1절). `left`: 다른 끝이 있기 전에 게임에서 나감. 그 밖에 모드가 정한 이유 |
 | `message` | 끝에 대한 설명. 비어 있을 수 있음 |
 | `tick` | 게임이 실행한 틱 수. 시작할 수 없었던 게임은 `0` |
-| `details` | 텍스트, 숫자, 불리언 값을 가진 객체. 로컬 플레이어가 있는 게임의 승패가 정해지면 `result`가 `victory`, `defeat`, `draw` 중 하나임. 이유가 `stalled`이고 시간 제한을 알 수 있으면 `milliseconds`가 그 제한임. 모드가 값을 추가할 수 있음 |
+| `details` | 텍스트, 숫자, 불리언 값을 가진 객체. 로컬 플레이어가 있는 게임의 승패가 정해지면 `result`가 `victory`, `defeat`, `draw` 중 하나임. 이유가 `stalled`이면 `milliseconds`가 시간 제한임. 모드가 값을 추가할 수 있음 |
 
 `Game.ended`는 게임마다 한 번, 이 끝으로 멈춘 진행의 응답보다 먼저 옵니다. 네트워크 게임의 승패는 게임에서 나갈 때 옵니다.
+
+네트워크 게임의 이벤트 `Game.desynced`와 `Game.departed`의 매개변수:
+
+| 이벤트 | 매개변수 | 값 |
+|---|---|---|
+| `Game.desynced` | `tick` | 이 클라이언트가 차이를 찾았을 때 게임이 실행한 틱 수 |
+| `Game.desynced` | `message` | 상태가 다른 틱과 해시를 포함한 설명 |
+| `Game.desynced` | `count` | 이 이벤트를 포함해 이 게임에서 보낸 이벤트 수. `Game.getState`의 `desyncCount`와 같은 값 |
+| `Game.departed` | `tick` | 이탈 전에 게임이 실행한 틱 수 |
+| `Game.departed` | `kind` | `left`: 참가자가 게임에서 나감. `dropped`: 다른 참가자들이 내보냄 |
+| `Game.departed` | `reason` | 이탈한 참가자가 보낸 숫자. 이유가 없으면 `0`, 게임에서 나갔으면 `1`, 그 밖의 값은 모드가 정함 |
+| 둘 다 | `player` | 상태가 다르거나 이탈한 플레이어의 번호. 첫 플레이어는 `0`. 참가자가 플레이어가 아니거나 알 수 없으면 없음 |
+
+- `Game.desynced`는 첫 차이만이 아니라 클라이언트가 찾은 차이마다 옵니다. 모드가 끝내지 않으면 게임은 계속됩니다.
+- `Game.departed`는 참가자마다 한 번 옵니다. 클라이언트 자신의 이탈은 알리지 않습니다.
+- 둘 다 그 일이 일어난 진행의 응답보다, 그리고 진행의 조건을 계산하기보다 먼저 옵니다. 클라이언트가 정지한 동안 일어난 일은 다음 진행 중에야 알릴 수도 있습니다.
 
 `Game.tickStalled`는 틱이 실행되는 동안 틱마다 최대 한 번 옵니다. `control.on`의 리스너는 틱 중에 실행되지 않으므로 이 이벤트를 받을 수 없습니다.
 
@@ -282,8 +312,7 @@
 | -32602 | `'ticks' must be ...` | 매개변수가 없거나, 타입이나 값이 잘못됨 |
 | -32601 | `'Game.start' wasn't found` | 알 수 없는 메서드 |
 | -32000 | `Another advance is not done yet.` | 진행이 실행 중이거나 대기 중임 |
-| -32000 | `The game is not held.` | `Game.resume` 뒤(게임이 표시되기 전 포함)나 네트워크 게임에서의 `Game.advance` |
-| -32000 | `A network game cannot be held.` | 네트워크 게임에서의 `Game.hold` |
+| -32000 | `The game is not held.` | `Game.resume` 뒤(게임이 표시되기 전 포함)의 `Game.advance` |
 | -32000 | `No game is shown.` | 표시된 게임이 없을 때의 `Game.getStateHash` |
 | -32000 | `The window is minimized.` | 최소화된 창에서의 `Page.captureScreenshot` |
 | -32000 | `The picture was not captured: ...` | 프레임을 읽거나 인코딩할 수 없음 |
@@ -332,8 +361,10 @@
 
 | `control.on`의 이벤트 | 리스너의 인수 | 시점 |
 |---|---|---|
-| `"tick"` | 틱 수 | 틱마다, 진행의 조건보다 먼저. `resume` 뒤에도 옴. 리플레이가 다시 실행한 틱은 다시 알림 |
+| `"tick"` | 틱 수 | 틱마다, 진행의 조건보다 먼저. `resume` 뒤에도 옴. 리플레이가 다시 실행하거나 네트워크 게임이 바로잡은 틱은 다시 알림 |
 | `"ended"` | `Game.ended`의 매개변수 | 게임마다 한 번 |
+| `"desynced"` | `Game.desynced`의 매개변수 | 차이마다, 진행의 조건보다 먼저 |
+| `"departed"` | `Game.departed`의 매개변수 | 참가자마다 한 번, 진행의 조건보다 먼저 |
 | 모드의 이벤트 | 모드가 정함 | 모드가 정함 |
 
 `control`의 TypeScript 선언은 엔진 jar의 `org/fogofwarlabs/sc4j/engine/app/control/control.d.ts` 파일에 있습니다.
@@ -384,11 +415,14 @@
 
 - 게임을 시작하거나, 게임에서 나가거나, 맵을 불러오거나, 메뉴 항목을 고르는 메서드. 명령줄, 6.3절의 입력, 모드의 도메인과 스크립트 함수를 쓰세요.
 - 유닛이나 자원 같은 게임의 내용. 엔진은 스크린샷과 상태 해시만 제공합니다. 모드가 자기 도메인과 스크립트 함수로 제공할 수 있습니다.
-- 네트워크 게임의 정지, 틱을 거꾸로 실행하기.
+- 틱을 거꾸로 실행하기.
+- 네트워크 게임의 모든 참가자를 요청 하나로 정지하거나 진행하기. 클라이언트마다 포트가 따로 있습니다.
 - 소리와 영상 녹화, PNG가 아닌 형식의 스크린샷.
 - 다른 컴퓨터에서의 연결.
 
 ## 13. 예제
+
+### 13.1 리플레이 재생
 
 이 프로그램은 창 없이 리플레이를 끝까지 재생하고, 마지막 틱의 상태 해시를 출력하고, 스크린샷을 저장합니다. Node 22 이상이 필요하며 패키지는 필요 없습니다. 모드가 리플레이를 재생할 수 있어야 합니다(`--replay`).
 
@@ -501,3 +535,36 @@ console.log(`exit code ${await client.exitCode}`);
 - `finally`는 오류가 있어도 클라이언트를 종료합니다. 종료하지 않으면 클라이언트는 연결 없이 계속 실행됩니다.
 - `timeLimit`은 60초 넘게 실행되거나, 리플레이가 게임을 표시하지 않아 대기 중인 진행을 멈춥니다. 프로그램은 이를 오류로 처리합니다.
 - 모드에 권한이 필요하면 명령줄에 `--allow`를 추가하세요(2절).
+
+### 13.2 네트워크 게임의 두 클라이언트
+
+이 프로그램은 클라이언트 두 개를 시작하고, 두 클라이언트의 네트워크 게임을 100틱씩 실행하고, 그때마다 상태 해시를 비교합니다. 13.1절의 `startClient`와 `connect`를 씁니다.
+
+```js
+const TICKS = 100;
+const TIME_LIMIT = 30000;
+
+const [runtime, mod] = process.argv.slice(2);
+const clients = ["host", "guest"].map(name => startClient(`"${runtime}" --mod "${mod}" --storage "${name}" --control 0 --hidden`));
+const calls = await Promise.all(clients.map(async client => connect(await client.address, (method, params) => console.log(method, params))));
+const callAll = (method, params) => Promise.all(calls.map(call => call(method, params)));
+
+try {
+    await callAll("Game.enable");
+    await startNetworkGame(calls);
+
+    for (let tick = TICKS; tick <= 1000; tick += TICKS) {
+        const results = await callAll("Game.advance", {ticks: TICKS, timeLimit: TIME_LIMIT});
+        const [first, second] = await callAll("Game.getStateHash");
+
+        console.log(results.map(result => result.stoppedBy), first.tick, first.stateHash === second.stateHash);
+    }
+} finally {
+    await Promise.allSettled(calls.map(call => call("Game.quit")));
+}
+```
+
+- `startNetworkGame`은 첫 클라이언트로 방을 열고, 둘째 클라이언트로 참가하고, 게임을 시작하는 프로그램의 함수입니다. 6.3절의 입력이나 모드의 도메인과 스크립트 함수를 씁니다. 모드가 엔진의 씬을 쓰면 `--join <host:port>`로 시작한 클라이언트가 바로 방에 참가할 수도 있습니다(2절).
+- `--storage`는 클라이언트마다 리플레이와 저장 게임의 폴더를 따로 정합니다.
+- 각 클라이언트는 상대의 커맨드를 기다리므로(5.1절), 두 진행을 모두 요청한 뒤에 응답을 기다립니다.
+- 롤백 게임에서는 마지막 커맨드가 도착할 때까지 마지막 틱들의 해시가 다를 수 있습니다. `Game.desynced`는 커맨드가 모두 도착한 틱의 차이만 알립니다.

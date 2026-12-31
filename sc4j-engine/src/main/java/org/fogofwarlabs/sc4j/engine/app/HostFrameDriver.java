@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.app;
 
 import org.fogofwarlabs.sc4j.engine.app.control.ClientControl;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.session.GameStage;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -37,6 +38,16 @@ final class HostFrameDriver implements FrameDriver {
     @Override
     public long getTime() {
         return this.time;
+    }
+
+    /**
+     * Returns whether the client time is held. A held client time does not follow the host time.
+     *
+     * @return {@code true} if the client time is held, {@code false} otherwise
+     */
+    @Override
+    public boolean isTimeHeld() {
+        return false;
     }
 
     /**
@@ -86,29 +97,6 @@ final class HostFrameDriver implements FrameDriver {
     }
 
     /**
-     * Begins the opening of a scene.
-     */
-    @Override
-    public void beginOpening() {
-    }
-
-    /**
-     * Ends the opening of a scene that did not fail.
-     */
-    @Override
-    public void endOpening() {
-    }
-
-    /**
-     * Ends the opening of a scene that failed.
-     *
-     * @param failure the exception that the scene threw
-     */
-    @Override
-    public void failOpening(@NotNull Exception failure) {
-    }
-
-    /**
      * Begins a frame and sets the client time.
      *
      * @param hostTime          the time in milliseconds that the frame loop passes to the frame
@@ -143,7 +131,7 @@ final class HostFrameDriver implements FrameDriver {
     }
 
     /**
-     * Ends the update of the frame, after the scenes updated.
+     * Ends the update of the frame, after the scenes and the stage updated ({@link GameStage#endUpdate}).
      */
     @Override
     public void endUpdate() {

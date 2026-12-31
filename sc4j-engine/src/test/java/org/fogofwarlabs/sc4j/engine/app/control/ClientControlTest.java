@@ -218,7 +218,7 @@ final class ClientControlTest {
 
                 while (runner.getRunningTick() == STALLED_TICK) {
                     if (runner.isStopRequested()) {
-                        throw StalledTickException.create(STALLED_TICK);
+                        throw StalledTickException.create(runner);
                     }
 
                     Thread.onSpinWait();
@@ -366,7 +366,7 @@ final class ClientControlTest {
             Assertions.assertEquals("error", end.get("reason"));
             Assertions.assertEquals("no picture", end.get("message"));
             Assertions.assertSame(menu, scenario.getClient().getScenes().findScene());
-            Assertions.assertFalse(scenario.getControl().getStage().isClockHeld(), "the client time follows the host time after the scene failed");
+            Assertions.assertFalse(scenario.getClient().isTimeHeld(), "the client time follows the host time after the scene failed");
 
             if (!closing) {
                 game.close();
@@ -421,7 +421,7 @@ final class ClientControlTest {
 
             scenario.getProgram().close();
 
-            ClientControl control = scenario.getControl();
+            SimulationControl control = scenario.getControl().getSimulationControl();
 
             scenario.runUntil(() -> control.getState() != SimulationControl.State.ADVANCING && !scenario.getClient().isKeyDown(Key.Q));
 
@@ -525,6 +525,7 @@ final class ClientControlTest {
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
              SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
             Assertions.assertNull(client.findControl());
+            Assertions.assertFalse(client.isTimeHeld());
         }
     }
 
@@ -565,7 +566,7 @@ final class ClientControlTest {
             scenario.runFrame();
 
             long advance = scenario.getProgram().post("Game.advance", Map.of("ticks", TICKS));
-            ClientControl control = scenario.getControl();
+            SimulationControl control = scenario.getControl().getSimulationControl();
 
             scenario.runUntil(() -> control.getState() == SimulationControl.State.ADVANCING);
 

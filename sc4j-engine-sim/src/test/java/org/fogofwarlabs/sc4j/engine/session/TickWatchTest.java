@@ -125,7 +125,7 @@ final class TickWatchTest {
 
             Assertions.assertTrue(scenario.runner.isStopRequested());
 
-            throw StalledTickException.create(scenario.runner.getRunningTick());
+            throw StalledTickException.create(scenario.runner);
         }));
 
         scenario.simulation.restore(start, false);

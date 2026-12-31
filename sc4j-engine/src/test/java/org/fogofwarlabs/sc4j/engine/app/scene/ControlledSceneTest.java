@@ -68,7 +68,7 @@ final class ControlledSceneTest {
                 game.getOutcome().decide(game.getPlayer(GameSceneScenario.RAIDER_SLOT), PlayerOutcome.DEFEAT);
 
                 Assertions.assertEquals("ended", advance(program, TICKS).get("stoppedBy"));
-                Assertions.assertEquals(SimulationEnd.OUTCOME_REASON, Objects.requireNonNull(getControl(scenario).findEnd()).getReason());
+                Assertions.assertEquals(SimulationEnd.OUTCOME_REASON, Objects.requireNonNull(scenario.getClient().getStage().findEnd()).getReason());
             }
         }
     }
@@ -79,7 +79,7 @@ final class ControlledSceneTest {
             StandardClient standard = scenario.getStandard();
             StandardMenuScene menu = scenario.addMenu();
             GameSetup setup = scenario.createPersonSetup(GameSceneScenario.PERSON_SLOT);
-            ClientControl control = getControl(scenario);
+            SimulationControl control = getControl(scenario).getSimulationControl();
 
             scenario.getLook().setCommandCardFailing(true);
             scenario.getClient().start(started -> new StandardLoadingScene(standard, setup, new StandardGameScene(standard, setup)));
@@ -94,8 +94,8 @@ final class ControlledSceneTest {
 
             Assertions.assertSame(menu, scenario.getScene());
             Assertions.assertEquals(SimulationControl.State.ENDED, control.getState());
-            Assertions.assertEquals(SimulationEnd.ERROR_REASON, Objects.requireNonNull(control.findEnd()).getReason());
-            Assertions.assertFalse(control.getStage().isClockHeld());
+            Assertions.assertEquals(SimulationEnd.ERROR_REASON, Objects.requireNonNull(scenario.getClient().getStage().findEnd()).getReason());
+            Assertions.assertFalse(scenario.getClient().isTimeHeld());
         }
     }
 
@@ -122,7 +122,7 @@ final class ControlledSceneTest {
         try (GameSceneScenario scenario = new GameSceneScenario(storage, CONTROLLED)) {
             StandardReplayScene scene = scenario.startReplay(replay);
             ReplayPlayer player = scene.getPlayer();
-            ClientControl control = getControl(scenario);
+            SimulationControl control = getControl(scenario).getSimulationControl();
 
             try (DevToolsClientScenario program = connect(scenario)) {
                 Assertions.assertEquals((long) TICKS, advance(program, TICKS).get("ticksRun"));
@@ -134,7 +134,7 @@ final class ControlledSceneTest {
                 }
 
                 Assertions.assertTrue(player.getTick() < TICKS);
-                Assertions.assertNull(control.findEnd());
+                Assertions.assertNull(scenario.getClient().getStage().findEnd());
                 Assertions.assertEquals(SimulationControl.State.HELD, control.getState());
 
                 int before = player.getTick();

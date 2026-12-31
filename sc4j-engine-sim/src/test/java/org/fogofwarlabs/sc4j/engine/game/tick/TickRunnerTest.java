@@ -28,6 +28,7 @@ final class TickRunnerTest {
     private static final int EARLIER_TICK = 2;
     private static final int FAILED_TICK = 4;
     private static final int LATER_TICK = 6;
+    private static final long TIME_LIMIT = 200L;
 
     /**
      * A phase of the setup ticks and the running ticks that fails while asked to.
@@ -335,26 +336,26 @@ final class TickRunnerTest {
         TickRunner runner = simulation.getGame().getTickRunner();
 
         Assertions.assertEquals(TickRunner.NO_RUNNING_TICK, runner.getRunningTick());
-        Assertions.assertFalse(runner.requestStop(0), "the tick does not run yet");
+        Assertions.assertFalse(runner.requestStop(0, TIME_LIMIT), "the tick does not run yet");
 
         phase.action = running -> {
             Assertions.assertFalse(running.isStopRequested());
             Assertions.assertEquals(0, running.getRunningTick());
-            Assertions.assertFalse(running.requestStop(1), "another tick runs");
-            Assertions.assertFalse(running.requestStop(TickRunner.NO_RUNNING_TICK));
+            Assertions.assertFalse(running.requestStop(1, TIME_LIMIT), "another tick runs");
+            Assertions.assertFalse(running.requestStop(TickRunner.NO_RUNNING_TICK, TIME_LIMIT));
             Assertions.assertFalse(running.isStopRequested());
-            Assertions.assertTrue(running.requestStop(0));
-            Assertions.assertTrue(running.requestStop(0), "a repeated request");
+            Assertions.assertTrue(running.requestStop(0, TIME_LIMIT));
+            Assertions.assertTrue(running.requestStop(0, TIME_LIMIT), "a repeated request");
             Assertions.assertTrue(running.isStopRequested());
         };
 
         simulation.tick();
 
         Assertions.assertFalse(runner.isStopRequested(), "the tick ended");
-        Assertions.assertFalse(runner.requestStop(0), "the tick ended");
+        Assertions.assertFalse(runner.requestStop(0, TIME_LIMIT), "the tick ended");
 
         phase.action = running -> {
-            Assertions.assertFalse(running.requestStop(0), "the request for the earlier tick");
+            Assertions.assertFalse(running.requestStop(0, TIME_LIMIT), "the request for the earlier tick");
             Assertions.assertFalse(running.isStopRequested());
         };
 
@@ -375,7 +376,7 @@ final class TickRunnerTest {
         phase.action = running -> {
             running.refuseStop();
 
-            Assertions.assertFalse(running.requestStop(0));
+            Assertions.assertFalse(running.requestStop(0, TIME_LIMIT));
             Assertions.assertFalse(running.isStopRequested());
             Assertions.assertEquals(0, running.getRunningTick());
         };
@@ -383,7 +384,7 @@ final class TickRunnerTest {
         simulation.tick();
 
         phase.action = running -> {
-            Assertions.assertTrue(running.requestStop(1), "the refusal ended with its tick");
+            Assertions.assertTrue(running.requestStop(1, TIME_LIMIT), "the refusal ended with its tick");
 
             running.refuseStop();
 
@@ -400,7 +401,7 @@ final class TickRunnerTest {
 
         phase.action = running -> {
             Assertions.assertEquals(TickRunner.NO_RUNNING_TICK, running.getRunningTick());
-            Assertions.assertFalse(running.requestStop(0));
+            Assertions.assertFalse(running.requestStop(0, TIME_LIMIT));
             Assertions.assertFalse(running.isStopRequested());
         };
 
@@ -417,16 +418,17 @@ final class TickRunnerTest {
         start.capture(game, true);
 
         phase.action = running -> {
-            Assertions.assertTrue(running.requestStop(0));
+            Assertions.assertTrue(running.requestStop(0, TIME_LIMIT));
 
             if (running.isStopRequested()) {
-                throw StalledTickException.create(running.getRunningTick());
+                throw StalledTickException.create(running);
             }
         };
 
         StalledTickException thrown = Assertions.assertThrows(StalledTickException.class, simulation::tick);
 
         Assertions.assertEquals(0, thrown.getTick());
+        Assertions.assertEquals(TIME_LIMIT, thrown.getTimeLimit());
         Assertions.assertSame(thrown, game.getTickRunner().findFailure());
         Assertions.assertSame(thrown, StalledTickException.find(Exceptions.newIllegalStateException(thrown, "The game failed.")));
         Assertions.assertFalse(game.getTickRunner().isStopRequested(), "the request ends with the tick");

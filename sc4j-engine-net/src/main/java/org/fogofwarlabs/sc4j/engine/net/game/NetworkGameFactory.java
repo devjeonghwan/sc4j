@@ -30,8 +30,8 @@ import org.jetbrains.annotations.Nullable;
  * ({@link #createGame}), the game and message links (for example with added latency to try a game under bad network conditions), the
  * transport's timing with its waiting times, the delay policy, the prediction and the snapshot interval of a tick-stamped session, the
  * policy of the waiting state's countdown, the pacer of the game's new ticks and the recorder of the game's ticks. The desyncs and departures
- * go to the network game's listeners ({@link NetworkGame#addDesyncListener}, {@link NetworkGame#addDepartureListener}). Every method has the
- * engine default, so a mod overrides only where it differs ({@link #defaults()} for none).
+ * go to the network game's listeners ({@link NetworkGame#getEvents()}). Every method has the engine default, so a mod overrides only where it
+ * differs ({@link #defaults()} for none).
  * <p>
  * Three methods replace one layer of the engine defaults and keep the others:
  * <ul>

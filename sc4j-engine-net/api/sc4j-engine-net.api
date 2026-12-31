@@ -18,20 +18,17 @@ public final class org.fogofwarlabs.sc4j.engine.net.game.NetworkGame<A> implemen
   public org.fogofwarlabs.sc4j.engine.net.transport.NetworkTransport findTransport();
   public org.fogofwarlabs.sc4j.engine.player.Player findLocalPlayer();
   public org.fogofwarlabs.sc4j.engine.session.GameSession findSession();
+  public org.fogofwarlabs.sc4j.engine.session.NetworkEvents getEvents();
   public org.fogofwarlabs.sc4j.engine.session.NetworkSession findNetworkSession();
   public org.fogofwarlabs.sc4j.engine.session.SimulationPacer findPacer();
   public org.fogofwarlabs.sc4j.engine.simulation.TickRecorder findRecorder();
   public org.fogofwarlabs.sc4j.net.GameNetwork<A> getNetwork();
   public static final long DEPARTURE_MILLIS = 2000l;
-  public void addDepartureListener(org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener);
-  public void addDesyncListener(org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener);
   public void close();
   public void finish();
   public void leave();
   public void leave(org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason);
   public void poll() throws java.io.IOException;
-  public void removeDepartureListener(org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener);
-  public void removeDesyncListener(org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.net.game.NetworkGameFactory<A> {

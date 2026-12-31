@@ -12,7 +12,7 @@ import java.util.Set;
 
 /**
  * Filters the window input of a client with a control. Events pass while the client time follows the host time
- * ({@link SimulationControl#isClockHeld()}) and are dropped otherwise. The release of a key or button passes only if its press passed, and the
+ * ({@link SimulationControl#isTimeHeld()}) and are dropped otherwise. The release of a key or button passes only if its press passed, and the
  * cancellation of a composition always passes.
  */
 final class WindowInputFilter {
@@ -37,7 +37,7 @@ final class WindowInputFilter {
      * @return {@code true} if the client time follows the host time and events pass, {@code false} otherwise
      */
     boolean isOpen() {
-        return !this.simulation.isClockHeld();
+        return !this.simulation.isTimeHeld();
     }
 
 

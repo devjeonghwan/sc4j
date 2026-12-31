@@ -1,41 +1,45 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
 import org.fogofwarlabs.sc4j.engine.game.GameOutcome;
+import org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener;
+import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
+import org.fogofwarlabs.sc4j.engine.lockstep.PeerDepartureListener;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
-import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Stores the session and the pacer of the game shown to a {@link SimulationControl} and the simulation the tick listener is added to.
+ * Stores the session and the pacer of the game shown on a {@link GameStage} and passes the ticks, desyncs and departures of the game to the
+ * {@link GameReporter}.
  */
 final class ShownGame {
-    private final @NotNull TickListener tickListener;
+    private final @NotNull GameReporter reporter;
+    private final @NotNull DesyncListener desyncListener;
+    private final @NotNull PeerDepartureListener departureListener;
 
     private @NotNull GameSession session;
     private @NotNull SimulationPacer pacer;
     private @NotNull Simulation simulation;
 
-    private boolean pacerUpdated;
-
     /**
-     * Creates a {@link ShownGame} instance and adds the tick listener to the simulation of the session.
+     * Creates a {@link ShownGame} instance and adds its listeners to the simulation and the network events of the session.
      *
-     * @param tickListener the listener of the game's ticks
-     * @param session      the session of the game
-     * @param pacer        the pacer of the game's ticks
+     * @param reporter the reporter that receives the ticks, desyncs and departures of the game
+     * @param session  the session of the game
+     * @param pacer    the pacer of the game's ticks
      */
-    ShownGame(@NotNull TickListener tickListener, @NotNull GameSession session, @NotNull SimulationPacer pacer) {
-        this.tickListener = tickListener;
+    ShownGame(@NotNull GameReporter reporter, @NotNull GameSession session, @NotNull SimulationPacer pacer) {
+        this.reporter          = reporter;
+        this.desyncListener    = reporter::reportDesync;
+        this.departureListener = this::reportDeparture;
 
         this.session    = session;
         this.pacer      = pacer;
         this.simulation = session.getSimulation();
 
-        this.pacerUpdated = false;
-
-        this.simulation.addTickListener(tickListener);
+        this.simulation.addTickListener(reporter);
+        this.addNetworkListeners(session.findNetworkEvents());
     }
 
     /**
@@ -46,104 +50,59 @@ final class ShownGame {
     }
 
     /**
-     * Sets another session of the same game ({@link GameSession#isSameGame}).
-     *
-     * @param session the session
-     */
-    void setSession(@NotNull GameSession session) {
-        this.session = session;
-    }
-
-    /**
      * @return the pacer of the game's ticks
      */
     @NotNull SimulationPacer getPacer() {
         return this.pacer;
     }
 
+
     /**
-     * Sets another pacer of the game's ticks.
+     * Sets the current session of the same game ({@link GameSession#isSameGame}) and its pacer, and moves the listeners to the simulation and the
+     * network events of the session if they are other ones.
      *
-     * @param pacer the pacer
+     * @param session the session
+     * @param pacer   the pacer
+     * @return {@code true} if the session, the pacer or the simulation changed, {@code false} otherwise
      */
-    void setPacer(@NotNull SimulationPacer pacer) {
-        this.pacer = pacer;
-    }
+    boolean follow(@NotNull GameSession session, @NotNull SimulationPacer pacer) {
+        Simulation previous = this.simulation;
+        Simulation current = session.getSimulation();
+        NetworkEvents previousEvents = this.session.findNetworkEvents();
+        NetworkEvents currentEvents = session.findNetworkEvents();
+        boolean changed = session != this.session || pacer != this.pacer || current != previous;
 
-    /**
-     * @return the simulation the tick listener is added to; after a restart that of the session once {@link #followSimulation} was called
-     */
-    @NotNull Simulation getSimulation() {
-        return this.simulation;
-    }
-
-    /**
-     * @return {@code true} if an update of a pacer of the game was called ({@link #checkPacerUpdate}), {@code false} otherwise
-     */
-    boolean isPacerUpdated() {
-        return this.pacerUpdated;
-    }
-
-    /**
-     * @return {@code true} if the game is a network game, which is not held, {@code false} otherwise
-     */
-    boolean isNetwork() {
-        return this.session.getKind() == GameSession.Kind.NETWORK;
-    }
-
-    /**
-     * @return {@code true} if the game is a replay that seeks and runs ticks without the pacer, {@code false} otherwise
-     */
-    boolean isSeeking() {
-        return this.session.getDriver() instanceof ReplayPlayer player && player.isSeeking();
-    }
-
-
-    /**
-     * Checks after an update of the scene whether the pacer was updated. An update of a pacer that is not held cannot be observed and counts as
-     * called.
-     */
-    void checkPacerUpdate() {
-        if (!this.pacer.isHeld() || this.pacer.isTickRequested()) {
-            this.pacerUpdated = true;
-        }
-    }
-
-    /**
-     * Moves the tick listener to the session's simulation if a restart replaced it.
-     *
-     * @return {@code true} if the simulation was replaced, {@code false} otherwise
-     */
-    boolean followSimulation() {
-        Simulation current = this.session.getSimulation();
-
-        if (current == this.simulation) {
-            return false;
-        }
-
-        this.simulation.removeTickListener(this.tickListener);
-        current.addTickListener(this.tickListener);
-
+        this.session    = session;
+        this.pacer      = pacer;
         this.simulation = current;
 
-        return true;
+        if (current != previous) {
+            previous.removeTickListener(this.reporter);
+            current.addTickListener(this.reporter);
+        }
+
+        if (currentEvents != previousEvents) {
+            this.removeNetworkListeners(previousEvents);
+            this.addNetworkListeners(currentEvents);
+        }
+
+        return changed;
     }
 
     /**
      * Creates the end of the game if its simulation failed, its replay finished or its outcome is decided.
      *
-     * @param leaving   {@code true} if the game is being left, {@code false} otherwise; the outcome of a network game is evaluated only then
-     * @param timeLimit the time limit of the last tick, or {@code null} if it had none
+     * @param leaving {@code true} if the game is being left, {@code false} otherwise; the outcome of a network game is evaluated only then
      * @return the created {@link SimulationEnd} instance, or {@code null} if the game did not end
      */
-    @Nullable SimulationEnd findEnd(boolean leaving, @Nullable TickTimeLimit timeLimit) {
+    @Nullable SimulationEnd findEnd(boolean leaving) {
         GameSession current = this.session;
         GameSession.Kind kind = current.getKind();
 
         Throwable failure = this.simulation.getGame().getTickRunner().findFailure();
 
         if (failure != null) {
-            return SimulationEnd.ofFailure(failure, timeLimit);
+            return SimulationEnd.ofFailure(failure);
         }
 
         if (kind == GameSession.Kind.REPLAY) {
@@ -163,10 +122,35 @@ final class ShownGame {
     }
 
     /**
-     * Removes the tick listener from the simulation and ends the hold of the pacer.
+     * Removes the listeners from the simulation and the network events.
      */
     void release() {
-        this.simulation.removeTickListener(this.tickListener);
-        this.pacer.setHeld(false);
+        this.simulation.removeTickListener(this.reporter);
+        this.removeNetworkListeners(this.session.findNetworkEvents());
+    }
+
+    private void addNetworkListeners(@Nullable NetworkEvents events) {
+        if (events != null) {
+            events.addDesyncListener(this.desyncListener);
+            events.addDepartureListener(this.departureListener);
+        }
+    }
+
+    private void removeNetworkListeners(@Nullable NetworkEvents events) {
+        if (events != null) {
+            events.removeDesyncListener(this.desyncListener);
+            events.removeDepartureListener(this.departureListener);
+        }
+    }
+
+    /**
+     * Passes a departure to the reporter unless it is that of the local participant.
+     */
+    private void reportDeparture(@NotNull PeerDeparture departure, int tick) {
+        SessionStatus status = this.session.findNetworkStatus();
+
+        if (status == null || status.getRoster().getLocal().getPeer() != departure.getPeer()) {
+            this.reporter.reportDeparture(departure, tick);
+        }
     }
 }

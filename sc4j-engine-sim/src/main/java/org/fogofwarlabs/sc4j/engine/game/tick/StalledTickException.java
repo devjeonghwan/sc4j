@@ -15,13 +15,13 @@ public class StalledTickException extends IllegalStateException {
     private static final long serialVersionUID = 1L;
 
     /**
-     * Creates a {@link StalledTickException} instance with the standard message.
+     * Creates a {@link StalledTickException} instance for the running tick with the standard message.
      *
-     * @param tick the tick
+     * @param runner the runner of the tick, whose end was requested
      * @return the created {@link StalledTickException} instance
      */
-    public static @NotNull StalledTickException create(int tick) {
-        return new StalledTickException(tick, Exceptions.format("Tick {0} did not end within its time limit.", tick));
+    public static @NotNull StalledTickException create(@NotNull TickRunner runner) {
+        return new StalledTickException(runner, Exceptions.format("Tick {0} did not end within its time limit.", runner.getRunningTick()));
     }
 
     /**
@@ -42,17 +42,19 @@ public class StalledTickException extends IllegalStateException {
 
 
     private final int tick;
+    private final long timeLimit;
 
     /**
-     * Creates a {@link StalledTickException} instance.
+     * Creates a {@link StalledTickException} instance for the running tick.
      *
-     * @param tick    the tick
+     * @param runner  the runner of the tick, whose end was requested
      * @param message the message
      */
-    protected StalledTickException(int tick, @NotNull String message) {
+    protected StalledTickException(@NotNull TickRunner runner, @NotNull String message) {
         super(message);
 
-        this.tick = tick;
+        this.tick      = runner.getRunningTick();
+        this.timeLimit = runner.getStopTimeLimit();
     }
 
     /**
@@ -60,5 +62,12 @@ public class StalledTickException extends IllegalStateException {
      */
     public int getTick() {
         return this.tick;
+    }
+
+    /**
+     * @return the time limit that the tick exceeded, in milliseconds ({@link TickRunner#getStopTimeLimit()})
+     */
+    public long getTimeLimit() {
+        return this.timeLimit;
     }
 }

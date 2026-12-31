@@ -108,7 +108,7 @@ final class SessionProfileTest {
         commands.freeze();
 
         return SessionFactory.createNetwork(new DirectWorkService().getRoot(), new PlainDriver(new Simulation(game, local)),
-                                            commands, null, local, status);
+                                            commands, null, local, status, new NetworkEvents());
     }
 
     @Test

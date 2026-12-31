@@ -1,19 +1,22 @@
 package org.fogofwarlabs.sc4j.engine.session;
 
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
+import org.fogofwarlabs.sc4j.engine.lockstep.SyncMismatch;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Calls the listeners of a {@link SimulationControl}: for each tick of the shown game and exactly once for each end. For a game that was shown and
- * left while a scene opened, the call for the end is delayed until the result of the opening is known.
+ * Calls the listeners of a {@link GameStage}: when a game is shown, changes its session or is left, for each tick, desync and departure of the shown
+ * game and exactly once for each end. For a game that was shown and left while a scene opened, the call for the end is delayed until the result of
+ * the opening is known.
  */
 final class GameReporter implements TickListener {
-    private final @NotNull List<@NotNull SimulationControlListener> listeners;
+    private final @NotNull List<@NotNull GameStageListener> listeners;
 
     private boolean opening;
     /**
@@ -29,7 +32,7 @@ final class GameReporter implements TickListener {
      * Creates a {@link GameReporter} instance without listeners and without an opening.
      */
     GameReporter() {
-        this.listeners = new ArrayList<>();
+        this.listeners = new CopyOnWriteArrayList<>();
 
         this.opening        = false;
         this.shownInOpening = false;
@@ -48,7 +51,7 @@ final class GameReporter implements TickListener {
      *
      * @param listener the listener
      */
-    void addListener(@NotNull SimulationControlListener listener) {
+    void addListener(@NotNull GameStageListener listener) {
         this.listeners.add(listener);
     }
 
@@ -57,7 +60,7 @@ final class GameReporter implements TickListener {
      *
      * @param listener the listener; a listener that was not added changes nothing
      */
-    void removeListener(@NotNull SimulationControlListener listener) {
+    void removeListener(@NotNull GameStageListener listener) {
         this.listeners.remove(listener);
     }
 
@@ -91,6 +94,39 @@ final class GameReporter implements TickListener {
     }
 
     /**
+     * Calls the listeners for a shown game.
+     *
+     * @param session the session of the game
+     * @param pacer   the pacer of the game's ticks
+     */
+    void reportShown(@NotNull GameSession session, @NotNull SimulationPacer pacer) {
+        for (GameStageListener listener : this.listeners) {
+            listener.onShown(session, pacer);
+        }
+    }
+
+    /**
+     * Calls the listeners for a changed session, pacer or simulation of the shown game.
+     *
+     * @param session the current session of the game
+     * @param pacer   the current pacer of the game's ticks
+     */
+    void reportSessionChange(@NotNull GameSession session, @NotNull SimulationPacer pacer) {
+        for (GameStageListener listener : this.listeners) {
+            listener.onSessionChanged(session, pacer);
+        }
+    }
+
+    /**
+     * Calls the listeners for a game that was left.
+     */
+    void reportLeft() {
+        for (GameStageListener listener : this.listeners) {
+            listener.onLeft();
+        }
+    }
+
+    /**
      * Called after a tick ran, for the first time or again after a restore.
      *
      * @param game the game in its state after the tick
@@ -100,8 +136,33 @@ final class GameReporter implements TickListener {
     public void onTick(@NotNull Game game, int tick) {
         int ran = game.getClock().getTick();
 
-        for (int index = 0; index < this.listeners.size(); index++) {
-            this.listeners.get(index).onTick(ran);
+        for (GameStageListener listener : this.listeners) {
+            listener.onTick(ran);
+        }
+    }
+
+    /**
+     * Calls the listeners for a desync of the shown game.
+     *
+     * @param mismatch    what was compared and did not match
+     * @param tick        the tick about to run
+     * @param desyncCount the number of desyncs of the game so far, this one included
+     */
+    void reportDesync(@NotNull SyncMismatch mismatch, int tick, int desyncCount) {
+        for (GameStageListener listener : this.listeners) {
+            listener.onDesynced(mismatch, tick, desyncCount);
+        }
+    }
+
+    /**
+     * Calls the listeners for the departure of another participant of the shown game.
+     *
+     * @param departure the departure
+     * @param tick      the tick about to run
+     */
+    void reportDeparture(@NotNull PeerDeparture departure, int tick) {
+        for (GameStageListener listener : this.listeners) {
+            listener.onDeparted(departure, tick);
         }
     }
 
@@ -111,8 +172,8 @@ final class GameReporter implements TickListener {
      * @param end the end
      */
     void reportEnd(@NotNull SimulationEnd end) {
-        for (int index = 0; index < this.listeners.size(); index++) {
-            this.listeners.get(index).onEnded(end);
+        for (GameStageListener listener : this.listeners) {
+            listener.onEnded(end);
         }
     }
 
@@ -121,7 +182,7 @@ final class GameReporter implements TickListener {
      *
      * @param end the end with {@link SimulationEnd#LEFT_REASON}
      */
-    void reportLeftGame(@NotNull SimulationEnd end) {
+    void reportLeftEnd(@NotNull SimulationEnd end) {
         if (this.shownInOpening) {
             this.delayedEnd = end;
         } else {

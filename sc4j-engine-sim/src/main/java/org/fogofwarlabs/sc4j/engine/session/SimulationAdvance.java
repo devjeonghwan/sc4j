@@ -40,7 +40,7 @@ public final class SimulationAdvance {
          */
         UNTIL,
         /**
-         * The game ended ({@link SimulationControl#findEnd}).
+         * The game ended ({@link GameStage#findEnd}).
          */
         ENDED,
         /**
@@ -52,7 +52,7 @@ public final class SimulationAdvance {
          */
         ERROR,
         /**
-         * A granted tick did not run, for example because the pacer is paused, or a network game was shown, which cannot be held.
+         * A granted tick did not run, for example because the pacer is paused. A tick of a network game is waited for instead.
          */
         BLOCKED,
         /**

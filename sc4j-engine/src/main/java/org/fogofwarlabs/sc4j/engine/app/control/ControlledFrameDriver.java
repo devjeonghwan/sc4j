@@ -60,14 +60,16 @@ public final class ControlledFrameDriver implements FrameDriver {
         this.inspector = new ScriptInspector(client.getRun().getContext().getManifest().getId(), client.getWork());
         this.console   = new ControlConsole(this.inspector, client.getWork());
 
-        this.simulation = new SimulationControl();
+        GameStage stage = client.getStage();
+
+        this.simulation = new SimulationControl(stage);
 
         this.operations = new ControlOperations(this.simulation);
         this.input      = new ControlInput(client.getInjectedInput());
         this.pictures   = new FramePictures(client);
 
-        GameEvents events = new GameEvents(this.simulation, this.console);
-        ControlledGame game = new ControlledGame(client, this.simulation, events);
+        GameEvents events = new GameEvents(stage, this.console);
+        ControlledGame game = new ControlledGame(client, stage, this.simulation, events);
         PageDomain pageDomain = new PageDomain(this.inspector, this.operations, game, this.pictures);
 
         this.gameDomain = new GameDomain(this.inspector, this.console, this.operations, game, events);
@@ -78,7 +80,10 @@ public final class ControlledFrameDriver implements FrameDriver {
 
         this.hostTime = 0L;
 
-        this.simulation.addListener(events);
+        stage.addListener(events);
+
+        // The presses of the control are paired apart from those of the window.
+        client.getInjectedInput().separateDoublePresses();
 
         // Requests have no time limit. A frame that loads a game can be longer than the default limit.
         this.inspector.setRequestTimeout(null);
@@ -105,6 +110,16 @@ public final class ControlledFrameDriver implements FrameDriver {
     @Override
     public long getTime() {
         return this.simulation.getTime(this.hostTime);
+    }
+
+    /**
+     * Returns whether the client time is held. A held client time does not follow the host time.
+     *
+     * @return {@code true} if the client time is held, {@code false} otherwise
+     */
+    @Override
+    public boolean isTimeHeld() {
+        return this.simulation.isTimeHeld();
     }
 
     /**
@@ -142,7 +157,7 @@ public final class ControlledFrameDriver implements FrameDriver {
             return minimized && this.isGameAwaited() ? Wait.EVENTS : Wait.NONE;
         }
 
-        return minimized || this.simulation.isClockHeld() ? Wait.EVENTS : Wait.FRAME_LIMIT;
+        return minimized || this.simulation.isTimeHeld() ? Wait.EVENTS : Wait.FRAME_LIMIT;
     }
 
     private boolean isGameAwaited() {
@@ -184,38 +199,9 @@ public final class ControlledFrameDriver implements FrameDriver {
     }
 
     /**
-     * Begins the opening of a scene.
-     */
-    @Override
-    public void beginOpening() {
-        this.simulation.beginOpening();
-    }
-
-    /**
-     * Ends the opening of a scene that did not fail.
-     */
-    @Override
-    public void endOpening() {
-        this.simulation.endOpening();
-    }
-
-    /**
-     * Ends the opening of a scene that failed.
-     * <p>
-     * The game of the scene ends with the end of the failure ({@link SimulationEnd#ofFailure(Throwable, TickTimeLimit)},
-     * {@link SimulationControl#failOpening}).
-     *
-     * @param failure the exception that the scene threw
-     */
-    @Override
-    public void failOpening(@NotNull Exception failure) {
-        this.simulation.failOpening(SimulationEnd.ofFailure(failure, this.simulation.findTickTimeLimit()));
-    }
-
-    /**
      * Begins a frame and sets the client time.
      * <p>
-     * Runs the requests and starts the operations before the client time is set, and sends the pending ends after it.
+     * Runs the requests and starts the operations before the client time is set, and sends the pending events after it.
      *
      * @param hostTime          the time in milliseconds that the frame loop passes to the frame
      * @param framebufferWidth  the framebuffer width in pixels, {@code 0} while the window is minimized
@@ -237,7 +223,7 @@ public final class ControlledFrameDriver implements FrameDriver {
         this.cancelOnQuit();
 
         this.simulation.beginFrame(hostTime);
-        this.gameDomain.sendEnds();
+        this.gameDomain.sendEvents();
     }
 
     /**
@@ -263,13 +249,15 @@ public final class ControlledFrameDriver implements FrameDriver {
     }
 
     /**
-     * Ends the update of the frame, after the scenes updated.
+     * Ends the update of the frame, after the scenes and the stage updated ({@link GameStage#endUpdate}).
+     * <p>
+     * Sends the pending events before the condition of an advance is evaluated.
      */
     @Override
     public void endUpdate() {
+        this.gameDomain.sendEvents();
         this.simulation.endUpdate();
         this.cancelOnQuit();
-        this.gameDomain.sendEnds();
     }
 
     /**
@@ -292,29 +280,28 @@ public final class ControlledFrameDriver implements FrameDriver {
     /**
      * Ends the frame.
      * <p>
-     * Sends the pending ends and answers the operations that are done.
+     * Sends the pending events and answers the operations that are done.
      *
      * @param drawn {@code true} if the frame was drawn, {@code false} otherwise
      */
     @Override
     public void endFrame(boolean drawn) {
         this.simulation.endFrame();
-        this.gameDomain.sendEnds();
+        this.gameDomain.sendEvents();
         this.operations.endFrame(drawn);
     }
 
     /**
      * Disposes resources. Called after the scenes closed.
      * <p>
-     * Stops the watch of the ticks, sends the pending ends, answers the operations with an error, closes the script console, sends the queued
+     * Stops the watch of the ticks, sends the pending events, answers the operations with an error, closes the script console, sends the queued
      * messages to the connections and closes the port.
      */
     @Override
     public void close() {
         this.tickWatch.close();
 
-        this.simulation.endOpening();
-        this.gameDomain.sendEnds();
+        this.gameDomain.sendEvents();
         this.operations.failAll(CLOSED_MESSAGE);
 
         this.console.close();

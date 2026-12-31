@@ -389,6 +389,44 @@ final class ScriptDebuggerTest {
     }
 
     @Test
+    void a_paused_host_function_counts_as_running_within_the_pause() throws IOException, ScriptException {
+        try (ScriptMachine machine = createMachine()) {
+            ScriptDebugger debugger = requireDebugger(machine);
+            RecordingListener listener = new RecordingListener(debugger);
+            List<Boolean> running = new ArrayList<>();
+
+            machine.defineFunction("hostCheck", 0, call -> {
+                running.add(machine.isRunningHostFunction());
+
+                return null;
+            });
+            machine.defineFunction("hostStop", 0, call -> machine.call("stop"));
+
+            listener.action = (current, pause) -> {
+                running.add(machine.isRunningHostFunction());
+                current.evaluate(pause.getFrames().getFirst(), "hostCheck()");
+                running.add(machine.isRunningHostFunction());
+
+                current.resume();
+            };
+
+            debugger.setListener(listener);
+            debugger.setEnabled(true);
+
+            machine.call("stop");
+
+            Assertions.assertEquals(List.of(false, true, false), running);
+
+            running.clear();
+            machine.evaluate("<test>", "hostStop()");
+            listener.checkNoFailure();
+
+            Assertions.assertEquals(List.of(true, true, true), running);
+            Assertions.assertFalse(machine.isRunningHostFunction());
+        }
+    }
+
+    @Test
     void a_pause_request_stops_a_running_loop_and_the_machine_closes_during_the_pause() throws Exception {
         ScriptMachine machine = createMachine();
         ScriptDebugger debugger = requireDebugger(machine);

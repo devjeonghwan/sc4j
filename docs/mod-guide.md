@@ -1520,7 +1520,8 @@ Result: the script runs on the machine's own thread and calls the host function;
 Calls:
 
 - `evaluate(fileName, source)` runs global code and returns its completion value; `run(fileName, source)` runs it and drops the value (a script file that ends with a function); `call(name, arguments...)` runs a global function.
-- `defineFunction(name, argumentCount, call -> ...)` gives scripts a host function, which reads its arguments from the `ScriptCall` (`getInt`, `getDouble`, `getBoolean`, `getString`, `findPlainValue`, `getObject`).
+- `defineFunction(name, argumentCount, call -> ...)` gives scripts a host function, which reads its arguments from the `ScriptCall` (`getInt`, `getDouble`, `getBoolean`, `getString`, `findPlainValue`, `getObject`). A set of functions is defined as a script API ([section 2.7.6](#276-script-api)).
+- A host function that throws a `ScriptException` or a `ScriptRefusalException` throws an error in the script. Any other exception traps the call.
 - Every call runs on the machine's own thread and the caller waits; a host function may call the machine again, and nothing else calls it while a call runs.
 - An error of a script is a `ScriptException` with its error name, error message and script stack.
 - `checkSyntax(fileName, source)` compiles code without running it and returns its `ScriptSyntaxProblem` (file name, error name, message, line, column), `null` if it compiles.
@@ -1585,30 +1586,74 @@ Budgets:
   - `sendEvent(domain, event, parameters)` sends an event to the connections that called `<domain>.enable`.
 - Expose a machine only where console code cannot make participants differ (single-player games, replays), and use the debug build only while the inspector may attach.
 
-#### 2.7.6 Script console
+#### 2.7.6 Script API
+
+A `ScriptApiDefinition` holds the host functions of a mod in objects and installs them on a script machine:
+
+```java
+ScriptApiDefinition definition = new ScriptApiDefinition();
+ScriptNamespace unit = definition.createNamespace("game").createNamespace("unit");
+
+unit.defineFunction("getHealth", 1, call -> {
+    Unit found = findUnit(call.getInt(0));
+
+    if (found == null) {
+        throw ScriptRefusalException.newRangeError("No unit has the id {0}.", call.getInt(0)).setProperty("code", "noUnit");
+    }
+
+    return found.getHealth();
+});
+unit.defineFunction("getPosition", 1, call -> readPosition(call.getInt(0)));
+
+definition.addPrelude("game.js", """
+                                 (function () {
+                                     const {getPosition} = game.unit;
+
+                                     game.unit.getPosition = id => Object.freeze(getPosition(id));
+                                 })();
+                                 """);
+definition.install(machine);
+machine.run("main.js", "game.unit.getHealth(5);");
+```
+
+- `createNamespace(name)` creates a `ScriptNamespace`: a global object of the scripts. `defineFunction` adds a function to it and `createNamespace` an inner object. `createHostNamespace(name)` creates an object that only the preludes can use.
+- `addPrelude(fileName, source)` adds script code of the mod that runs once on each machine. `addPrelude(fileName, owner, resourceName)` reads the code from a resource beside a class.
+- While the preludes run, the global object `host` has every namespace as a property (`host.game`), and the preludes can replace members and add new ones. Afterwards `host` is removed, and the namespaces of the scripts and their inner objects are frozen; their members are not enumerable.
+- `install(machine)` runs under the budget of the machine. It throws a `ScriptException` if a prelude fails or the scripts already have a global of the name of a namespace. Install the definition before the scripts run.
+- A definition can be installed on several machines. Its functions must therefore not hold state of one machine; `call.getMachine()` returns the machine of the call.
+- `getFunctionSignatures()` and `getPreludes()` return the content in the order of its definition, for example to compute a check value for saved games.
+- `isHostFile(fileName)` returns whether a file belongs to the definition. Pass it to `ScriptDebugger.setSkippedFiles`, and use it for `ScriptInspectorTarget.isHostFile`.
+
+Exceptions of a function:
+
+| Exception | Effect in the script |
+|---|---|
+| `ScriptException` | An error of its type with its message. Use it for a call that the function itself refuses, for example because of an invalid argument. |
+| `ScriptRefusalException` | An error of its type with its message and the properties set with `setProperty`. It is unchecked, so code that the function calls can throw it. |
+| Another `RuntimeException` | In a namespace of the scripts: an `Error` with the path of the function and the message, for example `game.unit.getHealth failed: ...`. It is logged once for each function and machine. In a host namespace: the call traps. |
+| An `Error` of Java | The call traps. |
+
+A result that scripts cannot take also traps the call, in both kinds of namespaces.
+
+#### 2.7.7 Script console
 
 - A `ScriptConsole` (`org.fogofwarlabs.sc4j.engine.script.console`) is a separate script machine that runs the code sent over the connection of a `ScriptInspector`, for example test code of an external program.
 - `ScriptConsole.open(name, work, inspector, apis)` starts the script runtime and becomes the target of the inspector, whose server must run. Without the wasmtime library it throws an `IOException`.
 - The console is not part of a game: saved games, replays, snapshots and state hashes do not contain it. It stays open until `close()`, also when the game changes.
 - A `ScriptConsoleApi` defines functions for the script code. Its `define(definition)` calls the methods of `ScriptConsoleDefinition`:
-  - `defineFunction(name, argumentCount, function)`: a function that returns its result directly. It runs while the thread of the mod is blocked, so it may read the state of the mod. An exception of the function is thrown in the script as an error;
-  - `definePromiseFunction(name, argumentCount, operation)`: a function that returns a promise. The operation receives the call (`ScriptConsoleCall`, whose `getArguments()` gives the arguments) and a `ScriptConsolePromise`. It only stores the request; the mod completes it later and calls `resolve(value)` or `reject(message)` of the promise;
-  - `addPrelude(fileName, source)`: script code that runs once at the start;
-  - `setBudget` and `setMemoryLimit`: the limits, by default 5,000,000 steps per call and 64 MiB.
-- The functions are visible only to the preludes. The code of the connection can use the properties that the preludes define on `globalThis`:
+  - `createNamespace(name)`, `createHostNamespace(name)` and `addPrelude(...)`: the script API of the console, with the rules of [section 2.7.6](#276-script-api). A function runs while the thread of the mod is blocked, so it may read the state of the mod;
+  - `definePromiseFunction(namespace, name, argumentCount, operation)`: a function of a namespace that returns a promise. The operation receives the call (`ScriptConsoleCall`, whose `getArguments()` gives the arguments) and a `ScriptConsolePromise`. It only stores the request; the mod completes it later and calls `resolve(value)` or `reject(message)` of the promise;
+  - `setBudget` and `setMemoryLimit`: the limits, for example `ScriptBudget.ofSteps(steps)`; by default 5,000,000 steps per call and 64 MiB.
+- The preludes can also use the object `sc4j`. The names `host`, `console` and `sc4j` cannot be names of a namespace.
 
 ```java
-ScriptConsoleApi clockApi = definition -> definition.defineFunction("hostReadTime", 0, call -> clock.getTime())
-                                                    .definePromiseFunction("hostWait", 1, (call, promise) -> clock.addWait(call.getArguments().getInt(0), promise))
-                                                    .addPrelude("clock.js", """
-                                                                            (function (hostReadTime, hostWait) {
-                                                                                globalThis.clock = {
-                                                                                    readTime: () => hostReadTime(),
-                                                                                    wait: ticks => hostWait(ticks),
-                                                                                    onStrike: listener => sc4j.on('strike', listener)
-                                                                                };
-                                                                            })(hostReadTime, hostWait);
-                                                                            """);
+ScriptConsoleApi clockApi = definition -> {
+    ScriptNamespace clockNamespace = definition.createNamespace("clock");
+
+    clockNamespace.defineFunction("readTime", 0, call -> clock.getTime());
+    definition.definePromiseFunction(clockNamespace, "wait", 1, (call, promise) -> clock.addWait(call.getArguments().getInt(0), promise));
+    definition.addPrelude("clock.js", "clock.onStrike = listener => sc4j.on('strike', listener);");
+};
 ```
 
 - Events: a prelude adds a listener with `sc4j.on(event, listener)`, which returns a function that removes it, and the mod calls `console.sendEvent(event, values...)`. An event without a listener runs no script code; check `isListened(event)` before computing expensive values.
@@ -2327,7 +2372,7 @@ ClientFactory factory = client -> {
 Result: with `--control` each game of the mod is held before its first tick, and the program can call the functions and methods of the mod.
 
 - `SceneClient.findControl()` returns the `ClientControl` of a client with a control port, `null` without one.
-- `addConsoleApi(api)` adds the functions of a [`ScriptConsoleApi`](#276-script-console) to the script code. It can be called only while the `ClientFactory` creates the first scene.
+- `addConsoleApi(api)` adds the functions of a [`ScriptConsoleApi`](#277-script-console) to the script code. It can be called only while the `ClientFactory` creates the first scene.
 - `sendScriptEvent(event, values...)` calls the listeners that the script code added with `control.on(event, listener)`.
 - `addDomain(domain)` adds the methods of a `ScriptInspectorDomain` ([section 2.7.5](#275-debugging-and-devtools)), and `sendEvent(domain, event, parameters)` sends an event to the connections that enabled the domain. The names `Game`, `Page`, `Input`, `Runtime` and `Debugger` are used by the engine.
 - `getState()`, `getTick()` and `findEnd()` return the state of the shown game; a `SimulationControlListener` (`addListener`) is called after each tick and at the end of each game.

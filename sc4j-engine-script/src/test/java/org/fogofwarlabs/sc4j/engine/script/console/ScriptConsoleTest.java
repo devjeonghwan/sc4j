@@ -23,20 +23,11 @@ import java.util.Map;
 @RequiresWasmtime
 final class ScriptConsoleTest {
     private static final @NotNull String PRELUDE_NAME = "clock.js";
-    private static final @NotNull String PRELUDE = """
-                                                   (function (hostAdd, hostWait, hostBreak, hostTrap) {
-                                                       globalThis.add = (first, second) => hostAdd(first, second);
-                                                       globalThis.wait = name => hostWait(name);
-                                                       globalThis.breakDown = () => hostBreak();
-                                                       globalThis.trap = () => hostTrap();
-                                                       globalThis.onStrike = listener => sc4j.on('strike', listener);
-                                                   })(hostAdd, hostWait, hostBreak, hostTrap);
-                                                   """;
+    private static final @NotNull String PRELUDE = "clock.onStrike = listener => sc4j.on('strike', listener);";
     /**
      * The step limit of a call.
      */
     private static final long STEP_LIMIT = 200_000L;
-    private static final long HARD_FUEL_LIMIT = STEP_LIMIT * 40_000L;
 
     private static final @NotNull String LIMIT_MESSAGE = "The call reached its step limit";
 
@@ -76,19 +67,22 @@ final class ScriptConsoleTest {
     }
 
     private void define(@NotNull ScriptConsoleDefinition definition) {
-        definition.defineFunction("hostAdd", 2, call -> call.getInt(0) + call.getInt(1))
-                  .definePromiseFunction("hostWait", 1, (call, promise) -> {
-                      call.getArguments().getString(0);
-                      this.pending.add(promise);
-                  })
-                  .defineFunction("hostBreak", 0, call -> {
-                      throw Exceptions.newIllegalStateException("the clock is broken");
-                  })
-                  .defineFunction("hostTrap", 0, call -> {
-                      throw Exceptions.newAssertionError("The host failed.");
-                  })
-                  .addPrelude(PRELUDE_NAME, PRELUDE)
-                  .setBudget(ScriptBudget.of(STEP_LIMIT, ScriptBudget.UNLIMITED_FUEL, HARD_FUEL_LIMIT));
+        ScriptNamespace clock = definition.createNamespace("clock");
+
+        clock.defineFunction("add", 2, call -> call.getInt(0) + call.getInt(1))
+             .defineFunction("breakDown", 0, call -> {
+                 throw Exceptions.newIllegalStateException("the clock is broken");
+             })
+             .defineFunction("trap", 0, call -> {
+                 throw Exceptions.newAssertionError("The host failed.");
+             });
+
+        definition.definePromiseFunction(clock, "wait", 1, (call, promise) -> {
+            call.getArguments().getString(0);
+            this.pending.add(promise);
+        });
+        definition.addPrelude(PRELUDE_NAME, PRELUDE);
+        definition.setBudget(ScriptBudget.ofSteps(STEP_LIMIT));
     }
 
     private @NotNull ScriptConsole open(@NotNull ScriptConsoleApi @NotNull ... apis) throws IOException, ScriptException {
@@ -126,7 +120,7 @@ final class ScriptConsoleTest {
     }
 
     /**
-     * Runs the queued requests until {@code hostWait} was called, and checks that one promise is pending.
+     * Runs the queued requests until {@code clock.wait} was called, and checks that one promise is pending.
      */
     private void awaitOperation() {
         long deadline = System.nanoTime() + OPERATION_TIMEOUT_NANOSECONDS;
@@ -185,35 +179,63 @@ final class ScriptConsoleTest {
     }
 
     @Test
-    void apis_share_one_machine_and_their_host_functions_are_not_global() throws Exception {
+    void apis_share_one_machine_and_their_host_namespaces_are_not_global() throws Exception {
         this.console.close();
         this.console = this.open(this::define, definition -> {
-            definition.defineFunction("hostName", 0, call -> "second")
-                      .addPrelude("second.js", """
-                                               globalThis.sum = add(2, 3);
-                                               globalThis.readName = hostName;
+            definition.createHostNamespace("naming").defineFunction("getName", 0, call -> "second");
+            definition.addPrelude("second.js", """
+                                               const {getName} = host.naming;
+                                               globalThis.sum = clock.add(2, 3);
+                                               globalThis.readName = () => getName();
                                                """);
         });
 
         Assertions.assertEquals(5L, this.evaluate("sum"));
         Assertions.assertEquals("second", this.evaluate("readName()"));
-        Assertions.assertEquals(List.of(), this.evaluate("['hostAdd', 'hostWait', 'hostName'].filter(name => name in globalThis)"));
-        Assertions.assertEquals(List.of(), this.evaluate("Object.keys(globalThis).filter(name => /sc4j|console/.test(name))"));
+        Assertions.assertEquals(List.of(), this.evaluate("['host', 'naming', 'naming.getName', 'clock.add'].filter(name => name in globalThis)"));
+        Assertions.assertEquals(List.of(), this.evaluate("Object.keys(globalThis).filter(name => /sc4j|console|clock/.test(name))"));
+    }
+
+    @Test
+    void a_promise_function_is_a_frozen_member_of_its_namespace() {
+        Assertions.assertEquals(List.of("wait", 1L, true, true, false),
+                                this.evaluate("""
+                                              [clock.wait.name, clock.wait.length, Object.isFrozen(clock), 'wait' in clock,
+                                               Object.prototype.propertyIsEnumerable.call(clock, 'wait')]
+                                              """));
+    }
+
+    @Test
+    void define_promise_function_should_reject_a_namespace_of_another_definition() {
+        ScriptNamespace other = new ScriptApiDefinition().createNamespace("clock");
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> this.open(definition -> {
+            definition.createNamespace("clock");
+            definition.definePromiseFunction(other, "wait", 0, (call, promise) -> this.pending.add(promise));
+        }));
+    }
+
+    @Test
+    void create_namespace_should_reject_the_names_of_the_console() {
+        for (String name : List.of("host", "console", "sc4j")) {
+            Assertions.assertThrows(IllegalArgumentException.class, () -> this.open(definition -> definition.createNamespace(name)), name);
+        }
     }
 
     @Test
     void find_condition_returns_the_condition_of_an_argument() throws Exception {
         this.console.close();
         this.console = this.open(definition -> {
-            definition.definePromiseFunction("hostTest", 1, (call, promise) -> {
+            definition.definePromiseFunction(definition.createHostNamespace("test"), "start", 1, (call, promise) -> {
                 this.conditions.add(call.findCondition(0));
                 this.pending.add(promise);
-            }).addPrelude("test.js", """
-                                     const hostStart = hostTest;
-                                     globalThis.add = sc4j.addCondition;
-                                     globalThis.start = id => { hostStart(id); };
-                                     globalThis.startAwaited = id => hostStart(id);
-                                     """);
+            });
+            definition.addPrelude("test.js", """
+                                             const hostStart = host.test.start;
+                                             globalThis.add = sc4j.addCondition;
+                                             globalThis.start = id => { hostStart(id); };
+                                             globalThis.startAwaited = id => hostStart(id);
+                                             """);
         });
 
         this.run("globalThis.count = 5; globalThis.id = add(() => count === 5); start(id); start(null);");
@@ -239,7 +261,7 @@ final class ScriptConsoleTest {
     }
 
     @Test
-    void open_should_throw_when_a_prelude_fails_or_a_function_name_is_duplicate() {
+    void open_should_throw_when_a_prelude_fails_or_a_namespace_is_duplicate() {
         ScriptException failure = Assertions.assertThrows(ScriptException.class, () -> {
             this.open(definition -> definition.addPrelude("broken.js", "null.name;"));
         });
@@ -251,7 +273,8 @@ final class ScriptConsoleTest {
 
     @Test
     void code_after_an_await_runs_when_the_promise_is_settled() {
-        long request = this.postAwaited("(async () => { const first = await wait('a'); const second = await wait('b'); return [first, second]; })()");
+        long request = this.postAwaited("(async () => { const first = await clock.wait('a'); const second = await clock.wait('b'); " +
+                                        "return [first, second]; })()");
 
         this.evaluate("1");
 
@@ -268,7 +291,7 @@ final class ScriptConsoleTest {
 
         Assertions.assertEquals(List.of(Map.of("ticks", 4L), "done"), readValue(this.awaitResult(request)));
 
-        long rejected = this.postAwaited("wait('c')");
+        long rejected = this.postAwaited("clock.wait('c')");
 
         this.evaluate("1");
         this.pending.get(2).reject("The clock stopped.");
@@ -276,7 +299,7 @@ final class ScriptConsoleTest {
         Assertions.assertTrue(readDescription(DevToolsClientScenario.asObject(this.awaitResult(rejected).get("exceptionDetails")))
                                       .startsWith("Error: The clock stopped."));
 
-        long wrong = this.postAwaited("wait(5)");
+        long wrong = this.postAwaited("clock.wait(5)");
 
         Assertions.assertTrue(readDescription(DevToolsClientScenario.asObject(this.awaitResult(wrong).get("exceptionDetails")))
                                       .startsWith("TypeError: "));
@@ -285,7 +308,7 @@ final class ScriptConsoleTest {
     @ParameterizedTest
     @ValueSource(strings = {"main()", "(async () => { const step = main(); await step; })()", "var test = main(); test"})
     void code_that_exceeds_the_budget_after_an_await_answers_an_error(@NotNull String expression) {
-        this.run("async function main() { await wait('a'); for (;;) {} }");
+        this.run("async function main() { await clock.wait('a'); for (;;) {} }");
 
         long request = this.postAwaited(expression);
 
@@ -298,7 +321,7 @@ final class ScriptConsoleTest {
 
     @Test
     void code_after_an_event_that_exceeds_the_budget_answers_an_error() {
-        this.run("var strike = new Promise(resolve => onStrike(resolve));");
+        this.run("var strike = new Promise(resolve => clock.onStrike(resolve));");
 
         long request = this.postAwaited("var test = (async () => { await strike; for (;;) {} })(); test");
 
@@ -310,9 +333,9 @@ final class ScriptConsoleTest {
 
     @Test
     void a_listener_that_exceeds_the_budget_does_not_end_awaited_requests() {
-        this.run("onStrike(() => { for (;;) {} });");
+        this.run("clock.onStrike(() => { for (;;) {} });");
 
-        long request = this.postAwaited("(async () => await wait('a'))()");
+        long request = this.postAwaited("(async () => await clock.wait('a'))()");
 
         this.awaitOperation();
         this.console.sendEvent("strike");
@@ -346,10 +369,10 @@ final class ScriptConsoleTest {
 
     @Test
     void an_exception_of_a_function_is_a_script_error() {
-        Assertions.assertEquals(5L, this.evaluate("add(2, 3)"));
-        Assertions.assertEquals("hostBreak failed: the clock is broken",
-                                this.evaluate("(() => { try { breakDown(); } catch (error) { return error.message; } })()"));
-        Assertions.assertEquals("TypeError", this.evaluate("(() => { try { add('a', 3); } catch (error) { return error.name; } })()"));
+        Assertions.assertEquals(5L, this.evaluate("clock.add(2, 3)"));
+        Assertions.assertEquals("clock.breakDown failed: the clock is broken",
+                                this.evaluate("(() => { try { clock.breakDown(); } catch (error) { return error.message; } })()"));
+        Assertions.assertEquals("TypeError", this.evaluate("(() => { try { clock.add('a', 3); } catch (error) { return error.name; } })()"));
     }
 
     @Test
@@ -358,24 +381,24 @@ final class ScriptConsoleTest {
 
         this.console.close();
         this.console = this.open(definition -> {
-            definition.defineFunction("send", 0, call -> {
+            definition.createNamespace("sender").defineFunction("send", 0, call -> {
                 opened.getFirst().sendEvent("strike");
 
                 return null;
-            }).addPrelude("send.js", "const hostSend = send; globalThis.sendNow = () => hostSend();");
+            });
         });
 
         opened.add(this.console);
 
-        Assertions.assertTrue(((String) this.evaluate("(() => { try { sendNow(); } catch (error) { return error.message; } })()"))
-                                      .startsWith("send failed: "));
+        Assertions.assertTrue(((String) this.evaluate("(() => { try { sender.send(); } catch (error) { return error.message; } })()"))
+                                      .startsWith("sender.send failed: "));
     }
 
     @Test
     void send_event_calls_the_listeners_until_they_are_removed() {
-        this.run("var hours = []; var stop = onStrike(hour => hours.push(hour));");
-        this.run("onStrike(hour => { if (hour === 2) { throw new RangeError('two'); } });");
-        this.run("onStrike(async hour => { if (hour === 3) { throw new RangeError('three'); } }); onStrike(hour => hours.push(-hour));");
+        this.run("var hours = []; var stop = clock.onStrike(hour => hours.push(hour));");
+        this.run("clock.onStrike(hour => { if (hour === 2) { throw new RangeError('two'); } });");
+        this.run("clock.onStrike(async hour => { if (hour === 3) { throw new RangeError('three'); } }); clock.onStrike(hour => hours.push(-hour));");
 
         Assertions.assertTrue(this.console.isListened("strike"));
 
@@ -406,7 +429,7 @@ final class ScriptConsoleTest {
                  (async () => {
                      for (;;) {
                          seen.push(await new Promise(resolve => {
-                             const stop = onStrike(hour => { stop(); resolve(hour); });
+                             const stop = clock.onStrike(hour => { stop(); resolve(hour); });
                          }));
                      }
                  })();
@@ -421,7 +444,7 @@ final class ScriptConsoleTest {
 
     @Test
     void an_event_without_listeners_runs_no_script_code() {
-        this.run("var stop = onStrike(() => {});");
+        this.run("var stop = clock.onStrike(() => {});");
 
         ScriptCallUsage before = this.console.getDebugger().getMachine().getLastCallUsage();
 
@@ -439,7 +462,7 @@ final class ScriptConsoleTest {
 
     @Test
     void a_listener_that_exceeds_the_budget_is_removed_and_reported() {
-        this.run("globalThis.calls = 0; onStrike(() => { calls++; }); onStrike(() => { for (;;) {} });");
+        this.run("globalThis.calls = 0; clock.onStrike(() => { calls++; }); clock.onStrike(() => { for (;;) {} });");
 
         this.console.sendEvent("strike");
 
@@ -451,7 +474,7 @@ final class ScriptConsoleTest {
 
         Assertions.assertEquals(1L, this.evaluate("calls"));
 
-        this.run("onStrike(() => { calls = 10; });");
+        this.run("clock.onStrike(() => { calls = 10; });");
         this.console.sendEvent("strike");
 
         Assertions.assertEquals(10L, this.evaluate("calls"));
@@ -483,9 +506,9 @@ final class ScriptConsoleTest {
 
     @Test
     void the_console_works_again_after_a_trap() {
-        this.run("globalThis.kept = 7; onStrike(() => { kept++; });");
+        this.run("globalThis.kept = 7; clock.onStrike(() => { kept++; });");
 
-        Map<String, Object> trapped = this.client.call("Runtime.evaluate", Map.of("expression", "kept = 100; trap()"));
+        Map<String, Object> trapped = this.client.call("Runtime.evaluate", Map.of("expression", "kept = 100; clock.trap()"));
 
         Assertions.assertNotNull(trapped.get("exceptionDetails"));
         Assertions.assertEquals(7L, this.evaluate("kept"));
@@ -494,7 +517,7 @@ final class ScriptConsoleTest {
 
         Assertions.assertEquals(8L, this.evaluate("kept"));
 
-        long request = this.postAwaited("wait('a')");
+        long request = this.postAwaited("clock.wait('a')");
 
         this.evaluate("1");
         this.pending.getFirst().resolve("back");

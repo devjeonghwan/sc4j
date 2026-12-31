@@ -11,8 +11,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /**
@@ -38,21 +36,18 @@ import java.util.*;
 public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(ScriptConsole.class);
 
-    /**
-     * The file name of the prelude of the console.
-     */
-    static final @NotNull String PRELUDE_FILE_NAME = "sc4j:console.js";
+    private static final @NotNull String PRELUDE_FILE_NAME = "sc4j:console.js";
     private static final @NotNull String PRELUDE_RESOURCE = "console.js";
+
+    /**
+     * The host namespaces of the prelude. They have the names of the global objects that the prelude defines, so that no API has a namespace of
+     * these names.
+     */
+    private static final @NotNull String CONSOLE_NAMESPACE = "console";
+    private static final @NotNull String EVENTS_NAMESPACE = "sc4j";
 
     private static final long SEED = 1;
 
-    private static final @NotNull String WRITE_LINE_FUNCTION = "sc4j.writeLine";
-    private static final @NotNull String REPORT_ERROR_FUNCTION = "sc4j.reportError";
-    private static final @NotNull String REPORT_LISTENED_FUNCTION = "sc4j.reportListened";
-    private static final @NotNull String CREATE_CONDITION_ID_FUNCTION = "sc4j.createConditionId";
-
-    private static final @NotNull String ADD_FUNCTION = "sc4j.addFunction";
-    private static final @NotNull String REMOVE_FUNCTIONS = "sc4j.removeFunctions";
     private static final @NotNull String SEND_EVENT = "sc4j.sendEvent";
     private static final @NotNull String REMOVE_LISTENERS = "sc4j.removeListeners";
     private static final @NotNull String TEST_CONDITION = "sc4j.testCondition";
@@ -63,8 +58,8 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
 
 
     /**
-     * Opens a console: starts the script runtime, defines the functions of the APIs, runs their preludes and attaches the console to the
-     * inspector. The server of the inspector must be running.
+     * Opens a console: starts the script runtime, installs the functions and preludes of the APIs and attaches the console to the inspector. The
+     * server of the inspector must be running.
      *
      * @param name      the name of the console, used as the name of the inspector target
      * @param work      the work scope of the script runtime
@@ -73,7 +68,7 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
      * @return the created {@link ScriptConsole} instance
      * @throws IOException              if the script runtime cannot be opened
      * @throws ScriptException          if a prelude fails; the message names its file
-     * @throws IllegalArgumentException if the APIs define a name twice
+     * @throws IllegalArgumentException if two APIs create a namespace or add a prelude of the same name
      * @throws IllegalStateException    if the server of the inspector does not run
      */
     public static @NotNull ScriptConsole open(@NotNull String name,
@@ -84,16 +79,10 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
             throw Exceptions.newIllegalStateException("The server of the inspector {0} does not run.", inspector.getName());
         }
 
-        ScriptConsoleDefinition definition = new ScriptConsoleDefinition();
-
-        for (ScriptConsoleApi api : apis) {
-            api.define(definition);
-        }
-
         ScriptRuntime runtime = ScriptRuntime.open(work);
 
         try {
-            return new ScriptConsole(name, inspector, runtime, definition);
+            return new ScriptConsole(name, inspector, runtime, apis);
         } catch (ScriptException | RuntimeException exception) {
             runtime.close();
 
@@ -112,27 +101,15 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
         return created;
     }
 
-    private static @NotNull String readPreludeSource() {
-        try (InputStream input = ScriptConsole.class.getResourceAsStream(PRELUDE_RESOURCE)) {
-            if (input == null) {
-                throw Exceptions.newIllegalStateException("The resource {0} is missing.", PRELUDE_RESOURCE);
-            }
-
-            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException exception) {
-            throw Exceptions.newUncheckedIOException(exception);
-        }
-    }
-
 
     private final @NotNull String name;
     private final @NotNull ScriptInspector inspector;
 
+    private final @NotNull ScriptConsoleDefinition definition;
+
     private final @NotNull ScriptRuntime runtime;
     private final @NotNull ScriptMachine machine;
     private final @NotNull ScriptDebugger debugger;
-
-    private final @NotNull Set<@NotNull String> hostFiles;
 
     /**
      * The names of the events that had a listener when they were last sent, or got one since. {@link #sendEvent} removes the name before the
@@ -145,23 +122,24 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
 
     private int nextPromiseId;
 
-    /**
-     * The thread that currently runs a host function of the console, or {@code null} if no function runs.
-     */
-    private volatile @Nullable Thread functionThread;
-
     private boolean closed;
 
     private ScriptConsole(@NotNull String name, @NotNull ScriptInspector inspector,
-                          @NotNull ScriptRuntime runtime, @NotNull ScriptConsoleDefinition definition) throws ScriptException {
+                          @NotNull ScriptRuntime runtime, @NotNull List<? extends ScriptConsoleApi> apis) throws ScriptException {
         this.name      = name;
         this.inspector = inspector;
 
-        this.runtime  = runtime;
-        this.machine  = createMachine(runtime, definition);
-        this.debugger = Objects.requireNonNull(this.machine.findDebugger());
+        this.definition = new ScriptConsoleDefinition(this::createStart);
 
-        this.hostFiles = new HashSet<>(definition.getPreludes().keySet());
+        this.definePrelude();
+
+        for (ScriptConsoleApi api : apis) {
+            api.define(this.definition);
+        }
+
+        this.runtime  = runtime;
+        this.machine  = createMachine(runtime, this.definition);
+        this.debugger = Objects.requireNonNull(this.machine.findDebugger());
 
         this.listenedEvents = new HashSet<>();
 
@@ -170,15 +148,11 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
 
         this.nextPromiseId = 1;
 
-        this.functionThread = null;
-
         this.closed = false;
 
-        this.hostFiles.add(PRELUDE_FILE_NAME);
-
         try {
-            this.debugger.setSkippedFiles(this.hostFiles::contains);
-            this.runPreludes(definition);
+            this.debugger.setSkippedFiles(this.definition::isHostFile);
+            this.definition.install(this.machine);
         } catch (ScriptException | RuntimeException exception) {
             this.machine.close();
 
@@ -220,7 +194,7 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
      */
     @Override
     public boolean isHostFile(@NotNull String fileName) {
-        return this.hostFiles.contains(fileName);
+        return this.definition.isHostFile(fileName);
     }
 
     /**
@@ -234,77 +208,36 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
     }
 
 
-    private void runPreludes(@NotNull ScriptConsoleDefinition definition) throws ScriptException {
-        this.defineFunction(WRITE_LINE_FUNCTION, 2, call -> {
-            this.inspector.sendConsoleMessage(this, Objects.requireNonNull(LogLevel.parse(call.getString(0))), call.getString(1));
-
-            return null;
-        });
-        this.defineFunction(REPORT_ERROR_FUNCTION, 2, call -> {
-            this.inspector.sendException(this, call.getString(0), call.isNull(1) ? null : call.getString(1));
-
-            return null;
-        });
-        this.defineFunction(REPORT_LISTENED_FUNCTION, 1, call -> {
-            this.listenedEvents.add(call.getString(0));
-
-            return null;
-        });
-        this.defineFunction(CREATE_CONDITION_ID_FUNCTION, 0, call -> {
-            int id = this.nextConditionId++;
-
-            this.conditionIds.add(id);
-
-            return id;
-        });
-
-        this.runPrelude(PRELUDE_FILE_NAME, readPreludeSource());
-
-        for (Map.Entry<String, ScriptConsoleDefinition.DefinedFunction> entry : definition.getFunctions().entrySet()) {
-            ScriptConsoleDefinition.DefinedFunction function = entry.getValue();
-
-            this.defineFunction(entry.getKey(), function.getArgumentCount(), function.createFunction(this));
-            this.machine.call(ADD_FUNCTION, entry.getKey(), function.isPromised());
-        }
-
-        for (Map.Entry<String, String> prelude : definition.getPreludes().entrySet()) {
-            this.runPrelude(prelude.getKey(), prelude.getValue());
-        }
-
-        this.machine.call(REMOVE_FUNCTIONS);
-    }
-
-    private void runPrelude(@NotNull String fileName, @NotNull String source) throws ScriptException {
-        try {
-            this.machine.run(fileName, source);
-        } catch (ScriptException exception) {
-            String stack = exception.findScriptStack();
-
-            throw new ScriptException(Exceptions.format("The prelude {0} failed: {1}{2}", fileName, exception.getMessage(),
-                                                        stack == null ? "" : "\n" + stack));
-        }
-    }
-
     /**
-     * Defines a host function. A {@link RuntimeException} of the function is thrown in the script as an error; an {@link Error} traps the
-     * machine.
+     * Adds the prelude of the console and its host functions, before those of the APIs.
      */
-    private void defineFunction(@NotNull String functionName, int argumentCount, @NotNull ScriptFunction function) throws ScriptException {
-        this.machine.defineFunction(functionName, argumentCount, call -> {
-            Thread previous = this.functionThread;
+    private void definePrelude() {
+        this.definition.createHostNamespace(CONSOLE_NAMESPACE)
+                       .defineFunction("writeLine", 2, call -> {
+                           this.inspector.sendConsoleMessage(this, Objects.requireNonNull(LogLevel.parse(call.getString(0))), call.getString(1));
 
-            this.functionThread = Thread.currentThread();
+                           return null;
+                       })
+                       .defineFunction("reportError", 2, call -> {
+                           this.inspector.sendException(this, call.getString(0), call.isNull(1) ? null : call.getString(1));
 
-            try {
-                return function.call(call);
-            } catch (RuntimeException exception) {
-                LOGGER.exception(LogLevel.ERROR, exception, "SCRIPT CONSOLE: the function {0} failed", functionName);
+                           return null;
+                       });
+        this.definition.createHostNamespace(EVENTS_NAMESPACE)
+                       .defineFunction("reportListened", 1, call -> {
+                           this.listenedEvents.add(call.getString(0));
 
-                throw new ScriptException(Exceptions.format("{0} failed: {1}", functionName, exception.getMessage()));
-            } finally {
-                this.functionThread = previous;
-            }
-        });
+                           return null;
+                       })
+                       .defineFunction("createConditionId", 0, call -> {
+                           int id = this.nextConditionId++;
+
+                           this.conditionIds.add(id);
+
+                           return id;
+                       })
+                       .defineFunction("getPromiseFunctions", 0, call -> this.definition.getPromiseFunctions());
+        this.definition.addPrelude(PRELUDE_FILE_NAME, ScriptConsole.class, PRELUDE_RESOURCE);
     }
 
     /**
@@ -313,7 +246,7 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
      * @param operation the operation
      * @return the created {@link ScriptFunction} instance
      */
-    @NotNull ScriptFunction createStart(@NotNull ScriptConsoleOperation operation) {
+    private @NotNull ScriptFunction createStart(@NotNull ScriptConsoleOperation operation) {
         return call -> {
             int id = this.nextPromiseId++;
 
@@ -407,7 +340,7 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
     }
 
     private void checkNoFunction() {
-        if (this.functionThread == Thread.currentThread()) {
+        if (this.machine.isRunningHostFunction()) {
             throw Exceptions.newIllegalStateException("A host function of the console {0} runs.", this.name);
         }
     }

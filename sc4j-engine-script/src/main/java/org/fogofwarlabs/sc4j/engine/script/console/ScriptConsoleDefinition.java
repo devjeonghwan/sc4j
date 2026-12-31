@@ -1,96 +1,63 @@
 package org.fogofwarlabs.sc4j.engine.script.console;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
-import org.fogofwarlabs.sc4j.engine.script.ScriptBudget;
-import org.fogofwarlabs.sc4j.engine.script.ScriptFunction;
-import org.fogofwarlabs.sc4j.engine.script.ScriptMachineSettings;
+import org.fogofwarlabs.sc4j.engine.script.*;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.function.Function;
 
 /**
- * Holds the functions, the preludes and the limits of a {@link ScriptConsole}.
+ * Holds the script API ({@link ScriptApiDefinition}) and the limits of one {@link ScriptConsole}.
  * <p>
- * The functions are global only while the preludes run. A prelude keeps references to them and defines the globals that the code of the clients
- * uses. The global object {@code sc4j} has two functions: {@code on(event, listener)} adds a listener of an event
+ * Besides the functions of a {@link ScriptNamespace}, a console has functions that return a promise ({@link #definePromiseFunction}). The
+ * preludes also use the global object {@code sc4j}, which has two functions: {@code on(event, listener)} adds a listener of an event
  * ({@link ScriptConsole#sendEvent}) and returns a function that removes it; {@code addCondition(function)} adds a condition and returns its id,
  * which a prelude passes to a promise function ({@link ScriptConsoleCall#findCondition}).
  */
 public final class ScriptConsoleDefinition {
     private static final long DEFAULT_STEP_LIMIT = 5_000_000L;
-    private static final long HARD_FUEL_PER_STEP = 40_000L;
 
-    /**
-     * Represents a function of the console. The host function returns the result, or the id of the promise if the function returns a promise.
-     */
-    static final class DefinedFunction {
-        private final int argumentCount;
-        private final boolean promised;
-        private final @NotNull Function<@NotNull ScriptConsole, @NotNull ScriptFunction> factory;
+    private final @NotNull Function<@NotNull ScriptConsoleOperation, @NotNull ScriptFunction> startFactory;
 
-        private DefinedFunction(int argumentCount, boolean promised, @NotNull Function<@NotNull ScriptConsole, @NotNull ScriptFunction> factory) {
-            this.argumentCount = argumentCount;
-            this.promised      = promised;
-            this.factory       = factory;
-        }
-
-        /**
-         * @return the number of arguments the function expects
-         */
-        int getArgumentCount() {
-            return this.argumentCount;
-        }
-
-        /**
-         * @return {@code true} if the function returns a promise, {@code false} otherwise
-         */
-        boolean isPromised() {
-            return this.promised;
-        }
-
-        /**
-         * Creates a {@link ScriptFunction} instance for a console.
-         *
-         * @param console the console
-         * @return the created {@link ScriptFunction} instance
-         */
-        @NotNull ScriptFunction createFunction(@NotNull ScriptConsole console) {
-            return this.factory.apply(console);
-        }
-    }
-
-
-    private final @NotNull Map<@NotNull String, @NotNull DefinedFunction> functions;
-    private final @NotNull Map<@NotNull String, @NotNull String> preludes;
+    private final @NotNull ScriptApiDefinition api;
+    private final @NotNull List<@NotNull String> promiseFunctions;
 
     private @NotNull ScriptBudget budget;
     private long memoryLimit;
 
     /**
      * Creates a {@link ScriptConsoleDefinition} instance without functions, with the default limits.
+     *
+     * @param startFactory creates the function that starts an operation of the console and returns the id of its promise
      */
-    ScriptConsoleDefinition() {
-        this.functions = new LinkedHashMap<>();
-        this.preludes  = new LinkedHashMap<>();
+    ScriptConsoleDefinition(@NotNull Function<@NotNull ScriptConsoleOperation, @NotNull ScriptFunction> startFactory) {
+        this.startFactory = startFactory;
 
-        this.budget      = ScriptBudget.of(DEFAULT_STEP_LIMIT, ScriptBudget.UNLIMITED_FUEL, DEFAULT_STEP_LIMIT * HARD_FUEL_PER_STEP);
+        this.api              = new ScriptApiDefinition();
+        this.promiseFunctions = new ArrayList<>();
+
+        this.budget      = ScriptBudget.ofSteps(DEFAULT_STEP_LIMIT);
         this.memoryLimit = ScriptMachineSettings.DEFAULT_MEMORY_LIMIT;
     }
 
     /**
-     * @return the functions by name, in the order of their definitions
+     * @return an unmodifiable view of the paths of the functions that return a promise, in the order of their definitions
      */
-    @NotNull Map<@NotNull String, @NotNull DefinedFunction> getFunctions() {
-        return this.functions;
+    @NotNull List<@NotNull String> getPromiseFunctions() {
+        return Collections.unmodifiableList(this.promiseFunctions);
     }
 
     /**
-     * @return the sources of the preludes by file name, in the order of their definitions
+     * Checks whether a file belongs to the host's own code ({@link ScriptApiDefinition#isHostFile}).
+     *
+     * @param fileName the file name, as the machine evaluated the file
+     * @return {@code true} if the file is of the host's own code, {@code false} otherwise
      */
-    @NotNull Map<@NotNull String, @NotNull String> getPreludes() {
-        return this.preludes;
+    boolean isHostFile(@NotNull String fileName) {
+        return this.api.isHostFile(fileName);
     }
 
     /**
@@ -133,45 +100,55 @@ public final class ScriptConsoleDefinition {
 
 
     /**
-     * Defines a function that returns its result directly. It runs on the machine's thread while the owner's thread is blocked in the machine
-     * call, and may read the owner's state. A {@link RuntimeException} of the function is thrown in the script as an error.
+     * Creates a namespace that is a global object of the clients' code ({@link ScriptApiDefinition#createNamespace}). Its functions run on the
+     * machine's thread while the owner's thread is blocked in the machine call, and may read the owner's state.
      *
-     * @param name          the name of the function
-     * @param argumentCount the number of arguments it expects
-     * @param function      the function
-     * @return this instance for chaining
-     * @throws IllegalArgumentException if the console has a function of the name
+     * @param name the name of the global, an identifier of ASCII characters
+     * @return the created {@link ScriptNamespace} instance
+     * @throws IllegalArgumentException if the name is no identifier or reserved ({@code host}, {@code console}, {@code sc4j}), or the console has a namespace of the name
      */
-    public @NotNull ScriptConsoleDefinition defineFunction(@NotNull String name, int argumentCount, @NotNull ScriptFunction function) {
-        this.addFunction(name, new DefinedFunction(argumentCount, false, console -> function));
-
-        return this;
+    public @NotNull ScriptNamespace createNamespace(@NotNull String name) {
+        return this.api.createNamespace(name);
     }
 
     /**
-     * Defines a function that returns a promise. The owner settles it with the {@link ScriptConsolePromise} that the operation receives.
+     * Creates a namespace that only the preludes can use, as the property {@code host.<name>} ({@link ScriptApiDefinition#createHostNamespace}).
      *
-     * @param name          the name of the function
+     * @param name the name of the namespace, an identifier of ASCII characters
+     * @return the created {@link ScriptNamespace} instance
+     * @throws IllegalArgumentException if the name is no identifier or reserved ({@code host}, {@code console}, {@code sc4j}), or the console has a namespace of the name
+     */
+    public @NotNull ScriptNamespace createHostNamespace(@NotNull String name) {
+        return this.api.createHostNamespace(name);
+    }
+
+    /**
+     * Defines a function of a namespace that returns a promise. The owner settles it with the {@link ScriptConsolePromise} that the operation
+     * receives. If the operation throws, the promise is rejected with the error.
+     *
+     * @param namespace     the namespace
+     * @param name          the name of the function, an identifier of ASCII characters
      * @param argumentCount the number of arguments it expects
      * @param operation     the operation that a call starts
      * @return this instance for chaining
-     * @throws IllegalArgumentException if the console has a function of the name
+     * @throws IllegalArgumentException if the namespace is not of this console, the name is no identifier, the namespace has a member of the name or the argument count is negative
      */
-    public @NotNull ScriptConsoleDefinition definePromiseFunction(@NotNull String name, int argumentCount, @NotNull ScriptConsoleOperation operation) {
-        this.addFunction(name, new DefinedFunction(argumentCount, true, console -> console.createStart(operation)));
+    public @NotNull ScriptConsoleDefinition definePromiseFunction(@NotNull ScriptNamespace namespace, @NotNull String name,
+                                                                  int argumentCount, @NotNull ScriptConsoleOperation operation) {
+        if (!this.api.hasNamespace(namespace)) {
+            throw Exceptions.newIllegalArgumentException("The namespace {0} belongs to another definition.", namespace.getPath());
+        }
+
+        namespace.defineFunction(name, argumentCount, this.startFactory.apply(operation));
+
+        this.promiseFunctions.add(namespace.getPath() + '.' + name);
 
         return this;
     }
 
-    private void addFunction(@NotNull String name, @NotNull DefinedFunction function) {
-        if (this.functions.putIfAbsent(name, function) != null) {
-            throw Exceptions.newIllegalArgumentException("The console already has a function {0}.", name);
-        }
-    }
-
     /**
-     * Adds code that runs once when the console opens, after the functions are defined, in the order of the calls. The file counts as
-     * host code ({@link ScriptConsole#isHostFile}): the debugger does not pause in it and error stacks do not contain it.
+     * Adds code that runs once when the console opens ({@link ScriptApiDefinition#addPrelude(String, String)}). The file counts as host code
+     * ({@link ScriptConsole#isHostFile}): the debugger does not pause in it and error stacks do not contain it.
      *
      * @param fileName the file name of the code
      * @param source   the code
@@ -179,10 +156,36 @@ public final class ScriptConsoleDefinition {
      * @throws IllegalArgumentException if the console has a prelude of the file name
      */
     public @NotNull ScriptConsoleDefinition addPrelude(@NotNull String fileName, @NotNull String source) {
-        if (fileName.equals(ScriptConsole.PRELUDE_FILE_NAME) || this.preludes.putIfAbsent(fileName, source) != null) {
-            throw Exceptions.newIllegalArgumentException("The console already has a prelude {0}.", fileName);
-        }
+        this.api.addPrelude(fileName, source);
 
         return this;
+    }
+
+    /**
+     * Adds code of a UTF-8 resource that runs once when the console opens
+     * ({@link ScriptApiDefinition#addPrelude(String, Class, String)}).
+     *
+     * @param fileName     the file name of the code
+     * @param owner        the class that finds the resource
+     * @param resourceName the name of the resource, as in {@link Class#getResourceAsStream}
+     * @return this instance for chaining
+     * @throws IllegalArgumentException     if the console has a prelude of the file name
+     * @throws IllegalStateException        if the resource is missing
+     * @throws java.io.UncheckedIOException if the resource cannot be read
+     */
+    public @NotNull ScriptConsoleDefinition addPrelude(@NotNull String fileName, @NotNull Class<?> owner, @NotNull String resourceName) {
+        this.api.addPrelude(fileName, owner, resourceName);
+
+        return this;
+    }
+
+    /**
+     * Installs the functions and the preludes on the machine of the console ({@link ScriptApiDefinition#install}).
+     *
+     * @param machine the machine
+     * @throws ScriptException if a prelude fails or the memory runs out
+     */
+    void install(@NotNull ScriptMachine machine) throws ScriptException {
+        this.api.install(machine);
     }
 }

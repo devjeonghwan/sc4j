@@ -1,3 +1,16 @@
+public final class org.fogofwarlabs.sc4j.engine.script.ScriptApiDefinition {
+  public boolean hasNamespace(org.fogofwarlabs.sc4j.engine.script.ScriptNamespace);
+  public boolean isHostFile(java.lang.String);
+  public java.util.List<java.lang.String> getFunctionSignatures();
+  public java.util.Map<java.lang.String, java.lang.String> getPreludes();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptApiDefinition addPrelude(java.lang.String, java.lang.Class<?>, java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.script.ScriptApiDefinition addPrelude(java.lang.String, java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.script.ScriptApiDefinition();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptNamespace createHostNamespace(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.script.ScriptNamespace createNamespace(java.lang.String);
+  public void install(org.fogofwarlabs.sc4j.engine.script.ScriptMachine) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
+}
+
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptBreakpoint {
   public int getLine();
   public java.lang.String getFileName();
@@ -14,6 +27,7 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptBudget {
   public static final long UNLIMITED_STEPS = 9223372036854775807l;
   public static final org.fogofwarlabs.sc4j.engine.script.ScriptBudget UNLIMITED;
   public static org.fogofwarlabs.sc4j.engine.script.ScriptBudget of(long, long, long);
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptBudget ofSteps(long);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptBudgetException extends org.fogofwarlabs.sc4j.engine.script.ScriptException {
@@ -221,6 +235,7 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptHandles<T> {
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptMachine implements org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor,org.fogofwarlabs.sc4j.engine.state.StateHashContributor,java.lang.AutoCloseable {
   public <T> org.fogofwarlabs.sc4j.engine.script.ScriptHandles<T> createHandles(org.fogofwarlabs.sc4j.engine.script.ScriptHandleCodec<T>);
   public boolean canCaptureConcurrently();
+  public boolean isRunningHostFunction();
   public boolean isUsable();
   public java.lang.Object call(java.lang.String, java.lang.Object...) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
   public java.lang.Object evaluate(java.lang.String, java.lang.String) throws org.fogofwarlabs.sc4j.engine.script.ScriptException;
@@ -266,6 +281,13 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptMachineSettings$Bui
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptMemoryException extends org.fogofwarlabs.sc4j.engine.script.ScriptException {
 }
 
+public final class org.fogofwarlabs.sc4j.engine.script.ScriptNamespace {
+  public java.lang.String getName();
+  public java.lang.String getPath();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptNamespace createNamespace(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.script.ScriptNamespace defineFunction(java.lang.String, int, org.fogofwarlabs.sc4j.engine.script.ScriptFunction);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptNull {
   public java.lang.String toString();
   public static final org.fogofwarlabs.sc4j.engine.script.ScriptNull INSTANCE;
@@ -293,6 +315,16 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptPlainValueUtils {
   public static byte[] encode(java.lang.Object);
   public static final int MAXIMUM_DEPTH = 64;
   public static java.lang.Object decode(byte[]);
+}
+
+public final class org.fogofwarlabs.sc4j.engine.script.ScriptRefusalException extends java.lang.RuntimeException {
+  public java.util.Map<java.lang.String, java.lang.Object> getProperties();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptErrorType getErrorType();
+  public org.fogofwarlabs.sc4j.engine.script.ScriptRefusalException setProperty(java.lang.String, java.lang.Object);
+  public org.fogofwarlabs.sc4j.engine.script.ScriptRefusalException(org.fogofwarlabs.sc4j.engine.script.ScriptErrorType, java.lang.String);
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptRefusalException newError(java.lang.String, java.lang.Object...);
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptRefusalException newRangeError(java.lang.String, java.lang.Object...);
+  public static org.fogofwarlabs.sc4j.engine.script.ScriptRefusalException newTypeError(java.lang.String, java.lang.Object...);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptRuntime implements java.lang.AutoCloseable {
@@ -353,9 +385,11 @@ public final class org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleCond
 }
 
 public final class org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition {
+  public org.fogofwarlabs.sc4j.engine.script.ScriptNamespace createHostNamespace(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.script.ScriptNamespace createNamespace(java.lang.String);
+  public org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition addPrelude(java.lang.String, java.lang.Class<?>, java.lang.String);
   public org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition addPrelude(java.lang.String, java.lang.String);
-  public org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition defineFunction(java.lang.String, int, org.fogofwarlabs.sc4j.engine.script.ScriptFunction);
-  public org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition definePromiseFunction(java.lang.String, int, org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleOperation);
+  public org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition definePromiseFunction(org.fogofwarlabs.sc4j.engine.script.ScriptNamespace, java.lang.String, int, org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleOperation);
   public org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition setBudget(org.fogofwarlabs.sc4j.engine.script.ScriptBudget);
   public org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleDefinition setMemoryLimit(long);
 }

@@ -50,7 +50,7 @@ final class ControlConsole {
     /**
      * Adds an API after the others.
      *
-     * @param api the functions and preludes
+     * @param api the namespaces and preludes
      * @throws IllegalStateException if {@link #open} was called
      */
     void addApi(@NotNull ScriptConsoleApi api) {

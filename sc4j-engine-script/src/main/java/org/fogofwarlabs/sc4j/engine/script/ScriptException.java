@@ -13,6 +13,9 @@ import java.io.Serial;
  * Thrown by a host function, it becomes an error in the calling script: of the type that its error name names ({@link ScriptErrorType}) with
  * its error message, or an {@code Error} with its message for any other name or none. A host creates one with a message and an error type;
  * the machine alone creates those with a script stack and its subclasses, which report what only the machine knows.
+ * <p>
+ * A host function throws it for a call that the function itself refuses, such as one with an invalid argument. Code that does not declare
+ * checked exceptions, and a refusal whose error has properties, use the unchecked {@link ScriptRefusalException}.
  */
 public class ScriptException extends Exception {
     @Serial

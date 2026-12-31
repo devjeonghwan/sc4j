@@ -1520,7 +1520,8 @@ machine.run("main.js", "log('hello');");
 호출:
 
 - `evaluate(fileName, source)`는 전역 코드를 돌리고 완료 값을 돌려주며, `run(fileName, source)`는 돌리고 값을 버리고(함수로 끝나는 스크립트 파일), `call(name, arguments...)`는 전역 함수를 돌립니다.
-- `defineFunction(name, argumentCount, call -> ...)`는 스크립트에 호스트 함수를 주며, 함수는 `ScriptCall`에서 인자를 읽습니다(`getInt`, `getDouble`, `getBoolean`, `getString`, `findPlainValue`, `getObject`).
+- `defineFunction(name, argumentCount, call -> ...)`는 스크립트에 호스트 함수를 주며, 함수는 `ScriptCall`에서 인자를 읽습니다(`getInt`, `getDouble`, `getBoolean`, `getString`, `findPlainValue`, `getObject`). 여러 함수는 스크립트 API로 정의합니다([2.7.6절](#276-스크립트-api)).
+- 호스트 함수가 `ScriptException`이나 `ScriptRefusalException`을 던지면 스크립트에서 오류가 던져집니다. 그 밖의 예외는 호출을 트랩으로 만듭니다.
 - 모든 호출은 머신 자신의 스레드에서 돌고 호출자는 기다립니다. 호스트 함수는 머신을 다시 부를 수 있고, 호출이 도는 동안 다른 것은 머신을 부르지 않습니다.
 - 스크립트의 오류는 오류 이름, 오류 메시지, 스크립트 스택을 가진 `ScriptException`입니다.
 - `checkSyntax(fileName, source)`는 코드를 돌리지 않고 컴파일하며, `ScriptSyntaxProblem`(파일 이름, 오류 이름, 메시지, 줄, 열)을 돌려주고 컴파일되면 `null`입니다.
@@ -1585,30 +1586,74 @@ machine.run("main.js", "log('hello');");
   - `sendEvent(domain, event, parameters)`는 `<도메인>.enable`을 호출한 연결에 이벤트를 보냅니다.
 - 머신은 콘솔 코드가 참가자를 갈라놓을 수 없는 곳(싱글 플레이 게임, 리플레이)에서만 드러내고, 디버그 빌드는 검사기가 붙을 수 있는 동안만 씁니다.
 
-#### 2.7.6 스크립트 콘솔
+#### 2.7.6 스크립트 API
+
+`ScriptApiDefinition`은 모드의 호스트 함수를 객체로 묶어 담고 스크립트 머신에 설치합니다:
+
+```java
+ScriptApiDefinition definition = new ScriptApiDefinition();
+ScriptNamespace unit = definition.createNamespace("game").createNamespace("unit");
+
+unit.defineFunction("getHealth", 1, call -> {
+    Unit found = findUnit(call.getInt(0));
+
+    if (found == null) {
+        throw ScriptRefusalException.newRangeError("No unit has the id {0}.", call.getInt(0)).setProperty("code", "noUnit");
+    }
+
+    return found.getHealth();
+});
+unit.defineFunction("getPosition", 1, call -> readPosition(call.getInt(0)));
+
+definition.addPrelude("game.js", """
+                                 (function () {
+                                     const {getPosition} = game.unit;
+
+                                     game.unit.getPosition = id => Object.freeze(getPosition(id));
+                                 })();
+                                 """);
+definition.install(machine);
+machine.run("main.js", "game.unit.getHealth(5);");
+```
+
+- `createNamespace(name)`은 스크립트의 전역 객체인 `ScriptNamespace`를 만듭니다. `defineFunction`은 거기에 함수를, `createNamespace`는 안쪽 객체를 더합니다. `createHostNamespace(name)`은 프렐류드만 쓸 수 있는 객체를 만듭니다.
+- `addPrelude(fileName, source)`는 머신마다 한 번 실행되는 모드의 스크립트 코드(프렐류드)를 더합니다. `addPrelude(fileName, owner, resourceName)`은 클래스 옆의 리소스에서 코드를 읽습니다.
+- 프렐류드가 실행되는 동안 전역 객체 `host`가 모든 네임스페이스를 속성으로 가지며(`host.game`), 프렐류드는 멤버를 바꾸거나 더할 수 있습니다. 그 뒤 `host`는 제거되고, 스크립트의 네임스페이스와 그 안쪽 객체는 동결됩니다. 멤버는 열거되지 않습니다.
+- `install(machine)`은 머신의 예산 안에서 실행됩니다. 프렐류드가 실패하거나 스크립트에 네임스페이스와 같은 이름의 전역이 이미 있으면 `ScriptException`을 던집니다. 스크립트를 실행하기 전에 설치하세요.
+- 정의 하나를 여러 머신에 설치할 수 있습니다. 그래서 함수가 특정 머신의 상태를 가지고 있으면 안 됩니다. `call.getMachine()`이 호출한 머신을 반환합니다.
+- `getFunctionSignatures()`와 `getPreludes()`는 내용을 정의한 순서대로 반환합니다. 저장 게임의 확인값 계산 등에 씁니다.
+- `isHostFile(fileName)`은 파일이 정의에 속하는지를 반환합니다. `ScriptDebugger.setSkippedFiles`에 넘기고 `ScriptInspectorTarget.isHostFile`에 쓰세요.
+
+함수의 예외:
+
+| 예외 | 스크립트에서의 결과 |
+|---|---|
+| `ScriptException` | 그 종류와 메시지의 오류. 잘못된 인수 등으로 함수 자신이 호출을 거절할 때 씁니다. |
+| `ScriptRefusalException` | 그 종류와 메시지, `setProperty`로 정한 속성을 가진 오류. 비검사 예외이므로 함수가 호출하는 코드에서도 던질 수 있습니다. |
+| 그 밖의 `RuntimeException` | 스크립트의 네임스페이스에서는 함수의 경로와 메시지를 가진 `Error`(예: `game.unit.getHealth failed: ...`). 함수와 머신마다 한 번 로그에 남습니다. 호스트 네임스페이스에서는 호출이 트랩이 됩니다. |
+| Java의 `Error` | 호출이 트랩이 됩니다. |
+
+스크립트가 받을 수 없는 결과도 두 종류의 네임스페이스 모두에서 호출을 트랩으로 만듭니다.
+
+#### 2.7.7 스크립트 콘솔
 
 - `ScriptConsole`(`org.fogofwarlabs.sc4j.engine.script.console`)은 `ScriptInspector`의 연결로 받은 코드를 실행하는 별도의 스크립트 머신입니다. 외부 프로그램이 보내는 테스트 코드 등에 씁니다.
 - `ScriptConsole.open(name, work, inspector, apis)`은 스크립트 런타임을 시작하고 검사기의 대상이 됩니다. 검사기의 서버가 돌고 있어야 합니다. wasmtime 라이브러리가 없으면 `IOException`을 던집니다.
 - 콘솔은 게임의 일부가 아닙니다. 저장 게임, 리플레이, 스냅샷, 상태 해시에 들어가지 않으며, 게임이 바뀌어도 `close()`를 호출할 때까지 열려 있습니다.
 - `ScriptConsoleApi`는 스크립트 코드가 쓸 함수를 정의합니다. `define(definition)`에서 `ScriptConsoleDefinition`의 메서드를 호출합니다:
-  - `defineFunction(name, argumentCount, function)`: 결과를 바로 반환하는 함수. 모드의 스레드가 막혀 있는 동안 실행되므로 모드의 상태를 읽어도 됩니다. 함수가 던진 예외는 스크립트에서 오류로 던져집니다;
-  - `definePromiseFunction(name, argumentCount, operation)`: 프로미스를 반환하는 함수. `operation`은 호출(`ScriptConsoleCall`. `getArguments()`가 인수를 줌)과 `ScriptConsolePromise`를 받아 요청을 저장하기만 합니다. 모드가 나중에 요청을 처리한 뒤 프로미스의 `resolve(value)`나 `reject(message)`를 호출합니다;
-  - `addPrelude(fileName, source)`: 시작할 때 한 번 실행되는 스크립트 코드(프렐류드);
-  - `setBudget`과 `setMemoryLimit`: 제한. 기본값은 호출마다 5,000,000스텝, 메모리 64 MiB입니다.
-- 이 함수들은 프렐류드에서만 쓸 수 있습니다. 연결의 코드는 프렐류드가 `globalThis`에 정의한 속성을 쓸 수 있습니다:
+  - `createNamespace(name)`, `createHostNamespace(name)`, `addPrelude(...)`: 콘솔의 스크립트 API. 규칙은 [2.7.6절](#276-스크립트-api)과 같습니다. 함수는 모드의 스레드가 막혀 있는 동안 실행되므로 모드의 상태를 읽어도 됩니다;
+  - `definePromiseFunction(namespace, name, argumentCount, operation)`: 프로미스를 반환하는 네임스페이스의 함수. `operation`은 호출(`ScriptConsoleCall`. `getArguments()`가 인수를 줌)과 `ScriptConsolePromise`를 받아 요청을 저장하기만 합니다. 모드가 나중에 요청을 처리한 뒤 프로미스의 `resolve(value)`나 `reject(message)`를 호출합니다;
+  - `setBudget`과 `setMemoryLimit`: 제한(예: `ScriptBudget.ofSteps(steps)`). 기본값은 호출마다 5,000,000스텝, 메모리 64 MiB입니다.
+- 프렐류드는 객체 `sc4j`도 쓸 수 있습니다. `host`, `console`, `sc4j`는 네임스페이스의 이름으로 쓸 수 없습니다.
 
 ```java
-ScriptConsoleApi clockApi = definition -> definition.defineFunction("hostReadTime", 0, call -> clock.getTime())
-                                                    .definePromiseFunction("hostWait", 1, (call, promise) -> clock.addWait(call.getArguments().getInt(0), promise))
-                                                    .addPrelude("clock.js", """
-                                                                            (function (hostReadTime, hostWait) {
-                                                                                globalThis.clock = {
-                                                                                    readTime: () => hostReadTime(),
-                                                                                    wait: ticks => hostWait(ticks),
-                                                                                    onStrike: listener => sc4j.on('strike', listener)
-                                                                                };
-                                                                            })(hostReadTime, hostWait);
-                                                                            """);
+ScriptConsoleApi clockApi = definition -> {
+    ScriptNamespace clockNamespace = definition.createNamespace("clock");
+
+    clockNamespace.defineFunction("readTime", 0, call -> clock.getTime());
+    definition.definePromiseFunction(clockNamespace, "wait", 1, (call, promise) -> clock.addWait(call.getArguments().getInt(0), promise));
+    definition.addPrelude("clock.js", "clock.onStrike = listener => sc4j.on('strike', listener);");
+};
 ```
 
 - 이벤트: 프렐류드가 `sc4j.on(event, listener)`로 리스너를 등록하고(반환된 함수를 호출하면 제거됨), 모드가 `console.sendEvent(event, values...)`를 호출합니다. 리스너가 없는 이벤트는 스크립트를 실행하지 않습니다. 값을 계산하는 비용이 크면 먼저 `isListened(event)`를 확인하세요.
@@ -2327,7 +2372,7 @@ ClientFactory factory = client -> {
 결과: `--control`로 시작하면 모드의 각 게임이 첫 틱 전에 정지하고, 프로그램이 모드의 함수와 메서드를 호출할 수 있습니다.
 
 - `SceneClient.findControl()`은 제어 포트가 있는 클라이언트의 `ClientControl`을 반환하고, 포트가 없으면 `null`을 반환합니다.
-- `addConsoleApi(api)`는 [`ScriptConsoleApi`](#276-스크립트-콘솔)의 함수를 스크립트 코드에 추가합니다. `ClientFactory`가 첫 씬을 만드는 동안에만 호출할 수 있습니다.
+- `addConsoleApi(api)`는 [`ScriptConsoleApi`](#277-스크립트-콘솔)의 함수를 스크립트 코드에 추가합니다. `ClientFactory`가 첫 씬을 만드는 동안에만 호출할 수 있습니다.
 - `sendScriptEvent(event, values...)`는 스크립트 코드가 `control.on(event, listener)`로 추가한 리스너를 호출합니다.
 - `addDomain(domain)`은 `ScriptInspectorDomain`([2.7.5절](#275-디버깅과-devtools))의 메서드를 추가하고, `sendEvent(domain, event, parameters)`는 그 도메인을 켠 연결에 이벤트를 보냅니다. `Game`, `Page`, `Input`, `Runtime`, `Debugger`는 엔진이 쓰는 이름입니다.
 - `getState()`, `getTick()`, `findEnd()`는 표시된 게임의 상태를 반환합니다. `SimulationControlListener`(`addListener`)는 틱마다, 그리고 게임이 끝날 때마다 호출됩니다.

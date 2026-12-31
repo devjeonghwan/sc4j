@@ -5,7 +5,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Represents the type of an error that a host function throws in the calling script
- * ({@link ScriptException#ScriptException(ScriptErrorType, String)}): the built-in error constructor whose instance the script catches.
+ * ({@link ScriptException#ScriptException(ScriptErrorType, String)}, {@link ScriptRefusalException}): the built-in error constructor whose
+ * instance the script catches.
  */
 public enum ScriptErrorType {
     /**

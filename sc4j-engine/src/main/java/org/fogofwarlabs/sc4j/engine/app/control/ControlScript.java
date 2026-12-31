@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.script.ScriptCall;
 import org.fogofwarlabs.sc4j.engine.script.ScriptErrorType;
 import org.fogofwarlabs.sc4j.engine.script.ScriptException;
+import org.fogofwarlabs.sc4j.engine.script.ScriptNamespace;
 import org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleApi;
 import org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleCall;
 import org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleCondition;
@@ -15,14 +16,12 @@ import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector;
 import org.fogofwarlabs.sc4j.engine.session.SimulationAdvance;
 import org.jetbrains.annotations.NotNull;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
- * Defines the object {@code control} of the script code ({@code control.js}, declared in {@code control.d.ts}). The functions that return a
- * promise add {@link ControlOperation} instances to the {@link ControlOperations} of the client; the other functions read the state of the game.
+ * Defines the namespace {@code control} of the script code, declared in {@code control.d.ts}. The functions that return a promise add
+ * {@link ControlOperation} instances to the {@link ControlOperations} of the client; the other functions read the state of the game. The prelude
+ * {@code control.js} replaces the functions with optional arguments.
  */
 final class ControlScript implements ScriptConsoleApi {
     private static final @NotNull String PRELUDE_NAME = "control.js";
@@ -56,18 +55,6 @@ final class ControlScript implements ScriptConsoleApi {
          * @throws ScriptException if an argument is invalid
          */
         @NotNull Runnable read(@NotNull ScriptCall arguments) throws ScriptException;
-    }
-
-    private static @NotNull String readPrelude() {
-        try (InputStream input = ControlScript.class.getResourceAsStream(PRELUDE_NAME)) {
-            if (input == null) {
-                throw Exceptions.newIllegalStateException("The resource {0} is missing.", PRELUDE_NAME);
-            }
-
-            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException exception) {
-            throw Exceptions.newUncheckedIOException(exception);
-        }
     }
 
     private static int readTicks(@NotNull ScriptCall arguments, int index) throws ScriptException {
@@ -161,45 +148,50 @@ final class ControlScript implements ScriptConsoleApi {
 
 
     /**
-     * Adds the functions and preludes of the API to a console that opens.
+     * Adds the namespaces, functions and preludes of the API to the definition of a console.
      *
      * @param definition the definition of the console
      */
     @Override
     public void define(@NotNull ScriptConsoleDefinition definition) {
-        definition.defineFunction("getGameState", 0, arguments -> this.game.describeState())
-                  .defineFunction("getGameTick", 0, arguments -> this.game.getTick())
-                  .defineFunction("getGameStateHash", 0, arguments -> this.computeStateHash());
+        ScriptNamespace control = definition.createNamespace("control");
 
-        this.defineOperation(definition, "holdGame", 0, (call, reply) -> this.game.createHold(reply));
-        this.defineOperation(definition, "resumeGame", 0, (call, reply) -> this.game.createResume(reply));
-        this.defineOperation(definition, "advanceGame", 3, this::createAdvance);
-        this.defineOperation(definition, "quitClient", 0, (call, reply) -> this.game.createQuit(reply));
+        control.defineFunction("getState", 0, arguments -> this.game.describeState())
+               .defineFunction("getTick", 0, arguments -> this.game.getTick())
+               .defineFunction("getStateHash", 0, arguments -> this.computeStateHash());
 
-        this.defineInput(definition, "movePointer", 2, this::readPointerMove);
-        this.defineInput(definition, "pressButton", 4, this::readButtonPress);
-        this.defineInput(definition, "releaseButton", 4, this::readButtonRelease);
-        this.defineInput(definition, "scrollWheel", 4, this::readScroll);
-        this.defineInput(definition, "pressKey", 2, this::readKeyPress);
-        this.defineInput(definition, "releaseKey", 2, this::readKeyRelease);
-        this.defineInput(definition, "typeText", 1, this::readText);
+        this.defineOperation(definition, control, "hold", 0, (call, reply) -> this.game.createHold(reply));
+        this.defineOperation(definition, control, "resume", 0, (call, reply) -> this.game.createResume(reply));
+        this.defineOperation(definition, control, "advance", 3, this::createAdvance);
+        this.defineOperation(definition, control, "quit", 0, (call, reply) -> this.game.createQuit(reply));
 
-        this.defineOperation(definition, "holdKey", 3, this::createKeyPress);
-        this.defineOperation(definition, "holdButton", 5, this::createClick);
+        this.defineInput(definition, control, "movePointer", 2, this::readPointerMove);
+        this.defineInput(definition, control, "pressButton", 4, this::readButtonPress);
+        this.defineInput(definition, control, "releaseButton", 4, this::readButtonRelease);
+        this.defineInput(definition, control, "scroll", 4, this::readScroll);
+        this.defineInput(definition, control, "pressKey", 2, this::readKeyPress);
+        this.defineInput(definition, control, "releaseKey", 2, this::readKeyRelease);
+        this.defineInput(definition, control, "typeText", 1, this::readText);
 
-        this.defineOperation(definition, "takePicture", 1, (call, reply) -> this.page.createNamedPicture(reply, call.getArguments().getString(0)));
+        this.defineOperation(definition, control, "press", 3, this::createKeyPress);
+        this.defineOperation(definition, control, "click", 5, this::createClick);
 
-        definition.addPrelude(PRELUDE_NAME, readPrelude());
+        this.defineOperation(definition, control, "screenshot", 1,
+                             (call, reply) -> this.page.createNamedPicture(reply, call.getArguments().getString(0)));
+
+        definition.addPrelude(PRELUDE_NAME, ControlScript.class, PRELUDE_NAME);
     }
 
-    private void defineOperation(@NotNull ScriptConsoleDefinition definition, @NotNull String name, int argumentCount,
-                                 @NotNull OperationFactory factory) {
-        definition.definePromiseFunction(name, argumentCount,
+    private void defineOperation(@NotNull ScriptConsoleDefinition definition, @NotNull ScriptNamespace namespace,
+                                 @NotNull String name, int argumentCount, @NotNull OperationFactory factory) {
+        definition.definePromiseFunction(namespace, name, argumentCount,
                                          (call, promise) -> this.operations.add(factory.create(call, new PromiseReply(this.inspector, promise))));
     }
 
-    private void defineInput(@NotNull ScriptConsoleDefinition definition, @NotNull String name, int argumentCount, @NotNull InputReader reader) {
-        this.defineOperation(definition, name, argumentCount, (call, reply) -> ControlAction.of(reply, reader.read(call.getArguments())));
+    private void defineInput(@NotNull ScriptConsoleDefinition definition, @NotNull ScriptNamespace namespace,
+                             @NotNull String name, int argumentCount, @NotNull InputReader reader) {
+        this.defineOperation(definition, namespace, name, argumentCount,
+                             (call, reply) -> ControlAction.of(reply, reader.read(call.getArguments())));
     }
 
     private @NotNull String computeStateHash() throws ScriptException {

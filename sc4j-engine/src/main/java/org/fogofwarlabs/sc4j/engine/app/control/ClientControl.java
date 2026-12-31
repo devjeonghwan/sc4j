@@ -115,10 +115,10 @@ public final class ClientControl {
     }
 
     /**
-     * Adds functions and preludes to the script console, after those of the object {@code control}. Must be called while the mod's factory
+     * Adds namespaces and preludes to the script console, after those of the object {@code control}. Must be called while the mod's factory
      * creates the first scene, before the console opens.
      *
-     * @param api the functions and preludes
+     * @param api the namespaces and preludes
      * @throws IllegalStateException if the console was opened already
      */
     public void addConsoleApi(@NotNull ScriptConsoleApi api) {

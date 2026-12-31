@@ -1,24 +1,15 @@
-// The prelude of ScriptConsole. Defines the global object console, the object sc4j for the preludes of the APIs and the functions that Java
-// calls. The global names with a dot are not identifiers and cannot collide with declared names. This prelude deletes its own host functions;
-// sc4j.removeFunctions deletes the functions of the APIs after all preludes ran.
+// The prelude of ScriptConsole, which runs before the preludes of the APIs. Defines the global object console, the object sc4j for the preludes
+// of the APIs and the functions that Java calls, and replaces the functions that return a promise. The global names with a dot are not
+// identifiers and cannot collide with declared names.
 (function () {
     'use strict';
 
     const LONGEST_TEXT = 10000;
 
-    const takeFunction = name => {
-        const taken = globalThis[name];
-
-        delete globalThis[name];
-
-        return taken;
-    };
     const hideGlobal = (name, value) => Object.defineProperty(globalThis, name, {value: value});
 
-    const writeLine = takeFunction('sc4j.writeLine');
-    const reportError = takeFunction('sc4j.reportError');
-    const reportListened = takeFunction('sc4j.reportListened');
-    const createConditionId = takeFunction('sc4j.createConditionId');
+    const {writeLine, reportError} = host.console;
+    const {reportListened, createConditionId, getPromiseFunctions} = host.sc4j;
 
     // Returns the text of a value: a string unchanged, an error with its stack, any other value as JSON, or the result of String() if
     // JSON.stringify throws or returns undefined.
@@ -175,27 +166,20 @@
         }
     });
 
-    // The functions of the APIs by name, with the values that sc4j.addFunction registered.
-    const functions = new Map();
+    // Returns a function that starts an operation of the host and returns its promise. An error of the start rejects the promise.
+    const createPromiseFunction = start => {
+        const promised = (...values) => new Promise((resolve, reject) => {
+            operations.set(start(...values), {resolve: resolve, reject: reject});
+        });
 
-    hideGlobal('sc4j.addFunction', (name, promised) => {
-        if (promised) {
-            const start = globalThis[name];
+        return Object.defineProperties(promised, {name: {value: start.name}, length: {value: start.length}});
+    };
 
-            globalThis[name] = (...values) => new Promise((resolve, reject) => {
-                operations.set(start(...values), {resolve: resolve, reject: reject});
-            });
-        }
+    for (const path of getPromiseFunctions()) {
+        const names = path.split('.');
+        const name = names.pop();
+        const namespace = names.reduce((outer, inner) => outer[inner], host);
 
-        functions.set(name, globalThis[name]);
-    });
-    hideGlobal('sc4j.removeFunctions', () => {
-        for (const [name, defined] of functions) {
-            if (globalThis[name] === defined) {
-                delete globalThis[name];
-            }
-        }
-
-        functions.clear();
-    });
+        namespace[name] = createPromiseFunction(namespace[name]);
+    }
 })();

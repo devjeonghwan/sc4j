@@ -1067,7 +1067,7 @@ client.captureFrame(screenshots.getFreeFile("screenshot.png")).whenCompleteAsync
 - `ClientDisplay`는 창(`getWindow()`)을 주고 화면 모드, 창 크기, 수직 동기화, 메뉴와 게임의 프레임 한도를 바꿉니다(`setDisplayMode`, `setWindowSize`, `setVsync`, `setFrameLimit(FrameContext, limit)`).
 - 이것들과 인터페이스 배율, 음량, 두 번 누름 간격은 엔진 설정이며 바뀌는 즉시 적용됩니다([2.11.4절](#2114-엔진-설정)).
 - 적용되는 프레임 한도는 현재 씬의 `getFrameContext()`의 것입니다(기본값 `MENU`, 게임이나 리플레이 씬은 `GAME`).
-- 씬은 저장된 설정을 바꾸지 않고 잠시 수직 동기화와 프레임 한도를 덮어씁니다(`setVsyncOverride`, `setFrameLimitOverride`. `null`이면 풂. `getAppliedVsync`, `getAppliedFrameLimit`).
+- 모드나 씬은 저장된 설정을 바꾸지 않고 화면 모드, 수직 동기화, 프레임 한도를 덮어씁니다(`setDisplayModeOverride`, `setVsyncOverride`, `setFrameLimitOverride`. `null`이면 풂. `getAppliedDisplayMode`, `getAppliedVsync`, `getAppliedFrameLimit`).
 
 #### 2.5.3 프레임 프로파일
 
@@ -1504,7 +1504,8 @@ machine.run("main.js", "log('hello');");
 
 - `ScriptRuntime.open(work)`는 시스템 속성 `org.fogofwarlabs.sc4j.wasmtime.librarypath`가 가리키는 폴더에서 wasmtime 라이브러리와 미리 컴파일한 QuickJS 빌드를 읽습니다: 설치본의 `lib/natives`(시작 스크립트가 정함)나, 모드 플러그인이 준비해 `run`과 모드의 테스트에 정하는 `build/sc4j-run/script-natives`.
 - 머신의 스레드는 실행의 범위(`ModContext.getWork()`) 같은 주어진 작업 범위에 속합니다.
-- 열기가 라이브러리와 빌드를 읽으므로, 모드는 `load`에서 런타임 하나를 열어 실행 동안 두고, 만든 모든 머신 뒤에 `close`에서 닫습니다. 게임의 시스템이 가진 머신은 게임과 함께 닫히므로(`Game.close()`) 그 시스템은 `AutoCloseable`을 구현합니다. 도구나 테스트도 자기 일 앞뒤로 같게 합니다.
+- 열기가 라이브러리와 빌드를 읽으므로, 모드는 `load`에서 런타임 하나를 열어 실행 동안 두고 `close`에서 닫습니다. 도구나 테스트도 자기 일 앞뒤로 같게 합니다.
+- 닫힌 런타임은 머신을 만들지 않습니다. 열려 있는 머신은 계속 동작하며, 마지막 머신이 닫힐 때 컴파일한 코드를 해제합니다. 게임의 시스템이 가진 머신은 게임과 함께 닫히므로(`Game.close()`) 그 시스템은 `AutoCloseable`을 구현합니다.
 - 한 런타임의 머신은 컴파일한 코드를 함께 쓰며, 런타임은 스레드에 안전합니다.
 - `runtime.createMachine(new ScriptMachineSettings.Builder(seed).build())`는 `ScriptMachine`을 만듭니다.
 - 머신은 무겁습니다: Windows가 시작할 때 확정하는 304 MiB 스택의 스레드 하나와, 스크립트 힙과 함께 커지는 저장소 둘. 머신은 게임마다나 격리된 모드마다 하나 만들며, 유닛이나 플레이어마다 만들지 않습니다.

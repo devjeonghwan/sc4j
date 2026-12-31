@@ -344,6 +344,14 @@ public final class org.fogofwarlabs.sc4j.engine.script.ScriptSnapshot {
   public void restore(org.fogofwarlabs.sc4j.engine.script.ScriptMachine);
 }
 
+public final class org.fogofwarlabs.sc4j.engine.script.ScriptStackFrame {
+  public int getColumn();
+  public int getLine();
+  public java.lang.String findFunctionName();
+  public java.lang.String getFileName();
+  public static java.util.List<org.fogofwarlabs.sc4j.engine.script.ScriptStackFrame> parse(java.lang.String);
+}
+
 public final class org.fogofwarlabs.sc4j.engine.script.ScriptSyntaxProblem {
   public int getColumn();
   public int getLine();

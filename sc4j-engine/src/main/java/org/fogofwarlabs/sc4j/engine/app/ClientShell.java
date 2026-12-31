@@ -112,7 +112,7 @@ public final class ClientShell implements HostApplication {
                 client.start(factory);
                 printControlAddress(client);
 
-                if (display.getDisplayMode() == DisplayMode.WINDOWED) {
+                if (display.getAppliedDisplayMode() == DisplayMode.WINDOWED) {
                     window.center();
                 }
 

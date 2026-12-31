@@ -1067,7 +1067,7 @@ client.captureFrame(screenshots.getFreeFile("screenshot.png")).whenCompleteAsync
 - `ClientDisplay` gives the window (`getWindow()`) and changes display mode, windowed size, vertical sync and the frame limits of menus and games (`setDisplayMode`, `setWindowSize`, `setVsync`, `setFrameLimit(FrameContext, limit)`).
 - These, the interface scale, the volumes and the double-press interval are engine settings, applied as soon as they change ([section 2.11.4](#2114-engine-settings)).
 - The frame limit in effect is the one of the current scene's `getFrameContext()` (`MENU` by default, `GAME` for a game or replay scene).
-- A scene overrides the vertical sync and the frame limit for a while without changing the saved settings (`setVsyncOverride`, `setFrameLimitOverride`; `null` lifts them; `getAppliedVsync`, `getAppliedFrameLimit`).
+- A mod or a scene overrides the display mode, the vertical sync and the frame limit without changing the saved settings (`setDisplayModeOverride`, `setVsyncOverride`, `setFrameLimitOverride`; `null` lifts them; `getAppliedDisplayMode`, `getAppliedVsync`, `getAppliedFrameLimit`).
 
 #### 2.5.3 Frame profile
 
@@ -1504,7 +1504,8 @@ Result: the script runs on the machine's own thread and calls the host function;
 
 - `ScriptRuntime.open(work)` loads the wasmtime library and the precompiled QuickJS build from the folder that the system property `org.fogofwarlabs.sc4j.wasmtime.librarypath` names: `lib/natives` of an install, set by its start script, or `build/sc4j-run/script-natives`, which the mod plugin stages and sets for `run` and the mod's tests.
 - The machines' threads belong to the given work scope, such as the run's (`ModContext.getWork()`).
-- Opening loads the library and the build, so a mod opens one runtime in `load`, keeps it for its run and closes it in `close` after every machine it created; a machine that a system of a game holds closes with the game (`Game.close()`), so the system implements `AutoCloseable`; a tool or a test does the same around its work.
+- Opening loads the library and the build, so a mod opens one runtime in `load`, keeps it for its run and closes it in `close`; a tool or a test does the same around its work.
+- A closed runtime creates no machine. Its open machines keep running, and the compiled code is freed when the last of them closes. A machine that a system of a game holds closes with the game (`Game.close()`), so the system implements `AutoCloseable`.
 - The machines of one runtime share the compiled code, and a runtime is thread-safe.
 - `runtime.createMachine(new ScriptMachineSettings.Builder(seed).build())` creates a `ScriptMachine`.
 - A machine is heavy: a thread with a stack of 304 MiB, which Windows commits at its start, and two stores whose memory grows with the script heap. Create one machine per game or per isolated mod, never one per unit or player.

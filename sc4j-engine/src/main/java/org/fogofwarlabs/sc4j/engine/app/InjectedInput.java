@@ -13,10 +13,14 @@ import java.util.function.LongSupplier;
  * Makes the input events of a program that drives a client, such as an input script, and hands them on as window input. It keeps the pointer, where
  * the button and wheel events happen, and the keys and buttons the program holds down. Positions are framebuffer pixels and may lie outside the
  * picture, as a pointer can leave the window.
+ * <p>
+ * Its button presses are paired into double presses together with those of the window, or apart from them so that the presses of the person do
+ * not change those of the program.
  */
 @ApiStatus.Internal
 public final class InjectedInput {
     private final @NotNull InputListener listener;
+    private final @NotNull DoublePressDetector windowPresses;
     private final @NotNull DoublePressDetector doublePresses;
     private final @NotNull LongSupplier clock;
 
@@ -30,12 +34,14 @@ public final class InjectedInput {
      * Creates an {@link InjectedInput} instance with the pointer in the top left corner and nothing held down.
      *
      * @param listener      receives the events, their positions in framebuffer pixels
-     * @param doublePresses pairs the button presses into double presses
+     * @param windowPresses pairs the button presses of the window; its interval and distance hold here too
+     * @param pairedApart   {@code true} to pair the presses of the program apart from those of the window, {@code false} to pair them together
      * @param clock         the clock of the button presses in milliseconds
      */
-    InjectedInput(@NotNull InputListener listener, @NotNull DoublePressDetector doublePresses, @NotNull LongSupplier clock) {
+    InjectedInput(@NotNull InputListener listener, @NotNull DoublePressDetector windowPresses, boolean pairedApart, @NotNull LongSupplier clock) {
         this.listener      = listener;
-        this.doublePresses = doublePresses;
+        this.windowPresses = windowPresses;
+        this.doublePresses = pairedApart ? new DoublePressDetector() : windowPresses;
         this.clock         = clock;
 
         this.heldKeys    = EnumSet.noneOf(Key.class);
@@ -123,6 +129,9 @@ public final class InjectedInput {
      * @param modifiers the modifier mask ({@link KeyModifier#getMask()} bits)
      */
     public void pressButton(@NotNull PointerButton button, int modifiers) {
+        this.doublePresses.setTimeLimit(this.windowPresses.getTimeLimit());
+        this.doublePresses.setDistanceLimit(this.windowPresses.getDistanceLimit());
+
         boolean doublePress = this.doublePresses.press(button, this.clock.getAsLong(),
                                                        (int) Math.floor(this.pointerX), (int) Math.floor(this.pointerY));
 

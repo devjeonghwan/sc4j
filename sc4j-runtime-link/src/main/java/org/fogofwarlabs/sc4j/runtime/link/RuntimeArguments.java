@@ -36,8 +36,7 @@ import java.util.*;
  * Only {@code --setting}, {@code --seed} and {@code --allow} may be given more than once. A setting, a node address, a game to join and a translation
  * device are kept as written. {@code --task} runs a task of the mod instead of its client; {@code --input-script} feeds the client's input from a
  * script file, {@code --control} lets a program drive the client in its place, and {@code --hidden} runs the client without showing its window and
- * without sound; the three take no task.
- * {@code --tool} runs a tool of the mod and takes none of these options.
+ * without sound; the three take no task. {@code --tool} runs a tool of the mod and takes none of these options.
  */
 public final class RuntimeArguments {
     /**

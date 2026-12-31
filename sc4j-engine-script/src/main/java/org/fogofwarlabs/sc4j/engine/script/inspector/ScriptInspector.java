@@ -31,14 +31,14 @@ import java.util.regex.Pattern;
  * DevTools waits in a queue until the host calls {@link #runRequests} on its thread between the calls of the machine, or until a pause of the
  * debugger ({@link InspectorDebugger}); it runs there and its answer goes back on the session's thread. The host sends the log messages and
  * uncaught errors of the target with {@link #sendConsoleMessage} and {@link #sendException}. A connection that reads too slowly loses the
- * oldest console messages; one line counts them.
+ * oldest console messages; one line counts them. When {@value InspectorOutput#MESSAGE_LIMIT} answers and events wait for a connection, it is closed.
  * <p>
  * The host may add domains of its own to the protocol ({@link #addDomain}). Their requests run in {@link #runRequests} too, in one order with
  * the console code, also while no target is attached, but never within a pause of the debugger.
  * <p>
- * The host's thread calls {@link #attach}, {@link #detach}, {@link #runRequests}, {@link #sendConsoleMessage} and {@link #sendException}; any
- * thread calls the other methods. The server's accept loop, connections and session writers run on the blocking lane of a child scope of the inspector's work
- * scope, which {@link #stop} closes.
+ * The host's thread calls {@link #attach}, {@link #detach}, {@link #runRequests}, {@link #failAwaited}, {@link #sendConsoleMessage} and
+ * {@link #sendException}; any thread calls the other methods. The server's accept loop, connections and session writers run on the blocking lane
+ * of a child scope of the inspector's work scope, which {@link #stop} closes.
  */
 @OpenToMods("Only this computer reaches the server. Script code runs in the script machine, and a domain does only what its owner offers.")
 public final class ScriptInspector {
@@ -208,7 +208,7 @@ public final class ScriptInspector {
 
         this.sessions = new CopyOnWriteArrayList<>();
         this.tasks    = new ConcurrentLinkedQueue<>();
-        this.promises = new InspectorPromises();
+        this.promises = new InspectorPromises(this);
         this.domains  = new ConcurrentHashMap<>();
 
         this.requestTimeoutNanoseconds = DEFAULT_REQUEST_TIMEOUT.toNanos();
@@ -523,6 +523,22 @@ public final class ScriptInspector {
 
         if (current != null) {
             this.promises.answerSettled(current);
+        }
+    }
+
+    /**
+     * Tells that a call of a target's machine stopped the code behind an await, for example since the code exceeded the budget, while the
+     * inspector is attached to the target. The requests that wait for a promise now ({@code awaitPromise}) are answered with the error at the
+     * next {@link #runRequests}, except those whose promises settled: the machine cannot tell which promise the code would have settled.
+     *
+     * @param target    the target
+     * @param exception the error of the call
+     */
+    public void failAwaited(@NotNull ScriptInspectorTarget target, @NotNull ScriptException exception) {
+        InspectedTarget current = this.inspected;
+
+        if (current != null && current.getTarget() == target) {
+            this.promises.markStopped(String.valueOf(exception.getMessage()));
         }
     }
 

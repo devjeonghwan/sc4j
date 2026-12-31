@@ -50,8 +50,8 @@ import java.util.concurrent.TimeUnit;
  * that draws no frame (minimized) is not counted; it updates the scenes and waits a short time for window events.
  * <p>
  * The shell of a client that a program controls ({@link SceneClient#findControl()}) prints the address of the control once the client started.
- * While the control works, for example while it advances the game, no frame waits; while it only waits for a request, each frame waits a short
- * time for window events.
+ * While the control works, for example while it advances the game, no frame waits; while it only waits for a request, or for a game that loads
+ * while the window is minimized, each frame waits a short time for window events.
  */
 public final class ClientShell implements HostApplication {
     /**
@@ -82,8 +82,8 @@ public final class ClientShell implements HostApplication {
      * @param factory  the mod's factory of the first scene
      * @param prompt   the prompt of the run, over which the window steps aside
      * @throws ModException             if the mod refuses the launch request
-     * @throws IOException              if a scene cannot read a resource it opens or draws, the input script cannot be read or the control port cannot
-     *                                  be opened
+     * @throws IOException              if a scene cannot read a resource it opens or draws, the input script cannot be read or the control port
+     *                                  cannot be opened
      * @throws IllegalArgumentException if a step of the input script is malformed
      * @throws IllegalStateException    if the window cannot be opened
      */
@@ -218,7 +218,8 @@ public final class ClientShell implements HostApplication {
      * The window first steps aside for a waiting question of the mod or comes back after its answer ({@link ClientUserPrompt#update}). The window
      * events were polled before; the client runs its frame on the framebuffer, which the window presents unless the scene skipped the frame
      * ({@link SceneClient#skipFrame}). While the window has no framebuffer (minimized) the client runs its frame without drawing, and the frame then
-     * waits shortly for window events. A frame after which a control only waits for a request does so too.
+     * waits shortly for window events, unless a control works on more than the load of a game. A frame after which a control only waits for a
+     * request does so too.
      *
      * @return what the frame did
      * @throws IOException if the frame cannot read or write a file it needs
@@ -236,7 +237,7 @@ public final class ClientShell implements HostApplication {
         if (width <= 0 || height <= 0) {
             FrameResult result = this.client.runFrame(this.readTime(), width, height);
 
-            if (control == null || !control.isBusy()) {
+            if (control == null || !control.isBusy() || control.isGameAwaited()) {
                 this.host.waitEvents(MINIMIZED_WAIT_SECONDS);
             }
 

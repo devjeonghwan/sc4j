@@ -34,6 +34,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 /**
  * Runs an offscreen client with a control port and a program connected to it: each wait of the program runs frames of the client, whose host
@@ -53,6 +55,8 @@ final class ControlledClientScenario implements AutoCloseable {
     private static final int WARDEN_SLOT = 0;
     private static final int RAIDER_SLOT = 1;
     private static final int NEUTRAL_SLOT = 2;
+
+    private static final long WAIT_SECONDS = 20L;
 
     /**
      * A scene without a game, which records the times of its updates and the input.
@@ -351,6 +355,35 @@ final class ControlledClientScenario implements AutoCloseable {
     void runFrames(int frames) {
         for (int frame = 0; frame < frames; frame++) {
             this.runFrame();
+        }
+    }
+
+    /**
+     * Runs frames of the client until a condition holds, at most {@value #WAIT_SECONDS} seconds since a program may take part, and fails if it does
+     * not.
+     *
+     * @param condition the condition, tested before each frame
+     */
+    void runUntil(@NotNull BooleanSupplier condition) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
+
+        while (!condition.getAsBoolean()) {
+            Assertions.assertTrue(System.nanoTime() < deadline, "the client did not get there in time");
+
+            this.runFrame();
+        }
+    }
+
+    /**
+     * Waits, without a frame, until no program is connected, at most {@value #WAIT_SECONDS} seconds, and fails if one stays.
+     */
+    void awaitDisconnected() {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
+
+        while (this.getControl().getInspector().isConnected()) {
+            Assertions.assertTrue(System.nanoTime() < deadline, "the program did not disconnect in time");
+
+            Thread.onSpinWait();
         }
     }
 

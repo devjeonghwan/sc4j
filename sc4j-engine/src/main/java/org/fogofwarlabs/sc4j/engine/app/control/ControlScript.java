@@ -52,7 +52,7 @@ final class ControlScript implements ScriptConsoleApi {
         Key key = Key.findOfName(name);
 
         if (key == null) {
-            throw new ScriptException(ScriptErrorType.RANGE_ERROR, "Unknown key: " + name);
+            throw new ScriptException(ScriptErrorType.RANGE_ERROR, Exceptions.format("Unknown key: {0}", name));
         }
 
         return key;
@@ -65,7 +65,7 @@ final class ControlScript implements ScriptConsoleApi {
             case "left" -> PointerButton.LEFT;
             case "right" -> PointerButton.RIGHT;
             case "middle" -> PointerButton.MIDDLE;
-            default -> throw new ScriptException(ScriptErrorType.RANGE_ERROR, "Unknown button: " + name);
+            default -> throw new ScriptException(ScriptErrorType.RANGE_ERROR, Exceptions.format("Unknown button: {0}", name));
         };
     }
 
@@ -81,7 +81,7 @@ final class ControlScript implements ScriptConsoleApi {
                 case "shift" -> KeyModifier.SHIFT.getMask();
                 case "control" -> KeyModifier.CONTROL.getMask();
                 case "alt" -> KeyModifier.ALT.getMask();
-                default -> throw new ScriptException(ScriptErrorType.RANGE_ERROR, "Unknown modifier: " + name);
+                default -> throw new ScriptException(ScriptErrorType.RANGE_ERROR, Exceptions.format("Unknown modifier: {0}", name));
             };
         }
 

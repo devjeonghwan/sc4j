@@ -40,16 +40,17 @@ declare const control: {
     advance(ticks: number, options?: (() => unknown) | { until?: () => unknown; timeLimit?: number }): Promise<AdvanceResult>;
 
     /**
-     * Holds a key down for 2 ticks, or for `ticks`, and lets it go. While no game is held, client frames count instead of ticks. The key types
-     * its character unless control or alt is held.
+     * Holds a key down for 2 ticks, or for `ticks`, and lets it go. With a held game the call runs these ticks itself, and it is an error while
+     * an advance, a press or a click runs. While no game is held, client frames count instead of ticks. The key types its character unless
+     * control or alt is held.
      *
      * @param key the name of the key: "Q", "1", "ENTER", "F5", "KP_1"
      */
     press(key: string, options?: { modifiers?: ControlModifier[]; ticks?: number }): Promise<void>;
 
     /**
-     * Moves the pointer and holds a button down for 2 ticks, or for `ticks`, and lets it go. While no game is held, client frames count instead
-     * of ticks.
+     * Moves the pointer and holds a button down for 2 ticks, or for `ticks`, and lets it go. With a held game the call runs these ticks itself,
+     * and it is an error while an advance, a press or a click runs. While no game is held, client frames count instead of ticks.
      *
      * @param x the column in pixels of the picture, from the left
      * @param y the row in pixels of the picture, from the top

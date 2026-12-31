@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.app.control.ClientControl;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommand;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.hud.WaitingDialog;
@@ -18,6 +19,7 @@ import org.fogofwarlabs.sc4j.engine.net.room.GameChat;
 import org.fogofwarlabs.sc4j.engine.net.room.RoomSession;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
+import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -198,7 +200,8 @@ public final class NetworkGameScene extends SessionScene {
      * Runs the session for the time since the last update.
      * <p>
      * Runs the ticks due once every machine is ready and until the game is over ({@link RoomSession#runDueTicks(long)}), shows the received chat
-     * lines and, once the game is decided ({@link RoomSession#isDecided()}), shows its outcome. A network failure leaves the game.
+     * lines and, once the game is decided ({@link RoomSession#isDecided()}), shows its outcome. A network failure leaves the game, which ends
+     * with an error for a control ({@link SceneClient#findControl()}).
      *
      * @param elapsedMilliseconds the time since the last update in milliseconds
      */
@@ -214,6 +217,7 @@ public final class NetworkGameScene extends SessionScene {
         } catch (UncheckedIOException exception) {
             LOGGER.warning("NETWORK GAME FAILED: {0}", exception.getMessage());
 
+            this.tellFailure(exception);
             this.leave();
 
             return;
@@ -225,6 +229,19 @@ public final class NetworkGameScene extends SessionScene {
 
         if (decided) {
             this.decide();
+        }
+    }
+
+    /**
+     * Tells the control of the client that the game ended with an error.
+     */
+    private void tellFailure(@NotNull UncheckedIOException failure) {
+        ClientControl control = this.getStandard().getClient().findControl();
+
+        if (control != null) {
+            String message = String.valueOf(failure.getMessage());
+
+            control.getSimulation().end(new SimulationEnd.Builder(SimulationEnd.ERROR_REASON).setMessage(message).build());
         }
     }
 

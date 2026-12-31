@@ -1575,8 +1575,8 @@ Budgets:
   - the files of the mod's own code (`isHostFile`), which stay out of error stacks and whose `toString` and `get`/`is`/`has` methods describe host objects.
 - Console requests wait until the mod calls `runRequests()` on its thread between the machine's calls, or run within a pause of the debugger; `sendConsoleMessage` and `sendException` send the machine's log lines and uncaught errors.
 - A console request that waits longer than five seconds fails; `setRequestTimeout(duration)` changes the time, `null` removes the limit.
-- `Runtime.evaluate` and `Runtime.callFunctionOn` with `awaitPromise` answer when the promise of the code settles, however long it takes. With `returnByValue`, a value that JSON cannot hold is an error.
-- A connection that reads too slowly loses the oldest log lines, and one line counts them; answers, errors and the events of the domains are never dropped.
+- `Runtime.evaluate` and `Runtime.callFunctionOn` with `awaitPromise` answer when the promise of the code settles, however long it takes. Call `failAwaited(target, exception)` when a call of the machine stopped the code behind an await, such as by its budget: the open requests are then answered with that error. With `returnByValue`, a value that JSON cannot hold is an error.
+- A connection that reads too slowly loses the oldest log lines, and one line counts them; answers, errors and the events of the domains are never dropped, and when 10,000 of them wait, the connection is closed.
 - `addDomain(ScriptInspectorDomain)` adds a domain of the mod to the protocol. A client calls its methods as `<domain>.<method>`:
   - `handleRequest` gets each request (`ScriptInspectorRequest`) on the thread of `runRequests()`, also while no target is attached, but never within a pause of the debugger;
   - `getText`, `getInt`, `getNumber` and `getFlag` read the parameters, and a wrong one answers the request with an error that names it;
@@ -1615,6 +1615,7 @@ ScriptConsoleApi clockApi = definition -> definition.defineFunction("hostReadTim
 - One thread of the mod opens and closes the console, calls `runRequests()`, sends the events, tests the conditions and settles the promises. The functions themselves cannot send an event or settle a promise.
 - `console.log` and its relatives send log lines to the connection only, not to the log file.
 - An error of a listener reaches the connection as an exception, and the other listeners run. When a listener exceeds a limit, the console removes all listeners of that event and says so in a log line.
+- When the code behind an `await` exceeds a limit, every open request with `awaitPromise` is answered with that error, since the machine cannot tell which promise the code would have settled.
 - Names declared with `var` and `function` stay for later code and for conditions until the code exceeds a limit; those of `let`, `const` and `class` end with their evaluation. Properties of `globalThis` stay longer.
 - Set `awaitPromise` when code calls an async function; without it an error of the function is lost. A file with an `await` outside of a function is sent as `(async () => {`, the file, a new line and `})()`, also with `awaitPromise`; without a line break before the file the line numbers of errors stay those of the file.
 
@@ -2343,8 +2344,8 @@ Script code (`Runtime.evaluate`) runs in a [script console](#276-script-console)
 | Function | Effect |
 |---|---|
 | `control.advance(ticks, until)` | runs ticks until the function `until`, if given, returns true, and gives `{ticksRun, tick, stoppedBy}`. `{until, timeLimit}` may stand in place of the function. An error of `until` rejects the promise |
-| `control.press(key, {modifiers, ticks})` | holds a key for 2 ticks, or for `ticks`. The key names are those of the input script; `modifiers` is an array of `"shift"`, `"control"` and `"alt"` |
-| `control.click(x, y, {button, modifiers, ticks})` | holds a button (`"left"`, `"right"` or `"middle"`) at a position, just as long |
+| `control.press(key, {modifiers, ticks})` | holds a key for 2 ticks, or for `ticks`. The key names are those of the input script; `modifiers` is an array of `"shift"`, `"control"` and `"alt"`. With a held game the call runs these ticks itself, and it is an error while an advance, a press or a click runs |
+| `control.click(x, y, {button, modifiers, ticks})` | holds a button (`"left"`, `"right"` or `"middle"`) at a position, just as long and under the same rules |
 | `control.screenshot(name)` | sends a picture as the event `Page.screenshotTaken` |
 | `control.on(event, listener)` | calls a function after every tick (`"tick"`, with the tick), at the end of a game (`"ended"`, with the parameters of `Game.ended`) and at the events of the mod; returns a function that ends the listening |
 

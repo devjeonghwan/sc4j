@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.app.control;
 
 import org.fogofwarlabs.sc4j.engine.app.ClientLaunchScenario;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
@@ -15,6 +16,8 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -37,6 +40,30 @@ final class ClientControlTest {
     private static final int SERVER_ERROR = -32000;
     private static final int METHOD_NOT_FOUND = -32601;
     private static final int INVALID_PARAMETERS = -32602;
+
+    /**
+     * A scene that shows its game and then fails to open; it may close itself first.
+     */
+    private static final class BrokenScene extends ControlledClientScenario.RecordingScene {
+        private final @NotNull ControlledClientScenario.GameScene game;
+        private final boolean closing;
+
+        private BrokenScene(@NotNull ControlledClientScenario.GameScene game, boolean closing) {
+            this.game    = game;
+            this.closing = closing;
+        }
+
+        @Override
+        public void open(@NotNull SceneClient context) throws IOException {
+            this.game.open(context);
+
+            if (this.closing) {
+                this.game.close();
+            }
+
+            throw new IOException("no picture");
+        }
+    }
 
     /**
      * Runs a game and returns its state hash after two advances.
@@ -123,9 +150,7 @@ final class ClientControlTest {
             ControlledClientScenario.GameScene scene = scenario.startGame();
             long advance = scenario.getProgram().post("Game.advance", Map.of("ticks", MANY_TICKS));
 
-            while (scene.getTickTimes().size() < TICKS) {
-                scenario.runFrame();
-            }
+            scenario.runUntil(() -> scene.getTickTimes().size() >= TICKS);
 
             Assertions.assertEquals("An advance already runs", scenario.callFailing("Game.advance", Map.of("ticks", 1)).get("message"));
             Assertions.assertEquals("running", scenario.call("Game.getState").get("state"));
@@ -200,6 +225,91 @@ final class ClientControlTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void a_scene_that_fails_after_it_showed_its_game_ends_once_with_an_error(boolean closing, @TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            ControlledClientScenario.RecordingScene menu = new ControlledClientScenario.RecordingScene();
+            ControlledClientScenario.GameScene game = scenario.createGameScene();
+
+            scenario.start(menu);
+
+            long advance = scenario.getProgram().post("Game.advance", Map.of("ticks", TICKS));
+
+            scenario.runUntil(() -> scenario.getControl().isGameAwaited());
+            scenario.getClient().getScenes().switchTo(new BrokenScene(game, closing));
+
+            Map<String, Object> result = DevToolsClientScenario.asObject(scenario.getProgram().awaitAnswer(advance).get("result"));
+
+            Assertions.assertEquals("ended", result.get("stoppedBy"));
+            Assertions.assertEquals("ended", scenario.call("Game.getState").get("state"));
+            Assertions.assertEquals(1, scenario.getProgram().countEvents("Game.ended"));
+
+            Map<String, Object> end = scenario.getProgram().awaitEvent("Game.ended");
+
+            Assertions.assertEquals("error", end.get("reason"));
+            Assertions.assertEquals("no picture", end.get("message"));
+            Assertions.assertSame(menu, scenario.getClient().getScenes().findScene());
+            Assertions.assertTrue(scenario.getControl().isPersonHeard(), "the menu takes the person's input again");
+
+            if (!closing) {
+                game.close();
+            }
+        }
+    }
+
+    @Test
+    void a_scene_that_fails_to_open_leaves_the_game_that_still_shows(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            scenario.startGame();
+            scenario.advance(TICKS);
+            scenario.getClient().getScenes().switchTo(new ControlledClientScenario.RecordingScene() {
+                @Override
+                public void open(@NotNull SceneClient context) throws IOException {
+                    throw new IOException("no map");
+                }
+            });
+
+            Assertions.assertEquals("held", scenario.call("Game.getState").get("state"));
+            Assertions.assertEquals(2L * TICKS, scenario.advance(TICKS).get("tick"));
+            Assertions.assertEquals(0, scenario.getProgram().countEvents("Game.ended"));
+        }
+    }
+
+    @Test
+    void an_advance_waits_for_a_game_only_until_one_shows(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            scenario.start(new ControlledClientScenario.RecordingScene());
+
+            Assertions.assertFalse(scenario.getControl().isGameAwaited());
+
+            scenario.getProgram().post("Game.advance", Map.of("ticks", MANY_TICKS));
+            scenario.runUntil(() -> scenario.getControl().isGameAwaited());
+            scenario.getClient().getScenes().switchTo(scenario.createGameScene());
+
+            Assertions.assertFalse(scenario.getControl().isGameAwaited());
+            Assertions.assertTrue(scenario.getControl().isBusy());
+        }
+    }
+
+    @Test
+    void a_key_pressed_by_a_request_of_a_closed_connection_is_released(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            ControlledClientScenario.GameScene scene = scenario.startGame();
+
+            scenario.getProgram().post("Input.dispatchKeyEvent", Map.of("type", "keyDown", "code", "KeyQ"));
+            scenario.getProgram().close();
+
+            // No frame runs before the connection is gone, so the request runs after it.
+            scenario.awaitDisconnected();
+            scenario.runUntil(() -> scene.getEvents().size() >= 2);
+
+            Assertions.assertEquals(List.of(InputEvent.Type.KEY_PRESSED, InputEvent.Type.KEY_RELEASED),
+                                    scene.getEvents().stream().map(InputEvent::getType).toList());
+            Assertions.assertFalse(scenario.getClient().isKeyDown(Key.Q));
+        }
+    }
+
     @Test
     void a_closed_connection_leaves_the_game_held(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
@@ -213,9 +323,7 @@ final class ClientControlTest {
 
             SimulationControl simulation = scenario.getControl().getSimulation();
 
-            while (simulation.getState() == SimulationControl.State.ADVANCING || scenario.getClient().isKeyDown(Key.Q)) {
-                scenario.runFrame();
-            }
+            scenario.runUntil(() -> simulation.getState() != SimulationControl.State.ADVANCING && !scenario.getClient().isKeyDown(Key.Q));
 
             Assertions.assertEquals(SimulationControl.State.HELD, simulation.getState());
             Assertions.assertFalse(scenario.getClient().isQuitRequested(), "the client goes on");
@@ -359,15 +467,13 @@ final class ClientControlTest {
 
             long advance = scenario.getProgram().post("Game.advance", Map.of("ticks", TICKS));
 
-            while (scenario.getControl().getSimulation().getState() != SimulationControl.State.ADVANCING) {
-                scenario.runFrame();
-            }
+            SimulationControl simulation = scenario.getControl().getSimulation();
+
+            scenario.runUntil(() -> simulation.getState() == SimulationControl.State.ADVANCING);
 
             int before = scene.getDrawnFrames();
 
-            while (scenario.getControl().isBusy() && scenario.getControl().getSimulation().findAdvance() != null) {
-                scenario.runFrame();
-            }
+            scenario.runUntil(() -> simulation.findAdvance() == null);
 
             Assertions.assertEquals(1, scene.getDrawnFrames() - before);
             Assertions.assertNull(scenario.getProgram().awaitAnswer(advance).get("error"));

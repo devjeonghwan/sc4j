@@ -18,8 +18,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Holds the settings the user typed for one run ({@link ModHostOptions#getTypedSettings()}): their values, which take the place of the saved ones, the
- * settings that are left to the settings files, and the folders and files the typed values name, which the mod may read.
+ * Holds the settings the user typed for one run ({@link ModHostOptions#getTypedSettings()}): their values, which take the place of the saved
+ * ones, the settings that are left to the settings files, and the folders and files the typed values name, which the mod may read.
  */
 final class TypedSettings {
     private static final char VALUE_SEPARATOR = '=';

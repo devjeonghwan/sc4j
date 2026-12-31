@@ -15,7 +15,7 @@ import java.util.Set;
 
 /**
  * Hands mouse and key events of a program to a client, with the names and values of the Chrome DevTools Protocol. Positions are pixels of the
- * picture. A key or button that was pressed stays down until it is released.
+ * picture. A key or button that was pressed stays down until it is released ({@link #releaseHeld()}).
  */
 final class InputDomain implements ScriptInspectorDomain {
     private static final @NotNull String NAME = "Input";
@@ -113,6 +113,8 @@ final class InputDomain implements ScriptInspectorDomain {
 
     private final @NotNull InjectedInput input;
 
+    private boolean pressed;
+
     /**
      * Creates an {@link InputDomain} instance.
      *
@@ -120,6 +122,8 @@ final class InputDomain implements ScriptInspectorDomain {
      */
     InputDomain(@NotNull InjectedInput input) {
         this.input = input;
+
+        this.pressed = false;
     }
 
     /**
@@ -163,6 +167,8 @@ final class InputDomain implements ScriptInspectorDomain {
             case "mousePressed" -> {
                 PointerButton button = readButton(request);
 
+                this.pressed = true;
+
                 this.input.movePointer(x, y);
                 this.input.pressButton(button, modifiers);
             }
@@ -196,6 +202,8 @@ final class InputDomain implements ScriptInspectorDomain {
                 if (request.getFlag("autoRepeat", false) || this.input.isKeyDown(key)) {
                     this.input.repeatKey(key, modifiers);
                 } else {
+                    this.pressed = true;
+
                     this.input.pressKey(key, modifiers);
                 }
 
@@ -214,5 +222,18 @@ final class InputDomain implements ScriptInspectorDomain {
      */
     private void typeText(@NotNull String text) {
         text.codePoints().filter(codePoint -> !Character.isISOControl(codePoint)).forEach(this.input::typeCharacter);
+    }
+
+    /**
+     * Releases what is held down if a request pressed a key or button since the last release.
+     */
+    void releaseHeld() {
+        if (!this.pressed) {
+            return;
+        }
+
+        this.pressed = false;
+
+        this.input.releaseAll();
     }
 }

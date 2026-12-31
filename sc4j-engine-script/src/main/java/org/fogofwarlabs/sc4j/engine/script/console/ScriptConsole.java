@@ -25,7 +25,8 @@ import java.util.*;
  * <p>
  * Errors: an error of a listener, or of the code after a settled promise, goes to the connection as an exception, and the owner goes on.
  * When a listener exceeds the budget or the memory, or the machine traps, the console removes every listener of the event, since the machine
- * cannot tell which one ran.
+ * cannot tell which one ran. When the code behind an await does, the requests that wait for a promise are answered with that error, since the
+ * machine cannot tell which promise the code would have settled.
  * <p>
  * Life: the machine keeps its state until the console closes. The names that the connection's code declared with {@code var} and
  * {@code function} stay for its later code and for the conditions, until that code exceeds a limit; properties of {@code globalThis} stay
@@ -127,7 +128,8 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
     private final @NotNull Set<@NotNull String> hostFiles;
 
     /**
-     * The events that code listens to, or listened to when the event was sent the last time.
+     * The events that code listens to, or listened to when the event was sent the last time; not the event that is sent now, unless code
+     * listened to it again meanwhile.
      */
     private final @NotNull Set<@NotNull String> listenedEvents;
     private int nextPromiseId;
@@ -275,7 +277,7 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
             } catch (RuntimeException exception) {
                 LOGGER.exception(LogLevel.ERROR, exception, "SCRIPT CONSOLE: the function {0} failed", functionName);
 
-                throw new ScriptException(functionName + " failed: " + exception.getMessage());
+                throw new ScriptException(Exceptions.format("{0} failed: {1}", functionName, exception.getMessage()));
             } finally {
                 this.functionThread = previous;
             }
@@ -319,25 +321,34 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
         arguments[0] = event;
         System.arraycopy(values, 0, arguments, 1, values.length);
 
+        this.listenedEvents.remove(event);
+
         try {
-            if (this.machine.call(SEND_EVENT, arguments) instanceof Integer count && count == 0) {
-                this.listenedEvents.remove(event);
+            // The count is that before the code behind an await ran, whose new listeners report themselves.
+            if (!(this.machine.call(SEND_EVENT, arguments) instanceof Integer count) || count != 0) {
+                this.listenedEvents.add(event);
             }
         } catch (ScriptException exception) {
             this.report(exception);
-            this.removeListeners(event);
+            this.removeListeners(event, exception);
         }
     }
 
-    private void removeListeners(@NotNull String event) {
+    /**
+     * Removes the listeners of an event whose sending failed.
+     */
+    private void removeListeners(@NotNull String event, @NotNull ScriptException failure) {
         String message = Exceptions.format("The listeners of the event {0} were removed, since one of them exceeded a limit", event);
 
         this.listenedEvents.remove(event);
 
         try {
-            this.machine.call(REMOVE_LISTENERS, event);
+            if (!Boolean.TRUE.equals(this.machine.call(REMOVE_LISTENERS, event))) {
+                this.inspector.failAwaited(this, failure);
+            }
         } catch (ScriptException exception) {
             this.report(exception);
+            this.inspector.failAwaited(this, exception);
         }
 
         LOGGER.warning("SCRIPT CONSOLE: {0}", message);
@@ -368,6 +379,7 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
             this.machine.call(SETTLE, promiseId, failed, value);
         } catch (ScriptException exception) {
             this.report(exception);
+            this.inspector.failAwaited(this, exception);
         }
     }
 

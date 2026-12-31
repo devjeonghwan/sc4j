@@ -1575,8 +1575,8 @@ machine.run("main.js", "log('hello');");
   - 모드 자신의 코드 파일(`isHostFile`). 오류 스택에서 빠지며, 그 `toString`과 `get`/`is`/`has` 메서드가 호스트 객체를 설명합니다.
 - 콘솔 요청은 모드가 자기 스레드에서 머신의 호출 사이에 `runRequests()`를 부를 때까지 기다리거나, 디버거의 일시 정지 안에서 돕니다. `sendConsoleMessage`와 `sendException`은 머신의 로그 줄과 잡히지 않은 오류를 보냅니다.
 - 5초 넘게 기다린 콘솔 요청은 실패합니다. `setRequestTimeout(duration)`으로 시간을 바꾸고, `null`이면 제한이 없습니다.
-- `awaitPromise`를 준 `Runtime.evaluate`와 `Runtime.callFunctionOn`은 코드의 프로미스가 끝날 때 답하며, 얼마나 걸리든 기다립니다. `returnByValue`를 주었는데 JSON으로 나타낼 수 없는 값이면 오류로 답합니다.
-- 너무 느리게 읽는 연결에서는 가장 오래된 로그 줄부터 버려지고, 버려진 줄 수를 알리는 줄이 하나 남습니다. 답과 오류, 도메인의 이벤트는 버려지지 않습니다.
+- `awaitPromise`를 준 `Runtime.evaluate`와 `Runtime.callFunctionOn`은 코드의 프로미스가 끝날 때 답하며, 얼마나 걸리든 기다립니다. 머신의 호출이 `await` 뒤의 코드를 예산 초과 등으로 멈췄으면 `failAwaited(target, exception)`를 부르세요. 기다리던 요청에 그 오류로 답합니다. `returnByValue`를 주었는데 JSON으로 나타낼 수 없는 값이면 오류로 답합니다.
+- 너무 느리게 읽는 연결에서는 가장 오래된 로그 줄부터 버려지고, 버려진 줄 수를 알리는 줄이 하나 남습니다. 답과 오류, 도메인의 이벤트는 버려지지 않으며, 10,000개가 밀리면 연결을 닫습니다.
 - `addDomain(ScriptInspectorDomain)`은 모드의 도메인을 프로토콜에 더합니다. 클라이언트는 그 메서드를 `<도메인>.<메서드>`로 부릅니다:
   - `handleRequest`가 요청(`ScriptInspectorRequest`)을 하나씩 `runRequests()`의 스레드에서 받습니다. 붙은 대상이 없을 때도 받지만, 디버거의 일시 정지 안에서는 받지 않습니다;
   - `getText`, `getInt`, `getNumber`, `getFlag`로 매개변수를 읽습니다. 잘못된 매개변수가 있으면 그 이름을 담은 오류로 요청에 답합니다;
@@ -1589,7 +1589,7 @@ machine.run("main.js", "log('hello');");
 - `ScriptConsole`(`org.fogofwarlabs.sc4j.engine.script.console`)은 `ScriptInspector`의 연결에서 온 코드를 돌리는 별도의 스크립트 머신입니다. 밖에서 모드를 움직이는 테스트 코드 등에 씁니다.
 - `ScriptConsole.open(name, work, inspector, apis)`은 스크립트 런타임을 시작하고 검사기의 대상이 됩니다. 검사기의 서버가 돌고 있어야 합니다. wasmtime 라이브러리가 없으면 `IOException`을 던집니다.
 - 콘솔은 게임의 일부가 아닙니다. 저장 게임, 리플레이, 스냅샷, 상태 해시에 들어가지 않으며, 게임이 몇 번 바뀌어도 `close()`를 부를 때까지 남습니다.
-- `ScriptConsoleApi`는 저마다 코드에 함수를 줍니다. `define(definition)`에서 `ScriptConsoleDefinition`의 메서드를 부릅니다:
+- `ScriptConsoleApi`마다 스크립트가 쓸 함수를 정의합니다. `define(definition)`에서 `ScriptConsoleDefinition`의 메서드를 부릅니다:
   - `defineFunction(name, argumentCount, function)`: 바로 돌아오는 함수. 모드의 스레드가 기다리는 동안 돌므로 모드의 상태를 읽어도 됩니다. 함수가 던진 예외는 스크립트의 오류가 됩니다;
   - `definePromiseFunction(name, argumentCount, operation)`: 프로미스를 돌려주는 함수. 여기서는 할 일을 적어 두기만 하고, 모드가 나중에 그 일을 한 뒤 `ScriptConsolePromise`의 `resolve(value)`나 `reject(message)`를 부릅니다;
   - `addPrelude(fileName, source)`: 시작할 때 한 번 도는 스크립트 코드(프렐류드);
@@ -1612,9 +1612,10 @@ ScriptConsoleApi clockApi = definition -> definition.defineFunction("hostReadTim
 
 - 이벤트: 프렐류드가 `sc4j.on(event, listener)`로 듣고(돌려받은 함수를 부르면 그만 들음), 모드가 `console.sendEvent(event, values...)`를 부릅니다. 듣는 코드가 없는 이벤트는 스크립트를 돌리지 않습니다. 값을 만드는 비용이 크면 먼저 `isListened(event)`를 확인하세요.
 - 조건: `console.createCondition(expression)`은 식을 컴파일하고, `test()`가 그 식을 계산합니다. 프렐류드는 `sc4j.addCondition(function)`으로 함수를 더하고, 모드는 돌려받은 번호로 `getCondition(id)`에서 찾습니다.
-- 콘솔을 열고 닫기, `runRequests()`, 이벤트 보내기, 조건 확인, 프로미스 끝내기는 모드의 한 스레드에서 합니다. 콘솔의 함수 안에서는 이벤트를 보내거나 프로미스를 끝낼 수 없습니다.
+- 콘솔 열기와 닫기, `runRequests()` 호출, 이벤트 보내기, 조건 확인, 프로미스 끝내기는 모두 같은 스레드에서 해야 합니다. 콘솔의 함수 안에서는 이벤트를 보내거나 프로미스를 끝낼 수 없습니다.
 - `console.log` 등의 로그 줄은 연결로만 가고 로그 파일에는 남지 않습니다.
 - 리스너의 오류는 연결에 예외로 전달되고 다른 리스너는 그대로 돕니다. 리스너가 제한을 넘으면 콘솔은 그 이벤트의 리스너를 모두 없애고 로그 줄로 알립니다.
+- `await` 뒤의 코드가 제한을 넘으면 `awaitPromise`로 기다리던 모든 요청에 그 오류로 답합니다. 그 코드가 어느 프로미스를 끝낼 코드였는지 머신은 알 수 없기 때문입니다.
 - `var`와 `function`으로 선언한 이름은 코드가 제한을 넘기 전까지 다음 코드와 조건에서 계속 보입니다. `let`, `const`, `class`의 이름은 그 평가가 끝나면 사라집니다. `globalThis`의 속성은 더 오래 남습니다.
 - async 함수를 부르는 코드에는 `awaitPromise`를 주세요. 주지 않으면 함수의 오류가 사라집니다. 함수 밖에서 `await`를 쓰는 파일은 `(async () => {`, 파일 내용, 줄바꿈, `})()`를 이어 붙여, 역시 `awaitPromise`와 함께 보냅니다. 파일 앞에 줄바꿈이 없어야 오류의 줄 번호가 파일과 맞습니다.
 
@@ -2336,15 +2337,15 @@ ModHost host = TestModHost.open(TestModHost.readManifest(MyMod.class), new MyMod
 - 위치는 화면 그림의 픽셀이며 왼쪽 위에서 셉니다. 누른 키와 버튼은 놓을 때까지 눌려 있습니다.
 - 게임이 멈춰 있거나 요청으로 진행하는 동안에는 창 앞에 있는 사람의 입력을 받지 않습니다. 메뉴에서와 `Game.resume` 뒤에는 받습니다.
 
-프레임 순서: 프레임이 시작할 때 요청을 처리하고, 클라이언트 시간을 옮기고 씬을 갱신한 다음, 프레임 끝에서 답을 보냅니다. 진행하는 동안에는 프레임마다 많아야 한 틱이 돌고 화면을 그리지 않으며, 마지막 프레임만 그린 뒤에 답합니다. 클라이언트 시간은 게임이 멈춰 있으면 서 있고 진행하면 틱의 길이만큼 움직이므로 같은 요청은 어느 컴퓨터에서나 같은 게임이 되며, 보여 주는 게임이 없으면 컴퓨터의 시간을 따릅니다.
+프레임 순서: 프레임이 시작할 때 요청을 처리하고, 클라이언트 시간을 옮기고 씬을 갱신한 다음, 프레임 끝에서 답을 보냅니다. 진행하는 동안에는 프레임마다 많아야 한 틱이 돌고 화면을 그리지 않으며, 마지막 프레임만 그린 뒤에 답합니다. 게임이 멈춰 있는 동안에는 클라이언트 시간도 멈추고, 진행하면 틱의 길이만큼 흐릅니다. 그래서 같은 요청을 보내면 어느 컴퓨터에서나 게임이 똑같이 진행됩니다. 보여 주는 게임이 없을 때는 컴퓨터의 시간을 따릅니다.
 
 스크립트 코드(`Runtime.evaluate`)는 [스크립트 콘솔](#276-스크립트-콘솔)에서 돌며 `control` 객체를 씁니다. 함수는 프로미스를 돌려줍니다:
 
 | 함수 | 하는 일 |
 |---|---|
 | `control.advance(ticks, until)` | 틱을 돌립니다. 함수 `until`을 주면 참을 돌려줄 때 멈춥니다. `{ticksRun, tick, stoppedBy}`를 돌려줍니다. 함수 자리에 `{until, timeLimit}`을 줄 수도 있습니다. `until`의 오류는 프로미스를 거부합니다 |
-| `control.press(key, {modifiers, ticks})` | 키를 2틱 또는 `ticks`만큼 누릅니다. 키 이름은 입력 스크립트와 같고, `modifiers`는 `"shift"`, `"control"`, `"alt"`의 배열입니다 |
-| `control.click(x, y, {button, modifiers, ticks})` | 한 위치에서 버튼(`"left"`, `"right"`, `"middle"`)을 같은 길이만큼 누릅니다 |
+| `control.press(key, {modifiers, ticks})` | 키를 2틱 또는 `ticks`만큼 누릅니다. 키 이름은 입력 스크립트와 같고, `modifiers`는 `"shift"`, `"control"`, `"alt"`의 배열입니다. 멈춰 있는 게임에서는 이 호출이 그만큼 틱을 직접 진행하며, 다른 진행이나 `press`, `click`이 도는 동안 부르면 오류입니다 |
+| `control.click(x, y, {button, modifiers, ticks})` | 한 위치에서 버튼(`"left"`, `"right"`, `"middle"`)을 같은 길이만큼 누릅니다. 규칙은 `press`와 같습니다 |
 | `control.screenshot(name)` | 화면을 이벤트 `Page.screenshotTaken`으로 보냅니다 |
 | `control.on(event, listener)` | 틱마다(`"tick"`, 틱 번호와 함께), 게임이 끝날 때(`"ended"`, `Game.ended`의 매개변수와 함께), 모드의 이벤트마다 함수를 부릅니다. 돌려받은 함수를 부르면 그만 듣습니다 |
 

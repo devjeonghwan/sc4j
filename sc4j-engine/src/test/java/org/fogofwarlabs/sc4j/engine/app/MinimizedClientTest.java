@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs;
 import org.fogofwarlabs.sc4j.engine.resource.text.OutlineFontReader;
+import org.fogofwarlabs.sc4j.engine.session.SimulationAdvance;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -28,6 +29,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Tests the main loop of a client while its window is minimized.
@@ -35,9 +37,11 @@ import java.util.List;
 final class MinimizedClientTest {
     private static final int VISIBLE_UPDATES = 3;
     private static final int HIDDEN_WAITS = 20;
+    private static final int HIDDEN_LIMIT = 1000;
 
     /**
-     * Counts its updates and draws, minimizes the window after its first updates and ends the client once the window is restored.
+     * Counts its updates and draws, minimizes the window after its first updates and ends the client once the window is restored, or after
+     * {@value #HIDDEN_LIMIT} updates in the minimized window.
      */
     private static final class CountingScene implements ClientScene {
         private final @NotNull MinimizingPlatform platform;
@@ -69,6 +73,10 @@ final class MinimizedClientTest {
 
             if (this.platform.minimized) {
                 this.hiddenUpdates++;
+
+                if (this.hiddenUpdates >= HIDDEN_LIMIT && current != null) {
+                    current.requestQuit();
+                }
 
                 return;
             }
@@ -206,5 +214,22 @@ final class MinimizedClientTest {
         Assertions.assertEquals(HIDDEN_WAITS, scene.hiddenUpdates);
         Assertions.assertEquals(0, scene.hiddenDraws);
         Assertions.assertEquals(VISIBLE_UPDATES + 1, scene.visibleUpdates);
+    }
+
+    @Test
+    void run_should_wait_while_a_minimized_client_loads_the_game_of_an_advance(@TempDir @NotNull Path storage) throws ModException, IOException {
+        MinimizingPlatform platform = new MinimizingPlatform();
+        CountingScene scene = new CountingScene(platform);
+        LaunchRequest request = new LaunchRequest.Builder().setControlPort(0).build();
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of())) {
+            ClientShell.run(platform, host.getRun(), request, client -> {
+                Objects.requireNonNull(client.findControl()).getSimulation().advance(new SimulationAdvance.Builder(1).build());
+
+                return scene;
+            }, new ClientUserPrompt(UserPrompt.unavailable(), Runnable::run));
+        }
+
+        Assertions.assertEquals(HIDDEN_WAITS, scene.hiddenUpdates, "each frame waits for window events");
     }
 }

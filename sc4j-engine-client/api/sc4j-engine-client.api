@@ -3368,6 +3368,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.scene.SceneSwitcher$Listene
   public abstract void onOpenFailed(T, java.lang.Exception);
   public abstract void onSwitched(T, T);
   public default void onCoveredSwitched(T, T);
+  public default void onOpening(T);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.client.scene.SceneTransition<S> {

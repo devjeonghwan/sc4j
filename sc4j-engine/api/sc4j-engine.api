@@ -353,6 +353,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.SettingVolume implements org
 
 public final class org.fogofwarlabs.sc4j.engine.app.control.ClientControl {
   public boolean isBusy();
+  public boolean isGameAwaited();
   public boolean isIdle();
   public boolean isPersonHeard();
   public boolean isPictureWanted();
@@ -363,6 +364,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.control.ClientControl {
   public org.fogofwarlabs.sc4j.engine.session.SimulationControl getSimulation();
   public void addConsoleApi(org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleApi);
   public void addDomain(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorDomain);
+  public void beginOpen();
   public void close();
   public void endFrame(boolean);
   public void endUpdate();

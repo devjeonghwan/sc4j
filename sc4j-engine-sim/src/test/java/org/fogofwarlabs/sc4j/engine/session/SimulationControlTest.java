@@ -35,6 +35,7 @@ final class SimulationControlTest {
     private static final int FILM_TICKS_PER_SECOND = 24;
     private static final long SECOND_MILLISECONDS = 1000L;
     private static final long FRAME_MILLISECONDS = 16L;
+    private static final int FRAME_LIMIT = 1000;
 
     private static final int TICKS = 5;
     private static final int LOADING_FRAMES = 7;
@@ -44,7 +45,8 @@ final class SimulationControlTest {
     private static final @NotNull SystemKey<UnsavedSystem> KEY = SystemKey.of("unsaved", UnsavedSystem.class);
 
     /**
-     * Runs the frames of a client: moves the host time, updates the pacer of the played session and notes which frames are drawn.
+     * Runs the frames of a client: moves the host time, updates the pacer of the played session and notes which frames are drawn. It fails after
+     * {@value #FRAME_LIMIT} frames, so a test that runs frames until something happens ends.
      */
     private static final class FrameLoop {
         private final @NotNull SimulationControl control;
@@ -92,6 +94,8 @@ final class SimulationControlTest {
          * Runs one frame with an update of the caller.
          */
         private void runFrame(@NotNull Runnable update) {
+            Assertions.assertTrue(this.frames < FRAME_LIMIT, "the loop ends in time");
+
             this.hostTime += FRAME_MILLISECONDS;
 
             this.control.beginFrame(this.hostTime);

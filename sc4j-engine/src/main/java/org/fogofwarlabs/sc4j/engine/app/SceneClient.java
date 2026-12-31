@@ -159,6 +159,20 @@ public final class SceneClient implements AutoCloseable {
      */
     private final class SwitchLog implements SceneSwitcher.Listener<ClientScene> {
         /**
+         * Called before the switcher opens a scene, which becomes current or covers the current one if it opens.
+         *
+         * @param scene the scene that is opened next
+         */
+        @Override
+        public void onOpening(@NotNull ClientScene scene) {
+            ClientControl driving = SceneClient.this.control;
+
+            if (driving != null) {
+                driving.beginOpen();
+            }
+        }
+
+        /**
          * Called after a scene became current: the switcher opened it and closed the left scene unless it stays open. A scene that covers the
          * current scene ({@link SceneSwitcher#cover}) becomes current with the covered scene as the left scene, which stays open; when it is
          * taken off ({@link SceneSwitcher#uncover}), the covered scene, which is open, becomes current again.
@@ -648,12 +662,13 @@ public final class SceneClient implements AutoCloseable {
         this.layers = new UiLayerStack();
         this.scenes = new SceneSwitcher<>(this, new SwitchLog(), this.layers.getPointerCapture());
 
+        Integer controlPort = request.findControlPort();
+
         this.doublePresses = new DoublePressDetector();
         this.inputHandlers = new CopyOnWriteArrayList<>();
-        this.injectedInput = new InjectedInput(this::handleInput, this.doublePresses, this::readInputTime);
+        this.injectedInput = new InjectedInput(this::handleInput, this.doublePresses, controlPort != null, this::readInputTime);
         this.scriptRoute   = new ScriptRoute();
 
-        Integer controlPort = request.findControlPort();
         ClientControl driving = controlPort != null ? new ClientControl(this, controlPort) : null;
 
         this.control     = driving;
@@ -858,7 +873,9 @@ public final class SceneClient implements AutoCloseable {
 
     /**
      * Returns the detector that pairs the window's button presses into double presses, at the interval
-     * {@link EngineSettings#DOUBLE_PRESS_INTERVAL} and the detector's own distance ({@link DoublePressDetector#setDistanceLimit}).
+     * {@link EngineSettings#DOUBLE_PRESS_INTERVAL} and the detector's own distance ({@link DoublePressDetector#setDistanceLimit}). The presses of
+     * an input script are paired with them; in a client with a control ({@link #findControl()}) the presses of the program are paired apart, at
+     * the same interval and distance.
      *
      * @return the double-press detector
      */
@@ -1702,8 +1719,9 @@ public final class SceneClient implements AutoCloseable {
     /**
      * Disposes resources: stops taking the window's file drops and composition events and disables text input, then closes the layers, then
      * every scene, then a control, which tells the end of the last game and answers the open requests, then gives the window back its own pointer
-     * clip if a drag ran, then ends a session of the profile still running, then closes the upload service, then stops the music and closes its tracks, then cancels the captures of frames that were not drawn, then closes the
-     * client's work scope, stops following the bound volumes and the run's settings, and closes an offscreen display the client made.
+     * clip if a drag ran, then ends a session of the profile still running, then closes the upload service, then stops the music and closes its
+     * tracks, then cancels the captures of frames that were not drawn, then closes the client's work scope, stops following the bound volumes and
+     * the run's settings, and closes an offscreen display the client made.
      */
     @OpenToMods("The window of the game itself.")
     @Override

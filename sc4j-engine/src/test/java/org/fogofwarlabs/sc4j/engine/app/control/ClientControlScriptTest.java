@@ -115,6 +115,26 @@ final class ClientControlScriptTest {
     }
 
     @Test
+    void a_refused_advance_keeps_no_condition(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            scenario.startGame();
+
+            Assertions.assertEquals(List.of("RangeError", "RangeError", "RangeError", "No condition has the id 1"), runValue(scenario, """
+                    const errors = [];
+                    for (const [ticks, options] of [[0, () => true], [1.5, () => true], [1, {until: () => true, timeLimit: 0}]]) {
+                        await control.advance(ticks, options).catch(error => errors.push(error.name));
+                    }
+                    try {
+                        globalThis["sc4j.testCondition"](1);
+                    } catch (error) {
+                        errors.push(error.message);
+                    }
+                    return errors;
+                    """));
+        }
+    }
+
+    @Test
     void a_tick_listener_runs_after_every_tick(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             scenario.startGame();

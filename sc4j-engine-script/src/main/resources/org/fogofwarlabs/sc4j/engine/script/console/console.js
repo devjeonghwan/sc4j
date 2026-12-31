@@ -69,6 +69,8 @@
 
     // The listeners by event, each in an object of its own, so that a function may listen twice.
     const listeners = new Map();
+    // Whether the listeners of an event run, which stays true when a limit stops one of them.
+    let delivering = false;
 
     const on = (event, listener) => {
         if (typeof listener !== 'function') {
@@ -109,6 +111,8 @@
 
     // Calls the listeners of an event and returns the number that is left.
     hideGlobal('sc4j.sendEvent', (event, ...values) => {
+        delivering = true;
+
         for (const entry of [...listeners.get(event) ?? []]) {
             try {
                 const result = entry.listener(...values);
@@ -121,10 +125,18 @@
             }
         }
 
+        delivering = false;
+
         return listeners.get(event)?.size ?? 0;
     });
+    // Removes the listeners of an event and returns whether a limit stopped one of them, not the code behind an await.
     hideGlobal('sc4j.removeListeners', event => {
+        const stopped = delivering;
+
+        delivering = false;
         listeners.delete(event);
+
+        return stopped;
     });
 
     hideGlobal('sc4j.testCondition', id => {

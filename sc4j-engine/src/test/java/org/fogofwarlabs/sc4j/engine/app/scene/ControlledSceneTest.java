@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.app.scene;
 
 import org.fogofwarlabs.sc4j.engine.game.Game;
+import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
@@ -60,6 +61,30 @@ final class ControlledSceneTest {
 
             Assertions.assertEquals(SimulationAdvance.Stop.ENDED, advance(scenario, TICKS).findStop());
             Assertions.assertEquals(SimulationEnd.OUTCOME_REASON, Objects.requireNonNull(getSimulation(scenario).findEnd()).getReason());
+        }
+    }
+
+    @Test
+    void a_game_scene_that_fails_behind_the_loading_scene_ends_with_an_error(@TempDir @NotNull Path storage) throws IOException, ModException {
+        try (GameSceneScenario scenario = new GameSceneScenario(storage, CONTROLLED)) {
+            StandardClient standard = scenario.getStandard();
+            StandardMenuScene menu = scenario.addMenu();
+            GameSetup setup = scenario.createPersonSetup(GameSceneScenario.PERSON_SLOT);
+            SimulationControl simulation = getSimulation(scenario);
+
+            scenario.getLook().setCommandCardFailing(true);
+            scenario.getClient().start(started -> new StandardLoadingScene(standard, setup, new StandardGameScene(standard, setup)));
+
+            Assertions.assertEquals(SimulationAdvance.Stop.ENDED, advance(scenario, 1).findStop());
+
+            for (int frame = 0; frame < FRAME_LIMIT && scenario.getScene() != menu; frame++) {
+                scenario.runFrame(0);
+            }
+
+            Assertions.assertSame(menu, scenario.getScene());
+            Assertions.assertEquals(SimulationControl.State.ENDED, simulation.getState());
+            Assertions.assertEquals(SimulationEnd.ERROR_REASON, Objects.requireNonNull(simulation.findEnd()).getReason());
+            Assertions.assertFalse(simulation.isClockHeld());
         }
     }
 

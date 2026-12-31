@@ -6,14 +6,18 @@ import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomChange;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomMember;
 import org.fogofwarlabs.sc4j.engine.net.room.RoomSession;
+import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
+import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
 import org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork;
 import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.net.discovery.RoomJoin;
+import org.fogofwarlabs.sc4j.net.udp.DatagramEndpoint;
 import org.fogofwarlabs.sc4j.net.udp.LanNetwork;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -24,6 +28,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
@@ -78,10 +83,13 @@ final class NetworkGameSceneTest {
     private static final class StartedRooms {
         private final @NotNull RoomSession<NetworkAddress> host;
         private final @NotNull RoomSession<NetworkAddress> joiner;
+        private final @NotNull DatagramEndpoint hostEndpoint;
 
-        private StartedRooms(@NotNull RoomSession<NetworkAddress> host, @NotNull RoomSession<NetworkAddress> joiner) {
-            this.host   = host;
-            this.joiner = joiner;
+        private StartedRooms(@NotNull RoomSession<NetworkAddress> host, @NotNull RoomSession<NetworkAddress> joiner,
+                             @NotNull DatagramEndpoint hostEndpoint) {
+            this.host         = host;
+            this.joiner       = joiner;
+            this.hostEndpoint = hostEndpoint;
         }
     }
 
@@ -90,7 +98,8 @@ final class NetworkGameSceneTest {
      */
     private static @NotNull StartedRooms startRooms(@NotNull GameSceneScenario first, @NotNull GameSceneScenario second) throws IOException {
         InMemoryDatagramNetwork memory = new InMemoryDatagramNetwork();
-        LanNetwork hostNetwork = new LanNetwork(memory.open());
+        DatagramEndpoint hostEndpoint = memory.open();
+        LanNetwork hostNetwork = new LanNetwork(hostEndpoint);
         RoomSession<NetworkAddress> host = first.hostRoom(hostNetwork, HOST_NAME);
         RoomSession<NetworkAddress> joiner = second.joinRoom(new LanNetwork(memory.open()),
                                                              RoomJoin.direct(hostNetwork.getLocalAddress(), NO_PASSWORD), JOINER_NAME);
@@ -108,7 +117,7 @@ final class NetworkGameSceneTest {
         host.start(SEED);
         waitUntil(() -> joiner.getNetworkGame().isStarted(), poll);
 
-        return new StartedRooms(host, joiner);
+        return new StartedRooms(host, joiner, hostEndpoint);
     }
 
     /**
@@ -227,6 +236,31 @@ final class NetworkGameSceneTest {
 
             Assertions.assertThrows(IllegalStateException.class, () -> first.startNetworkGame(rooms.host));
             Assertions.assertTrue(rooms.host.getNetworkGame().isLeft(), "the failed scene leaves the game and closes the room");
+        }
+    }
+
+    @Test
+    void a_network_failure_ends_a_controlled_game_with_an_error(@TempDir @NotNull Path storage) throws IOException, ModException {
+        LaunchRequest controlled = new LaunchRequest.Builder().setControlPort(0).build();
+
+        try (GameSceneScenario first = new GameSceneScenario(storage.resolve(HOST_NAME), controlled);
+             GameSceneScenario second = new GameSceneScenario(storage.resolve(JOINER_NAME))) {
+            StartedRooms rooms = startRooms(first, second);
+            SimulationControl simulation = Objects.requireNonNull(first.getClient().findControl()).getSimulation();
+
+            first.addMenu();
+            first.startNetworkGame(rooms.host);
+
+            Assertions.assertEquals(SimulationControl.State.RUNNING, simulation.getState());
+
+            rooms.hostEndpoint.close();
+            first.runFrame(GameSceneScenario.TICK_MILLISECONDS);
+
+            SimulationEnd end = Objects.requireNonNull(simulation.findEnd());
+
+            Assertions.assertEquals(SimulationEnd.ERROR_REASON, end.getReason());
+            Assertions.assertFalse(end.getMessage().isEmpty());
+            Assertions.assertTrue(rooms.host.getNetworkGame().isLeft());
         }
     }
 }

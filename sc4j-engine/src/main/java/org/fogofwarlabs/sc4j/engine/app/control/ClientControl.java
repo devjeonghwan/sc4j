@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.script.console.ScriptConsole;
 import org.fogofwarlabs.sc4j.engine.script.console.ScriptConsoleApi;
 import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector;
 import org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorDomain;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SimulationAdvance;
 import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
 import org.fogofwarlabs.sc4j.engine.session.SimulationControlListener;
@@ -48,15 +49,18 @@ public final class ClientControl {
     private static final @NotNull String ENDED_EVENT = "ended";
 
     /**
-     * Holds an end that was not sent yet, with the tick at which the control heard it.
+     * Holds an end that was not sent yet, with the tick at which the control heard it and the session of the game, {@code null} for a game that
+     * was never shown.
      */
     private static final class PendingEnd {
         private final @NotNull SimulationEnd end;
         private final int tick;
+        private final @Nullable GameSession session;
 
-        private PendingEnd(@NotNull SimulationEnd end, int tick) {
-            this.end  = end;
-            this.tick = tick;
+        private PendingEnd(@NotNull SimulationEnd end, int tick, @Nullable GameSession session) {
+            this.end     = end;
+            this.tick    = tick;
+            this.session = session;
         }
     }
 
@@ -81,8 +85,17 @@ public final class ClientControl {
          */
         @Override
         public void onEnded(@NotNull SimulationEnd end) {
-            ClientControl.this.pendingEnds.add(new PendingEnd(end, ClientControl.this.simulation.getTick()));
+            SimulationControl control = ClientControl.this.simulation;
+
+            ClientControl.this.pendingEnds.add(new PendingEnd(end, control.getTick(), control.findSession()));
         }
+    }
+
+    /**
+     * Tells whether two sessions play the same game, as two over the same driver do.
+     */
+    private static boolean isSameGame(@Nullable GameSession first, @Nullable GameSession second) {
+        return first != null && second != null && first.getDriver() == second.getDriver();
     }
 
 
@@ -95,17 +108,19 @@ public final class ClientControl {
     private final @NotNull ScriptInspector inspector;
     private final @NotNull GameDomain gameDomain;
     private final @NotNull PageDomain pageDomain;
+    private final @NotNull InputDomain inputDomain;
 
     private final @NotNull List<@NotNull ScriptConsoleApi> consoleApis;
     private @Nullable ScriptConsole console;
     private boolean consoleOpened;
 
     private final @NotNull List<@NotNull PendingEnd> pendingEnds;
+    private @Nullable GameSession sessionBeforeOpen;
+    private int endsBeforeOpen;
 
     private long hostTime;
     private int framebufferWidth;
     private int framebufferHeight;
-    private boolean connected;
 
     /**
      * Creates a {@link ClientControl} instance whose port is closed ({@link #start()}).
@@ -122,20 +137,22 @@ public final class ClientControl {
         this.simulation = new SimulationControl(true);
         this.operations = new ControlOperations(this.simulation);
 
-        this.inspector  = new ScriptInspector(client.getRun().getContext().getManifest().getId(), client.getWork());
-        this.gameDomain = new GameDomain(this);
-        this.pageDomain = new PageDomain(this);
+        this.inspector   = new ScriptInspector(client.getRun().getContext().getManifest().getId(), client.getWork());
+        this.gameDomain  = new GameDomain(this);
+        this.pageDomain  = new PageDomain(this);
+        this.inputDomain = new InputDomain(client.getInjectedInput());
 
         this.consoleApis   = new ArrayList<>();
         this.console       = null;
         this.consoleOpened = false;
 
-        this.pendingEnds = new ArrayList<>();
+        this.pendingEnds       = new ArrayList<>();
+        this.sessionBeforeOpen = null;
+        this.endsBeforeOpen    = 0;
 
         this.hostTime          = 0L;
         this.framebufferWidth  = 0;
         this.framebufferHeight = 0;
-        this.connected         = false;
 
         this.simulation.addListener(new GameListener());
 
@@ -143,7 +160,7 @@ public final class ClientControl {
         this.inspector.setRequestTimeout(null);
         this.inspector.addDomain(this.gameDomain);
         this.inspector.addDomain(this.pageDomain);
-        this.inspector.addDomain(new InputDomain(client.getInjectedInput()));
+        this.inspector.addDomain(this.inputDomain);
 
         this.consoleApis.add(new ControlScript(this));
     }
@@ -254,6 +271,18 @@ public final class ClientControl {
     @ApiStatus.Internal
     public boolean isBusy() {
         return this.operations.isBusy() || this.simulation.findAdvance() != null;
+    }
+
+    /**
+     * Tells whether an advance waits for the game that the client loads.
+     *
+     * @return {@code true} while an advance is under way and no game is shown, {@code false} otherwise
+     */
+    @ApiStatus.Internal
+    public boolean isGameAwaited() {
+        SimulationAdvance advance = this.simulation.findAdvance();
+
+        return advance != null && advance.findStop() == null && this.simulation.getState() == SimulationControl.State.LOADING;
     }
 
     /**
@@ -371,20 +400,55 @@ public final class ClientControl {
     }
 
     /**
-     * Tells that a scene failed to open. While no game is shown, the game it would have shown ended with
-     * {@link SimulationEnd#ERROR_REASON}.
+     * Tells that a scene is opened next, before it can show a game.
+     */
+    @ApiStatus.Internal
+    public void beginOpen() {
+        this.sessionBeforeOpen = this.simulation.findSession();
+        this.endsBeforeOpen    = this.pendingEnds.size();
+    }
+
+    /**
+     * Tells that the scene of the last {@link #beginOpen()} failed to open. Its game ends once with {@link SimulationEnd#ERROR_REASON}, whether
+     * the scene did not show it yet, still shows it or left it as it failed. A game that was shown before stays, and a game that ended for
+     * another reason than that it was left keeps its end.
      *
      * @param failure what the scene threw
      */
     @ApiStatus.Internal
     public void failOpen(@NotNull Exception failure) {
-        if (this.simulation.findSession() != null) {
+        GameSession shown = this.simulation.findSession();
+
+        if (isSameGame(shown, this.sessionBeforeOpen)) {
+            return;
+        }
+
+        PendingEnd known = shown == null ? this.findEndOfOpen() : null;
+
+        if (known != null && !known.end.getReason().equals(SimulationEnd.LEFT_REASON)) {
             return;
         }
 
         String message = failure.getMessage();
 
+        this.pendingEnds.remove(known);
         this.simulation.end(new SimulationEnd.Builder(SimulationEnd.ERROR_REASON).setMessage(message != null ? message : failure.toString()).build());
+        this.simulation.leave();
+    }
+
+    /**
+     * Finds the end of the game that the scene of the last {@link #beginOpen()} showed and left, or returns {@code null} if it left none.
+     */
+    private @Nullable PendingEnd findEndOfOpen() {
+        for (int index = this.pendingEnds.size() - 1; index >= this.endsBeforeOpen; index--) {
+            PendingEnd pending = this.pendingEnds.get(index);
+
+            if (pending.session != null && !isSameGame(pending.session, this.sessionBeforeOpen)) {
+                return pending;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -401,7 +465,7 @@ public final class ClientControl {
         this.framebufferWidth  = framebufferWidth;
         this.framebufferHeight = framebufferHeight;
 
-        this.updateConnected();
+        this.releaseInput();
         this.operations.beginFrame();
         this.inspector.runRequests();
         this.operations.run();
@@ -415,15 +479,12 @@ public final class ClientControl {
     }
 
     /**
-     * Releases the keys and buttons that programs hold down once the last connection closed.
+     * Releases the keys and buttons that programs hold down while none is connected, also those of a request that ran after its connection
+     * closed.
      */
-    private void updateConnected() {
-        boolean previous = this.connected;
-
-        this.connected = this.inspector.isConnected();
-
-        if (previous && !this.connected) {
-            this.client.getInjectedInput().releaseAll();
+    private void releaseInput() {
+        if (!this.inspector.isConnected()) {
+            this.inputDomain.releaseHeld();
         }
     }
 
@@ -438,6 +499,8 @@ public final class ClientControl {
      */
     @ApiStatus.Internal
     public void endUpdate() {
+        this.sessionBeforeOpen = null;
+
         this.simulation.endUpdate();
         this.cancelOnQuit();
         this.sendEnds();

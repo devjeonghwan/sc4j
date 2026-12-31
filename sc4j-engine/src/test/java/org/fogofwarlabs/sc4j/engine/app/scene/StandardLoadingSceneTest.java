@@ -148,6 +148,23 @@ final class StandardLoadingSceneTest {
     }
 
     @Test
+    void loading_scene_loads_the_game_while_no_frame_is_drawn(@TempDir @NotNull Path storage) throws IOException, ModException {
+        try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
+            StandardClient standard = scenario.getStandard();
+            GameSetup setup = scenario.createPersonSetup(GameSceneScenario.PERSON_SLOT);
+            StandardGameScene game = new StandardGameScene(standard, setup);
+
+            scenario.getClient().start(started -> new StandardLoadingScene(standard, setup, game));
+
+            for (int frame = 0; frame < FAILED_FRAMES; frame++) {
+                scenario.getClient().runFrame(frame * GameSceneScenario.TICK_MILLISECONDS, 0, 0);
+            }
+
+            Assertions.assertSame(game, scenario.getScene(), "a minimized client loads the game too");
+        }
+    }
+
+    @Test
     void loading_scene_advances_the_prepared_tasks_once_a_frame_until_they_finished(@TempDir @NotNull Path storage) throws IOException, ModException {
         try (GameSceneScenario scenario = new GameSceneScenario(storage)) {
             GameSetup setup = scenario.createPersonSetup(GameSceneScenario.PERSON_SLOT);

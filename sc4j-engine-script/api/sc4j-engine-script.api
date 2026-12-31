@@ -381,6 +381,7 @@ public final class org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspector
   public static final java.lang.String HOST = "127.0.0.1";
   public void addDomain(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorDomain);
   public void detach(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget);
+  public void failAwaited(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget, org.fogofwarlabs.sc4j.engine.script.ScriptException);
   public void runRequests();
   public void sendConsoleMessage(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorTarget, org.fogofwarlabs.sc4j.base.log.LogLevel, java.lang.String);
   public void sendEvent(org.fogofwarlabs.sc4j.engine.script.inspector.ScriptInspectorDomain, java.lang.String, java.util.Map<java.lang.String, java.lang.Object>);

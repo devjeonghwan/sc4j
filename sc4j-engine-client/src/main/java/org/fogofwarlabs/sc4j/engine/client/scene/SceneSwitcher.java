@@ -32,6 +32,14 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
      */
     public interface Listener<T> {
         /**
+         * Called before the switcher opens a scene, which becomes current or covers the current one if it opens. The default does nothing.
+         *
+         * @param scene the scene that is opened next
+         */
+        default void onOpening(@NotNull T scene) {
+        }
+
+        /**
          * Called after a scene became current. A covering scene ({@link SceneSwitcher#cover}) becomes current with the covered scene as the left
          * scene; when it is taken off ({@link SceneSwitcher#uncover}), the covered scene becomes current again.
          *
@@ -155,6 +163,7 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
             throw Exceptions.newIllegalStateException("The scene switcher was started already.");
         }
 
+        this.listener.onOpening(first);
         first.open(this.context);
 
         this.scene = first;
@@ -358,12 +367,14 @@ public final class SceneSwitcher<C, S, T extends Scene<C, S>> {
     }
 
     /**
-     * Opens a scene; the listener hears of a failure.
+     * Opens a scene; the listener hears of it before and of a failure.
      *
      * @param next the scene
      * @return {@code true} if the scene opened, {@code false} if it failed to open
      */
     private boolean openScene(@NotNull T next) {
+        this.listener.onOpening(next);
+
         try {
             next.open(this.context);
         } catch (IOException | RuntimeException exception) {

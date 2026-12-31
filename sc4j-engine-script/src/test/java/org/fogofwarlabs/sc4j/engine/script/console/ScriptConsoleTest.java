@@ -8,6 +8,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -35,6 +37,8 @@ final class ScriptConsoleTest {
      */
     private static final long STEP_LIMIT = 200_000L;
     private static final long HARD_FUEL_LIMIT = STEP_LIMIT * 40_000L;
+
+    private static final @NotNull String LIMIT_MESSAGE = "The call reached its step limit";
 
     private static final long OPERATION_TIMEOUT_NANOSECONDS = 10_000_000_000L;
 
@@ -127,6 +131,10 @@ final class ScriptConsoleTest {
         }
 
         Assertions.assertEquals(1, this.waiting.size());
+    }
+
+    private @NotNull Object awaitError(long request) {
+        return DevToolsClientScenario.asObject(this.client.awaitAnswer(request).get("error")).get("message");
     }
 
     private @NotNull String awaitLogLine() {
@@ -229,16 +237,65 @@ final class ScriptConsoleTest {
                                       .startsWith("TypeError: "));
     }
 
-    @Test
-    void code_that_exceeds_the_budget_after_an_await_answers_an_error() {
-        long request = this.postAwaited("(async () => { await wait('a'); for (;;) {} })()");
+    @ParameterizedTest
+    @ValueSource(strings = {"main()", "(async () => { const step = main(); await step; })()", "var test = main(); test"})
+    void code_that_exceeds_the_budget_after_an_await_answers_an_error(@NotNull String expression) {
+        this.run("async function main() { await wait('a'); for (;;) {} }");
+
+        long request = this.postAwaited(expression);
 
         this.awaitOperation();
         this.waiting.getFirst().resolve(null);
 
         Assertions.assertFalse(this.awaitException().isEmpty());
-        Assertions.assertEquals("The promise was lost: nothing can settle it",
-                                DevToolsClientScenario.asObject(this.client.awaitAnswer(request).get("error")).get("message"));
+        Assertions.assertEquals(LIMIT_MESSAGE, this.awaitError(request));
+    }
+
+    @Test
+    void code_after_an_event_that_exceeds_the_budget_answers_an_error() {
+        this.run("var strike = new Promise(resolve => onStrike(resolve));");
+
+        long request = this.postAwaited("var test = (async () => { await strike; for (;;) {} })(); test");
+
+        this.evaluate("1");
+        this.console.sendEvent("strike", 1);
+
+        Assertions.assertEquals(LIMIT_MESSAGE, this.awaitError(request));
+    }
+
+    @Test
+    void a_listener_past_its_budget_leaves_the_awaited_code_waiting() {
+        this.run("onStrike(() => { for (;;) {} });");
+
+        long request = this.postAwaited("(async () => await wait('a'))()");
+
+        this.awaitOperation();
+        this.console.sendEvent("strike");
+
+        Assertions.assertFalse(this.awaitException().isEmpty());
+        Assertions.assertFalse(this.client.isAnswered(request));
+
+        this.waiting.getFirst().resolve(5);
+
+        Assertions.assertEquals(5L, readValue(this.awaitResult(request)));
+    }
+
+    @Test
+    void a_job_that_other_code_left_behind_leaves_the_awaited_code_waiting() {
+        long request = this.postAwaited("new Promise(resolve => { globalThis.done = resolve; })");
+        Map<String, Object> stopped = this.client.call("Runtime.evaluate", Map.of("expression", """
+                for (let count = 0; count < 2; count++) {
+                    Promise.resolve().then(() => { for (;;) {} });
+                }
+                """));
+
+        Assertions.assertNotNull(stopped.get("exceptionDetails"), stopped::toString);
+        Assertions.assertFalse(this.awaitException().isEmpty(), "the second job is stopped too");
+        Assertions.assertFalse(this.client.isAnswered(request));
+
+        this.run("done(5);");
+
+        Assertions.assertEquals(5L, readValue(this.awaitResult(request)));
     }
 
     @Test
@@ -294,6 +351,26 @@ final class ScriptConsoleTest {
 
         Assertions.assertEquals(-4L, this.evaluate("hours.pop()"));
         Assertions.assertEquals(-3L, this.evaluate("hours.pop()"));
+    }
+
+    @Test
+    void a_listener_that_listens_again_after_an_await_hears_the_next_event() {
+        this.run("""
+                var seen = [];
+                (async () => {
+                    for (;;) {
+                        seen.push(await new Promise(resolve => {
+                            const stop = onStrike(hour => { stop(); resolve(hour); });
+                        }));
+                    }
+                })();
+                """);
+
+        this.console.sendEvent("strike", 1);
+        this.console.sendEvent("strike", 2);
+        this.console.sendEvent("strike", 3);
+
+        Assertions.assertEquals(List.of(1L, 2L, 3L), this.evaluate("seen"));
     }
 
     @Test

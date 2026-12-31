@@ -19,13 +19,15 @@ final class InjectedInputTest {
 
     private @NotNull List<@NotNull InputEvent> events;
     private long time;
+    private @NotNull DoublePressDetector windowPresses;
     private @NotNull InjectedInput input;
 
     @BeforeEach
     void createInput() {
-        this.events = new ArrayList<>();
-        this.time   = 0;
-        this.input  = new InjectedInput(this.events::add, new DoublePressDetector(TIME_LIMIT, DISTANCE_LIMIT), () -> this.time);
+        this.events        = new ArrayList<>();
+        this.time          = 0;
+        this.windowPresses = new DoublePressDetector(TIME_LIMIT, DISTANCE_LIMIT);
+        this.input         = new InjectedInput(this.events::add, this.windowPresses, false, () -> this.time);
     }
 
     private @NotNull List<InputEvent.@NotNull Type> getTypes() {
@@ -65,6 +67,28 @@ final class InjectedInputTest {
             Assertions.assertEquals(-20, event.getX());
             Assertions.assertEquals(5000, event.getY());
         }
+    }
+
+    @Test
+    void presses_paired_apart_follow_the_interval_and_distance_of_the_window_only() {
+        InjectedInput apart = new InjectedInput(this.events::add, this.windowPresses, true, () -> this.time);
+
+        apart.pressButton(PointerButton.LEFT, 0);
+        this.windowPresses.press(PointerButton.LEFT, this.time, 200, 200);
+        apart.pressButton(PointerButton.LEFT, 0);
+
+        this.windowPresses.setTimeLimit(1);
+        this.time++;
+        apart.pressButton(PointerButton.LEFT, 0);
+
+        this.windowPresses.setTimeLimit(TIME_LIMIT);
+        this.windowPresses.setDistanceLimit(0);
+        apart.movePointer(1, 0);
+        apart.pressButton(PointerButton.LEFT, 0);
+
+        List<InputEvent> presses = this.events.stream().filter(event -> event.getType() == InputEvent.Type.BUTTON_PRESSED).toList();
+
+        Assertions.assertEquals(List.of(false, true, false, false), presses.stream().map(InputEvent::isDoublePress).toList());
     }
 
     @Test

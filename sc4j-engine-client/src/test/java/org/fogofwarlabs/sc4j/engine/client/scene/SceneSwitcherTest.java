@@ -250,6 +250,34 @@ final class SceneSwitcherTest {
     }
 
     @Test
+    void the_listener_should_hear_of_every_scene_before_it_opens() throws IOException {
+        List<String> events = new ArrayList<>();
+        SceneSwitcher<List<String>, List<String>, RecordingScene> switcher = new SceneSwitcher<>(events, new SceneSwitcher.Listener<>() {
+            @Override
+            public void onOpening(@NotNull RecordingScene scene) {
+                events.add("opening " + scene.name);
+            }
+
+            @Override
+            public void onSwitched(@Nullable RecordingScene previous, @NotNull RecordingScene next) {
+                events.add("switched " + next.name);
+            }
+
+            @Override
+            public void onOpenFailed(@NotNull RecordingScene scene, @NotNull Exception exception) {
+                events.add("failed " + scene.name);
+            }
+        }, new PointerCapture());
+
+        switcher.start(new RecordingScene("title", false));
+        switcher.switchTo(new RecordingScene("broken", true));
+        switcher.cover(new RecordingScene("menu", false));
+
+        Assertions.assertEquals(List.of("opening title", "open title", "switched title", "opening broken", "open broken", "failed broken",
+                                        "opening menu", "open menu", "switched menu"), events);
+    }
+
+    @Test
     void replace_should_switch_when_the_pending_scene_is_applied() throws IOException {
         SceneSwitcher<List<String>, List<String>, RecordingScene> switcher = createSwitcher();
         RecordingScene title = new RecordingScene("title", false);

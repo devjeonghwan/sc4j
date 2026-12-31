@@ -12,7 +12,9 @@ import java.util.Objects;
  * Holds the requests of a {@link ScriptInspector} that wait for a promise ({@code awaitPromise}). A wait watches its promise through a state
  * object in the machine, which holds whether the promise settled and with what. The inspector looks at the waits between the calls of the
  * machine, and only after a call, since a promise settles in a call. A wait has no time limit; it ends with an error when the promise is lost,
- * which can settle no more because nothing refers to it, and with the target, the machine's state or its connection.
+ * which can settle no more because nothing refers to it, when the host tells that a limit stopped the code behind an await
+ * ({@link #markStopped}), and with the target, the machine's state or its connection. An error of code that no wait is known to need goes to the
+ * connections instead ({@link ScriptInspector#sendException}).
  */
 final class InspectorPromises {
     /**
@@ -66,10 +68,17 @@ final class InspectorPromises {
         private final @NotNull InspectorObjects.Origin origin;
         private final @NotNull ScriptDebugValue state;
 
+        /**
+         * The error that ends the wait unless its promise settled, or {@code null} for none.
+         */
+        private @Nullable String stopMessage;
+
         private Wait(@NotNull ScriptInspectorRequest request, @NotNull InspectorObjects.Origin origin, @NotNull ScriptDebugValue state) {
             this.request = request;
             this.origin  = origin;
             this.state   = state;
+
+            this.stopMessage = null;
         }
     }
 
@@ -85,6 +94,7 @@ final class InspectorPromises {
     }
 
 
+    private final @NotNull ScriptInspector inspector;
     private final @NotNull List<@NotNull Wait> waits;
 
     /**
@@ -94,9 +104,12 @@ final class InspectorPromises {
 
     /**
      * Creates an {@link InspectorPromises} instance without waits.
+     *
+     * @param inspector the inspector of the requests
      */
-    InspectorPromises() {
-        this.waits = new ArrayList<>();
+    InspectorPromises(@NotNull ScriptInspector inspector) {
+        this.inspector = inspector;
+        this.waits     = new ArrayList<>();
 
         this.seenUsage = null;
     }
@@ -122,6 +135,17 @@ final class InspectorPromises {
     }
 
     /**
+     * Ends the open waits with an error at the next {@link #answerSettled}, except those whose promises settled.
+     *
+     * @param message the message of the error
+     */
+    void markStopped(@NotNull String message) {
+        for (Wait wait : this.copyWaits()) {
+            wait.stopMessage = message;
+        }
+    }
+
+    /**
      * Answers the requests whose promises settled, on the host's thread between the calls of the machine; does nothing if the machine ran no
      * call since the last time.
      *
@@ -139,21 +163,43 @@ final class InspectorPromises {
         for (Wait wait : open) {
             try {
                 Object settled = readSettled(debugger, wait);
+                String stopMessage = wait.stopMessage;
 
-                if (settled == null) {
-                    this.fail(wait, LOST_MESSAGE);
-                    debugger.release(wait.state);
-                } else if (Boolean.TRUE.equals(settled) && this.remove(wait)) {
-                    wait.request.getSession().answerSettled(wait.request, target, wait.origin, wait.state);
+                if (Boolean.TRUE.equals(settled)) {
+                    if (this.remove(wait)) {
+                        wait.request.getSession().answerSettled(wait.request, target, wait.origin, wait.state);
+                    }
+                } else if (stopMessage != null) {
+                    this.end(debugger, wait, stopMessage);
+                } else if (settled == null) {
+                    this.end(debugger, wait, LOST_MESSAGE);
                 }
+            } catch (ScriptBudgetException exception) {
+                // The read itself is short: the call also ran a job that an earlier call left behind. The next call looks at the waits again.
+                this.inspector.sendException(target.getTarget(), String.valueOf(exception.getMessage()), exception.findScriptStack());
+
+                return;
             } catch (IllegalArgumentException exception) {
                 this.fail(wait, RESET_MESSAGE);
             } catch (ScriptException | IllegalStateException exception) {
-                this.fail(wait, String.valueOf(exception.getMessage()));
+                this.end(debugger, wait, String.valueOf(exception.getMessage()));
             }
         }
 
         this.seenUsage = machine.getLastCallUsage();
+    }
+
+    /**
+     * Ends a wait with an error and releases its state object, which a closed machine does not hold any more.
+     */
+    private void end(@NotNull ScriptDebugger debugger, @NotNull Wait wait, @NotNull String message) {
+        this.fail(wait, message);
+
+        try {
+            debugger.release(wait.state);
+        } catch (IllegalStateException exception) {
+            // The machine is closed.
+        }
     }
 
     private void fail(@NotNull Wait wait, @NotNull String message) {

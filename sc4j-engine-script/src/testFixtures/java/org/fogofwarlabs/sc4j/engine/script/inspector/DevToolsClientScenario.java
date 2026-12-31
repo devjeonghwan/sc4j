@@ -256,6 +256,16 @@ public final class DevToolsClientScenario implements AutoCloseable {
     }
 
     /**
+     * Counts the events of a method that came and that {@link #awaitEvent} did not return yet.
+     *
+     * @param method the method of the events
+     * @return the number of the events
+     */
+    public int countEvents(@NotNull String method) {
+        return (int) this.events.stream().filter(event -> method.equals(event.get("method"))).count();
+    }
+
+    /**
      * Waits for a message that matches, keeping the messages before it.
      *
      * @param matching    tests whether a message is the awaited one

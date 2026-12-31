@@ -51,6 +51,23 @@ final class InputDomainTest {
     }
 
     @Test
+    void a_click_of_the_person_should_not_change_the_double_press_of_the_program(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            ControlledClientScenario.GameScene scene = scenario.startGame();
+            Map<String, Object> press = Map.of("type", "mousePressed", "x", 30, "y", 40, "button", "left");
+
+            // The client time stands while the game is held, so the presses are in time.
+            scenario.getProgram().call(MOUSE, press);
+            scenario.getClient().getDoublePresses().press(PointerButton.LEFT, scenario.getClient().readInputTime(), 200, 200);
+            scenario.getProgram().call(MOUSE, press);
+
+            List<InputEvent> presses = scene.getEvents().stream().filter(event -> event.getType() == InputEvent.Type.BUTTON_PRESSED).toList();
+
+            Assertions.assertEquals(List.of(false, true), presses.stream().map(InputEvent::isDoublePress).toList());
+        }
+    }
+
+    @Test
     void keys_should_stay_down_until_they_are_released_and_type_their_text(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             ControlledClientScenario.RecordingScene scene = new ControlledClientScenario.RecordingScene();

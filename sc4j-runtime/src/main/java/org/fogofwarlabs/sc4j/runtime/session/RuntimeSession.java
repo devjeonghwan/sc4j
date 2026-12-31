@@ -179,7 +179,7 @@ public final class RuntimeSession {
         } catch (IOException exception) {
             throw createFilesFailure(exception);
         } catch (SettingValuesException exception) {
-            throw createSettingsFailure(source);
+            throw createSettingsFailure(source, exception);
         }
     }
 
@@ -188,9 +188,9 @@ public final class RuntimeSession {
                                      "The settings files or the storage folder cannot be used: {0}", exception.getMessage());
     }
 
-    private static @NotNull SessionFailure createSettingsFailure(@NotNull JarModSource source) {
+    private static @NotNull SessionFailure createSettingsFailure(@NotNull JarModSource source, @NotNull SettingValuesException exception) {
         return SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null,
-                                     "The saved settings of {0} are missing or invalid.", source.getManifest().getId());
+                                     "The settings of {0} are missing or invalid: {1}", source.getManifest().getId(), exception.getMessage());
     }
 
     private static void launch(@NotNull ModHost host, @NotNull LaunchRequest request) throws SessionFailure {
@@ -379,6 +379,7 @@ public final class RuntimeSession {
                                                .setPermissions(permissions)
                                                .setUserPrompt(prompt)
                                                .setLocale(language != null ? language : Locale.getDefault())
+                                               .setTypedSettings(this.commandLine.getTypedSettings())
                                                .setArguments(this.commandLine.getModArguments())
                                                .setArgumentsTyped(!this.commandLine.isStartedByMod())
                                                .setTranslator(this.openTranslator(install, work))
@@ -413,7 +414,7 @@ public final class RuntimeSession {
         } catch (IOException exception) {
             throw createFilesFailure(exception);
         } catch (SettingValuesException exception) {
-            throw createSettingsFailure(source);
+            throw createSettingsFailure(source, exception);
         } catch (RuntimeException | Error exception) {
             throw SessionFailure.create(RuntimeExitCode.RUN_FAILURE, exception, "The tool {0} failed: {1}", toolId, exception.toString());
         }
@@ -423,7 +424,7 @@ public final class RuntimeSession {
 
     /**
      * Creates the launch request of the command line: the task or the client, the replay in the mod's format it is in, the game to
-     * join, and for a client run the launch option values from the mod arguments and the checked input script.
+     * join, and for a client run the launch option values from the mod arguments, the checked input script and the control port.
      */
     private @NotNull LaunchRequest createLaunchRequest(@NotNull ModHost host, @NotNull PermissionStore permissions) throws SessionFailure {
         Path replay = this.commandLine.findReplay();
@@ -455,6 +456,7 @@ public final class RuntimeSession {
                                           .setJoin(join)
                                           .setOptions(options)
                                           .setInputScript(inputScript)
+                                          .setControlPort(this.commandLine.findControlPort())
                                           .setHidden(this.commandLine.isHidden())
                                           .build();
     }

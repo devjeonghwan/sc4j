@@ -43,6 +43,7 @@ import org.fogofwarlabs.sc4j.engine.resource.graphics.PngCodec;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
 import org.fogofwarlabs.sc4j.manifest.settings.SettingKey;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -267,28 +268,17 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * Hands the events of the input script to the client as window input, at the script's pointer, keeps the keys the script holds down and
-     * saves the frame a {@code shot} step asks for.
+     * Hands the events of the input script to the client's injected input and saves the frame a {@code shot} step asks for.
      */
     private final class ScriptRoute implements InputScript.Sink {
-        private final @NotNull Set<@NotNull Key> heldKeys;
-
         private int framebufferWidth;
         private int framebufferHeight;
-
-        private float pointerX;
-        private float pointerY;
 
         private @Nullable CompletableFuture<?> pendingShot;
 
         private ScriptRoute() {
-            this.heldKeys = EnumSet.noneOf(Key.class);
-
             this.framebufferWidth  = 0;
             this.framebufferHeight = 0;
-
-            this.pointerX = 0;
-            this.pointerY = 0;
 
             this.pendingShot = null;
         }
@@ -321,27 +311,20 @@ public final class SceneClient implements AutoCloseable {
         }
 
         /**
-         * @param key the key
-         * @return {@code true} if the script pressed the key and has not released it, {@code false} otherwise
-         */
-        private boolean isKeyDown(@NotNull Key key) {
-            return this.heldKeys.contains(key);
-        }
-
-        /**
          * Handles a scripted key event.
          *
          * @param event the key press, repeat or release
          */
         @Override
         public void onKeyEvent(@NotNull InputEvent event) {
-            if (event.getType() == InputEvent.Type.KEY_PRESSED) {
-                this.heldKeys.add(event.getKey());
-            } else if (event.getType() == InputEvent.Type.KEY_RELEASED) {
-                this.heldKeys.remove(event.getKey());
-            }
+            InjectedInput input = SceneClient.this.injectedInput;
 
-            SceneClient.this.handleInput(event);
+            switch (event.getType()) {
+                case KEY_PRESSED -> input.pressKey(event.getKey(), event.getModifiers());
+                case KEY_REPEATED -> input.repeatKey(event.getKey(), event.getModifiers());
+                case KEY_RELEASED -> input.releaseKey(event.getKey(), event.getModifiers());
+                default -> throw Exceptions.newIllegalArgumentException("Not a key event: {0}", event.getType());
+            }
         }
 
         /**
@@ -351,7 +334,7 @@ public final class SceneClient implements AutoCloseable {
          */
         @Override
         public void onCharacterTyped(int codePoint) {
-            SceneClient.this.handleInput(InputEvent.createCharacterTyped(codePoint));
+            SceneClient.this.injectedInput.typeCharacter(codePoint);
         }
 
         /**
@@ -362,10 +345,7 @@ public final class SceneClient implements AutoCloseable {
          */
         @Override
         public void onPointerMoved(float horizontal, float vertical) {
-            this.pointerX = horizontal;
-            this.pointerY = vertical;
-
-            SceneClient.this.handleInput(InputEvent.createPointerMoved(horizontal, vertical));
+            SceneClient.this.injectedInput.movePointer(horizontal, vertical);
         }
 
         /**
@@ -377,16 +357,11 @@ public final class SceneClient implements AutoCloseable {
          */
         @Override
         public void onPointerButton(@NotNull PointerButton button, boolean pressed, int modifiers) {
-            if (!pressed) {
-                SceneClient.this.handleInput(InputEvent.createButtonReleased(button, modifiers, this.pointerX, this.pointerY));
-
-                return;
+            if (pressed) {
+                SceneClient.this.injectedInput.pressButton(button, modifiers);
+            } else {
+                SceneClient.this.injectedInput.releaseButton(button, modifiers);
             }
-
-            boolean doublePress = SceneClient.this.doublePresses.press(button, SceneClient.this.readInputTime(),
-                                                                       (int) Math.floor(this.pointerX), (int) Math.floor(this.pointerY));
-
-            SceneClient.this.handleInput(InputEvent.createButtonPressed(button, modifiers, this.pointerX, this.pointerY, doublePress));
         }
 
         /**
@@ -396,7 +371,7 @@ public final class SceneClient implements AutoCloseable {
          */
         @Override
         public void onWheelScrolled(double offset) {
-            SceneClient.this.handleInput(InputEvent.createWheelScrolled(0, offset, this.pointerX, this.pointerY));
+            SceneClient.this.injectedInput.scrollWheel(0, offset);
         }
 
         /**
@@ -433,9 +408,28 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * Saves one drawn frame as a PNG file, opaque and with the rows top first.
+     * Hands one drawn frame on as a PNG picture, opaque and with the rows top first.
+     *
+     * @param <T> the type of what the picture ends as
      */
-    private static final class FrameCapture {
+    private static final class FrameCapture<T> {
+        /**
+         * Takes the picture.
+         *
+         * @param <T> the type of what the picture ends as
+         */
+        @FunctionalInterface
+        private interface Output<T> {
+            /**
+             * Takes the PNG bytes of the picture.
+             *
+             * @param picture the PNG bytes
+             * @return what the picture ends as, such as the file it is written to
+             * @throws IOException if the picture cannot be written
+             */
+            @NotNull T write(byte @NotNull [] picture) throws IOException;
+        }
+
         private static @NotNull PixelStorage toPicture(@NotNull ByteBuffer pixels, int width, int height) {
             int[] colors = new int[width * height];
 
@@ -451,26 +445,35 @@ public final class SceneClient implements AutoCloseable {
         }
 
 
-        private final @NotNull LocalFile file;
-        private final @NotNull CompletableFuture<@NotNull LocalFile> saved;
+        private final @NotNull String target;
+        private final @NotNull Output<T> output;
+        private final @NotNull CompletableFuture<@NotNull T> written;
 
-        private FrameCapture(@NotNull LocalFile file) {
-            this.file  = file;
-            this.saved = new CompletableFuture<>();
+        /**
+         * Creates a {@link FrameCapture} instance.
+         *
+         * @param target where the picture goes, for the log
+         * @param output takes the picture
+         */
+        private FrameCapture(@NotNull String target, @NotNull Output<T> output) {
+            this.target  = target;
+            this.output  = output;
+            this.written = new CompletableFuture<>();
         }
 
-        private void save(@NotNull ByteBuffer pixels, int width, int height) {
+        private void write(@NotNull ByteBuffer pixels, int width, int height) {
+            T result;
+
             try {
-                this.file.write(PngCodec.write(toPicture(pixels, width, height)));
+                result = this.output.write(PngCodec.write(toPicture(pixels, width, height)));
             } catch (IOException | RuntimeException exception) {
-                LOGGER.warning("FRAME NOT SAVED: {0}: {1}", this.file, exception.getMessage());
-                this.saved.completeExceptionally(exception);
+                LOGGER.warning("FRAME NOT SAVED: {0}: {1}", this.target, exception.getMessage());
+                this.written.completeExceptionally(exception);
 
                 return;
             }
 
-            LOGGER.info("FRAME SAVED: {0}", this.file);
-            this.saved.complete(this.file);
+            this.written.complete(result);
         }
     }
 
@@ -515,10 +518,11 @@ public final class SceneClient implements AutoCloseable {
 
     private final @NotNull DoublePressDetector doublePresses;
     private final @NotNull List<@NotNull InputHandler> inputHandlers;
+    private final @NotNull InjectedInput injectedInput;
     private final @NotNull ScriptRoute scriptRoute;
 
     private final @NotNull List<@NotNull FrameListener> frameListeners;
-    private final @NotNull List<@NotNull FrameCapture> captures;
+    private final @NotNull List<@NotNull FrameCapture<?>> captures;
 
     private final @NotNull WorkQueue frameQueue;
     private final @NotNull WorkLane frameLane;
@@ -631,6 +635,7 @@ public final class SceneClient implements AutoCloseable {
 
         this.doublePresses = new DoublePressDetector();
         this.inputHandlers = new CopyOnWriteArrayList<>();
+        this.injectedInput = new InjectedInput(this::handleInput, this.doublePresses, this::readInputTime);
         this.scriptRoute   = new ScriptRoute();
 
         this.frameListeners = new CopyOnWriteArrayList<>();
@@ -841,6 +846,14 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
+     * @return the input of a program that drives the client, shared with the input script
+     */
+    @ApiStatus.Internal
+    public @NotNull InjectedInput getInjectedInput() {
+        return this.injectedInput;
+    }
+
+    /**
      * @return the client-wide input handlers in the order they see the input events, a read-only copy
      */
     public @NotNull List<@NotNull InputHandler> getInputHandlers() {
@@ -963,13 +976,14 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * Returns whether a key is down for the client: down in the client's window, or pressed by the input script and not released since.
+     * Returns whether a key is down for the client: down in the client's window, or pressed by the input script or another program that drives the
+     * client and not released since.
      *
      * @param key the key
      * @return {@code true} if the key is down, {@code false} otherwise; {@link Key#UNKNOWN} is never down
      */
     public boolean isKeyDown(@NotNull Key key) {
-        return this.display.getWindow().isKeyDown(key) || this.scriptRoute.isKeyDown(key);
+        return this.display.getWindow().isKeyDown(key) || this.injectedInput.isKeyDown(key);
     }
 
 
@@ -1131,6 +1145,16 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
+     * Takes the next drawn frame as a PNG picture. The pixels are read once the frame is drawn; the picture is encoded on the blocking lane of the
+     * client's scope, which also completes the future.
+     *
+     * @return the future of the PNG bytes, which is cancelled if the client closes before it draws a frame
+     */
+    public @NotNull CompletableFuture<byte @NotNull []> captureFrame() {
+        return this.capture("memory", picture -> picture);
+    }
+
+    /**
      * Saves the next drawn frame as a PNG file. The pixels are read once the frame is drawn; the file is written on the blocking lane of the client's
      * scope, which also completes the future.
      *
@@ -1139,11 +1163,20 @@ public final class SceneClient implements AutoCloseable {
      *         before it draws a frame
      */
     public @NotNull CompletableFuture<@NotNull LocalFile> captureFrame(@NotNull LocalFile file) {
-        FrameCapture capture = new FrameCapture(file);
+        return this.capture(file.toString(), picture -> {
+            file.write(picture);
+            LOGGER.info("FRAME SAVED: {0}", file);
+
+            return file;
+        });
+    }
+
+    private <T> @NotNull CompletableFuture<@NotNull T> capture(@NotNull String target, FrameCapture.@NotNull Output<T> output) {
+        FrameCapture<T> capture = new FrameCapture<>(target, output);
 
         this.captures.add(capture);
 
-        return capture.saved;
+        return capture.written;
     }
 
     /**
@@ -1207,7 +1240,7 @@ public final class SceneClient implements AutoCloseable {
      * current scene's frame context for the display's frame limit, calls the frame listeners ({@link #addFrameListener}), updates the scenes and
      * draws them, in the logical units of the framebuffer at the client's display scale, lowered where the scenes or the engine minimum need a larger
      * logical area. The current scene's renderer renders its passes first; without one the canvas draws a black background under the scene. A frame
-     * whose update skipped it ({@link #skipFrame}) draws nothing; a drawn frame is saved to the files that wait for it ({@link #captureFrame}). At
+     * whose update skipped it ({@link #skipFrame}) draws nothing; a drawn frame is handed to the waiting captures ({@link #captureFrame}). At
      * the end of each frame the run's settings and options that changed are saved ({@link ModRun#saveChangedSettings}); a failure is logged. The
      * uploads due are committed after the steps of the input script ({@link UploadService#commitOnRenderThread}), then the tasks of the frame lane
      * run ({@link #getFrameLane()}).
@@ -1271,7 +1304,7 @@ public final class SceneClient implements AutoCloseable {
 
         this.drawFrame(current);
         this.inputScriptFrame++;
-        this.saveCaptures(framebufferWidth, framebufferHeight);
+        this.writeCaptures(framebufferWidth, framebufferHeight);
         this.saveChangedSettings();
 
         return this.quitRequested ? FrameResult.LAST : FrameResult.PRESENTED;
@@ -1495,22 +1528,22 @@ public final class SceneClient implements AutoCloseable {
     }
 
     /**
-     * Reads the pixels of the drawn frame and saves them to every file that waits for it.
+     * Reads the pixels of the drawn frame and hands them to every capture that waits for it.
      */
-    private void saveCaptures(int framebufferWidth, int framebufferHeight) {
+    private void writeCaptures(int framebufferWidth, int framebufferHeight) {
         if (this.captures.isEmpty()) {
             return;
         }
 
-        List<FrameCapture> drawn = List.copyOf(this.captures);
+        List<FrameCapture<?>> drawn = List.copyOf(this.captures);
         ByteBuffer pixels = ByteBuffer.allocateDirect(Math.multiplyExact(Math.multiplyExact(framebufferWidth, framebufferHeight), RGBA_BYTES));
 
         this.captures.clear();
         this.device.getWindowTarget().readPixels(WINDOW_COLOR_TARGET, 0, 0, framebufferWidth, framebufferHeight, pixels);
 
         // The client's scope waits for durable tasks, so the last frame is saved too.
-        for (FrameCapture capture : drawn) {
-            this.work.getBlocking().executeDurable(CAPTURE_TASK_NAME, () -> capture.save(pixels, framebufferWidth, framebufferHeight));
+        for (FrameCapture<?> capture : drawn) {
+            this.work.getBlocking().executeDurable(CAPTURE_TASK_NAME, () -> capture.write(pixels, framebufferWidth, framebufferHeight));
         }
     }
 
@@ -1571,7 +1604,7 @@ public final class SceneClient implements AutoCloseable {
     /**
      * Disposes resources: stops taking the window's file drops and composition events and disables text input, then closes the layers, then
      * every scene, then gives the window back its own pointer clip if a drag ran, then ends a session of the profile still running, then closes
-     * the upload service, then stops the music and closes its tracks, then cancels the frames that were to be saved and not drawn, then closes the
+     * the upload service, then stops the music and closes its tracks, then cancels the captures of frames that were not drawn, then closes the
      * client's work scope, stops following the bound volumes and the run's settings, and closes an offscreen display the client made.
      */
     @OpenToMods("The window of the game itself.")
@@ -1589,7 +1622,7 @@ public final class SceneClient implements AutoCloseable {
                 this.profile::endSession,
                 this.uploads::close,
                 this.music::close,
-                () -> this.captures.forEach(capture -> capture.saved.cancel(false)),
+                () -> this.captures.forEach(capture -> capture.written.cancel(false)),
                 this.work::close,
                 this::unbindVolumes,
                 () -> this.run.getContext().getSettings().removeListener(this.settingsListener)

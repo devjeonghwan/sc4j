@@ -550,6 +550,23 @@ public enum Key {
     }
 
     /**
+     * Finds the key of a DOM key code, the {@code KeyboardEvent.code} of a web browser, such as {@code KeyQ}, {@code Digit1}, {@code ArrowLeft} or
+     * {@code ShiftLeft}.
+     *
+     * @param code the code ({@link #getCode()}), in its exact case
+     * @return the key, or {@code null} if no key has the code; {@link #UNKNOWN} is never found
+     */
+    public static @Nullable Key findOfCode(@NotNull String code) {
+        for (Key key : values()) {
+            if (key != UNKNOWN && key.getCode().equals(code)) {
+                return key;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Returns the letter index of a letter key.
      *
      * @return the index of the letter from {@code 0} ({@link #A}) to {@code 25} ({@link #Z}), or {@code -1} if the key is no letter key
@@ -618,6 +635,87 @@ public enum Key {
             case KEYPAD_MULTIPLY -> '*';
             case KEYPAD_ADD -> '+';
             default -> 0;
+        };
+    }
+
+    /**
+     * Returns the DOM key code of the key, the {@code KeyboardEvent.code} of a web browser, which names a position on a US layout too.
+     *
+     * @return the code, such as {@code KeyQ} for {@link #Q}; {@link #WORLD_1} and {@link #F25}, which have no DOM code, are {@code World1} and
+     *         {@code F25}
+     */
+    public @NotNull String getCode() {
+        if (this.getLetterIndex() >= 0) {
+            return "Key" + this.name();
+        }
+
+        if (this.getDigit() >= 0) {
+            return "Digit" + this.getDigit();
+        }
+
+        if (this.getKeypadDigit() >= 0) {
+            return "Numpad" + this.getKeypadDigit();
+        }
+
+        if (this.getFunctionNumber() >= 0) {
+            return this.name();
+        }
+
+        return switch (this) {
+            case SPACE -> "Space";
+            case APOSTROPHE -> "Quote";
+            case COMMA -> "Comma";
+            case MINUS -> "Minus";
+            case PERIOD -> "Period";
+            case SLASH -> "Slash";
+            case SEMICOLON -> "Semicolon";
+            case EQUAL -> "Equal";
+            case LEFT_BRACKET -> "BracketLeft";
+            case BACKSLASH -> "Backslash";
+            case RIGHT_BRACKET -> "BracketRight";
+            case GRAVE_ACCENT -> "Backquote";
+            case WORLD_1 -> "World1";
+            case WORLD_2 -> "IntlBackslash";
+
+            case ESCAPE -> "Escape";
+            case ENTER -> "Enter";
+            case TAB -> "Tab";
+            case BACKSPACE -> "Backspace";
+            case INSERT -> "Insert";
+            case DELETE -> "Delete";
+            case RIGHT -> "ArrowRight";
+            case LEFT -> "ArrowLeft";
+            case DOWN -> "ArrowDown";
+            case UP -> "ArrowUp";
+            case PAGE_UP -> "PageUp";
+            case PAGE_DOWN -> "PageDown";
+            case HOME -> "Home";
+            case END -> "End";
+            case CAPS_LOCK -> "CapsLock";
+            case SCROLL_LOCK -> "ScrollLock";
+            case NUM_LOCK -> "NumLock";
+            case PRINT_SCREEN -> "PrintScreen";
+            case PAUSE -> "Pause";
+
+            case KEYPAD_DECIMAL -> "NumpadDecimal";
+            case KEYPAD_DIVIDE -> "NumpadDivide";
+            case KEYPAD_MULTIPLY -> "NumpadMultiply";
+            case KEYPAD_SUBTRACT -> "NumpadSubtract";
+            case KEYPAD_ADD -> "NumpadAdd";
+            case KEYPAD_ENTER -> "NumpadEnter";
+            case KEYPAD_EQUAL -> "NumpadEqual";
+
+            case LEFT_SHIFT -> "ShiftLeft";
+            case LEFT_CONTROL -> "ControlLeft";
+            case LEFT_ALT -> "AltLeft";
+            case LEFT_SUPER -> "MetaLeft";
+            case RIGHT_SHIFT -> "ShiftRight";
+            case RIGHT_CONTROL -> "ControlRight";
+            case RIGHT_ALT -> "AltRight";
+            case RIGHT_SUPER -> "MetaRight";
+            case MENU -> "ContextMenu";
+
+            default -> "Unidentified";
         };
     }
 }

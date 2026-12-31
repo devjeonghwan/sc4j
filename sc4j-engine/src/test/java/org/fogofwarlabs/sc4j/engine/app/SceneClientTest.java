@@ -1117,6 +1117,56 @@ final class SceneClientTest {
     }
 
     @Test
+    void capture_frame_should_give_the_png_of_the_next_drawn_frame(@TempDir @NotNull Path directory) throws ModException, IOException {
+        ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+        CompletableFuture<byte[]> undrawn;
+
+        try (ModHost host = ClientLaunchScenario.openHost(directory, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            client.start(started -> new RecordingScene("menu", RED, new ArrayList<>()));
+
+            CompletableFuture<byte[]> captured = client.captureFrame();
+
+            client.runFrame(FRAME_TIME, 0, 0);
+
+            Assertions.assertFalse(captured.isDone(), "a frame without drawing is no picture");
+
+            client.runFrame(FRAME_TIME * 2, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+
+            PixelStorage picture = PictureCodecs.STANDARD.read(captured.join());
+
+            Assertions.assertEquals(ClientLaunchScenario.WIDTH, picture.getWidth());
+            Assertions.assertEquals(ClientLaunchScenario.HEIGHT, picture.getHeight());
+
+            undrawn = client.captureFrame();
+        }
+
+        Assertions.assertTrue(undrawn.isCancelled());
+    }
+
+    @Test
+    void the_input_script_and_the_injected_input_hold_the_same_keys(@TempDir @NotNull Path storage) throws ModException, IOException {
+        ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
+            client.start(started -> new SquareScene(0, 0));
+            client.runInputScript(InputScript.parse(List.of("keydown a")));
+            client.runFrame(FRAME_TIME, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+            Assertions.assertTrue(client.isKeyDown(Key.A));
+
+            client.getInjectedInput().pressKey(Key.B, 0);
+
+            Assertions.assertTrue(client.isKeyDown(Key.B));
+
+            client.getInjectedInput().releaseAll();
+
+            Assertions.assertFalse(client.isKeyDown(Key.A) || client.isKeyDown(Key.B));
+        }
+    }
+
+    @Test
     void a_shot_of_a_script_of_the_mod_is_saved_where_the_mod_may_write(@TempDir @NotNull Path directory) throws ModException, IOException {
         Path outside = directory.resolve("outside.png");
         ImageCanvas canvas = new ImageCanvas(LOGICAL_WIDTH, LOGICAL_HEIGHT);

@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.mod.host.ModHost;
 import org.fogofwarlabs.sc4j.engine.mod.identity.ModIdentity;
 import org.fogofwarlabs.sc4j.engine.resource.ResourceProvider;
 import org.fogofwarlabs.sc4j.manifest.settings.EngineSettings;
+import org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValueStore;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValuesException;
@@ -33,7 +34,7 @@ import java.util.List;
  * The run's settings ({@link ModContext#getSettings()}: the mod's pre-run settings and the engine's) and its options may change while it runs,
  * for example on the mod's options screen. The engine saves what changed in the mod's files by itself ({@link #saveChangedSettings}): the
  * client after each frame and the mod host when the run ends, so a mod only changes the values; {@link #saveSettings} saves both files at once,
- * for a mod that needs them on disk before a step of its own.
+ * for a mod that needs them on disk before a step of its own. The value of a setting the user typed for this run is not saved.
  */
 public final class ModRun {
     private final @NotNull ModContext context;
@@ -48,6 +49,7 @@ public final class ModRun {
 
     private final @NotNull SettingValues options;
     private final @NotNull SettingValueStore settingsStore;
+    private @NotNull SettingsSchema savedSettings;
     private final @NotNull SettingValuesFile optionsFile;
 
     private final @NotNull ModServices services;
@@ -88,6 +90,7 @@ public final class ModRun {
 
         this.options       = options;
         this.settingsStore = settingsStore;
+        this.savedSettings = settingsStore.getSchema();
         this.optionsFile   = optionsFile;
 
         this.services = services;
@@ -192,6 +195,17 @@ public final class ModRun {
     }
 
     /**
+     * Sets which of the run's settings are saved; the settings files keep their values of the others. Only the mod host calls it, for the settings
+     * the user typed for this run.
+     *
+     * @param savedSettings the settings that are saved, by default all
+     */
+    @ApiStatus.Internal
+    public void setSavedSettings(@NotNull SettingsSchema savedSettings) {
+        this.savedSettings = savedSettings;
+    }
+
+    /**
      * @return the services of the run, such as its Beacon.Link and its release status
      */
     public @NotNull ModServices getServices() {
@@ -257,7 +271,7 @@ public final class ModRun {
         this.savedSettingsChanges = this.context.getSettings().getChangeCount();
 
         try {
-            this.settingsStore.write(this.context.getSettings().toSavedValues());
+            this.settingsStore.write(this.savedSettings, this.context.getSettings().toSavedValues());
         } catch (SettingValuesException exception) {
             throw Exceptions.newIOException(exception, "The shared settings file is not valid: {0}", exception.getMessage());
         }

@@ -280,6 +280,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.SceneClient implements java.
   public int getHeight();
   public int getWidth();
   public java.util.List<org.fogofwarlabs.sc4j.engine.client.input.InputHandler> getInputHandlers();
+  public java.util.concurrent.CompletableFuture<byte[]> captureFrame();
   public java.util.concurrent.CompletableFuture<org.fogofwarlabs.sc4j.base.file.LocalFile> captureFrame(org.fogofwarlabs.sc4j.base.file.LocalFile);
   public long getTime();
   public long readInputTime();
@@ -287,6 +288,7 @@ public final class org.fogofwarlabs.sc4j.engine.app.SceneClient implements java.
   public org.fogofwarlabs.sc4j.base.work.WorkLane getFrameLane(org.fogofwarlabs.sc4j.base.work.WorkScope);
   public org.fogofwarlabs.sc4j.base.work.WorkScope getWork();
   public org.fogofwarlabs.sc4j.engine.app.ClientDisplay getDisplay();
+  public org.fogofwarlabs.sc4j.engine.app.InjectedInput getInjectedInput();
   public org.fogofwarlabs.sc4j.engine.app.SceneClient(org.fogofwarlabs.sc4j.engine.client.platform.ClientPlatform, org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.engine.mod.LaunchRequest, org.fogofwarlabs.sc4j.engine.app.ClientDisplay, org.fogofwarlabs.sc4j.engine.client.render.Canvas, org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer, org.fogofwarlabs.sc4j.engine.client.cursor.CursorSurface);
   public org.fogofwarlabs.sc4j.engine.app.SceneClient(org.fogofwarlabs.sc4j.engine.mod.ModRun, org.fogofwarlabs.sc4j.engine.mod.LaunchRequest, org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas, org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer);
   public org.fogofwarlabs.sc4j.engine.client.audio.AudioMixer getAudio();
@@ -983,6 +985,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.LaunchRequest {
   public boolean isHeadless();
   public boolean isHidden();
   public boolean isInputScripted();
+  public java.lang.Integer findControlPort();
   public java.lang.String findTask();
   public java.nio.file.Path findInputScript();
   public org.fogofwarlabs.sc4j.engine.mod.JoinTarget findJoin();
@@ -993,6 +996,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.LaunchRequest {
 
 public final class org.fogofwarlabs.sc4j.engine.mod.LaunchRequest$Builder {
   public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest build();
+  public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest$Builder setControlPort(java.lang.Integer);
   public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest$Builder setHidden(boolean);
   public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest$Builder setInputScript(java.nio.file.Path);
   public org.fogofwarlabs.sc4j.engine.mod.LaunchRequest$Builder setJoin(org.fogofwarlabs.sc4j.engine.mod.JoinTarget);
@@ -1106,6 +1110,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.ModRun {
   public org.fogofwarlabs.sc4j.net.discovery.LanRoomNetwork createLanRooms();
   public void saveChangedSettings() throws java.io.IOException;
   public void saveSettings() throws java.io.IOException;
+  public void setSavedSettings(org.fogofwarlabs.sc4j.manifest.settings.SettingsSchema);
 }
 
 public final class org.fogofwarlabs.sc4j.engine.mod.ModServices {
@@ -1200,6 +1205,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions {
   public boolean isArgumentsTyped();
   public java.lang.ClassLoader getParentClassLoader();
   public java.util.List<java.lang.String> getArguments();
+  public java.util.List<java.lang.String> getTypedSettings();
   public java.util.Locale getLocale();
   public org.fogofwarlabs.sc4j.base.permission.PermissionStore findPermissions();
   public org.fogofwarlabs.sc4j.base.work.WorkScope findWork();
@@ -1235,6 +1241,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder 
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setRuntimeStarter(org.fogofwarlabs.sc4j.engine.mod.RuntimeStarter);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setSettings(org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setTranslator(org.fogofwarlabs.sc4j.translate.Translator);
+  public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setTypedSettings(java.util.List<java.lang.String>);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setUserPrompt(org.fogofwarlabs.sc4j.engine.client.host.ClientUserPrompt);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setWork(org.fogofwarlabs.sc4j.base.work.WorkScope);
 }

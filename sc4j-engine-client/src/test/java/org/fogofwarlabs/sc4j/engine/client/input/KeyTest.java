@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the letter, digit, keypad digit and function key numbering of the engine keys and the characters they type on a US layout.
+ * Tests the letter, digit, keypad digit and function key numbering of the engine keys, the characters they type on a US layout and their codes.
  */
 final class KeyTest {
     private static final int LAST_LETTER_INDEX = 25;
@@ -68,5 +68,27 @@ final class KeyTest {
         Assertions.assertEquals(Key.KEYPAD_ADD, Key.findOfCharacter('+'));
         Assertions.assertNull(Key.findOfCharacter('!'), "no key types it without Shift");
         Assertions.assertNull(Key.findOfCharacter(0));
+    }
+
+    @Test
+    void every_key_is_found_by_its_code() {
+        for (Key key : Key.values()) {
+            Assertions.assertEquals(key == Key.UNKNOWN ? null : key, Key.findOfCode(key.getCode()), key::name);
+        }
+    }
+
+    @Test
+    void find_of_code_should_name_the_keys_as_a_web_browser_does() {
+        Assertions.assertEquals(Key.Q, Key.findOfCode("KeyQ"));
+        Assertions.assertEquals(Key.DIGIT_1, Key.findOfCode("Digit1"));
+        Assertions.assertEquals(Key.KEYPAD_0, Key.findOfCode("Numpad0"));
+        Assertions.assertEquals(Key.F5, Key.findOfCode("F5"));
+        Assertions.assertEquals(Key.LEFT, Key.findOfCode("ArrowLeft"));
+        Assertions.assertEquals(Key.LEFT_SHIFT, Key.findOfCode("ShiftLeft"));
+        Assertions.assertEquals(Key.RIGHT_SUPER, Key.findOfCode("MetaRight"));
+        Assertions.assertEquals(Key.SPACE, Key.findOfCode("Space"));
+        Assertions.assertNull(Key.findOfCode("q"));
+        Assertions.assertNull(Key.findOfCode("keyq"));
+        Assertions.assertNull(Key.findOfCode(""));
     }
 }

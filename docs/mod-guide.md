@@ -3089,6 +3089,7 @@ A mod that registers its games has these tasks; a mod that registers only its pl
 | `--mod <jar>` | the mod jar to run (required) |
 | `--install <dir>` | the SC4J install folder (default: found from the runtime location) |
 | `--settings <json>` | the settings value file (default: `<install>/userdata/mods/<id>/settings.json`) |
+| `--setting <key>=<value>` | a value of one of the mod's settings for this run (repeatable). It goes over the settings value file and is not saved; a relative path starts at the working folder, and the mod may read a folder or file named here without a question |
 | `--storage <dir>` | the mod's storage folder (default: `<install>/userdata/mods/<id>`) |
 | `--log <dir>` | the log folder (default: `<install>/userdata/logs/<id>`) |
 | `--account <dir>` | the Beacon.Link account folder (default: a guest account for this run only) |
@@ -3105,6 +3106,7 @@ A mod that registers its games has these tasks; a mod that registers only its pl
 | `--replay <file>` | play a replay (passed to the client or the task) |
 | `--join <host:port>\|beaconlink:<room id>` | join a game (passed to the client or the task) |
 | `--input-script <file>` | feed the client's input from an input script ([section 2.13](#213-write-tests)) |
+| `--control <port>` | let a program on this computer drive the client through a port, `0` for a free one; not with `--input-script`, `--task` or `--tool` |
 | `--hidden` | run the client without showing its window and without sound |
 | `--tool <id>` | run a tool of the mod with the arguments after `--`, without loading the mod ([section 2.14.2](#2142-tools)) |
 | `-- <arguments>` | mod arguments (`ModContext.getArguments()`), or the tool's arguments; a path in them is a permission |

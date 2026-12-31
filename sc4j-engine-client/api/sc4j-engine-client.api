@@ -2009,6 +2009,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.input.Key extends java.la
   public int getFunctionNumber();
   public int getKeypadDigit();
   public int getLetterIndex();
+  public java.lang.String getCode();
   public static final int DIGIT_COUNT = 10;
   public static final org.fogofwarlabs.sc4j.engine.client.input.Key A;
   public static final org.fogofwarlabs.sc4j.engine.client.input.Key APOSTROPHE;
@@ -2132,6 +2133,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.input.Key extends java.la
   public static final org.fogofwarlabs.sc4j.engine.client.input.Key Y;
   public static final org.fogofwarlabs.sc4j.engine.client.input.Key Z;
   public static org.fogofwarlabs.sc4j.engine.client.input.Key findOfCharacter(int);
+  public static org.fogofwarlabs.sc4j.engine.client.input.Key findOfCode(java.lang.String);
   public static org.fogofwarlabs.sc4j.engine.client.input.Key ofDigit(int);
   public static org.fogofwarlabs.sc4j.engine.client.input.Key ofLetter(char);
   public static org.fogofwarlabs.sc4j.engine.client.input.Key valueOf(java.lang.String);

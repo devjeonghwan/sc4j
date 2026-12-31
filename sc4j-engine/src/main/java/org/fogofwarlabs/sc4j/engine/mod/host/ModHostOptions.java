@@ -56,6 +56,7 @@ public final class ModHostOptions {
         private @NotNull ClientUserPrompt userPrompt;
 
         private @Nullable SettingValues settings;
+        private @NotNull List<@NotNull String> typedSettings;
         private @NotNull InstallationRecords installationRecords;
 
         private @NotNull Locale locale;
@@ -88,6 +89,7 @@ public final class ModHostOptions {
             this.userPrompt  = new ClientUserPrompt(UserPrompt.unavailable(), Runnable::run);
 
             this.settings            = null;
+            this.typedSettings       = List.of();
             this.installationRecords = InstallationRecords.system();
 
             this.locale         = Locale.getDefault();
@@ -152,6 +154,20 @@ public final class ModHostOptions {
          */
         public @NotNull Builder setSettings(@NotNull SettingValues settings) {
             this.settings = settings;
+
+            return this;
+        }
+
+        /**
+         * Sets values of single settings for this run, as the user typed them on a command line: they take the place of the saved values and are not
+         * saved. The mod may read a folder or file they name. They have no effect on settings the options give whole ({@link #setSettings}).
+         *
+         * @param typedSettings the settings, each {@code key=value}, copied; a list setting is given once per element, and a relative path of a
+         *                      {@code directory} or {@code file} setting starts at the folder the program was started in
+         * @return this instance for chaining
+         */
+        public @NotNull Builder setTypedSettings(@NotNull List<@NotNull String> typedSettings) {
+            this.typedSettings = List.copyOf(typedSettings);
 
             return this;
         }
@@ -317,6 +333,7 @@ public final class ModHostOptions {
     private final @NotNull ClientUserPrompt userPrompt;
 
     private final @Nullable SettingValues settings;
+    private final @NotNull List<@NotNull String> typedSettings;
     private final @NotNull InstallationRecords installationRecords;
 
     private final @NotNull Locale locale;
@@ -346,6 +363,7 @@ public final class ModHostOptions {
         this.userPrompt  = builder.userPrompt;
 
         this.settings            = builder.settings;
+        this.typedSettings       = builder.typedSettings;
         this.installationRecords = builder.installationRecords;
 
         this.locale         = builder.locale;
@@ -397,6 +415,13 @@ public final class ModHostOptions {
      */
     public @Nullable SettingValues findSettings() {
         return this.settings;
+    }
+
+    /**
+     * @return the values of single settings for this run, each {@code key=value} as the user typed it
+     */
+    public @NotNull List<@NotNull String> getTypedSettings() {
+        return this.typedSettings;
     }
 
     /**

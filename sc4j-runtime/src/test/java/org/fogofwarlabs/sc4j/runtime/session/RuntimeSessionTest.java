@@ -222,6 +222,17 @@ final class RuntimeSessionTest {
     }
 
     @Test
+    void run_should_take_typed_settings_and_end_with_configuration_error_for_an_unknown_one(@TempDir @NotNull Path directory) throws IOException {
+        InstallLayout install = createInstall(directory, MANIFEST.formatted(EngineVersion.CURRENT, RecordingMod.class.getName()), false, true);
+        String data = "dataDirectory=" + directory.resolve("data");
+
+        Assertions.assertEquals(RuntimeExitCode.SUCCESS, run(install, "--setting", data, "--task", TestTask.NAME));
+        Assertions.assertFalse(Files.exists(install.getModLayout(MOD_ID).getSettingsFile()));
+        Assertions.assertEquals(RuntimeExitCode.CONFIGURATION_ERROR, run(install, "--setting", data, "--setting", "sound=1"));
+        Assertions.assertTrue(readLog(install, MOD_ID).contains("sound is not one of the settings"));
+    }
+
+    @Test
     void run_should_end_with_mod_failure_when_the_mod_refuses_the_installation(@TempDir @NotNull Path directory) throws IOException {
         InstallLayout install = createInstall(directory, MANIFEST.formatted(EngineVersion.CURRENT, RefusingMod.class.getName()), true, true);
 

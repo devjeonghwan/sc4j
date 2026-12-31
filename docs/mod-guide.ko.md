@@ -3089,6 +3089,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | `--mod <jar>` | 돌릴 모드 jar(필수) |
 | `--install <dir>` | SC4J 설치 폴더(기본값: 런타임 위치에서 찾음) |
 | `--settings <json>` | 설정 값 파일(기본값: `<install>/userdata/mods/<id>/settings.json`) |
+| `--setting <key>=<value>` | 이 실행에만 쓰는 모드 설정 값(반복 가능). 설정 값 파일보다 우선하고 저장되지 않음. 상대 경로는 작업 폴더에서 시작하며, 여기 적은 폴더나 파일은 모드가 묻지 않고 읽을 수 있음 |
 | `--storage <dir>` | 모드의 저장 폴더(기본값: `<install>/userdata/mods/<id>`) |
 | `--log <dir>` | 로그 폴더(기본값: `<install>/userdata/logs/<id>`) |
 | `--account <dir>` | Beacon.Link 계정 폴더(기본값: 이 실행만의 손님) |
@@ -3105,6 +3106,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | `--replay <file>` | 리플레이를 재생(클라이언트나 태스크에 넘김) |
 | `--join <host:port>\|beaconlink:<room id>` | 게임에 참가(클라이언트나 태스크에 넘김) |
 | `--input-script <file>` | 입력 스크립트에서 클라이언트의 입력을 줌([2.13절](#213-테스트-작성)) |
+| `--control <port>` | 이 컴퓨터의 다른 프로그램이 이 포트로 클라이언트를 조종하게 함. `0`이면 빈 포트를 씀. `--input-script`, `--task`, `--tool`과 함께 쓸 수 없음 |
 | `--hidden` | 창과 소리 없이 클라이언트를 돌림 |
 | `--tool <id>` | 모드를 불러오지 않고 `--` 뒤의 인자로 모드의 도구를 돌림([2.14.2절](#2142-도구)) |
 | `-- <arguments>` | 모드 인자(`ModContext.getArguments()`), 또는 도구의 인자. 거기 있는 경로는 권한입니다 |

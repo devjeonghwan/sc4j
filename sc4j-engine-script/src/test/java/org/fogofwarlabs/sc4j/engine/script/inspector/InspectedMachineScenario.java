@@ -1,10 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.script.inspector;
 
-import org.fogofwarlabs.sc4j.engine.script.ScriptDebugger;
-import org.fogofwarlabs.sc4j.engine.script.ScriptException;
-import org.fogofwarlabs.sc4j.engine.script.ScriptMachine;
-import org.fogofwarlabs.sc4j.engine.script.ScriptMachineSettings;
-import org.fogofwarlabs.sc4j.engine.script.WasmtimeTestResources;
+import org.fogofwarlabs.sc4j.engine.script.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

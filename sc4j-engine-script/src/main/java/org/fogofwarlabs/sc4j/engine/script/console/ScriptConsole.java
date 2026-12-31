@@ -281,7 +281,7 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
             String stack = exception.findScriptStack();
 
             throw new ScriptException(Exceptions.format("The prelude {0} failed: {1}{2}", fileName, exception.getMessage(),
-                                                         stack == null ? "" : "\n" + stack));
+                                                        stack == null ? "" : "\n" + stack));
         }
     }
 

@@ -54,12 +54,12 @@ final class ClientControlScriptTest {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             ControlledClientScenario.GameScene scene = scenario.startGame();
             Object value = runValue(scenario, """
-                    const first = await control.advance(5);
-                    await control.press("Q", {modifiers: ["shift"], ticks: 3});
-                    await control.click(30, 40, {button: "right"});
-                    await control.screenshot("after");
-                    return [first.ticksRun, first.stoppedBy, (await control.advance(1)).tick];
-                    """);
+                                              const first = await control.advance(5);
+                                              await control.press("Q", {modifiers: ["shift"], ticks: 3});
+                                              await control.click(30, 40, {button: "right"});
+                                              await control.screenshot("after");
+                                              return [first.ticksRun, first.stoppedBy, (await control.advance(1)).tick];
+                                              """);
             Map<String, Object> picture = scenario.getProgram().awaitEvent("Page.screenshotTaken");
             List<InputEvent> events = scene.getEvents();
 
@@ -92,11 +92,11 @@ final class ClientControlScriptTest {
             scenario.startGame();
 
             Assertions.assertEquals(List.of("until", (long) STOP_TICK), runValue(scenario, """
-                    let ticks = 0;
-                    control.on("tick", tick => { ticks = tick; });
-                    const result = await control.advance(100, () => %s);
-                    return [result.stoppedBy, result.tick];
-                    """.formatted(condition)));
+                                                                                           let ticks = 0;
+                                                                                           control.on("tick", tick => { ticks = tick; });
+                                                                                           const result = await control.advance(100, () => %s);
+                                                                                           return [result.stoppedBy, result.tick];
+                                                                                           """.formatted(condition)));
         }
     }
 
@@ -123,17 +123,17 @@ final class ClientControlScriptTest {
             scenario.startGame();
 
             Assertions.assertEquals(List.of("RangeError", "RangeError", "RangeError", "No condition has the id 1."), runValue(scenario, """
-                    const errors = [];
-                    for (const [ticks, options] of [[0, () => true], [1.5, () => true], [1, {until: () => true, timeLimit: 0}]]) {
-                        await control.advance(ticks, options).catch(error => errors.push(error.name));
-                    }
-                    try {
-                        globalThis["sc4j.testCondition"](1);
-                    } catch (error) {
-                        errors.push(error.message);
-                    }
-                    return errors;
-                    """));
+                                                                                                                                        const errors = [];
+                                                                                                                                        for (const [ticks, options] of [[0, () => true], [1.5, () => true], [1, {until: () => true, timeLimit: 0}]]) {
+                                                                                                                                            await control.advance(ticks, options).catch(error => errors.push(error.name));
+                                                                                                                                        }
+                                                                                                                                        try {
+                                                                                                                                            globalThis["sc4j.testCondition"](1);
+                                                                                                                                        } catch (error) {
+                                                                                                                                            errors.push(error.message);
+                                                                                                                                        }
+                                                                                                                                        return errors;
+                                                                                                                                        """));
         }
     }
 
@@ -143,13 +143,13 @@ final class ClientControlScriptTest {
             scenario.startGame();
 
             Assertions.assertEquals(List.of(1L, 2L, 3L), runValue(scenario, """
-                    const ticks = [];
-                    const stop = control.on("tick", tick => ticks.push(tick));
-                    await control.advance(3);
-                    stop();
-                    await control.advance(2);
-                    return ticks;
-                    """));
+                                                                            const ticks = [];
+                                                                            const stop = control.on("tick", tick => ticks.push(tick));
+                                                                            await control.advance(3);
+                                                                            stop();
+                                                                            await control.advance(2);
+                                                                            return ticks;
+                                                                            """));
         }
     }
 
@@ -159,12 +159,12 @@ final class ClientControlScriptTest {
             scenario.start(new ControlledClientScenario.RecordingScene());
 
             Assertions.assertEquals(List.of("loading", "No game is shown."), runValue(scenario, """
-                    try {
-                        return control.getStateHash();
-                    } catch (error) {
-                        return [control.getState().state, error.message];
-                    }
-                    """));
+                                                                                                try {
+                                                                                                    return control.getStateHash();
+                                                                                                } catch (error) {
+                                                                                                    return [control.getState().state, error.message];
+                                                                                                }
+                                                                                                """));
 
             scenario.getClient().getScenes().switchTo(scenario.createGameScene());
             scenario.advance(STOP_TICK);
@@ -172,9 +172,9 @@ final class ClientControlScriptTest {
             Object hash = scenario.call("Game.getStateHash").get("stateHash");
 
             Assertions.assertEquals(List.of("held", (long) STOP_TICK, (long) STOP_TICK, hash), runValue(scenario, """
-                    const state = control.getState();
-                    return [state.state, state.tick, control.getTick(), control.getStateHash()];
-                    """));
+                                                                                                                  const state = control.getState();
+                                                                                                                  return [state.state, state.tick, control.getTick(), control.getStateHash()];
+                                                                                                                  """));
         }
     }
 
@@ -184,14 +184,14 @@ final class ClientControlScriptTest {
             scenario.startGame();
 
             Assertions.assertEquals(List.of("running", "The game is not held.", "held"), runValue(scenario, """
-                    const values = [];
-                    await control.resume();
-                    values.push(control.getState().state);
-                    await control.advance(1).catch(error => values.push(error.message));
-                    await control.hold();
-                    values.push(control.getState().state);
-                    return values;
-                    """));
+                                                                                                            const values = [];
+                                                                                                            await control.resume();
+                                                                                                            values.push(control.getState().state);
+                                                                                                            await control.advance(1).catch(error => values.push(error.message));
+                                                                                                            await control.hold();
+                                                                                                            values.push(control.getState().state);
+                                                                                                            return values;
+                                                                                                            """));
         }
     }
 
@@ -212,21 +212,21 @@ final class ClientControlScriptTest {
 
             scenario.start(scene);
             runValue(scenario, """
-                    await control.movePointer(10, 20);
-                    await control.pressButton(30, 40, {modifiers: ["alt"]});
-                    await control.releaseButton(50, 60);
-                    await control.scroll(50, 60, 100, -200);
-                    await control.pressKey("Shift");
-                    await control.pressKey("KeyQ");
-                    """);
+                               await control.movePointer(10, 20);
+                               await control.pressButton(30, 40, {modifiers: ["alt"]});
+                               await control.releaseButton(50, 60);
+                               await control.scroll(50, 60, 100, -200);
+                               await control.pressKey("Shift");
+                               await control.pressKey("KeyQ");
+                               """);
 
             Assertions.assertTrue(scenario.getClient().isKeyDown(Key.Q));
 
             runValue(scenario, """
-                    await control.releaseKey("KeyQ");
-                    await control.releaseKey("ShiftLeft");
-                    await control.typeText("a");
-                    """);
+                               await control.releaseKey("KeyQ");
+                               await control.releaseKey("ShiftLeft");
+                               await control.typeText("a");
+                               """);
 
             List<InputEvent> events = scene.getEvents();
             List<InputEvent.Type> types = events.stream().map(InputEvent::getType).filter(type -> type != InputEvent.Type.POINTER_MOVED).toList();
@@ -250,12 +250,12 @@ final class ClientControlScriptTest {
             ControlledClientScenario.GameScene scene = scenario.startGame();
 
             Assertions.assertEquals(3L, runValue(scenario, """
-                    let errors = 0;
-                    await control.press("KeyNone").catch(() => errors++);
-                    await control.click(1, 1, {button: "none"}).catch(() => errors++);
-                    await control.pressKey("Q", {modifiers: ["none"]}).catch(() => errors++);
-                    return errors;
-                    """));
+                                                           let errors = 0;
+                                                           await control.press("KeyNone").catch(() => errors++);
+                                                           await control.click(1, 1, {button: "none"}).catch(() => errors++);
+                                                           await control.pressKey("Q", {modifiers: ["none"]}).catch(() => errors++);
+                                                           return errors;
+                                                           """));
             Assertions.assertTrue(scene.getEvents().isEmpty());
         }
     }
@@ -266,9 +266,9 @@ final class ClientControlScriptTest {
             ControlledClientScenario.GameScene scene = scenario.startGame();
 
             Assertions.assertEquals(List.of(3L, 3L, "ticks"), runValue(scenario, """
-                    const result = await control.press("Q", {ticks: 3});
-                    return [result.tick, result.ticksRun, result.stoppedBy];
-                    """));
+                                                                                 const result = await control.press("Q", {ticks: 3});
+                                                                                 return [result.tick, result.ticksRun, result.stoppedBy];
+                                                                                 """));
 
             Assertions.assertFalse(scenario.getClient().isKeyDown(Key.Q));
 
@@ -289,10 +289,10 @@ final class ClientControlScriptTest {
             scenario.startGame();
 
             Assertions.assertEquals("The press was canceled.", runValue(scenario, """
-                    const press = control.press("Q", {ticks: 1000000}).catch(error => error.message);
-                    await control.hold();
-                    return await press;
-                    """));
+                                                                                  const press = control.press("Q", {ticks: 1000000}).catch(error => error.message);
+                                                                                  await control.hold();
+                                                                                  return await press;
+                                                                                  """));
             Assertions.assertFalse(scenario.getClient().isKeyDown(Key.Q));
         }
     }
@@ -318,10 +318,10 @@ final class ClientControlScriptTest {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             scenario.start(new ControlledClientScenario.RecordingScene());
             scenario.getProgram().evaluateValue("""
-                    var ends = [];
-                    control.on("ended", end => ends.push(end.reason));
-                    async function play() { return (await control.advance(3)).tick; }
-                    0""");
+                                                var ends = [];
+                                                control.on("ended", end => ends.push(end.reason));
+                                                async function play() { return (await control.advance(3)).tick; }
+                                                0""");
 
             ControlledClientScenario.GameScene first = scenario.createGameScene();
 

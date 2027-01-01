@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
+import org.fogofwarlabs.sc4j.engine.simulation.SimulationState;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
@@ -560,6 +561,17 @@ public final class ReplayPlayer implements SimulationDriver, AutoCloseable {
         this.listeners.remove(listener);
     }
 
+
+    /**
+     * Saves no state: a replay goes to a tick with {@link #seek}.
+     *
+     * @return never
+     * @throws IllegalStateException always
+     */
+    @Override
+    public @NotNull SimulationState saveState() {
+        throw Exceptions.newIllegalStateException("A replay cannot save a state.");
+    }
 
     /**
      * Runs the next tick of the simulation if it may run now.

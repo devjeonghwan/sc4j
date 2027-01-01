@@ -110,6 +110,79 @@ final class ClientControlTest {
     }
 
     @Test
+    void the_game_goes_back_to_a_saved_state_any_number_of_times(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            ControlledClientScenario.GameScene scene = scenario.startGame();
+
+            scene.select(1);
+            scenario.advance(TICKS);
+
+            Map<String, Object> saved = scenario.call("Game.saveState");
+            Map<String, Object> savedHashes = scenario.call("Game.getStateHash");
+            Map<String, Object> parameters = Map.of("id", saved.get("id"));
+
+            Assertions.assertEquals((long) TICKS, saved.get("tick"));
+
+            scenario.advance(TICKS);
+
+            Map<String, Object> laterHashes = scenario.call("Game.getStateHash");
+
+            for (int count = 0; count < 2; count++) {
+                scene.select(2);
+
+                Assertions.assertEquals(Map.of("tick", (long) TICKS), scenario.getProgram().call("Game.loadState", parameters));
+                Assertions.assertEquals(savedHashes, scenario.call("Game.getStateHash"));
+
+                scenario.advance(TICKS);
+
+                Assertions.assertEquals(laterHashes, scenario.call("Game.getStateHash"));
+            }
+
+            scenario.getProgram().call("Game.freeState", parameters);
+
+            for (String method : List.of("Game.loadState", "Game.freeState")) {
+                Assertions.assertEquals("The saved state 1 was freed or its game was left.", scenario.callFailing(method, parameters).get("message"));
+                Assertions.assertEquals("There is no saved state 9.", scenario.callFailing(method, Map.of("id", 9)).get("message"));
+                Assertions.assertTrue(String.valueOf(scenario.callFailing(method, Map.of()).get("message")).contains("id"));
+            }
+        }
+    }
+
+    @Test
+    void a_state_is_saved_and_loaded_only_in_its_held_game(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            scenario.start(new ControlledClientScenario.RecordingScene());
+
+            Assertions.assertEquals("No game is shown.", scenario.callFailing("Game.saveState", Map.of()).get("message"));
+
+            scenario.getClient().getScenes().switchTo(scenario.createGameScene());
+            scenario.runFrame();
+
+            Map<String, Object> parameters = Map.of("id", scenario.call("Game.saveState").get("id"));
+
+            scenario.call("Game.resume");
+
+            Assertions.assertEquals("The game is not held.", scenario.callFailing("Game.saveState", Map.of()).get("message"));
+            Assertions.assertEquals("The game is not held.", scenario.callFailing("Game.loadState", parameters).get("message"));
+
+            ControlledClientScenario.GameScene next = scenario.createGameScene();
+
+            scenario.call("Game.hold");
+            scenario.getClient().getScenes().switchTo(next);
+            scenario.runFrame();
+
+            Assertions.assertEquals("The saved state 1 was freed or its game was left.",
+                                    scenario.callFailing("Game.loadState", parameters).get("message"));
+            Assertions.assertEquals(2L, scenario.call("Game.saveState").get("id"));
+
+            next.decide();
+            scenario.runFrame();
+
+            Assertions.assertEquals("The game ended.", scenario.callFailing("Game.loadState", Map.of("id", 2)).get("message"));
+        }
+    }
+
+    @Test
     void a_controlled_game_starts_held_and_runs_the_requested_ticks(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             ControlledClientScenario.GameScene scene = scenario.startGame();

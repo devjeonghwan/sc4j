@@ -137,6 +137,22 @@ Each participant of a network game is its own client. A program that controls se
 - In a game that runs ticks before all commands arrived (rollback), the last ticks are predictions. The client corrects them when the commands arrive, also while it is held, so the state and the state hash of a tick can change. The condition of an advance and the listeners of `control.on("tick", ...)` see the predicted state, and a corrected tick is reported again.
 - The event `Game.desynced` reports that the states of two participants differ, and `Game.departed` reports a participant that left or was dropped (section 7).
 
+### 5.2 Saved states
+
+`Game.saveState` keeps the state of the held game in the memory of the client. `Game.loadState` brings the same game back to it, any number of times and in any order of the states. A saved state is no saved game: it is not written to a file and is freed when its game is left. Each state uses memory until `Game.freeState` frees it.
+
+| After `Game.loadState` | |
+|---|---|
+| as at the save | the number of ticks, both state hashes, the commands that wait for the next ticks, the selection, the control groups, a command that waits for its target, the camera and the other values that the mod includes |
+| dropped | the ticks that ran after the save, in a recorded replay too: a replay contains the ticks before the save and those that run after the load. Sounds and effects that did not start yet, and a drag of the mouse that is not finished |
+| unchanged | the client time and the animations that follow it, such as the cursor, `desyncCount`, sounds that play, pressed keys and buttons, open menus, the listeners of `control.on` and the variables of script code |
+
+- The same requests after a load give the same state hashes as the first time.
+- A state can be saved and loaded while the game is `held`. An ended game cannot go back; save the state before the ticks that can end it.
+- A replay, a network game with rollback and a game with a part that has no snapshot save no state ([mod author guide](mod-guide.md)).
+- In a network game without rollback, save and load on every client: hold all clients at the same tick and call `Game.saveState` on each. To go back, hold all clients at the same tick again, advance the clients that are behind first, and call `Game.loadState` with the state of the same tick on each before one of them is advanced. Commands that were on the way at the save run again on every client, and commands that were sent after it run on none.
+- If only some clients load, or if they load at different ticks, the game is out of step: the clients report `Game.desynced` or wait for each other. If a participant left or was dropped after the save, the state cannot be loaded.
+
 ## 6. Methods
 
 Parameters without "required" are optional. A method without a listed result returns an empty object.
@@ -150,6 +166,9 @@ Parameters without "required" are optional. A method without a listed result ret
 | `Game.advance` | `ticks` (required), `until`, `timeLimit`, `tickTimeLimit` | `ticksRun`, `tick`, `stoppedBy`, `end`, `exceptionDetails` |
 | `Game.hold` | - | `tick`. Holds the game and cancels an advance of any connection. If no game is shown, the next one is held. No effect after the end of a game |
 | `Game.resume` | - | The game follows the host time; cancels an advance. If no game is shown, the next one is not held. After the end of a game only the client time follows the host time again |
+| `Game.saveState` | - | `id`: the number of the saved state (section 5.2); `tick` |
+| `Game.loadState` | `id` (required) | `tick`. Brings the held game back to the saved state |
+| `Game.freeState` | `id` (required) | Frees the saved state |
 | `Game.quit` | - | The client ends after the current frame; cancels an advance |
 
 `tick` is the number of ticks that the shown game ran, or the last game while none is shown; `0` before the first game.
@@ -322,8 +341,12 @@ Parameters of `Game.desynced` and `Game.departed`, the events of a network game:
 | -32602 | `'ticks' must be ...` | a parameter is missing or has a wrong type or value |
 | -32601 | `'Game.start' wasn't found` | unknown method |
 | -32000 | `Another advance is not done yet.` | an advance runs or is pending |
-| -32000 | `The game is not held.` | `Game.advance` after `Game.resume`, also before a game is shown |
-| -32000 | `No game is shown.` | `Game.getStateHash` without a game |
+| -32000 | `The game is not held.` | `Game.advance` after `Game.resume`, also before a game is shown; `Game.saveState` or `Game.loadState` while the game is not held |
+| -32000 | `No game is shown.` | `Game.getStateHash`, `Game.saveState` or `Game.loadState` without a game |
+| -32000 | `The game ended.` | `Game.saveState` or `Game.loadState` after the end of the game |
+| -32000 | `There is no saved state 3.`, `The saved state 3 was freed or its game was left.` | `Game.loadState` or `Game.freeState` with an unknown `id` or after the state was freed |
+| -32000 | `... cannot save a state.`, `The part ... cannot write or read its state in this game.` | `Game.saveState` in a game that cannot save a state (section 5.2) |
+| -32000 | `A participant left the game after the state was saved.` | `Game.loadState` after a departure |
 | -32000 | `The window is minimized.` | `Page.captureScreenshot` with a minimized window |
 | -32000 | `The picture was not captured: ...` | the frame could not be read or encoded |
 | -32000 | `No script machine is attached.` | `until` without the script runtime (section 9.3) |
@@ -355,6 +378,8 @@ These functions return a promise:
 |---|---|
 | `control.advance(ticks, options)` | as `Game.advance`. `options` is a function, the condition, or `{until, timeLimit, tickTimeLimit}` with the function `until`. Value: the result of `Game.advance`. An error of the condition rejects the promise |
 | `control.hold()`, `control.resume()`, `control.quit()` | as the methods of `Game`; `hold` returns `{tick}` |
+| `control.saveState()` | as `Game.saveState`. Value: the saved state `{id, tick}` |
+| `control.loadState(state)`, `control.freeState(state)` | as the methods of `Game`, with a value of `saveState`; `loadState` returns `{tick}` |
 | `control.press(key, {modifiers, ticks})` | presses a key and releases it after `ticks` ticks, by default 2 |
 | `control.click(x, y, {button, modifiers, ticks})` | moves the pointer, presses a button, by default `"left"`, and releases it after `ticks` ticks, by default 2 |
 | `control.pressKey(key, {modifiers})`, `control.releaseKey(key, {modifiers})` | a single key event |
@@ -372,7 +397,7 @@ These functions return a promise:
 
 | Event of `control.on` | Arguments of the listener | Time |
 |---|---|---|
-| `"tick"` | the number of ticks | after each tick, before the condition of an advance, also after `resume`. A tick that a replay repeats or a network game corrects is reported again |
+| `"tick"` | the number of ticks | after each tick, before the condition of an advance, also after `resume`. A tick that a replay repeats, that a network game corrects or that runs again after `loadState` is reported again |
 | `"ended"` | the parameters of `Game.ended` | once per game |
 | `"desynced"` | the parameters of `Game.desynced` | for each difference, before the condition of an advance |
 | `"departed"` | the parameters of `Game.departed` | once per participant, before the condition of an advance |
@@ -426,7 +451,7 @@ The TypeScript declarations of `control` are in the file `org/fogofwarlabs/sc4j/
 
 - Methods to start or leave a game, to load a map or to choose a menu entry. Use the command line, the input of section 6.3 or the domains and script functions of the mod.
 - The content of the game, for example units or resources. The engine provides only screenshots and the state hash. A mod can provide the content with its own domains and script functions.
-- To run ticks backwards.
+- To run ticks backwards. A game goes back only to a saved state (section 5.2).
 - To hold or advance the clients of all participants of a network game with one request. Each client has its own port.
 - Sound and video recording, and screenshots in formats other than PNG.
 - Connections from another computer.

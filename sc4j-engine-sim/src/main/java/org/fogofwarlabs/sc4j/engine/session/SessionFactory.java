@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
+import org.fogofwarlabs.sc4j.engine.simulation.SimulationState;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -42,6 +43,17 @@ public final class SessionFactory {
             return this.simulation;
         }
 
+
+        /**
+         * Saves the current state of the game and of everything the driver keeps beside it, between two ticks.
+         *
+         * @return the created {@link SimulationState} instance
+         * @throws IllegalStateException if the game cannot snapshot, a tick failed, or the recorder saves no state
+         */
+        @Override
+        public @NotNull SimulationState saveState() {
+            return this.simulation.saveState();
+        }
 
         /**
          * Runs the next tick of the simulation if it may run now.

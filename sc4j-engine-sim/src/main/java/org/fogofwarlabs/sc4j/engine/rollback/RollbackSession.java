@@ -11,6 +11,7 @@ import org.fogofwarlabs.sc4j.engine.game.tick.GameClock;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.SimulationState;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.fogofwarlabs.sc4j.engine.timeline.Timeline;
@@ -498,6 +499,17 @@ public final class RollbackSession implements NetworkSession {
         return this.history.getConfirmedTick();
     }
 
+
+    /**
+     * Saves no state: the participants of a rollback session do not stop at the same confirmed tick.
+     *
+     * @return never
+     * @throws IllegalStateException always
+     */
+    @Override
+    public @NotNull SimulationState saveState() {
+        throw Exceptions.newIllegalStateException("A network game with rollback cannot save a state.");
+    }
 
     /**
      * Runs the next tick of the simulation if it may run now.

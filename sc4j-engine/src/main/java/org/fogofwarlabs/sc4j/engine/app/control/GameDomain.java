@@ -14,10 +14,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Handles the domain {@code Game}, which returns the state and the state hashes of a client's games and holds, advances and resumes them
- * ({@link ControlledGame}). {@link #sendEvents()} sends the event {@code Game.ended} once for each game that ends, {@code Game.desynced} for each
- * desync of a network game and {@code Game.departed} once for each other participant that departed. The event {@code Game.stopIgnored} is sent once
- * for a tick that did not end after its time limit ({@link #sendStopIgnored}).
+ * Handles the domain {@code Game}, which returns the state and the state hashes of a client's games, holds, advances and resumes them and goes back
+ * to saved states ({@link ControlledGame}). {@link #sendEvents()} sends the event {@code Game.ended} once for each game that ends,
+ * {@code Game.desynced} for each desync of a network game and {@code Game.departed} once for each other participant that departed. The event
+ * {@code Game.stopIgnored} is sent once for a tick that did not end after its time limit ({@link #sendStopIgnored}).
  */
 final class GameDomain implements ScriptInspectorDomain {
     private static final @NotNull String NAME = "Game";
@@ -41,6 +41,16 @@ final class GameDomain implements ScriptInspectorDomain {
         }
 
         return timeLimit;
+    }
+
+    private static int readStateId(@NotNull ScriptInspectorRequest request) {
+        int id = request.getInt("id", 0);
+
+        if (id < 1) {
+            throw new ScriptInspectorParameterException("id", "the id of a saved state, a whole number of 1 or more");
+        }
+
+        return id;
     }
 
 
@@ -97,6 +107,9 @@ final class GameDomain implements ScriptInspectorDomain {
             case "advance" -> this.advance(request, reply);
             case "hold" -> this.operations.start(this.game.createHold(reply));
             case "resume" -> this.operations.start(this.game.createResume(reply));
+            case "saveState" -> this.operations.start(this.game.createStateSave(reply));
+            case "loadState" -> this.operations.start(this.game.createStateLoad(reply, readStateId(request)));
+            case "freeState" -> this.operations.start(this.game.createStateFree(reply, readStateId(request)));
             case "quit" -> this.operations.start(this.game.createQuit(reply));
             default -> request.failUnknownMethod();
         }

@@ -128,6 +128,16 @@ interface AdvanceOptions {
 }
 
 /**
+ * A state of a game that `control.saveState` keeps in the memory of the client. It is no file: the game cannot be continued later.
+ */
+interface SavedState {
+    /** The id of the state, the parameter of `Game.loadState` and `Game.freeState`. */
+    readonly id: number;
+    /** The number of ticks the game had run. */
+    readonly tick: number;
+}
+
+/**
  * A picture that `control.screenshot` sent.
  */
 interface ScreenshotResult {
@@ -222,6 +232,41 @@ declare const control: {
      *          or a click.
      */
     advance(ticks: number, options?: (() => unknown) | AdvanceOptions): Promise<AdvanceResult>;
+
+    /**
+     * Saves the state of the held game in the memory of the client. `loadState` brings the game back to it, as often as needed. The state is freed by
+     * `freeState` or when the game is left.
+     *
+     * In a network game each client must call it after the same tick.
+     *
+     * @returns the state. The promise is settled at the start of a frame. It is rejected if the game is not held, if it ended and if its state cannot
+     *          be saved: a replay, a network game with rollback, a failed game and a game with a part that has no snapshot.
+     */
+    saveState(): Promise<SavedState>;
+
+    /**
+     * Brings the held game back to a saved state. The number of ticks, the state hashes, the commands that wait and the values that the mod includes,
+     * for example the selection and the camera, are those of the state. A replay that is recorded contains only the ticks before the state and those
+     * that run after it. The client time, the number of differences between participants, the listeners and the variables of the script code do not
+     * change. Sounds that play continue.
+     *
+     * In a network game all clients must be held at the same tick, and each must load the state of the same tick before one of them runs the next
+     * tick. Otherwise the clients wait for each other or report differences.
+     *
+     * @param state the state, which can be loaded again
+     * @returns the number of ticks the game ran. The promise is settled at the start of a frame, and the next frame shows the state. It is rejected
+     *          with the game unchanged if the game is not held, if it ended, if the state was freed or its game was left, and if another participant
+     *          departed after the save.
+     */
+    loadState(state: SavedState): Promise<{ tick: number }>;
+
+    /**
+     * Frees a saved state.
+     *
+     * @param state the state
+     * @returns a promise that is settled at the start of a frame. It is rejected if the state was freed before or its game was left.
+     */
+    freeState(state: SavedState): Promise<void>;
 
     /**
      * Ends the client after the current frame. A running advance stops with `"cancelled"`.

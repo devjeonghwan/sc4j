@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.session;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.simulation.HashSchedule;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.engine.simulation.TickHashListener;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -17,7 +18,7 @@ import java.util.Arrays;
  * <p>
  * The {@link DesyncMonitor} counts and reports desyncs; a listener ({@link #setHashListener}) hears every recorded hash of this machine.
  */
-public final class HashExchange {
+public final class HashExchange implements StatePart {
     private static final int INITIAL_PENDING_CAPACITY = 4;
 
     private final @NotNull SessionRoster roster;
@@ -180,6 +181,35 @@ public final class HashExchange {
         this.pendingTicks[this.pendingCount]  = hashTick;
         this.pendingHashes[this.pendingCount] = input.getStateHash();
         this.pendingCount++;
+    }
+
+    /**
+     * Saves the exchanged hashes: this machine's kept ones, the received ones that wait and the tick checked last of each participant. The number
+     * of desyncs is not saved.
+     *
+     * @return the saved values
+     */
+    @Override
+    public @NotNull SavedValues saveValues() {
+        SavedValues savedCheck = this.check.saveValues();
+        int[] savedTicks = this.checkedTicks.clone();
+        int savedLatest = this.latestTick;
+        int savedCount = this.pendingCount;
+        LockstepPeer[] savedPeers = Arrays.copyOf(this.pendingPeers, savedCount);
+        int[] savedPendingTicks = Arrays.copyOf(this.pendingTicks, savedCount);
+        long[] savedPendingHashes = Arrays.copyOf(this.pendingHashes, savedCount);
+
+        return () -> {
+            savedCheck.restore();
+
+            System.arraycopy(savedTicks, 0, this.checkedTicks, 0, savedTicks.length);
+            System.arraycopy(savedPeers, 0, this.pendingPeers, 0, savedCount);
+            System.arraycopy(savedPendingTicks, 0, this.pendingTicks, 0, savedCount);
+            System.arraycopy(savedPendingHashes, 0, this.pendingHashes, 0, savedCount);
+
+            this.pendingCount = savedCount;
+            this.latestTick   = savedLatest;
+        };
     }
 
     private void compare(@NotNull LockstepPeer peer, int tick, long hash, int currentTick) {

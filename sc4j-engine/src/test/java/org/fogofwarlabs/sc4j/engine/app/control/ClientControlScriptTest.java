@@ -280,6 +280,29 @@ final class ClientControlScriptTest {
     }
 
     @Test
+    void a_script_tries_two_ways_from_a_saved_state(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            scenario.startGame();
+
+            Object value = runValue(scenario, """
+                                              await control.advance(5);
+                                              const state = await control.saveState();
+                                              const saved = control.getStateHash();
+                                              const first = (await control.advance(5), control.getStateHash());
+                                              const {tick} = await control.loadState(state);
+                                              const loaded = control.getStateHash();
+                                              const second = (await control.advance(5), control.getStateHash());
+                                              await control.freeState(state);
+                                              const freed = await control.loadState(state).catch(error => error.message);
+                                              const invalid = await control.loadState({}).catch(error => error instanceof TypeError);
+                                              return [state.tick, tick, saved === loaded, first === second, saved === first, freed, invalid];
+                                              """);
+
+            Assertions.assertEquals(List.of(5L, 5L, true, true, false, "The saved state 1 was freed or its game was left.", true), value);
+        }
+    }
+
+    @Test
     void a_script_holds_and_resumes_the_game(@TempDir @NotNull Path storage) throws Exception {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             scenario.startGame();

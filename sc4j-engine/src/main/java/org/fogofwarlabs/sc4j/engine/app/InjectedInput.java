@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.engine.app;
 
 import org.fogofwarlabs.sc4j.engine.client.input.*;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
@@ -18,7 +19,7 @@ import java.util.function.LongSupplier;
  * interval and distance and ignores the presses of the window.
  */
 @ApiStatus.Internal
-public final class InjectedInput {
+public final class InjectedInput implements StatePart {
     private final @NotNull InputListener listener;
     private final @NotNull DoublePressDetector windowPresses;
     private final @NotNull LongSupplier clock;
@@ -181,5 +182,17 @@ public final class InjectedInput {
         for (Key key : List.copyOf(this.heldKeys)) {
             this.releaseKey(key, 0);
         }
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the last button presses, which the next one can pair with. The pointer and the held keys and buttons stay as they are.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        return this.doublePresses.savePresses(this.clock);
     }
 }

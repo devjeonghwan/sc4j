@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.file.GameFileSummary;
 import org.fogofwarlabs.sc4j.engine.game.GameSetup;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.simulation.HashSchedule;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.jetbrains.annotations.NotNull;
@@ -27,7 +28,7 @@ import java.util.function.LongSupplier;
  * command's payload when the command runs. It is used on the game's thread; only {@link #createReplay()} may be called from any thread, also while a
  * tick runs.
  */
-public final class ReplayRecorder implements TickRecorder {
+public final class ReplayRecorder implements TickRecorder, StatePart {
     /**
      * Guards the commands, the checkpoints and the end tick, which the game's thread writes and any thread reads for a replay.
      */
@@ -146,6 +147,31 @@ public final class ReplayRecorder implements TickRecorder {
     @Override
     public boolean isHashTick(int tick) {
         return this.checkpointSchedule.isHashTick(tick);
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the recorded ticks with their commands and checkpoints. The restore drops those recorded since.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        List<RecordedCommand> savedCommands = List.copyOf(this.commands);
+        List<StateCheckpoint> savedCheckpoints = List.copyOf(this.checkpoints);
+        int savedEnd = this.endTick;
+
+        return () -> {
+            synchronized (this.lock) {
+                this.commands.clear();
+                this.commands.addAll(savedCommands);
+                this.checkpoints.clear();
+                this.checkpoints.addAll(savedCheckpoints);
+
+                this.endTick = savedEnd;
+            }
+        };
     }
 
     /**

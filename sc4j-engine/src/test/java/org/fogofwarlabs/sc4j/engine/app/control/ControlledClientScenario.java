@@ -31,6 +31,9 @@ import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
 import org.fogofwarlabs.sc4j.engine.state.StateScope;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -133,7 +136,7 @@ final class ControlledClientScenario implements AutoCloseable {
     /**
      * Holds the selection of the local player, a machine part of the state of a game.
      */
-    private static final class SelectionSystem implements GameSystem, StateHashContributor {
+    private static final class SelectionSystem implements GameSystem, StateHashContributor, SnapshotContributor {
         private static final @NotNull SystemKey<SelectionSystem> KEY = SystemKey.of("selection", SelectionSystem.class);
 
         private int selected;
@@ -150,6 +153,16 @@ final class ControlledClientScenario implements AutoCloseable {
         @Override
         public void contributeStateHash(@NotNull StateHash hash, @NotNull StateScope scope) {
             hash.mix(this.selected);
+        }
+
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            writer.writeInt(this.selected);
+        }
+
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            this.selected = reader.readInt();
         }
     }
 

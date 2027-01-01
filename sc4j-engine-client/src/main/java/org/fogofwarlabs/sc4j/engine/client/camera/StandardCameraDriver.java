@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBinding;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -194,6 +195,18 @@ public class StandardCameraDriver implements CameraDriver {
     @Override
     public void registerCommands(@NotNull ConsoleCommandRegistry registry) {
         this.createCommands().register(registry);
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the acceleration and the edge of the scroll. The held scroll keys stay as they are.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        return this.scroll.saveValues();
     }
 
     /**

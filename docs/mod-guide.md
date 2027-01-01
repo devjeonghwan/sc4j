@@ -1826,6 +1826,14 @@ Seeks over several updates:
 
 The local section of a snapshot is in [section 3.1.3](#313-per-machine-state-under-rollback).
 
+Values beside the game:
+
+- A `SimulationState` (`SimulationControl.saveState()`, [saved states](client-control.md#52-saved-states) of the client control) holds the snapshot of a held game and the values beside it, such as the waiting commands and the camera.
+- A class that keeps such values implements `StatePart` and is added with `Simulation.addStatePart`. `saveValues()` returns the action that sets the values back.
+  - The `GameScreen` adds its camera, selection and command page. A mod adds the other parts it uses, such as `ControlGroups` and `ViewJumps`.
+  - A recorder or an input source of the simulation that implements `StatePart` is included without being added. A game whose recorder does not implement it saves no state.
+  - A value measured in client time is saved relative to it, because the client time does not go back (`DoublePressDetector.savePresses`).
+
 ### 2.9 Network games and Beacon.Link rooms
 
 Goal: a game that several machines play together, on the local network or over Beacon.Link.

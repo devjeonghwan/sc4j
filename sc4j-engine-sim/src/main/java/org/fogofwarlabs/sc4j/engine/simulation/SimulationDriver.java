@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.simulation;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.work.ComputeLane;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -36,6 +37,18 @@ public interface SimulationDriver {
     default void setCompute(@Nullable ComputeLane compute) {
     }
 
+
+    /**
+     * Saves the current state of the game and of everything the driver keeps beside it, between two ticks. The game goes back to it with
+     * {@link SimulationState#restore()}.
+     *
+     * @return the created {@link SimulationState} instance
+     * @throws IllegalStateException if the driver cannot save a state, the game cannot snapshot, or a tick failed
+     * @implSpec Throws an {@link IllegalStateException}.
+     */
+    default @NotNull SimulationState saveState() {
+        throw Exceptions.newIllegalStateException("The driver of the game cannot save a state.");
+    }
 
     /**
      * Runs the next tick of the simulation if it may run now.

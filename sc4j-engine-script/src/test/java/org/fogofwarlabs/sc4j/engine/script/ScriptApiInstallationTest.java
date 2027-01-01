@@ -67,7 +67,7 @@ final class ScriptApiInstallationTest {
             String attributes = """
                                 (() => {
                                     const found = Object.getOwnPropertyDescriptor(globalThis, 'game');
-
+                                
                                     return [found.writable, found.enumerable, found.configurable];
                                 })()
                                 """;

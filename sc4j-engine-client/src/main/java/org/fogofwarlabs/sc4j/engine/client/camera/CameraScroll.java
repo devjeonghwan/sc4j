@@ -210,14 +210,14 @@ public final class CameraScroll implements StatePart {
      * @param pointerInside whether the edge test runs: the pointer is inside the window and free to scroll
      * @param width         the width of the scroll area
      * @param height        the height of the scroll area
-     * @param milliseconds  the time of the update in milliseconds, for a continuous rate
+     * @param millis        the time of the update in milliseconds, for a continuous rate
      */
     public void update(@NotNull CameraControl camera,
                        int keyX, int keyY,
                        float pointerX, float pointerY,
                        boolean pointerInside,
                        float width, float height,
-                       long milliseconds) {
+                       long millis) {
         int directionX = this.keyScrolling ? keyX : 0;
         int directionY = this.keyScrolling ? keyY : 0;
         boolean keys = directionX != 0 || directionY != 0;
@@ -238,7 +238,7 @@ public final class CameraScroll implements StatePart {
         this.step = moving ? Math.min(this.step + 1, this.rate.getStepCount() - 1) : 0;
 
         float zoom = camera.getZoom();
-        float distance = keys ? this.rate.getKeyDistance(this.step, milliseconds, zoom) : this.rate.getEdgeDistance(this.step, milliseconds, zoom);
+        float distance = keys ? this.rate.getKeyDistance(this.step, millis, zoom) : this.rate.getEdgeDistance(this.step, millis, zoom);
 
         camera.moveTo(move(camera.getX(), directionX, distance, camera.getMinimumX(), camera.getMaximumX()),
                       move(camera.getY(), directionY, distance, camera.getMinimumY(), camera.getMaximumY()));

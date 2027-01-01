@@ -31,7 +31,7 @@ final class ScriptConsoleTest {
 
     private static final @NotNull String LIMIT_MESSAGE = "The call reached its step limit";
 
-    private static final long OPERATION_TIMEOUT_NANOSECONDS = 10_000_000_000L;
+    private static final long OPERATION_TIMEOUT_NANOS = 10_000_000_000L;
 
     private static @NotNull Object readValue(@NotNull Map<String, Object> result) {
         Assertions.assertNull(result.get("exceptionDetails"), result::toString);
@@ -123,7 +123,7 @@ final class ScriptConsoleTest {
      * Runs the queued requests until {@code clock.wait} was called, and checks that one promise is pending.
      */
     private void awaitOperation() {
-        long deadline = System.nanoTime() + OPERATION_TIMEOUT_NANOSECONDS;
+        long deadline = System.nanoTime() + OPERATION_TIMEOUT_NANOS;
 
         while (this.pending.isEmpty() && System.nanoTime() < deadline) {
             this.inspector.runRequests();

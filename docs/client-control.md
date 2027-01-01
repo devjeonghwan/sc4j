@@ -311,7 +311,7 @@ These methods work as in the Chrome DevTools Protocol. Every other method of the
 | `Game.ended` | `Game.enable` | `reason`, `message`, `tick`, `details` |
 | `Game.desynced` | `Game.enable` | `tick`, `player`, `message`, `count` |
 | `Game.departed` | `Game.enable` | `tick`, `player`, `kind`, `reason` |
-| `Game.stopIgnored` | `Game.enable` | `tick`: the number of ticks that the game ran before the running one; `milliseconds`: the time that the tick has run |
+| `Game.stopIgnored` | `Game.enable` | `tick`: the number of ticks that the game ran before the running one; `millis`: the time that the tick has run |
 | `Page.screenshotTaken` | `Page.enable` | `name`, `data` (PNG file as Base64), `width`, `height`, `tick`; for a screenshot of `control.screenshot` |
 | `Runtime.consoleAPICalled` | `Runtime.enable` | output of `console.log` and the other console functions, as in the Chrome DevTools Protocol |
 | `Runtime.exceptionThrown` | `Runtime.enable` | an error in a listener of `control.on`, as in the Chrome DevTools Protocol |
@@ -323,7 +323,7 @@ Parameters of `Game.ended`:
 | `reason` | `outcome`: the game is decided; `finished`: a replay reached its end; `error`: the game failed or could not start; `stalled`: a tick exceeded its time limit (section 6.1); `dropped`: the other participants removed this client from an undecided network game; `left`: the game was left before another end; or a reason that the mod defines |
 | `message` | a readable description; can be empty |
 | `tick` | the number of ticks that the game ran; `0` for a game that could not start |
-| `details` | an object with texts, numbers and booleans. A decided game with a local player has `result`: `victory`, `defeat` or `draw`. A game with the reason `stalled` has `milliseconds`: the time limit. The mod can add values |
+| `details` | an object with texts, numbers and booleans. A decided game with a local player has `result`: `victory`, `defeat` or `draw`. A game with the reason `stalled` has `millis`: the time limit. The mod can add values |
 
 `Game.ended` is sent once per game, before the response to the advance that it stopped. The outcome of a network game is sent when the game is left, or when the other participants drop this client.
 

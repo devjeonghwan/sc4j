@@ -50,18 +50,18 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Runs an offscreen client with a control port and a program connected to it: frames of the client run while the program waits for an answer, and
- * each frame increases the host time by {@value #FRAME_MILLISECONDS} milliseconds. The scenes play the skirmish content on Twin Rocks with computer
+ * each frame increases the host time by {@value #FRAME_MILLIS} milliseconds. The scenes play the skirmish content on Twin Rocks with computer
  * players.
  */
 final class ControlledClientScenario implements AutoCloseable {
     /**
      * The host time between two frames in milliseconds.
      */
-    static final long FRAME_MILLISECONDS = 16;
+    static final long FRAME_MILLIS = 16;
     /**
      * The duration of one tick of the games in milliseconds.
      */
-    static final long TICK_MILLISECONDS = 50;
+    static final long TICK_MILLIS = 50;
 
     private static final long SEED = 0x5C4A_2026_1230L;
     private static final int WARDEN_SLOT = 0;
@@ -456,7 +456,7 @@ final class ControlledClientScenario implements AutoCloseable {
      * Runs a frame of the client.
      */
     void runFrame() {
-        this.hostTime += FRAME_MILLISECONDS;
+        this.hostTime += FRAME_MILLIS;
 
         try {
             this.client.runFrame(this.hostTime, this.width, this.height);

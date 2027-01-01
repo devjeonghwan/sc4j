@@ -891,7 +891,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     private static @NotNull Theme createFontTheme(@NotNull Font font) {
-        return Theme.builder().set(Widget.FONT, font).build();
+        return new Theme.Builder().set(Widget.FONT, font).build();
     }
 
     private static void checkInterfaceTicks(int interfaceTicks) {
@@ -1478,10 +1478,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Updates the screen for the time since the last frame with the interface ticks its interface pacer counts for that time.
      *
-     * @param milliseconds the time since the last frame in milliseconds
+     * @param millis the time since the last frame in milliseconds
      */
-    public void update(long milliseconds) {
-        this.update(milliseconds, this.interfacePacer.update(milliseconds, COUNTED_TICK));
+    public void update(long millis) {
+        this.update(millis, this.interfacePacer.update(millis, COUNTED_TICK));
     }
 
     /**
@@ -1490,15 +1490,15 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      * Runs {@link #playEffects}, {@link #updateParts(long, int)}, {@link #updatePlacement} and {@link #updateCursor} in this order. A mod may
      * call these steps itself instead.
      *
-     * @param milliseconds   the time since the last frame in milliseconds
+     * @param millis         the time since the last frame in milliseconds
      * @param interfaceTicks the number of interface ticks due since the last frame
      * @throws IllegalArgumentException if the number of interface ticks is negative
      */
-    public void update(long milliseconds, int interfaceTicks) {
+    public void update(long millis, int interfaceTicks) {
         checkInterfaceTicks(interfaceTicks);
 
         this.playEffects();
-        this.updateParts(milliseconds, interfaceTicks);
+        this.updateParts(millis, interfaceTicks);
         this.updatePlacement();
         this.updateCursor();
     }
@@ -1513,10 +1513,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Updates the screen's parts for the time since the last frame with the interface ticks its interface pacer counts for that time.
      *
-     * @param milliseconds the time since the last frame in milliseconds
+     * @param millis the time since the last frame in milliseconds
      */
-    public void updateParts(long milliseconds) {
-        this.updateParts(milliseconds, this.interfacePacer.update(milliseconds, COUNTED_TICK));
+    public void updateParts(long millis) {
+        this.updateParts(millis, this.interfacePacer.update(millis, COUNTED_TICK));
     }
 
     /**
@@ -1527,11 +1527,11 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      * minimap, the sighting memory and the HUD of the viewed player, the command card, the notices, the message display and the theme of the
      * theme table.
      *
-     * @param milliseconds   the time since the last frame in milliseconds
+     * @param millis         the time since the last frame in milliseconds
      * @param interfaceTicks the number of interface ticks due since the last frame
      * @throws IllegalArgumentException if the number of interface ticks is negative
      */
-    public void updateParts(long milliseconds, int interfaceTicks) {
+    public void updateParts(long millis, int interfaceTicks) {
         checkInterfaceTicks(interfaceTicks);
 
         Player player = this.view.findLocalPlayer();
@@ -1549,12 +1549,12 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
             this.cameraDriver.updateTick(pointerX, pointerY, dragging);
         }
 
-        this.cameraDriver.update(milliseconds, pointerX, pointerY, dragging);
-        this.updateFrameTime(milliseconds, interfaceTicks);
+        this.cameraDriver.update(millis, pointerX, pointerY, dragging);
+        this.updateFrameTime(millis, interfaceTicks);
         this.worldView.update(this.frameTime);
 
         if (minimap != null) {
-            minimap.update(milliseconds);
+            minimap.update(millis);
         }
 
         this.followViewedPlayer();
@@ -1563,7 +1563,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         this.notices.update();
 
         if (messages != null) {
-            messages.update(milliseconds);
+            messages.update(millis);
         }
 
         if (table != null) {
@@ -1574,12 +1574,12 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Fills the frame time: the time and interface ticks of the frame, the game ticks since the last parts step, the pause and the jump.
      */
-    private void updateFrameTime(long milliseconds, int interfaceTicks) {
+    private void updateFrameTime(long millis, int interfaceTicks) {
         FrameTime time = this.frameTime;
         int gameTime = this.view.getGameTime();
         boolean jumped = this.timeJumped || gameTime < this.frameGameTime;
 
-        time.setMilliseconds(milliseconds);
+        time.setMillis(millis);
         time.setInterfaceTicks(interfaceTicks);
         time.setGameTicks(jumped ? 0 : gameTime - this.frameGameTime);
         time.setPaused(this.paused);

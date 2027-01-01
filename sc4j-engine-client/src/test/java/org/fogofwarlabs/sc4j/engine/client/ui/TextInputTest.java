@@ -53,7 +53,7 @@ final class TextInputTest {
         private final @NotNull List<@NotNull String> reported;
 
         private Field(int shownCharacters, @NotNull String text) {
-            Theme theme = Theme.builder().set(Widget.FONT, new FixedFontFixture(CHARACTER_WIDTH, LINE_HEIGHT)).set(TextInput.TEXT_INSET, INSET).build();
+            Theme theme = new Theme.Builder().set(Widget.FONT, new FixedFontFixture(CHARACTER_WIDTH, LINE_HEIGHT)).set(TextInput.TEXT_INSET, INSET).build();
             UiLayer layer = new UiLayer("field", theme, true);
             float width = shownCharacters * CHARACTER_WIDTH + 2 * INSET + FieldSkinUtils.CARET_WIDTH;
 

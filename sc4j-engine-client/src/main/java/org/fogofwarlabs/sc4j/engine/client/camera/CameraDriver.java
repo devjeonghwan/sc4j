@@ -49,12 +49,12 @@ public interface CameraDriver extends StatePart {
     /**
      * Moves the camera for the time since the last frame.
      *
-     * @param milliseconds the time since the last frame in milliseconds
-     * @param pointerX     the logical column of the pointer, negative without pointer
-     * @param pointerY     the logical row of the pointer
-     * @param dragging     whether a drag runs, which pauses the edge scroll
+     * @param millis   the time since the last frame in milliseconds
+     * @param pointerX the logical column of the pointer, negative without pointer
+     * @param pointerY the logical row of the pointer
+     * @param dragging whether a drag runs, which pauses the edge scroll
      */
-    void update(long milliseconds, float pointerX, float pointerY, boolean dragging);
+    void update(long millis, float pointerX, float pointerY, boolean dragging);
 
     /**
      * Registers the camera's slash commands in a registry.

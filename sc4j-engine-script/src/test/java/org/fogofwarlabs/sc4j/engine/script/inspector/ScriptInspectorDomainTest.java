@@ -82,7 +82,7 @@ final class ScriptInspectorDomainTest {
      */
     private static final class SlowClient implements WebSocket.Listener {
         private static final @NotNull String END_OF_MESSAGE = "\n";
-        private static final long POLL_MILLISECONDS = 5;
+        private static final long POLL_MILLIS = 5;
 
         private final @NotNull BlockingQueue<@NotNull String> parts;
         private final @NotNull WebSocket webSocket;
@@ -165,7 +165,7 @@ final class ScriptInspectorDomainTest {
 
             while (part == null) {
                 pump.run();
-                part = this.parts.poll(POLL_MILLISECONDS, TimeUnit.MILLISECONDS);
+                part = this.parts.poll(POLL_MILLIS, TimeUnit.MILLISECONDS);
             }
 
             return part;

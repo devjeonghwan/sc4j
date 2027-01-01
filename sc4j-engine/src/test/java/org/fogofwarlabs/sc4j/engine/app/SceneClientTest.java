@@ -241,7 +241,7 @@ final class SceneClientTest {
                     return this.showing;
                 }
                 case COMPOSITION_COMMITTED -> this.events.add("committed " + event.getText());
-                case COMPOSITION_CANCELED -> this.events.add("canceled");
+                case COMPOSITION_CANCELLED -> this.events.add("cancelled");
                 case FILES_DROPPED -> {
                     List<String> names = event.getFiles().stream().map(LocalFile::getName).toList();
 
@@ -1065,7 +1065,7 @@ final class SceneClientTest {
         }
 
         Assertions.assertFalse(method.isEnabled(), "the closed client disables text input");
-        Assertions.assertEquals(List.of("changed " + COMPOSED, "changed " + COMPOSED, "committed " + COMPOSED, "canceled",
+        Assertions.assertEquals(List.of("changed " + COMPOSED, "changed " + COMPOSED, "committed " + COMPOSED, "cancelled",
                                         "dropped [game.rep] at " + (int) POINTER_X + "," + (int) POINTER_Y), events);
     }
 

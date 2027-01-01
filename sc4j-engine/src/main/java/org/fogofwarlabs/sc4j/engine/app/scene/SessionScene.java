@@ -94,11 +94,11 @@ public abstract class SessionScene implements ClientScene {
     /**
      * The time a message shows fully, in milliseconds.
      */
-    public static final long MESSAGE_SHOWN_MILLISECONDS = 10000;
+    public static final long MESSAGE_SHOWN_MILLIS = 10000;
     /**
      * The time a message then fades out over, in milliseconds.
      */
-    public static final long MESSAGE_FADE_MILLISECONDS = 2000;
+    public static final long MESSAGE_FADE_MILLIS = 2000;
 
     /**
      * The id of the game menu's resume button.
@@ -265,7 +265,7 @@ public abstract class SessionScene implements ClientScene {
         this.centered = false;
         this.left     = false;
 
-        this.console.setLineTimes(MESSAGE_SHOWN_MILLISECONDS, MESSAGE_FADE_MILLISECONDS);
+        this.console.setLineTimes(MESSAGE_SHOWN_MILLIS, MESSAGE_FADE_MILLIS);
         new ProfileCommands(standard.getClient().getProfile()).register(this.commands);
     }
 
@@ -584,17 +584,17 @@ public abstract class SessionScene implements ClientScene {
     /**
      * Runs the session for the time since the last update.
      *
-     * @param elapsedMilliseconds the time since the last update in milliseconds
+     * @param elapsedMillis the time since the last update in milliseconds
      */
-    protected abstract void updateSession(long elapsedMilliseconds);
+    protected abstract void updateSession(long elapsedMillis);
 
     /**
      * Called at each update once the session was left or ended, until the scene closes, for example to answer the other machines of a network
      * game until this machine's departure is complete. The default does nothing.
      *
-     * @param elapsedMilliseconds the time since the last update in milliseconds
+     * @param elapsedMillis the time since the last update in milliseconds
      */
-    protected void updateLeftSession(long elapsedMilliseconds) {
+    protected void updateLeftSession(long elapsedMillis) {
     }
 
     /**

@@ -107,7 +107,7 @@ final class ControlledSceneTest {
             StandardGameScene scene = scenario.startGame();
 
             for (int tick = 2; tick <= TICKS * 2; tick++) {
-                scenario.runFrame(tick * GameSceneScenario.TICK_MILLISECONDS);
+                scenario.runFrame(tick * GameSceneScenario.TICK_MILLIS);
             }
 
             scene.leave();

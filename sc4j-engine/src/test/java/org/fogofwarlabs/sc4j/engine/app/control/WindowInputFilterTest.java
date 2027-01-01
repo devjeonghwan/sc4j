@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
  * Tests which events of the window pass the filter while a game is held and while it runs.
  */
 final class WindowInputFilterTest {
-    private static final int TICK_MILLISECONDS = 10;
+    private static final int TICK_MILLIS = 10;
 
     private static @NotNull InputEvent createKey(InputEvent.@NotNull Type type, @NotNull Key key) {
         return InputEvent.createKey(type, key, 0);
@@ -49,7 +49,7 @@ final class WindowInputFilterTest {
             Assertions.assertTrue(filter.accept(createKey(InputEvent.Type.KEY_PRESSED, Key.Q)), "no game is held");
             Assertions.assertTrue(filter.accept(InputEvent.createButtonPressed(PointerButton.LEFT, 0, 1, 1, false)));
 
-            stage.show(session, new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS)));
+            stage.show(session, new SimulationPacer(TickRate.ofMillis(TICK_MILLIS)));
 
             Assertions.assertFalse(filter.isOpen());
             Assertions.assertFalse(filter.accept(createKey(InputEvent.Type.KEY_PRESSED, Key.W)));

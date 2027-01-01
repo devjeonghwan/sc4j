@@ -40,7 +40,7 @@ final class HudLayerTest {
     private static final int TICKS = 8;
     private static final int COMMAND_ID = 0;
     private static final int MESSAGE_LINES = 2;
-    private static final long UPDATE_MILLISECONDS = 40;
+    private static final long UPDATE_MILLIS = 40;
     private static final float MAP_ASPECT = 2;
 
     /**
@@ -49,14 +49,14 @@ final class HudLayerTest {
     private static final class GameMinimap extends Widget implements MinimapDisplay {
         private final @NotNull CommandTarget target;
 
-        private long updatedMilliseconds;
+        private long updatedMillis;
         private boolean closed;
 
         private GameMinimap() {
             this.target = CommandTarget.at(1, 1);
 
-            this.updatedMilliseconds = 0;
-            this.closed              = false;
+            this.updatedMillis = 0;
+            this.closed        = false;
         }
 
         /**
@@ -79,11 +79,11 @@ final class HudLayerTest {
         /**
          * Lets time pass for what the minimap animates, for example its pings.
          *
-         * @param milliseconds the time since the last frame
+         * @param millis the time since the last frame
          */
         @Override
-        public void update(long milliseconds) {
-            this.updatedMilliseconds += milliseconds;
+        public void update(long millis) {
+            this.updatedMillis += millis;
         }
 
         /**
@@ -307,7 +307,7 @@ final class HudLayerTest {
             Assertions.assertInstanceOf(SelectionPanel.class, hud.findSelectionDisplay(), "the roles the game leaves keep the engine parts");
 
             screen.setCommands(List.of(new CommandButton("Move", Key.M, move)), move);
-            screen.update(UPDATE_MILLISECONDS);
+            screen.update(UPDATE_MILLIS);
             messages.addMessage("Hello.");
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
@@ -315,7 +315,7 @@ final class HudLayerTest {
 
             Assertions.assertSame(player, resources.findViewedPlayer());
             Assertions.assertEquals(List.of("Move"), commands.getButtons().stream().map(CommandButton::getLabel).toList());
-            Assertions.assertEquals(UPDATE_MILLISECONDS, minimap.updatedMilliseconds, "the screen moves the minimap's time on");
+            Assertions.assertEquals(UPDATE_MILLIS, minimap.updatedMillis, "the screen moves the minimap's time on");
             Assertions.assertEquals(List.of("Hello."), console.getMessages().getTexts());
             Assertions.assertEquals(0, resources.getY());
             Assertions.assertEquals(WIDTH, resources.getWidth(), "the resource display runs along the top");
@@ -357,10 +357,10 @@ final class HudLayerTest {
                                                                       new UiLayerStack(), new FixedFontFixture(0, LINE_HEIGHT))) {
             screen.setCommandCardSource((owner, units, capacity) -> List.of(new CommandButton("Move", Key.M, move)), move);
             screen.getSelection().select(unit);
-            screen.update(UPDATE_MILLISECONDS);
+            screen.update(UPDATE_MILLIS);
             screen.getHud().setCommandDisplay(commands);
             screen.getHud().setResourceDisplay(resources);
-            screen.update(UPDATE_MILLISECONDS);
+            screen.update(UPDATE_MILLIS);
 
             Assertions.assertEquals(List.of("Move"), commands.getButtons().stream().map(CommandButton::getLabel).toList(),
                                     "a command display set later shows the source's buttons");

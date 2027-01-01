@@ -390,7 +390,7 @@ registration.getGameDefinition()
 
 `ModRegistration.getGameDefinition()`은 `GameDefinition.Builder`이며 다음을 가집니다.
 
-- 게임이 시작하는 틱 길이: `setTickRate(TickRate.ofTicksPerSecond(...))`, `TickRate.ofMicroseconds(...)`, `ofMilliseconds(...)`. 정확한 주기이므로 초당 60틱이나 30틱이 정확히 유지됩니다. 기본값은 `TickRate.DEFAULT`입니다.
+- 게임이 시작하는 틱 길이: `setTickRate(TickRate.ofTicksPerSecond(...))`, `TickRate.ofMicroseconds(...)`, `ofMillis(...)`. 정확한 주기이므로 초당 60틱이나 30틱이 정확히 유지됩니다. 기본값은 `TickRate.DEFAULT`입니다.
   - 게임의 시계가 현재 틱 속도를 가집니다(`game.getClock().getTickRate()`).
   - 커맨드는 `setTickRate`로 이를 바꾸며, 바뀌는 틱은 모든 기계에서 같습니다. 상태 해시와 스냅샷에 들어갑니다.
   - 클라이언트는 명목 틱 속도로 게임 시간을 보여 줍니다.
@@ -1104,7 +1104,7 @@ client.captureFrame(screenshots.getFreeFile("screenshot.png")).whenCompleteAsync
 
 - 왼쪽 누름은 포인터 아래에서 보이는 가장 위의 위젯 중 단단하거나(`isSolid()`) 사용 가능할 때 누름을 받는 위젯에 가며, 그 위젯이 사용 가능하고 누름을 받을 때 갑니다(`findWidgetAt(x, y)`, 열린 목록이 먼저). 그래서 단단한 위젯은 사용 불가거나 누름을 받지 않아도 아래 위젯으로 가는 누름을 막습니다.
 - 누름은 항상 그 위젯에서 끝납니다: 놓음은 어디서든 그 위젯에 닿고(`onReleased(x, y, inside)`, `inside`는 그 자리의 누름이 그 위젯에 갈 때이며 위젯이 아직 누름을 가진 동안 검사), 위젯 위에서 놓을 때만 실행됩니다.
-- 레이어가 놓음 없이 버린 누름은 취소입니다(위젯의 `onPressCanceled()`): `cancelPress()`, 레이어의 새 누름이나 놓음을 잃은 뒤 스택의 다른 곳에서의 왼쪽 누름, 위젯 숨김이나 제거, 레이어가 스택을 떠남, HUD 닫힘.
+- 레이어가 놓음 없이 버린 누름은 취소입니다(위젯의 `onPressCancelled()`): `cancelPress()`, 레이어의 새 누름이나 놓음을 잃은 뒤 스택의 다른 곳에서의 왼쪽 누름, 위젯 숨김이나 제거, 레이어가 스택을 떠남, HUD 닫힘.
 - 레이어는 `findHoverAt(x, y)`가 찾은 것에 호버합니다(기본은 누름이 갈 위젯. 게임의 레이어는 사용 불가 위젯에 호버할 수 있음). `setHoveringWhilePressed(true)`이면 누름을 쥔 동안에도 호버가 포인터를 따릅니다.
 - 레이어가 누름을 쥔 동안 포인터 이동의 행선은 이동 경로가 정합니다(`setMoveRouting`):
   - `PRESS_HOLDER`(기본값)는 누름을 쥔 위젯에 줍니다;
@@ -1116,7 +1116,7 @@ client.captureFrame(screenshots.getFreeFile("screenshot.png")).whenCompleteAsync
 - 텍스트 입력, 놓은 파일, 놓은 폴더는 `SceneClient`를 거쳐 씬에 닿으므로 게임은 호스트 창을 건드리지 않습니다.
 - 클라이언트는 창의 입력기(IME) 조합을 받아 키처럼 보냅니다: 텍스트를 받는 맨 위 레이어(`UiLayer.isTakingText()`: 포커스된 위젯이 텍스트 입력, `Widget.isTextInput()`)로, 없으면 텍스트를 받는 씬(`ClientScene.isTakingText()`)으로.
 - 입력기는 그중 하나가 텍스트를 받는 동안만 켜고, 아무도 보여 주지 않는 조합은 취소합니다.
-- 이벤트는 `COMPOSITION_CHANGED`(`findComposition()`: 조합 중인 텍스트와 커서), `COMPOSITION_COMMITTED`(`getText()`), `COMPOSITION_CANCELED`이며, 위젯은 `handleCompositionChanged`, `handleCompositionCommitted`, `handleCompositionCanceled`에서 받습니다.
+- 이벤트는 `COMPOSITION_CHANGED`(`findComposition()`: 조합 중인 텍스트와 커서), `COMPOSITION_COMMITTED`(`getText()`), `COMPOSITION_CANCELLED`이며, 위젯은 `handleCompositionChanged`, `handleCompositionCommitted`, `handleCompositionCancelled`에서 받습니다.
 - `TextInput`과 `Console`은 조합을 커서 자리에 보여 주고 확정된 텍스트를 넣습니다.
 - 둘 다 `TextEditModel`(`ui.model`) 모델로 편집합니다: Left, Right, Home, End는 커서를 옮기고 Shift와 함께면 선택을 넓히며, Ctrl+A, X, C, V, Z와 Ctrl+Shift+Z는 전체 선택, 잘라내기, 복사, 붙여넣기, 실행 취소, 다시 실행입니다(`TextEditOperation`).
 - `TextInput`에서는 누르면 커서가 놓이고, 드래그하면 선택되고, 더블 클릭하면 단어가 선택됩니다. 칸보다 넓은 텍스트는 커서를 따라 스크롤됩니다(`getScroll()`). 자기 스킨은 `getSelectionStart()`와 `getSelectionEnd()`를 읽습니다.
@@ -1169,7 +1169,7 @@ client.captureFrame(screenshots.getFreeFile("screenshot.png")).whenCompleteAsync
   - 클라이언트는 시작할 때 `WidgetFactoryRegistry`에 팩토리를 묶고(`factories.bind(kind, factory)`, 엔진 종류의 팩토리도 바꿈) 컨텍스트와 함께 `new DialogBuilder(context, factories, pictures)`에 넘깁니다.
   - 팩토리는 `builder.requireContext(GameClient.class)`로 컨텍스트를 읽습니다(선택 컨텍스트는 `findContext`).
   - 팩토리가 없는 종류의 컨트롤을 만들면 `IllegalStateException`으로 실패합니다.
-- 게임의 대화상자 형식은 `DialogFormat`(`getName`, `getFileSuffix`, `read(file, name, kinds)`)을 구현하고, `ControlDefinition.builder(kind)`로 `ControlDefinition`을 만들며(`setId`, `setName`, `setBounds`, `setText`, `set(property, value)`, `addChild`. 덮어쓰기에는 `toBuilder()`), `formats.register(format)`로 등록합니다.
+- 게임의 대화상자 형식은 `DialogFormat`(`getName`, `getFileSuffix`, `read(file, name, kinds)`)을 구현하고, `new ControlDefinition.Builder(kind)`로 `ControlDefinition`을 만들며(`setId`, `setName`, `setBounds`, `setText`, `set(property, value)`, `addChild`. 덮어쓰기에는 `toBuilder()`), `formats.register(format)`로 등록합니다.
 
 #### 2.5.8 테마와 HUD
 
@@ -1182,7 +1182,7 @@ client.captureFrame(screenshots.getFreeFile("screenshot.png")).whenCompleteAsync
 - 콘텐츠 그림은 `IconCatalog`(`IconKind`, `HudIcons`)에 있으며, 진영의 테마는 용량 아이콘 같은 그 진영의 아이콘을 가집니다.
 - 목록 행은 테마의 `Widget.ROW_HEIGHT`(없으면 글꼴의 줄 높이)를, 대기열 영역은 테마의 `HudStyles.QUEUE_PANEL_WIDTH`를 씁니다.
 - `Tooltip`은 줄들을 앵커 옆 상자에 그립니다(`draw(canvas, theme, left, top, bottom)`): 위에, 위가 안 되면 아래에, 화면 안으로 밀어서. 모양은 `Tooltip.STYLE`, `Tooltip.PADDING`, `Tooltip.GAP`, `Tooltip.MAXIMUM_WIDTH`(더 넓은 줄은 줄 바꿈, 기본은 없음)입니다. `addLine(text, color)`는 글이나 `StyledText`를 더합니다. 줄 바꿈 문자는 새 줄을 시작하고, 각 줄의 높이는 `Font.getLineHeight(text)`가 정합니다. 하위 클래스는 `drawRow`를 재정의할 수 있습니다. 언제, 몇 개를 띄울지는 툴팁을 그리는 코드가 정합니다.
-- `StyledText`는 자기 색을 가진 조각이 섞인 줄입니다(`StyledText.builder().append(name, color).append(text).build()`, `StyledText.of(text)`). `draw(canvas, font, x, y, color)`는 나머지 글을 줄 색으로, 모든 조각을 줄 색의 알파로 그립니다. 색 코드는 각 부분 안에서 동작합니다.
+- `StyledText`는 자기 색을 가진 조각이 섞인 줄입니다(`new StyledText.Builder().append(name, color).append(text).build()`, `StyledText.of(text)`). `draw(canvas, font, x, y, color)`는 나머지 글을 줄 색으로, 모든 조각을 줄 색의 알파로 그립니다. 색 코드는 각 부분 안에서 동작합니다.
 
 HUD 역할:
 
@@ -1199,7 +1199,7 @@ HUD 영역:
 - 게임의 렌더러는 화면의 배치 단계(`screen.layOut(width, height)`) 뒤에 영역의 경계(`getLeft`, `getTop`, `getWidth`, `getHeight`, `isShown`)에 그 부분을 그리고, 그 위의 포인터 이벤트를 자기 입력 경로에서 받습니다.
 - 영역은 히트 모양이 받는 곳에서 포인터를 받습니다: `HudHitShape`을 가진 `new HudArea(shape)`, 영역 기준 점의 `contains(area, x, y)`(경계 밖일 수 있음). 기본값은 `HudHitShape.RECTANGLE`입니다.
   - 포인터는 거기서만 HUD 위에 있다고 세므로, 투명한 부분이 있거나 띠 위로 솟은 그림은 모양대로 맞습니다.
-- 누름에 반응하는 부분은 영역에 `HudPressHandler`를 줍니다(`new HudArea(shape, handler)`). 처리기는 영역 위의 왼쪽 누름을 받습니다(`onPressed`, `onDragged`, `onReleased(area, x, y, inside)`, `onPressCanceled`. `true`를 돌려주면 HUD의 `LayerController`에 실행을 알림).
+- 누름에 반응하는 부분은 영역에 `HudPressHandler`를 줍니다(`new HudArea(shape, handler)`). 처리기는 영역 위의 왼쪽 누름을 받습니다(`onPressed`, `onDragged`, `onReleased(area, x, y, inside)`, `onPressCancelled`. `true`를 돌려주면 HUD의 `LayerController`에 실행을 알림).
 - `new HudArea(shape, handler, false)`는 단단하지 않습니다: 처리기가 돌리는 왼쪽 누름만 받고 다른 버튼은 입력 경로의 나머지에 맡깁니다.
   - 엔진의 커서 결정기와 표적 선택기는 여전히 그 점을 HUD 위로 셉니다. 다른 버튼이 영역 아래의 월드에 닿는 게임은 자기 표적 선택기로 고릅니다.
   - 그 위의 단단한 영역은 누름을 막습니다.
@@ -1219,7 +1219,7 @@ HUD 위젯:
 
 커맨드 버튼:
 
-- `CommandButton.builder(label, action)`에 `setDescription(styledText)`(버튼 툴팁이 비용 아래에 보여 주는 `StyledText` 한 줄), `setHotkey(hotkey)`, `setIcon(lookup)`, `setCell(column, row)`, `setEnabled(false)`를 정한 뒤 `build()`.
+- `new CommandButton.Builder(label, action)`에 `setDescription(styledText)`(버튼 툴팁이 비용 아래에 보여 주는 `StyledText` 한 줄), `setHotkey(hotkey)`, `setIcon(lookup)`, `setCell(column, row)`, `setEnabled(false)`를 정한 뒤 `build()`.
 - `CommandDisplay`는 버튼을 격자로 보여 줍니다(`setGrid(columns, rows)`): 셀을 가진 버튼은 그 자리에 보이므로 카드에 빈칸이 있을 수 있고, 나머지는 빈 셀을 행 순서로 차지합니다.
 - `setButtons`는 맞지 않는 버튼(한 셀에 둘, 격자 밖의 셀, 셀보다 많은 버튼)을 거부하며, 모두 더는 맞지 않는 격자는 버튼을 모두 버립니다.
 - `CommandDisplay.findCells(buttons, columns, rows)`는 이 규칙으로 버튼마다의 셀(행 곱하기 열 수 더하기 열)을 주고, 맞지 않으면 `null`을 줍니다. 게임 자신의 `CommandDisplay`에 씁니다.
@@ -1261,7 +1261,7 @@ HUD 위젯:
 카메라:
 
 - `Camera`는 뷰를 `ViewTransform` 하나에 둡니다(`getTransform()`, 월드에서 화면으로, 그리고 거꾸로). `CameraScroll`이 스크롤하며(`ContinuousScrollRate`. 단계식과 스크립트 이동은 `camera.scripted`), `ViewJumps`와 `CameraCommands`가 있습니다. `ViewJumps`와 `/camera` 명령은 `CameraControl`로 뷰를 옮깁니다: `Camera` 자신이거나, 이동을 제한하거나 거부하는 게임의 컨트롤입니다.
-- 단계가 있는 속도(`ScrollRate.isStepped()`)는 인터페이스 틱마다 한 단계씩 움직입니다. 게임 화면은 게임의 명목 틱 속도를 가진 `SimulationPacer`로 프레임의 실제 시간에서 그 틱을 셉니다(`screen.getInterfacePacer()`, 다른 속도는 `setTickRate`). 직접 세는 게임은 `screen.update(milliseconds, interfaceTicks)`를 부릅니다. 카메라 드라이버는 `update(milliseconds, ...)` 전에 틱마다 `updateTick`을 한 번 받습니다.
+- 단계가 있는 속도(`ScrollRate.isStepped()`)는 인터페이스 틱마다 한 단계씩 움직입니다. 게임 화면은 게임의 명목 틱 속도를 가진 `SimulationPacer`로 프레임의 실제 시간에서 그 틱을 셉니다(`screen.getInterfacePacer()`, 다른 속도는 `setTickRate`). 직접 세는 게임은 `screen.update(millis, interfaceTicks)`를 부릅니다. 카메라 드라이버는 `update(millis, ...)` 전에 틱마다 `updateTick`을 한 번 받습니다.
 - 화면 일부를 덮는 HUD는 카메라에 뷰 여백을 줍니다(`setViewInsets(left, top, right, bottom)`): 화면의 빈 부분은 맵 경계 안에 머물고 `centerOn`은 그 부분을 가운데에 두며, `getViewWidth`와 `getViewHeight`는 화면 전체로 남습니다.
 - `getShownX`, `getShownY`, `getShownWidth`, `getShownHeight`는 빈 부분을 투영 단위로 줍니다(정사각 투영에서는 월드 단위. 미니맵이 그 윤곽을 그림).
 - 맵이 빈 부분보다 짧은 축에서는 빈 부분을 맵 위 가운데에 두거나(`MapAlignment.CENTER`, 기본값) 맵의 왼쪽이나 위쪽 끝에서 시작합니다(`camera.setMapAlignment(MapAlignment.START)`).
@@ -1290,8 +1290,8 @@ HUD 위젯:
 - `createEmitter(style, seed)`는 게임이 가지고 움직이는 방출기를 줍니다(`setPosition`, `setRate`, `emit(count)`, `setTint`, `setOpacity`, `stop`). `play(style, x, y, height)`는 한 지점에서 스타일을 한 번 재생하고, 파티클이 다 죽으면 시스템이 방출기를 버립니다. 표시 리스너는 사후 이벤트가 일어난 곳에서 스타일을 재생하고, `onRetracted`에서 돌려받은 방출기를 지웁니다(`removeEmitter`).
 - `ImpactParticles(view, bus, particles, definition, styles)`는 보는 플레이어에게 보이는 투사체 충돌용 표시 리스너입니다: 투사체가 끝난 곳에서 함수 `styles`가 그 이동 프로필에 주는 스타일을 재생합니다(`null` = 파티클 없음). 하위 클래스는 `play(event)`를 재정의합니다. 예를 들어 투사체가 맞지 않았을 때(`event.isHit()`) 다른 스타일을 재생합니다. 닫으면 구독도 닫힙니다.
 - 팩은 `particles` 절에 스타일을 정의합니다([3.3.1절](#331-팩의-부분과-리소스)).
-- 기본 시스템은 게임이 일시 정지했거나 붙잡는 시간 동안 틱이 돌지 않으면 파티클을 붙잡습니다. 이 시간은 150 ms이고, 틱 간격이 더 긴 게임은 더 길게 정합니다(`setHoldMilliseconds`). 건너뜀 뒤에는 재생한 방출기와 함께 파티클을 지웁니다.
-- `FogLayer`는 보는 플레이어가 탐색하지 않은 타일과 시야 밖 타일을 덮습니다. 기본은 타일당 선명한 텍셀 하나이고, `setTexelsPerCell`, `setSmoothingPasses`, `setFadeMilliseconds`, `setSampling(TextureSampling.LINEAR)`로 부드럽게 합니다.
+- 기본 시스템은 게임이 일시 정지했거나 붙잡는 시간 동안 틱이 돌지 않으면 파티클을 붙잡습니다. 이 시간은 150 ms이고, 틱 간격이 더 긴 게임은 더 길게 정합니다(`setHoldMillis`). 건너뜀 뒤에는 재생한 방출기와 함께 파티클을 지웁니다.
+- `FogLayer`는 보는 플레이어가 탐색하지 않은 타일과 시야 밖 타일을 덮습니다. 기본은 타일당 선명한 텍셀 하나이고, `setTexelsPerCell`, `setSmoothingPasses`, `setFadeMillis`, `setSampling(TextureSampling.LINEAR)`로 부드럽게 합니다.
 - 게임의 다른 필드(예: 맵 위 스모그)는 안개의 바탕인 `CellFieldTexture`를 씁니다: 칸마다 값 하나가 목표로 서서히 옮겨 가고, 이웃 칸과 평활되며, `TexelPainter`(`TexelPainter.gradient(colors)`)로 텍셀이 됩니다. `FogLayer.writeSight`가 플레이어 시야를 필드에 넣고, `VisibleCellRange.writeCellTransform`이 칸 좌표에서 월드로 가는 변환을 주며, `draw(Affine2)`가 사각과 등각 격자에 필드를 그립니다. `TexelPainter`는 `0xAARRGGBB` 텍셀을 돌려주고, `gradient`는 `0xRRGGBBAA` 그리기 색을 받습니다. 하위 클래스는 평활 한 번(`smooth`)과 텍셀 샘플링(`sample`)을 바꿀 수 있습니다.
 
 게임 뷰:
@@ -1365,10 +1365,10 @@ HUD 위젯:
 
 - 화면의 갱신은 게임이 직접 자기 순서로 부르거나 넘겨받는 단계로 돕니다:
   1. `playEffects()`: 저널의 재생 단계.
-  2. `updateParts(milliseconds)`나 `updateParts(milliseconds, interfaceTicks)`: 선택, 카메라 드라이버, 월드 레이어, 미니맵, 보는 플레이어, 커맨드 카드, 알림, 메시지, 테마.
+  2. `updateParts(millis)`나 `updateParts(millis, interfaceTicks)`: 선택, 카메라 드라이버, 월드 레이어, 미니맵, 보는 플레이어, 커맨드 카드, 알림, 메시지, 테마.
   3. `updatePlacement()`: 부지를 기다리는 건물의 점유 영역.
   4. `updateCursor()`: `CursorResolver`의 커서 컨텍스트와 대기 중인 행동의 명령 타입을 `screen.setCursor(presenter)`로 정한 `CursorPresenter`에 넘깁니다.
-- `update(milliseconds)`와 `update(milliseconds, interfaceTicks)`는 이를 그 순서로 돌립니다.
+- `update(millis)`와 `update(millis, interfaceTicks)`는 이를 그 순서로 돌립니다.
 - 엔진 `CursorController`는 `CursorSet`의 정지 그림을 창의 포인터에 보여 줍니다. 프레임에 그리는 애니메이션 시트처럼 커서가 다른 게임은 `CursorPresenter.show(context, orderType)`을 구현하고 커서를 직접 그립니다.
 - 화면은 세션이 기다리는 동안 대기 창을 클라이언트의 레이어 스택에 둡니다.
 
@@ -1409,10 +1409,10 @@ HUD 위젯:
 - 오디오 스트림은 `StreamVoice`에서 재생되며, `MusicPlayer.fadeOut`은 `update`에서 돕니다. `VideoStream.readAudio(time)`는 비디오의 다음 오디오를 `SoundClip`으로 주고(나온 것이 없으면 `null`), `AudioStream.queue(clip, gain)`가 이를 재생합니다.
 - 팩 소리(`ResourceTypes.SOUND`)는 `EncodedSound`입니다: 디코딩하지 않은 파일과 그 `SoundEncoding`, 샘플 레이트, 채널, 길이입니다. `SoundCodecs`가 이를 통째로(`decode`, `SoundClip`) 또는 조각으로(`open`, `SoundStream`) 디코딩합니다. 모드는 자기 `SoundEncoding`과 `SoundCodec`으로 형식을 더합니다.
 - `SoundBank(mixer, codecs)`는 소리를 처음 `load`할 때 디코딩해 올리고, 같은 팩 소리를 두 번 읽은 것처럼 같은 소리끼리 버퍼를 나눠 씁니다. 채널은 이를 빌려 쓰고(`owned`가 false), 뱅크가 해제합니다(`release`, `close`).
-- `PlayingSound`는 채널을 가진 동안 게인, 팬, 반복을 바꾸며, `fadeTo(gain, milliseconds)`는 게인을 선형으로 페이드합니다.
+- `PlayingSound`는 채널을 가진 동안 게인, 팬, 반복을 바꾸며, `fadeTo(gain, millis)`는 게인을 선형으로 페이드합니다.
 - 버스는 마스터 버스 아래 트리를 이룹니다(`AudioBus.createChild()`). 소리는 위의 모든 버스 게인으로 재생되며, `AudioBus.fadeTo`는 버스를 페이드합니다. 페이드는 `SceneClient`가 프레임마다 부르는 `AudioMixer.update(time)`에서 돕니다.
 - `AudioMixer.createStreamingSound(bus, stream, decoder)`는 긴 소리를 통째로 디코딩하지 않고 재생합니다: 디코더(예를 들어 `client.getWork()`의 백그라운드 레인)가 한 조각이 재생되는 동안 다음 조각을 디코딩합니다.
-- `client.getMusic()`은 `MusicPlaylist`입니다: `play(resources, tracks)`는 팩 소리 목록을 스트리밍하며 `getFadeMilliseconds()` 동안 앞 목록에서 페이드합니다. 빈 목록은 페이드 아웃합니다. 목록의 곡은 차례로 재생되며, 하위 클래스가 다음 곡을 고릅니다(`selectNextTrack`). 예제 모드의 룩은 이렇게 메뉴 곡을 재생합니다.
+- `client.getMusic()`은 `MusicPlaylist`입니다: `play(resources, tracks)`는 팩 소리 목록을 스트리밍하며 `getFadeMillis()` 동안 앞 목록에서 페이드합니다. 빈 목록은 페이드 아웃합니다. 목록의 곡은 차례로 재생되며, 하위 클래스가 다음 곡을 고릅니다(`selectNextTrack`). 예제 모드의 룩은 이렇게 메뉴 곡을 재생합니다.
 - `AudioMixer.createMusicChannel(bus, decoder)`는 한 번에 곡 하나를 재생하는 `MusicChannel`을 주며, `MusicPlayer`가 이를 제어합니다. 둘의 `play(stream, loop)`는 `SoundCodecs.open`이 연 곡을 스트리밍하고, `play(buffer, loop)`는 짧은 반복음을 버퍼에서 재생합니다. 곡은 채널이 소유합니다. 반복하지 않는 곡이 끝나면 `isPlaying()`이 `false`를 반환하고, 다음 곡은 모드가 고릅니다.
 - `MusicPlayer.setVolumeSource(volume)`는 플레이어가 `VolumeSource`(예를 들어 실행 옵션의 `SettingVolume`)를 따르게 하며, 더킹과 페이드가 곱해집니다. 소리 없는 음량은 곡을 멈추며, 모드는 플레이어 뒤에 더한 음량 리스너에서 곡을 다시 시작합니다.
 - 모드용 플랫폼 패키지는 `engine.client.platform`, `engine.client.render`, `engine.client.audio`와 `engine.client.host`의 인터페이스입니다(`HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, 창에 포커스가 있는 동안 포인터가 머무는 `PointerClip`을 받는 `setPointerClip`, `createCursorSurface`, 포커스, 클립보드, `getTextInputMethod`. `SystemPointerSpeed`, `HostTickClock`). `engine.client.lwjgl` 아래 패키지는 내부용입니다([4.7절](#47-api와-버전)).
@@ -1813,7 +1813,7 @@ run.getContext().getWork().getBlocking().submit("store save", () -> saves.store(
 - `SimulationState`(`SimulationControl.saveState()`, 클라이언트 제어의 [저장한 상태](client-control.ko.md#52-저장한-상태))는 정지한 게임의 스냅샷과, 기다리는 커맨드와 카메라 같은 게임 밖의 값을 담습니다.
 - 그런 값을 가진 클래스는 `StatePart`를 구현하고 `Simulation.addStatePart`로 추가합니다. `saveValues()`는 값을 되돌리는 동작을 반환합니다.
   - `GameScreen`은 자기 카메라, 선택, 명령 페이지를 추가합니다. `ControlGroups`와 `ViewJumps`처럼 모드가 쓰는 그 밖의 부분은 모드가 추가합니다.
-  - 시뮬레이션의 기록기나 입력이 `StatePart`를 구현하면 추가하지 않아도 포함됩니다. 기록기가 구현하지 않는 게임은 상태를 저장하지 않습니다.
+  - 시뮬레이션의 기록기나 입력이 `StatePart`를 구현하면 추가하지 않아도 포함됩니다. `GameRecording`은 모두 `StatePart`입니다. 기록기가 구현하지 않는 게임은 상태를 저장하지 않습니다.
   - 클라이언트 시간은 되돌아가지 않으므로, 클라이언트 시간으로 잰 값은 그 시간에 상대적인 값으로 저장합니다(`DoublePressDetector.savePresses`).
 
 ### 2.9 네트워크 게임과 Beacon.Link 방
@@ -1921,7 +1921,7 @@ RoomSession<NetworkAddress> session = factory.host(rooms, rules, room, "Host", "
 - `RoomSession`은 로비 위의 `NetworkGame`이며 부품은 `NetworkGameFactory`, 기본은 `StandardNetworkGameFactory`에서 옵니다: 링크, 타임아웃, 스냅샷 간격은 `NetworkGameSettings`를 따르고, 시작된 게임을 `RoomSessionFactory`에 준 리플레이 형식으로 기록하거나 기록하지 않습니다(`findRecording()`; `StandardClient.createRoomSessionFactory`는 실행의 첫 리플레이 형식을 줍니다).
   - `RoomGames.createNetworkGameFactory(settings, clock, format)`가 방마다 팩토리를 줍니다. 모드는 예를 들어 `StandardNetworkGameFactory`의 하위 클래스로 이를 재정의합니다.
   - `reportReady()`는 시작 장벽의 준비 단계를 보고합니다: 첫 틱은 모든 기계를 기다리고, 설정의 준비 탈락 시간(`NetworkGameSettings.getReadyDropMillis()`, 기본은 연결이 끊긴 참가자의 전송 탈락 시간. `withReadyDropMillis`) 안에 보고하지 않은 기계는 빠집니다.
-  - `runDueTicks(elapsedMilliseconds)`는 때가 된 틱을 돌리고, `isDecided()`는 결과가 확정됐는지 알리며, `close()`는 로비와 네트워크를 닫습니다.
+  - `runDueTicks(elapsedMillis)`는 때가 된 틱을 돌리고, `isDecided()`는 결과가 확정됐는지 알리며, `close()`는 로비와 네트워크를 닫습니다.
 - `GameChat`(`RoomSession.createChat()`)은 다른 모든 기계(`send`)나 이름으로 고른 구성원(`sendTo`)에게 최대 120 코드 포인트의 줄을 보냅니다. `send`와 `sendTo`는 다른 이들이 읽는 모습의 줄을 돌려주고, `receive()`는 도착한 다음 줄이나 `null`을 돌려줍니다. `RoomChatLine`은 쓴 구성원, 이름, 글을 가집니다.
 - `NetworkGameSettings(tickRate)`는 턴 속도(`getTurnRates()`, `getDefaultTurnRate()`), 턴 기반 규칙(`createTurnBasedRules(turnRate)`), 링크 조건, 타임아웃, 스냅샷 간격을 줍니다. `createTurnRateData()`는 턴 속도를 방 모드 데이터 1바이트로 게시하고, `readTurnRate(description)`는 그것을 읽습니다.
 - `ModRoomRules`(패키지 `engine.mod.room`)는 모드 게임의 방 규칙입니다: `ModGames.createSetup`의 플레이 슬롯에서 온 방 슬롯, 구성원의 진영, 맵의 중립 플레이어, `RoomModData` 훅(`setModData`)에서 온 모드 데이터.
@@ -2379,7 +2379,7 @@ ClientFactory factory = client -> {
 - `ClientControl`의 메서드는 클라이언트 스레드에서 호출하세요. 도메인의 요청도 그 스레드에서 프레임이 시작될 때 실행되며, 스크립트 코드가 실행되는 동안 그 스레드는 기다립니다. 스크립트 코드는 프레임이 시작될 때 실행되고, 리스너와 조건은 틱 뒤에도 실행됩니다. 요청의 응답만 다른 스레드에서 보낼 수 있습니다.
 - `getSimulationControl()`은 표시된 게임을 정지하고 진행하는 `SimulationControl`을 반환합니다. `SimulationControl`의 `getState()`는 표시된 게임이 없는지, 게임이 정지했는지, 진행 중인지, 실행 중인지, 끝났는지를 반환합니다.
 - `SessionScene.endGame(end)`이나 `ShownSession.end(end)`는 엔진이 알아낼 수 없는 끝을 알립니다. `SimulationEnd.ofFailure(exception)`은 오류로 생긴 끝을 만들며, 예외가 `StalledTickException`이거나 그것 때문에 생겼으면 이유는 `stalled`입니다. `SimulationEnd.Builder`는 모드가 정한 이유와 세부 값을 가진 끝을 만들고, `end.toBuilder()`는 이미 있는 끝에 세부 값을 추가합니다.
-- `SimulationControl.setMaximumFrameTime(milliseconds)`는 진행의 한 프레임이 더하는 클라이언트 시간을 제한합니다. 더 긴 틱의 길이는 여러 프레임에 나누어 더합니다. 기본값은 제한 없음입니다.
+- `SimulationControl.setMaximumFrameTime(millis)`는 진행의 한 프레임이 더하는 클라이언트 시간을 제한합니다. 더 긴 틱의 길이는 여러 프레임에 나누어 더합니다. 기본값은 제한 없음입니다.
 - 제어는 시간 제한(기본 10초)을 넘은 틱을 게임이 허용한 곳에서만 중단합니다. 맵 데이터에 따라 길이가 달라지는 반복문은 반복마다 `game.getTickRunner().isStopRequested()`를 검사하고, 결과가 `true`이면 `StalledTickException`(`StalledTickException.create(tickRunner)`)을 던집니다. 하위 클래스에 반복문을 설명하는 값을 담을 수 있습니다. 그러면 게임이 `SimulationEnd.STALLED_REASON`으로 끝납니다. 이 예외는 씬의 업데이트 밖으로 전달되며, 씬이 잡지 않으면 클라이언트가 종료됩니다. 게임의 상태를 계속 읽을 수 있게 하려면 씬이 `game.getTickRunner().findFailure()`가 반환하는 예외를 잡고 다른 예외는 다시 던집니다. 설정 틱은 중단되지 않습니다.
 - `TickRunner.refuseStop()`은 실행 중인 틱을 제한과 `TickWatch`의 보고에서 제외합니다. 디버거의 일시 정지 시간도 틱의 시간에 포함되므로, 자체 `ScriptInspector`가 있는 모드는 `ScriptInspectorTarget.onPaused()`에서 이 메서드를 호출합니다.
 - 시간이 걸리지 않는 틱(`SimulationPacer.setUntimedTicks`)이 있는 게임은 `UntimedTicks.getClientMicroseconds()`를 구현해 진행이 그 틱마다 더하는 클라이언트 시간을 정합니다. 기본값은 0입니다.
@@ -2938,7 +2938,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 - 런타임은 더 새 SC4J 릴리즈에 대한 엔진 검사의 상태를 모드에 줍니다(`ModRun.getServices().findReleaseStatus()`, `manifest.version`의 `ReleaseStatus`. 테스트에서는 `null`).
 - 상태는 `CHECKING`, `UP_TO_DATE`, `UPDATE_AVAILABLE`, 읽기에 실패하면 `UNKNOWN`입니다(`getState()`, `findLatestVersion()`, `getRunningVersion()`). 최신 릴리즈는 모드가 처음 물을 때 자기 스레드에서 한 번만 읽으므로 메뉴는 프레임마다 물어도 됩니다.
 - 런처가 시작한 실행은 런처가 확인한 결과를 쓰며, 그 결과가 없을 때만 직접 읽습니다.
-- 테스트는 `ModHostOptions.builder(install).setReleaseStatus(ReleaseStatus.of(running, state, latest))`로 고정된 상태를 줍니다.
+- 테스트는 `new ModHostOptions.Builder(install).setReleaseStatus(ReleaseStatus.of(running, state, latest))`로 고정된 상태를 줍니다.
 
 네이티브 라이브러리:
 
@@ -3345,3 +3345,16 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | 모드 자신의 `MessageDisplay` | `addMessage(StyledText)`를 구현 |
 | `new Console(registry, chat, …)`, `new CommandLine(receiver)` | `TextClipboard`도 받음. `CommandLine`과 `MessageLog`를 받는 `Console`은 줄의 최대 길이도 받음 |
 | `CommandLine.getText()`, `getComposition()`, `Console.getComposition()` | `CommandLine.getEditor()`(`TextEditModel`) |
+
+이름:
+
+| 0.4.0 | 0.5.0 |
+|---|---|
+| `CommandButton`, `ControlDefinition`, `ModHostOptions`, `SpriteLayout`, `StyledText`, `TextColorTable`, `TextStyle`, `Theme`, `UploadSettings`, `WindowSettings`, `WorkSettings`의 static `builder(…)` | 같은 인자를 받는 `Builder`의 생성자(예: `new TextStyle.Builder(style)`) |
+| `Milliseconds`나 `MILLISECONDS`가 들어간 이름(예: `TickRate.ofMilliseconds(…)`, `FrameTime.getMilliseconds()`) | `Millis`나 `MILLIS`를 쓴 같은 이름: `ofMillis(…)`, `getMillis()` |
+| `Nanoseconds`나 `NANOSECONDS`가 들어간 이름(예: `Profile.getBudgetNanoseconds()`) | `Nanos`나 `NANOS`를 쓴 같은 이름: `getBudgetNanos()` |
+| `Widget.onPressCanceled()`, `HudArea.onPressCanceled()`, `HudPressHandler.onPressCanceled(area)` | `onPressCancelled` |
+| `Widget.handleCompositionCanceled()`, `TextCompositionListener.onCompositionCanceled()` | `handleCompositionCancelled()`, `onCompositionCancelled()` |
+| `InputEvent.Type.COMPOSITION_CANCELED`, `InputEvent.createCompositionCanceled()` | `COMPOSITION_CANCELLED`, `createCompositionCancelled()` |
+| `TransferState.CANCELED`, `TransferFailure.CANCELED_BY_PEER` | `CANCELLED`, `CANCELLED_BY_PEER` |
+| `DesyncMonitor.getMismatchCount()` | `getDesyncCount()` |

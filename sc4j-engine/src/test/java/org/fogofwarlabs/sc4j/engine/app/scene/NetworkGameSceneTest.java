@@ -53,7 +53,7 @@ final class NetworkGameSceneTest {
     private static final long WAIT_SECONDS = 60L;
     private static final int PLAYED_TICKS = 20;
     private static final int CONTINUED_TICKS = 80;
-    private static final long WAIT_MILLISECONDS = 1000L;
+    private static final long WAIT_MILLIS = 1000L;
     /**
      * The waiting times of a participant that is overdue after a short wait and can be dropped from then on.
      */
@@ -87,7 +87,7 @@ final class NetworkGameSceneTest {
          * Runs one frame of each client one tick duration after the last one.
          */
         private void run() {
-            this.time += GameSceneScenario.TICK_MILLISECONDS;
+            this.time += GameSceneScenario.TICK_MILLIS;
 
             try {
                 this.first.runFrame(this.time);
@@ -269,7 +269,7 @@ final class NetworkGameSceneTest {
             Game hostGame = hostScene.getSession().getGame();
             String waiting = first.getStandard().getTexts().get(AppText.STATUS_WAITING);
 
-            first.runFrame(GameSceneScenario.TICK_MILLISECONDS);
+            first.runFrame(GameSceneScenario.TICK_MILLIS);
 
             Assertions.assertEquals(0, hostGame.getClock().getTick(), "the game waits for the joiner's scene");
             Assertions.assertTrue(hostScene.describeStatus().endsWith(waiting), hostScene.describeStatus());
@@ -292,7 +292,7 @@ final class NetworkGameSceneTest {
                       frames::run);
 
             int joinerColor = findTeamColor(hostScene, findSlot(joinerScene));
-            StyledText joinerLine = StyledText.builder().append(JOINER_NAME, joinerColor).append(": gl hf").build();
+            StyledText joinerLine = new StyledText.Builder().append(JOINER_NAME, joinerColor).append(": gl hf").build();
 
             Assertions.assertTrue(first.getStyledMessages(hostScene).contains(joinerLine), "the writer's name shows in its team colour");
             Assertions.assertTrue(second.getStyledMessages(joinerScene).contains(joinerLine), "the writer sees its own line");
@@ -346,7 +346,7 @@ final class NetworkGameSceneTest {
                 Assertions.assertEquals(List.of("held", "network", 0L, 0L),
                                         List.of(state.get("state"), state.get("kind"), state.get("tick"), state.get("desyncCount")));
 
-                Map<String, Object> waiting = host.call("Game.advance", Map.of("ticks", PLAYED_TICKS, "timeLimit", WAIT_MILLISECONDS));
+                Map<String, Object> waiting = host.call("Game.advance", Map.of("ticks", PLAYED_TICKS, "timeLimit", WAIT_MILLIS));
 
                 Assertions.assertEquals("timeLimit", waiting.get("stoppedBy"));
                 Assertions.assertTrue((long) waiting.get("tick") < PLAYED_TICKS, waiting.toString());
@@ -456,7 +456,7 @@ final class NetworkGameSceneTest {
             Assertions.assertEquals(SimulationControl.State.HELD, control.getSimulationControl().getState());
 
             rooms.hostEndpoint.close();
-            first.runFrame(GameSceneScenario.TICK_MILLISECONDS);
+            first.runFrame(GameSceneScenario.TICK_MILLIS);
 
             SimulationEnd end = Objects.requireNonNull(first.getClient().getStage().findEnd());
 

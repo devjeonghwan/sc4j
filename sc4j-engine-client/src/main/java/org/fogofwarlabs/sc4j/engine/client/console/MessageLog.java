@@ -125,11 +125,11 @@ public class MessageLog {
     /**
      * Lets time pass for the kept lines.
      *
-     * @param milliseconds the time since the last update in milliseconds
+     * @param millis the time since the last update in milliseconds
      */
-    public void update(long milliseconds) {
+    public void update(long millis) {
         for (int index = 0; index < this.lines.size(); index++) {
-            this.ages[index] = Math.min(this.ages[index] + Math.max(milliseconds, 0), MAXIMUM_LINE_AGE);
+            this.ages[index] = Math.min(this.ages[index] + Math.max(millis, 0), MAXIMUM_LINE_AGE);
         }
     }
 }

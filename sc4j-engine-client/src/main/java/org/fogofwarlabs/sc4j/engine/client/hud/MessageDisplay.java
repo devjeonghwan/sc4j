@@ -35,7 +35,7 @@ public interface MessageDisplay extends HudPart {
     /**
      * Lets time pass for the lines, for example their fading.
      *
-     * @param milliseconds the time since the last frame
+     * @param millis the time since the last frame
      */
-    void update(long milliseconds);
+    void update(long millis);
 }

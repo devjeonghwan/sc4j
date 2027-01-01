@@ -294,7 +294,7 @@ final class ModRoomSharedHashTest {
 
         for (Machine machine : machines) {
             Assertions.assertTrue(machine.game.hasMachineState());
-            Assertions.assertEquals(0, machine.session.getHashExchange().getDesyncMonitor().getMismatchCount());
+            Assertions.assertEquals(0, machine.session.getHashExchange().getDesyncMonitor().getDesyncCount());
         }
     }
 
@@ -326,7 +326,7 @@ final class ModRoomSharedHashTest {
     void a_shared_system_that_follows_the_local_player_is_reported_as_a_desync() throws IOException {
         for (Machine machine : play(new RoomGameScenario(), InputExchange.TICK_STAMPED, InputMode.DELAY, false)) {
             Assertions.assertFalse(machine.game.hasMachineState());
-            Assertions.assertTrue(machine.session.getHashExchange().getDesyncMonitor().getMismatchCount() > 0);
+            Assertions.assertTrue(machine.session.getHashExchange().getDesyncMonitor().getDesyncCount() > 0);
         }
     }
 }

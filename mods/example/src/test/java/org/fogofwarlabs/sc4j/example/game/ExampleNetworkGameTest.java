@@ -56,7 +56,7 @@ final class ExampleNetworkGameTest {
     private static final int TICKS = 400;
 
     private static final int ORDER_TICK = 120;
-    private static final int CHANGED_TICK_MILLISECONDS = 25;
+    private static final int CHANGED_TICK_MILLIS = 25;
     private static final int NOT_CHANGED = -1;
 
     private static final int SAVE_TICK = ORDER_TICK + 1;
@@ -130,7 +130,7 @@ final class ExampleNetworkGameTest {
             if (this.room.runTick()) {
                 this.tickHashes.add(this.session.getSimulation().computeTickHash());
 
-                if (this.changeTick == NOT_CHANGED && this.game.getClock().getTickRate().getMilliseconds() == CHANGED_TICK_MILLISECONDS) {
+                if (this.changeTick == NOT_CHANGED && this.game.getClock().getTickRate().getMillis() == CHANGED_TICK_MILLIS) {
                     this.changeTick = this.game.getClock().getGameTime();
                 }
             }
@@ -151,7 +151,7 @@ final class ExampleNetworkGameTest {
             if (person.getIndex() == HOST_SLOT) {
                 SetTickRateCommandType command = orders.getTickRateCommand();
 
-                sink.submit(person, command, command.create(CHANGED_TICK_MILLISECONDS));
+                sink.submit(person, command, command.create(CHANGED_TICK_MILLIS));
             } else {
                 IssueOrderCommandType command = orders.getStandardCommands().getOrderCommand();
                 Unit worker = ExampleGameScenario.findUnit(this.game, person, "north-worker");
@@ -179,12 +179,12 @@ final class ExampleNetworkGameTest {
             return this.game.getClock().getGameTime() >= tick;
         }
 
-        private int getMismatchCount() {
+        private int getDesyncCount() {
             NetworkSession network = this.room.getNetworkGame().findNetworkSession();
 
             Assertions.assertNotNull(network, "the room's game started");
 
-            return network.getHashExchange().getDesyncMonitor().getMismatchCount();
+            return network.getHashExchange().getDesyncMonitor().getDesyncCount();
         }
     }
 
@@ -375,8 +375,8 @@ final class ExampleNetworkGameTest {
                 }
 
                 Assertions.assertEquals(first.tickHashes, second.tickHashes, "the same state hash after every tick");
-                Assertions.assertEquals(0, first.getMismatchCount());
-                Assertions.assertEquals(0, second.getMismatchCount());
+                Assertions.assertEquals(0, first.getDesyncCount());
+                Assertions.assertEquals(0, second.getDesyncCount());
                 Assertions.assertEquals(first.changeTick, second.changeTick, "the tick rate changes at the same tick on both machines");
                 Assertions.assertTrue(first.changeTick > ORDER_TICK && first.changeTick <= latestTick, "the change ran at tick " + first.changeTick);
                 Assertions.assertTrue(firstDifference >= ORDER_TICK && firstDifference < TICKS,

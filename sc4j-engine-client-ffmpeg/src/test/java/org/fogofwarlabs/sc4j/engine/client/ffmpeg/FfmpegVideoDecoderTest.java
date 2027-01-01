@@ -98,7 +98,7 @@ final class FfmpegVideoDecoderTest {
         try (VideoStream stream = DECODER.open(VideoTestResources.readColorClip(), true)) {
             Assertions.assertEquals(VideoTestResources.COLOR_CLIP_SIZE, stream.getWidth());
             Assertions.assertEquals(VideoTestResources.COLOR_CLIP_SIZE, stream.getHeight());
-            Assertions.assertEquals(VideoTestResources.COLOR_CLIP_FRAME_MILLISECONDS, stream.getFrameMilliseconds());
+            Assertions.assertEquals(VideoTestResources.COLOR_CLIP_FRAME_MILLIS, stream.getFrameMillis());
             Assertions.assertEquals(1, stream.getAudioChannels());
             Assertions.assertEquals(VideoTestResources.COLOR_CLIP_SAMPLE_RATE, stream.getAudioSampleRate());
         }
@@ -137,10 +137,10 @@ final class FfmpegVideoDecoderTest {
     void read_next_frame_should_return_the_frames_in_order_then_null() throws IOException {
         try (VideoStream stream = DECODER.open(VideoTestResources.readColorClip(), false)) {
             assertColor(stream.readNextFrame(), FULL, 0, 0, FULL);
-            Assertions.assertEquals(0, stream.getLastFrameMilliseconds());
+            Assertions.assertEquals(0, stream.getLastFrameMillis());
 
             assertColor(stream.readNextFrame(), 0, FULL, 0, FULL);
-            Assertions.assertEquals(VideoTestResources.COLOR_CLIP_FRAME_MILLISECONDS, stream.getLastFrameMilliseconds());
+            Assertions.assertEquals(VideoTestResources.COLOR_CLIP_FRAME_MILLIS, stream.getLastFrameMillis());
 
             assertColor(stream.readNextFrame(), 0, 0, FULL, VideoTestResources.TRANSLUCENT_ALPHA);
             Assertions.assertNull(stream.readNextFrame());
@@ -272,6 +272,6 @@ final class FfmpegVideoDecoderTest {
 
         Assertions.assertEquals(VideoTestResources.COLOR_CLIP_SIZE, clip.getWidth());
         Assertions.assertEquals(VideoTestResources.COLOR_CLIP_FRAMES, clip.getFrameCount());
-        Assertions.assertEquals(VideoTestResources.COLOR_CLIP_FRAMES * VideoTestResources.COLOR_CLIP_FRAME_MILLISECONDS, clip.getTotalDuration());
+        Assertions.assertEquals(VideoTestResources.COLOR_CLIP_FRAMES * VideoTestResources.COLOR_CLIP_FRAME_MILLIS, clip.getTotalDuration());
     }
 }

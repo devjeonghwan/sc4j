@@ -134,7 +134,7 @@ public class StandardLoadingScene extends LoadingScene {
         this.title      = mapName;
         this.players    = standard.getTexts().joinPlayers(names);
         this.faction    = faction;
-        this.titleStyle = TextStyle.builder(standard.getLook().getFont().getDefaultStyle()).setScale(TITLE_SCALE).build();
+        this.titleStyle = new TextStyle.Builder(standard.getLook().getFont().getDefaultStyle()).setScale(TITLE_SCALE).build();
 
         this.next = next;
 
@@ -199,7 +199,7 @@ public class StandardLoadingScene extends LoadingScene {
      * Advances the tasks of the scene that loads by one frame. Called at each update while a scene loads.
      * <p>
      * Prepares the scene of the game once, after the first drawn frame of the loading scene, or at the second call if no frame was drawn; a scene
-     * that queued tasks gets a frame that shows the empty bar before they run. Then advances the tasks within {@link #LOADING_BUDGET_NANOSECONDS} and
+     * that queued tasks gets a frame that shows the empty bar before they run. Then advances the tasks within {@link #LOADING_BUDGET_NANOS} and
      * ends the loading in the frame of the last step.
      *
      * @param scene the scene that loads
@@ -217,7 +217,7 @@ public class StandardLoadingScene extends LoadingScene {
         LoadingService loading = this.getLoading();
 
         if (this.prepared) {
-            loading.advance(LOADING_BUDGET_NANOSECONDS);
+            loading.advance(LOADING_BUDGET_NANOS);
         } else {
             this.prepared = true;
 

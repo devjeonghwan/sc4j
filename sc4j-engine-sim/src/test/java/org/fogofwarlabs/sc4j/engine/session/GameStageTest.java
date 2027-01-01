@@ -26,7 +26,7 @@ import java.util.Objects;
  * Tests that a {@link GameStage} without a control reports the shown games, their ticks and their ends and does not change their pace.
  */
 final class GameStageTest {
-    private static final int TICK_MILLISECONDS = 10;
+    private static final int TICK_MILLIS = 10;
     private static final int TICKS = 3;
 
     /**
@@ -144,7 +144,7 @@ final class GameStageTest {
     }
 
     private static @NotNull SimulationPacer createPacer() {
-        return new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS));
+        return new SimulationPacer(TickRate.ofMillis(TICK_MILLIS));
     }
 
     private final @NotNull GameStage stage;
@@ -171,7 +171,7 @@ final class GameStageTest {
         this.stage.beginUpdate();
 
         Assertions.assertFalse(pacer.isHeld());
-        Assertions.assertEquals(TICKS, pacer.update(TICKS * TICK_MILLISECONDS, session::runTick));
+        Assertions.assertEquals(TICKS, pacer.update(TICKS * TICK_MILLIS, session::runTick));
 
         session.getGame().getOutcome().decide(session.getGame().getPlayer(0), PlayerOutcome.VICTORY);
 
@@ -181,7 +181,7 @@ final class GameStageTest {
 
         this.stage.beginUpdate();
 
-        Assertions.assertEquals(1, pacer.update(TICK_MILLISECONDS, session::runTick), "an ended game runs until it is left");
+        Assertions.assertEquals(1, pacer.update(TICK_MILLIS, session::runTick), "an ended game runs until it is left");
 
         this.stage.endUpdate();
         this.stage.leave();
@@ -314,7 +314,7 @@ final class GameStageTest {
         this.stage.beginUpdate();
 
         while (!player.isFinished()) {
-            player.update(TICK_MILLISECONDS);
+            player.update(TICK_MILLIS);
         }
 
         this.stage.endUpdate();

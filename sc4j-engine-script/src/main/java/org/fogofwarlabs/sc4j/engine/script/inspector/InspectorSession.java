@@ -46,7 +46,7 @@ final class InspectorSession {
      */
     static final int MAXIMUM_MESSAGE_LENGTH = 16 * 1024 * 1024;
 
-    private static final long WRITER_POLL_MILLISECONDS = 250;
+    private static final long WRITER_POLL_MILLIS = 250;
     private static final @NotNull String WRITER_THREAD_NAME = "devtools-writer";
 
     private static final @NotNull String ENABLE_METHOD = "enable";
@@ -220,7 +220,7 @@ final class InspectorSession {
     private void writeMessages() {
         try {
             while (!this.isClosed() && !this.output.isFinished()) {
-                String message = this.output.poll(WRITER_POLL_MILLISECONDS);
+                String message = this.output.poll(WRITER_POLL_MILLIS);
 
                 if (message != null) {
                     this.connection.writeText(message);
@@ -247,14 +247,14 @@ final class InspectorSession {
      */
     private void expireTasks() {
         long now = System.nanoTime();
-        long timeout = this.inspector.getRequestTimeoutNanoseconds();
+        long timeout = this.inspector.getRequestTimeoutNanos();
 
         for (Iterator<InspectorScriptTask> iterator = this.pending.iterator(); iterator.hasNext(); ) {
             InspectorScriptTask task = iterator.next();
 
             if (task.isClaimed()) {
                 iterator.remove();
-            } else if (now - task.getCreatedNanoseconds() > timeout && task.claim()) {
+            } else if (now - task.getCreatedNanos() > timeout && task.claim()) {
                 iterator.remove();
                 InspectorEvaluator.answerUnavailable(task.getRequest(), NO_RUN_MESSAGE);
             }

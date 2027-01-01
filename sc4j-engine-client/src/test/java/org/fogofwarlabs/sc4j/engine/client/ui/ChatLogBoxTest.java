@@ -87,14 +87,14 @@ final class ChatLogBoxTest {
     @Test
     void draw_should_keep_the_span_colours_in_wrapped_rows() {
         RecordingFont font = new RecordingFont();
-        UiLayer layer = new UiLayer("chat", Theme.builder().set(Widget.FONT, font).set(ChatLogBox.TEXT_INSET, 0f).build(), false);
+        UiLayer layer = new UiLayer("chat", new Theme.Builder().set(Widget.FONT, font).set(ChatLogBox.TEXT_INSET, 0f).build(), false);
         ChatLogBox log = new ChatLogBox(MAXIMUM_LINES);
         ImageCanvas canvas = new ImageCanvas(CANVAS_SIZE, CANVAS_SIZE);
 
         log.setBounds(0, 0, 6 * CHARACTER_WIDTH, CANVAS_SIZE);
         log.addLine("dropped", TEXT_COLOR);
         log.addLine("plain", TEXT_COLOR);
-        log.addLine(StyledText.builder().append("host", NAME_COLOR).append(": hello").build(), TEXT_COLOR);
+        log.addLine(new StyledText.Builder().append("host", NAME_COLOR).append(": hello").build(), TEXT_COLOR);
         layer.add(log);
         canvas.begin(CANVAS_SIZE, CANVAS_SIZE);
         layer.draw(canvas);

@@ -32,7 +32,7 @@ public final class ControlledFrameDriver implements FrameDriver {
      * The time that a tick of a network game is delayed before the frame loop waits between two frames. A tick is usually delayed for a shorter time
      * if the turns of the other participants arrive without a pause.
      */
-    private static final long DELAY_NANOSECONDS = TimeUnit.MILLISECONDS.toNanos(5);
+    private static final long DELAY_NANOS = TimeUnit.MILLISECONDS.toNanos(5);
 
     /**
      * Sends the event {@code Game.stopIgnored} for a tick that did not end after the request.
@@ -41,12 +41,12 @@ public final class ControlledFrameDriver implements FrameDriver {
         /**
          * Called once for a tick that did not end after the watch requested it.
          *
-         * @param tick         the tick
-         * @param milliseconds the time that the tick has run in milliseconds
+         * @param tick   the tick
+         * @param millis the time that the tick has run in milliseconds
          */
         @Override
-        public void onStopIgnored(int tick, long milliseconds) {
-            ControlledFrameDriver.this.gameDomain.sendStopIgnored(tick, milliseconds);
+        public void onStopIgnored(int tick, long millis) {
+            ControlledFrameDriver.this.gameDomain.sendStopIgnored(tick, millis);
         }
     }
 
@@ -70,7 +70,7 @@ public final class ControlledFrameDriver implements FrameDriver {
     private long hostTime;
 
     private boolean tickDelayed;
-    private long delayStartNanoseconds;
+    private long delayStartNanos;
     private boolean delayLong;
 
     /**
@@ -107,9 +107,9 @@ public final class ControlledFrameDriver implements FrameDriver {
 
         this.hostTime = 0L;
 
-        this.tickDelayed           = false;
-        this.delayStartNanoseconds = 0L;
-        this.delayLong             = false;
+        this.tickDelayed     = false;
+        this.delayStartNanos = 0L;
+        this.delayLong       = false;
 
         stage.addListener(events);
         stage.addListener(states);
@@ -365,11 +365,11 @@ public final class ControlledFrameDriver implements FrameDriver {
         long now = System.nanoTime();
 
         if (delayed && !this.tickDelayed) {
-            this.delayStartNanoseconds = now;
+            this.delayStartNanos = now;
         }
 
         this.tickDelayed = delayed;
-        this.delayLong   = delayed && now - this.delayStartNanoseconds >= DELAY_NANOSECONDS;
+        this.delayLong   = delayed && now - this.delayStartNanos >= DELAY_NANOS;
     }
 
     private void cancelOnQuit() {

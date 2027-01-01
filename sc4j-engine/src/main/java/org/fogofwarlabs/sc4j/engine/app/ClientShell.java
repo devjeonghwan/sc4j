@@ -61,7 +61,7 @@ public final class ClientShell implements HostApplication {
 
     private static final @NotNull Logger LOGGER = Logger.of(ClientShell.class);
 
-    private static final double MILLISECONDS_PER_SECOND = 1000.0;
+    private static final double MILLIS_PER_SECOND = 1000.0;
     /**
      * The longest wait for a window event in seconds between two frames ({@link FrameDriver.Wait#EVENTS}).
      */
@@ -69,7 +69,7 @@ public final class ClientShell implements HostApplication {
     /**
      * The time between two frames for {@link FrameDriver.Wait#SHORT}.
      */
-    private static final long SHORT_WAIT_NANOSECONDS = TimeUnit.MILLISECONDS.toNanos(1);
+    private static final long SHORT_WAIT_NANOS = TimeUnit.MILLISECONDS.toNanos(1);
 
     private static final @NotNull String CONTROL_LINE_PREFIX = "SC4J control: ";
 
@@ -94,10 +94,10 @@ public final class ClientShell implements HostApplication {
         String title = context.getManifest().getName().get(context.getLocale().toLanguageTag());
         int width = settings.get(EngineSettings.WINDOW_WIDTH);
         int height = settings.get(EngineSettings.WINDOW_HEIGHT);
-        WindowSettings windowSettings = WindowSettings.builder(title, width, height)
-                                                      .setScaledToMonitor(true)
-                                                      .setHidden(request.isHidden())
-                                                      .build();
+        WindowSettings windowSettings = new WindowSettings.Builder(title, width, height)
+                .setScaledToMonitor(true)
+                .setHidden(request.isHidden())
+                .build();
 
         try (ClientHost host = platform.createHost()) {
             HostWindow window = host.createWindow(windowSettings);
@@ -271,14 +271,14 @@ public final class ClientShell implements HostApplication {
     private void waitForNextFrame(boolean minimized) {
         switch (this.client.getDriver().getWait(minimized)) {
             case EVENTS -> this.host.waitEvents(EVENT_WAIT_SECONDS);
-            case SHORT -> LockSupport.parkNanos(SHORT_WAIT_NANOSECONDS);
+            case SHORT -> LockSupport.parkNanos(SHORT_WAIT_NANOS);
             case NONE, FRAME_LIMIT -> {
             }
         }
     }
 
     private long readTime() {
-        return Math.round(this.host.getTime() * MILLISECONDS_PER_SECOND);
+        return Math.round(this.host.getTime() * MILLIS_PER_SECOND);
     }
 
     private void updateDisplayScale() {

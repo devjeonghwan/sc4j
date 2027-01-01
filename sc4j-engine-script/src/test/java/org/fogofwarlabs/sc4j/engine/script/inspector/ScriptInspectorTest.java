@@ -89,7 +89,7 @@ final class ScriptInspectorTest {
     /**
      * The longest wait for the host's thread of a paused call to end, in milliseconds.
      */
-    private static final long CALL_END_MILLISECONDS = 10_000;
+    private static final long CALL_END_MILLIS = 10_000;
 
     /**
      * A function that lists the property names of an object and its prototypes in groups, as the completion function of DevTools does.
@@ -569,7 +569,7 @@ final class ScriptInspectorTest {
             client.call("Debugger.removeBreakpoint", Map.of("breakpointId", breakpoint.get("breakpointId")));
             client.call("Debugger.resume", Map.of());
             client.awaitEvent("Debugger.resumed");
-            hostThread.join(CALL_END_MILLISECONDS);
+            hostThread.join(CALL_END_MILLIS);
 
             Assertions.assertFalse(hostThread.isAlive(), "the call ends after the resume");
         }
@@ -594,7 +594,7 @@ final class ScriptInspectorTest {
 
             client.call("Debugger.resume", Map.of());
             client.awaitEvent("Debugger.resumed");
-            hostThread.join(CALL_END_MILLISECONDS);
+            hostThread.join(CALL_END_MILLIS);
 
             Assertions.assertFalse(hostThread.isAlive(), "the call ends after the resume");
         }
@@ -623,7 +623,7 @@ final class ScriptInspectorTest {
                 Assertions.assertEquals("error", DevToolsClientScenario.asObject(paused.get("data")).get("subtype"));
             }
 
-            hostThread.join(CALL_END_MILLISECONDS);
+            hostThread.join(CALL_END_MILLIS);
 
             Assertions.assertFalse(hostThread.isAlive(), "the call ends after the session closed");
         }
@@ -666,7 +666,7 @@ final class ScriptInspectorTest {
 
             client.call("Debugger.resume", Map.of());
             client.awaitEvent("Debugger.resumed");
-            hostThread.join(CALL_END_MILLISECONDS);
+            hostThread.join(CALL_END_MILLIS);
 
             Assertions.assertFalse(hostThread.isAlive(), "the call ends after the resume");
         }
@@ -893,7 +893,7 @@ final class ScriptInspectorTest {
             Assertions.assertEquals(List.of(), handled);
 
             client.call("Debugger.resume", Map.of());
-            hostThread.join(CALL_END_MILLISECONDS);
+            hostThread.join(CALL_END_MILLIS);
             scenario.pump();
 
             client.awaitAnswer(first);

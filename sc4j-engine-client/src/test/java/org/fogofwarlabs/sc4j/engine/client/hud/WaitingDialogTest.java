@@ -43,11 +43,11 @@ final class WaitingDialogTest {
     private static final int HEIGHT = 600;
     private static final int LINE_HEIGHT = 6;
     private static final float CHARACTER_WIDTH = 5;
-    private static final long OVERDUE_MILLISECONDS = 2000;
-    private static final long DROP_REQUEST_MILLISECONDS = 5000;
-    private static final long DROP_MILLISECONDS = 10000;
-    private static final long LATER_MILLISECONDS = 3500;
-    private static final long DROPPABLE_MILLISECONDS = 6000;
+    private static final long OVERDUE_MILLIS = 2000;
+    private static final long DROP_REQUEST_MILLIS = 5000;
+    private static final long DROP_MILLIS = 10000;
+    private static final long LATER_MILLIS = 3500;
+    private static final long DROPPABLE_MILLIS = 6000;
     private static final int DROP_REQUEST_SECONDS = 2;
     private static final int DROP_SECONDS = 4;
     private static final int REMOTE_SLOT = 0;
@@ -61,7 +61,7 @@ final class WaitingDialogTest {
         private final @NotNull WaitingPeers waiting;
 
         private StalledTransport() {
-            this.waiting = new WaitingPeers(new WaitingTimes(OVERDUE_MILLISECONDS, DROP_REQUEST_MILLISECONDS, DROP_MILLISECONDS));
+            this.waiting = new WaitingPeers(new WaitingTimes(OVERDUE_MILLIS, DROP_REQUEST_MILLIS, DROP_MILLIS));
         }
 
         @Override
@@ -118,7 +118,7 @@ final class WaitingDialogTest {
          * @param area the area whose press ended
          */
         @Override
-        public void onPressCanceled(@NotNull HudArea area) {
+        public void onPressCancelled(@NotNull HudArea area) {
             this.cancelCount++;
         }
     }
@@ -217,7 +217,7 @@ final class WaitingDialogTest {
             Assertions.assertFalse(layers.contains(dialog));
             Assertions.assertEquals(0, dialog.getWidth());
 
-            transport.findWaitingState().update(List.of(remote), LATER_MILLISECONDS);
+            transport.findWaitingState().update(List.of(remote), LATER_MILLIS);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertTrue(dialog.isWaiting());
@@ -249,7 +249,7 @@ final class WaitingDialogTest {
             Assertions.assertEquals(0, listener.pressCount, "the disabled drop button presses nothing");
             Assertions.assertEquals(List.of(), transport.findWaitingState().takeDueDrops());
 
-            transport.findWaitingState().update(List.of(remote), DROPPABLE_MILLISECONDS);
+            transport.findWaitingState().update(List.of(remote), DROPPABLE_MILLIS);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertTrue(dialog.getDropButton().isEnabled());
@@ -284,7 +284,7 @@ final class WaitingDialogTest {
             Assertions.assertNotNull(dialog);
 
             transport.findWaitingState().update(List.of(remote), 0);
-            transport.findWaitingState().update(List.of(remote), LATER_MILLISECONDS);
+            transport.findWaitingState().update(List.of(remote), LATER_MILLIS);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));
 
             Assertions.assertTrue(dialog.isWaiting());
@@ -349,7 +349,7 @@ final class WaitingDialogTest {
             Assertions.assertTrue(area.isPressed());
 
             transport.findWaitingState().update(List.of(remote), 0);
-            transport.findWaitingState().update(List.of(remote), LATER_MILLISECONDS);
+            transport.findWaitingState().update(List.of(remote), LATER_MILLIS);
             screen.layOut(WIDTH, HEIGHT);
 
             Assertions.assertTrue(layers.contains(dialog));
@@ -379,7 +379,7 @@ final class WaitingDialogTest {
             Assertions.assertSame(shown, screen.findWaitingDialog());
 
             transport.findWaitingState().update(List.of(remote), 0);
-            transport.findWaitingState().update(List.of(remote), LATER_MILLISECONDS);
+            transport.findWaitingState().update(List.of(remote), LATER_MILLIS);
             screen.layOut(WIDTH, HEIGHT);
 
             Assertions.assertTrue(layers.contains(shown), "the screen shows the game's dialog while the session waits");

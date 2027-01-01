@@ -48,7 +48,7 @@ import java.util.concurrent.TimeUnit;
  * participant did not arrive, does not stop the advance. It is granted again in each frame, without more client time, until it runs or the advance
  * stops for another reason such as its time limit ({@link SimulationAdvance#getTimeLimit()}). The network session receives and answers the messages
  * of the other participants in each update of the scene, also while the game is held. {@link #isTickDelayed()} returns whether a granted tick did not
- * run. While a tick is delayed, one frame in each {@value #DELAY_DRAW_INTERVAL_MILLISECONDS} ms of host time must be drawn ({@link #isFrameDrawn}),
+ * run. While a tick is delayed, one frame in each {@value #DELAY_DRAW_INTERVAL_MILLIS} ms of host time must be drawn ({@link #isFrameDrawn}),
  * so the client can show for whom it waits. If the other participants dropped this client, the game ends ({@link SimulationEnd#DROPPED_REASON}),
  * which stops the advance.
  * <p>
@@ -71,7 +71,7 @@ public final class SimulationControl {
     /**
      * The host time between two drawn frames of a delayed tick, and from the start of the delay to the first of them.
      */
-    private static final long DELAY_DRAW_INTERVAL_MILLISECONDS = 100L;
+    private static final long DELAY_DRAW_INTERVAL_MILLIS = 100L;
 
     /**
      * Names the states of a {@link SimulationControl}.
@@ -286,21 +286,21 @@ public final class SimulationControl {
      * the last of them. Without a limit, which is the default, the length of a tick is added in the frame that runs it. The value applies to the
      * shown game and to all later ones.
      *
-     * @param milliseconds the time in milliseconds, or {@link #NO_FRAME_TIME_LIMIT}
+     * @param millis the time in milliseconds, or {@link #NO_FRAME_TIME_LIMIT}
      * @throws IllegalArgumentException if the time is negative
      */
-    public void setMaximumFrameTime(long milliseconds) {
-        if (milliseconds < 0L) {
-            throw Exceptions.newIllegalArgumentException("Invalid maximum time of a frame: {0}", milliseconds);
+    public void setMaximumFrameTime(long millis) {
+        if (millis < 0L) {
+            throw Exceptions.newIllegalArgumentException("Invalid maximum time of a frame: {0}", millis);
         }
 
-        this.maximumFrameMicroseconds = milliseconds == NO_FRAME_TIME_LIMIT ? Long.MAX_VALUE : TimeUnit.MILLISECONDS.toMicros(milliseconds);
+        this.maximumFrameMicroseconds = millis == NO_FRAME_TIME_LIMIT ? Long.MAX_VALUE : TimeUnit.MILLISECONDS.toMicros(millis);
     }
 
     /**
      * Checks whether the frame must be drawn. The result is valid between {@link #endUpdate} and {@link #endFrame}. The drawing can be skipped
      * only if an advance is still running after the update and the pacer of the shown game was updated in an earlier frame. While the tick of the
-     * advance is delayed ({@link #isTickDelayed()}), one frame in each {@value #DELAY_DRAW_INTERVAL_MILLISECONDS} ms of host time must be drawn, the
+     * advance is delayed ({@link #isTickDelayed()}), one frame in each {@value #DELAY_DRAW_INTERVAL_MILLIS} ms of host time must be drawn, the
      * first one this time after the start of the delay.
      *
      * @return {@code true} if the frame must be drawn, {@code false} otherwise
@@ -462,7 +462,7 @@ public final class SimulationControl {
         SimulationAdvance running = this.findRunningAdvance();
 
         if (!this.tickDelayed || this.isDelayDrawDue()) {
-            this.delayDrawHostTime = hostTime + DELAY_DRAW_INTERVAL_MILLISECONDS;
+            this.delayDrawHostTime = hostTime + DELAY_DRAW_INTERVAL_MILLIS;
         }
 
         this.drawSkippable = false;

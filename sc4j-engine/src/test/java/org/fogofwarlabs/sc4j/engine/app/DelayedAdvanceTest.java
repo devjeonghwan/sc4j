@@ -39,8 +39,8 @@ import java.util.concurrent.atomic.AtomicLong;
  * Tests how the frame loop waits and which frames are drawn while an advance is delayed by the other participants of a network game.
  */
 final class DelayedAdvanceTest {
-    private static final int TICK_MILLISECONDS = 10;
-    private static final long DELAY_MILLISECONDS = 20L;
+    private static final int TICK_MILLIS = 10;
+    private static final long DELAY_MILLIS = 20L;
     private static final long LIMIT_SECONDS = 20L;
 
     /**
@@ -59,7 +59,7 @@ final class DelayedAdvanceTest {
             GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).build();
 
             this.simulation = new Simulation(Game.create(new GameDefinition.Builder().build(), setup));
-            this.pacer      = new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS));
+            this.pacer      = new SimulationPacer(TickRate.ofMillis(TICK_MILLIS));
 
             this.client    = null;
             this.session   = null;
@@ -136,20 +136,20 @@ final class DelayedAdvanceTest {
                 while (!control.isTickDelayed()) {
                     Assertions.assertTrue(System.nanoTime() < deadline, "the advance starts");
 
-                    client.runFrame(TICK_MILLISECONDS, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+                    client.runFrame(TICK_MILLIS, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
                 }
 
                 Assertions.assertEquals(FrameDriver.Wait.NONE, driver.getWait(false), "the tick is delayed since this frame");
 
-                Thread.sleep(DELAY_MILLISECONDS);
-                client.runFrame(TICK_MILLISECONDS, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+                Thread.sleep(DELAY_MILLIS);
+                client.runFrame(TICK_MILLIS, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
 
                 Assertions.assertEquals(FrameDriver.Wait.SHORT, driver.getWait(false));
                 Assertions.assertEquals(FrameDriver.Wait.SHORT, driver.getWait(true));
 
                 scene.available = true;
 
-                client.runFrame(TICK_MILLISECONDS, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+                client.runFrame(TICK_MILLIS, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
 
                 Assertions.assertEquals(FrameDriver.Wait.NONE, driver.getWait(false), "the program can send its next request");
                 Assertions.assertEquals(1, client.getStage().getTick());
@@ -173,7 +173,7 @@ final class DelayedAdvanceTest {
 
             try (DevToolsClientScenario program = DevToolsClientScenario.connect(port, () -> {
                 try {
-                    client.runFrame(time.addAndGet(TICK_MILLISECONDS), ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+                    client.runFrame(time.addAndGet(TICK_MILLIS), ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
                 } catch (IOException exception) {
                     throw Exceptions.newUncheckedIOException(exception);
                 }

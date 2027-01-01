@@ -32,7 +32,7 @@ public final class MusicPlayer implements AutoCloseable {
     /**
      * The default fade period in milliseconds.
      */
-    public static final long DEFAULT_FADE_PERIOD_MILLISECONDS = 20;
+    public static final long DEFAULT_FADE_PERIOD_MILLIS = 20;
 
     private static final @NotNull Logger LOGGER = Logger.of(MusicPlayer.class);
     private static final float FULL_LEVEL = 1.0f;
@@ -43,7 +43,7 @@ public final class MusicPlayer implements AutoCloseable {
     private final float duckedLevel;
     private final float fadeInStep;
     private final float fadeOutStep;
-    private final long fadePeriodMilliseconds;
+    private final long fadePeriodMillis;
 
     private final VolumeSource.@NotNull Listener volumeListener;
     private @Nullable VolumeSource volumeSource;
@@ -82,28 +82,28 @@ public final class MusicPlayer implements AutoCloseable {
      * @param bus     the music bus whose gain the player sets, or {@code null} to set none
      */
     public MusicPlayer(@Nullable MusicChannel channel, @Nullable AudioBus bus) {
-        this(channel, bus, DEFAULT_DUCKED_LEVEL, DEFAULT_FADE_IN_STEP, DEFAULT_FADE_OUT_STEP, DEFAULT_FADE_PERIOD_MILLISECONDS);
+        this(channel, bus, DEFAULT_DUCKED_LEVEL, DEFAULT_FADE_IN_STEP, DEFAULT_FADE_OUT_STEP, DEFAULT_FADE_PERIOD_MILLIS);
     }
 
     /**
      * Creates a {@link MusicPlayer} instance.
      *
-     * @param channel                the music channel, or {@code null} to play nothing
-     * @param bus                    the music bus whose gain the player sets, or {@code null} to set none
-     * @param duckedLevel            the gain factor while ducked
-     * @param fadeInStep             the level increase per fade-in period
-     * @param fadeOutStep            the level decrease per fade-out period
-     * @param fadePeriodMilliseconds the fade period in milliseconds
+     * @param channel          the music channel, or {@code null} to play nothing
+     * @param bus              the music bus whose gain the player sets, or {@code null} to set none
+     * @param duckedLevel      the gain factor while ducked
+     * @param fadeInStep       the level increase per fade-in period
+     * @param fadeOutStep      the level decrease per fade-out period
+     * @param fadePeriodMillis the fade period in milliseconds
      */
     public MusicPlayer(@Nullable MusicChannel channel, @Nullable AudioBus bus,
-                       float duckedLevel, float fadeInStep, float fadeOutStep, long fadePeriodMilliseconds) {
+                       float duckedLevel, float fadeInStep, float fadeOutStep, long fadePeriodMillis) {
         this.channel = channel;
         this.bus     = bus;
 
-        this.duckedLevel            = duckedLevel;
-        this.fadeInStep             = fadeInStep;
-        this.fadeOutStep            = fadeOutStep;
-        this.fadePeriodMilliseconds = fadePeriodMilliseconds;
+        this.duckedLevel      = duckedLevel;
+        this.fadeInStep       = fadeInStep;
+        this.fadeOutStep      = fadeOutStep;
+        this.fadePeriodMillis = fadePeriodMillis;
 
         this.volumeListener = this::followVolume;
         this.volumeSource   = null;
@@ -340,19 +340,19 @@ public final class MusicPlayer implements AutoCloseable {
     /**
      * Advances the due fade steps. The first call after {@link #startFadeIn()} or {@link #fadeOut()} starts the fade clock.
      *
-     * @param nowMilliseconds the interface clock in milliseconds
+     * @param nowMillis the interface clock in milliseconds
      */
-    public void update(long nowMilliseconds) {
+    public void update(long nowMillis) {
         if (!this.fadingIn && !this.fadingOut) {
             return;
         }
 
         if (this.fadeTime == Long.MIN_VALUE) {
-            this.fadeTime = nowMilliseconds;
+            this.fadeTime = nowMillis;
         }
 
-        while (this.fadingIn && nowMilliseconds - this.fadeTime >= this.fadePeriodMilliseconds) {
-            this.fadeTime += this.fadePeriodMilliseconds;
+        while (this.fadingIn && nowMillis - this.fadeTime >= this.fadePeriodMillis) {
+            this.fadeTime += this.fadePeriodMillis;
             this.fadeLevel += this.fadeInStep;
 
             if (this.fadeLevel >= FULL_LEVEL) {
@@ -361,8 +361,8 @@ public final class MusicPlayer implements AutoCloseable {
             }
         }
 
-        while (this.fadingOut && nowMilliseconds - this.fadeTime >= this.fadePeriodMilliseconds) {
-            this.fadeTime += this.fadePeriodMilliseconds;
+        while (this.fadingOut && nowMillis - this.fadeTime >= this.fadePeriodMillis) {
+            this.fadeTime += this.fadePeriodMillis;
             this.fadeLevel -= this.fadeOutStep;
 
             if (this.fadeLevel <= 0.0f) {

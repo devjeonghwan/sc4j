@@ -144,7 +144,7 @@ public final class SceneClient implements AutoCloseable {
     private static final float SILENT = 0f;
     private static final float FULL = 1f;
 
-    private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
+    private static final long NANOS_PER_MILLI = 1_000_000L;
 
     /**
      * The time of a frame after which no further task of the frame lane starts.
@@ -280,11 +280,11 @@ public final class SceneClient implements AutoCloseable {
 
         /**
          * Handles the end of a composition without text, for example when the platform cannot report the composition. The client hands it on
-         * as a {@link InputEvent.Type#COMPOSITION_CANCELED} event.
+         * as a {@link InputEvent.Type#COMPOSITION_CANCELLED} event.
          */
         @Override
-        public void onCompositionCanceled() {
-            SceneClient.this.handleWindowInput(InputEvent.createCompositionCanceled());
+        public void onCompositionCancelled() {
+            SceneClient.this.handleWindowInput(InputEvent.createCompositionCancelled());
         }
     }
 
@@ -623,7 +623,7 @@ public final class SceneClient implements AutoCloseable {
 
         this.settingsListener = this::applySetting;
 
-        this.inputClock = () -> System.nanoTime() / NANOSECONDS_PER_MILLISECOND;
+        this.inputClock = () -> System.nanoTime() / NANOS_PER_MILLI;
 
         this.inputScript      = null;
         this.inputScriptFrame = 0;

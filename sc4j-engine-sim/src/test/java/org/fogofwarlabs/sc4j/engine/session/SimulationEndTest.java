@@ -38,7 +38,7 @@ final class SimulationEndTest {
 
         Assertions.assertEquals(SimulationEnd.STALLED_REASON, end.getReason());
         Assertions.assertEquals(stalled.getMessage(), end.getMessage());
-        Assertions.assertEquals(Map.of(SimulationEnd.MILLISECONDS_DETAIL, TICK_TIME_LIMIT), end.getDetails());
+        Assertions.assertEquals(Map.of(SimulationEnd.MILLIS_DETAIL, TICK_TIME_LIMIT), end.getDetails());
     }
 
     @Test

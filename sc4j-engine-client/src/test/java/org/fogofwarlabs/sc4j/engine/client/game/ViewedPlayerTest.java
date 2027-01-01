@@ -45,7 +45,7 @@ final class ViewedPlayerTest {
     private static final int HEIGHT = 600;
     private static final int LINE_HEIGHT = 6;
     private static final int TICKS = 4;
-    private static final long UPDATE_MILLISECONDS = 16;
+    private static final long UPDATE_MILLIS = 16;
 
     private static final int RAIDER_SLOT = 1;
     private static final int HIDDEN_X = 896;
@@ -107,21 +107,21 @@ final class ViewedPlayerTest {
             Assertions.assertNotNull(resources);
 
             screen.setPlayerNames(player -> "Player " + player.getIndex());
-            screen.update(UPDATE_MILLISECONDS);
+            screen.update(UPDATE_MILLIS);
 
             Assertions.assertSame(local, view.findViewedPlayer(), "the view starts with the local player's sight");
             Assertions.assertFalse(rules.isListable(barracks), "a unit out of the local player's sight is not listed");
             Assertions.assertSame(local, resources.findViewedPlayer());
 
             view.setViewedPlayer(raider);
-            screen.update(UPDATE_MILLISECONDS);
+            screen.update(UPDATE_MILLIS);
 
             Assertions.assertSame(local, view.findLocalPlayer(), "the local player stays");
             Assertions.assertTrue(rules.isListable(barracks), "the viewed player's sight lists its own unit");
             Assertions.assertSame(raider, resources.findViewedPlayer(), "the resource display follows the viewed player");
 
             view.setViewedPlayer(null);
-            screen.update(UPDATE_MILLISECONDS);
+            screen.update(UPDATE_MILLIS);
 
             Assertions.assertTrue(rules.isListable(barracks), "without viewed player every unit is seen");
             Assertions.assertNull(resources.findViewedPlayer());
@@ -152,7 +152,7 @@ final class ViewedPlayerTest {
             int uploaded = canvas.getUploadedTextures().size();
 
             view.setViewedPlayer(session.getGame().getPlayer(RAIDER_SLOT));
-            screen.update(UPDATE_MILLISECONDS);
+            screen.update(UPDATE_MILLIS);
             screen.draw(surface);
 
             Assertions.assertEquals(uploaded, canvas.getUploadedTextures().size(), "the new sight is written into the same textures");
@@ -212,7 +212,7 @@ final class ViewedPlayerTest {
             Assertions.assertEquals(seenY, target.getY());
 
             view.setViewedPlayer(raider);
-            screen.update(UPDATE_MILLISECONDS);
+            screen.update(UPDATE_MILLIS);
 
             SightingMemory followed = screen.findSightingMemory();
 
@@ -222,7 +222,7 @@ final class ViewedPlayerTest {
             Assertions.assertSame(followed, unitLayer.memory, "the layers draw the memory of the new viewed player");
 
             view.setViewedPlayer(null);
-            screen.update(UPDATE_MILLISECONDS);
+            screen.update(UPDATE_MILLIS);
 
             Assertions.assertNull(screen.findSightingMemory(), "a view of everything keeps no memory");
             Assertions.assertNull(unitLayer.memory);
@@ -270,7 +270,7 @@ final class ViewedPlayerTest {
 
             simulation.restore(unseen, false);
             skirmish.getView().setViewedPlayer(raider);
-            screen.update(UPDATE_MILLISECONDS);
+            screen.update(UPDATE_MILLIS);
             simulation.restore(remembered, false);
 
             SightingMemory followed = screen.findSightingMemory();

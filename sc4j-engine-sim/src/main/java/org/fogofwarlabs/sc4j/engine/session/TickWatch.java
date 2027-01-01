@@ -19,7 +19,7 @@ import java.util.function.LongSupplier;
 /**
  * Watches the running tick of the game shown on a {@link GameStage} on a thread of its own.
  * <p>
- * A tick that still runs after {@value #STALL_MILLISECONDS} ms is logged once as {@code SIM STALL} with the stack of the thread that runs it, and
+ * A tick that still runs after {@value #STALL_MILLIS} ms is logged once as {@code SIM STALL} with the stack of the thread that runs it, and
  * {@link Listener#onTickStalled} is called. If the ticks have a time limit, the watch requests the end of a tick that exceeds it
  * ({@link TickRunner#requestStop}); if the tick still runs after the limit elapsed a second time, {@link Listener#onStopIgnored} is called once.
  * <p>
@@ -33,7 +33,7 @@ public final class TickWatch implements AutoCloseable {
     /**
      * The time in milliseconds after which a running tick is reported as stalled.
      */
-    public static final long STALL_MILLISECONDS = 5_000L;
+    public static final long STALL_MILLIS = 5_000L;
 
     private static final @NotNull Logger LOGGER = Logger.of(TickWatch.class);
     private static final @NotNull String THREAD_NAME = "tick-watch";
@@ -42,8 +42,8 @@ public final class TickWatch implements AutoCloseable {
      * The number of checks within one time limit.
      */
     private static final long CHECKS_PER_LIMIT = 8L;
-    private static final long MINIMUM_PERIOD_MILLISECONDS = 1L;
-    private static final long MAXIMUM_PERIOD_MILLISECONDS = 250L;
+    private static final long MINIMUM_PERIOD_MILLIS = 1L;
+    private static final long MAXIMUM_PERIOD_MILLIS = 250L;
 
     /**
      * Receives the ticks that do not return. The methods are called on the thread of the watch while the tick changes the game, so they must not read
@@ -51,21 +51,21 @@ public final class TickWatch implements AutoCloseable {
      */
     public interface Listener {
         /**
-         * Called once for a tick that has run for {@value TickWatch#STALL_MILLISECONDS} ms. The default does nothing.
+         * Called once for a tick that has run for {@value TickWatch#STALL_MILLIS} ms. The default does nothing.
          *
-         * @param tick         the tick
-         * @param milliseconds the time that the tick has run in milliseconds
+         * @param tick   the tick
+         * @param millis the time that the tick has run in milliseconds
          */
-        default void onTickStalled(int tick, long milliseconds) {
+        default void onTickStalled(int tick, long millis) {
         }
 
         /**
          * Called once for a tick that did not end after the watch requested it. The default does nothing.
          *
-         * @param tick         the tick
-         * @param milliseconds the time that the tick has run in milliseconds
+         * @param tick   the tick
+         * @param millis the time that the tick has run in milliseconds
          */
-        default void onStopIgnored(int tick, long milliseconds) {
+        default void onStopIgnored(int tick, long millis) {
         }
     }
 
@@ -132,10 +132,10 @@ public final class TickWatch implements AutoCloseable {
      */
     private @Nullable TickRunner tickRunner;
     private int tick;
-    private long startNanoseconds;
+    private long startNanos;
     private boolean stallReported;
     private boolean stopRequested;
-    private long requestMilliseconds;
+    private long requestMillis;
     private boolean ignoredReported;
 
     /**
@@ -165,13 +165,13 @@ public final class TickWatch implements AutoCloseable {
         this.tickThread  = null;
         this.shownRunner = null;
 
-        this.tickRunner          = null;
-        this.tick                = TickRunner.NO_RUNNING_TICK;
-        this.startNanoseconds    = 0L;
-        this.stallReported       = false;
-        this.stopRequested       = false;
-        this.requestMilliseconds = 0L;
-        this.ignoredReported     = false;
+        this.tickRunner      = null;
+        this.tick            = TickRunner.NO_RUNNING_TICK;
+        this.startNanos      = 0L;
+        this.stallReported   = false;
+        this.stopRequested   = false;
+        this.requestMillis   = 0L;
+        this.ignoredReported = false;
 
         stage.addListener(new StageListener());
     }
@@ -222,19 +222,19 @@ public final class TickWatch implements AutoCloseable {
         if (runner == null || running == TickRunner.NO_RUNNING_TICK) {
             this.tickRunner = null;
         } else if (runner != this.tickRunner || running != this.tick || this.stopRequested && !runner.isStopRequested()) {
-            this.tickRunner       = runner;
-            this.tick             = running;
-            this.startNanoseconds = this.nanoClock.getAsLong();
-            this.stallReported    = false;
-            this.stopRequested    = false;
-            this.ignoredReported  = false;
+            this.tickRunner      = runner;
+            this.tick            = running;
+            this.startNanos      = this.nanoClock.getAsLong();
+            this.stallReported   = false;
+            this.stopRequested   = false;
+            this.ignoredReported = false;
         } else if (!runner.isStopRefused()) {
             this.checkTick(runner, limit);
         }
 
         return limit == SimulationAdvance.NO_TIME_LIMIT
-               ? MAXIMUM_PERIOD_MILLISECONDS
-               : Math.clamp(limit / CHECKS_PER_LIMIT, MINIMUM_PERIOD_MILLISECONDS, MAXIMUM_PERIOD_MILLISECONDS);
+               ? MAXIMUM_PERIOD_MILLIS
+               : Math.clamp(limit / CHECKS_PER_LIMIT, MINIMUM_PERIOD_MILLIS, MAXIMUM_PERIOD_MILLIS);
     }
 
     /**
@@ -252,13 +252,13 @@ public final class TickWatch implements AutoCloseable {
     }
 
     private void checkTick(@NotNull TickRunner runner, long limit) {
-        long elapsed = TimeUnit.NANOSECONDS.toMillis(this.nanoClock.getAsLong() - this.startNanoseconds);
+        long elapsed = TimeUnit.NANOSECONDS.toMillis(this.nanoClock.getAsLong() - this.startNanos);
 
         if (limit != SimulationAdvance.NO_TIME_LIMIT && elapsed >= limit) {
             this.requestStop(runner, elapsed, limit);
         }
 
-        if (!this.stallReported && elapsed >= STALL_MILLISECONDS) {
+        if (!this.stallReported && elapsed >= STALL_MILLIS) {
             this.stallReported = true;
 
             this.logStall(elapsed);
@@ -268,13 +268,13 @@ public final class TickWatch implements AutoCloseable {
 
     private void requestStop(@NotNull TickRunner runner, long elapsed, long limit) {
         if (!this.stopRequested) {
-            this.stopRequested       = runner.requestStop(this.tick, limit);
-            this.requestMilliseconds = elapsed;
+            this.stopRequested = runner.requestStop(this.tick, limit);
+            this.requestMillis = elapsed;
 
             return;
         }
 
-        if (!this.ignoredReported && elapsed - this.requestMilliseconds >= limit) {
+        if (!this.ignoredReported && elapsed - this.requestMillis >= limit) {
             this.ignoredReported = true;
 
             LOGGER.warning("TICK WATCH: tick {0} has run {1} ms and did not end after the request.", this.tick, elapsed);

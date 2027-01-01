@@ -14,16 +14,16 @@ final class MusicChannelTest {
     /**
      * The sample frames of one decoded part at the test sample rate.
      */
-    private static final int CHUNK_FRAMES = (int) StreamingSound.CHUNK_MILLISECONDS;
+    private static final int CHUNK_FRAMES = (int) StreamingSound.CHUNK_MILLIS;
     private static final int TRACK_FRAMES = CHUNK_FRAMES * 2 + CHUNK_FRAMES / 2;
-    private static final long FRAME_MILLISECONDS = 10;
-    private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
+    private static final long FRAME_MILLIS = 10;
+    private static final long NANOS_PER_MILLI = 1_000_000L;
 
-    private static void advance(@NotNull AudioMixer mixer, long @NotNull [] time, long milliseconds) {
-        for (long passed = 0; passed < milliseconds; passed += FRAME_MILLISECONDS) {
-            time[0] += FRAME_MILLISECONDS * NANOSECONDS_PER_MILLISECOND;
+    private static void advance(@NotNull AudioMixer mixer, long @NotNull [] time, long millis) {
+        for (long passed = 0; passed < millis; passed += FRAME_MILLIS) {
+            time[0] += FRAME_MILLIS * NANOS_PER_MILLI;
 
-            mixer.update(time[0] / NANOSECONDS_PER_MILLISECOND);
+            mixer.update(time[0] / NANOS_PER_MILLI);
         }
     }
 
@@ -39,11 +39,11 @@ final class MusicChannelTest {
 
             Assertions.assertTrue(channel.isPlaying());
 
-            advance(mixer, time, TRACK_FRAMES - FRAME_MILLISECONDS);
+            advance(mixer, time, TRACK_FRAMES - FRAME_MILLIS);
 
             Assertions.assertTrue(channel.isPlaying(), "the last part still plays");
 
-            advance(mixer, time, 2 * FRAME_MILLISECONDS);
+            advance(mixer, time, 2 * FRAME_MILLIS);
 
             Assertions.assertFalse(channel.isPlaying());
             Assertions.assertTrue(track.isClosed());
@@ -81,7 +81,7 @@ final class MusicChannelTest {
             MusicChannel channel = mixer.createMusicChannel(mixer.createBus(), Runnable::run);
 
             channel.play(track, true);
-            advance(mixer, time, CHUNK_FRAMES + 2 * FRAME_MILLISECONDS);
+            advance(mixer, time, CHUNK_FRAMES + 2 * FRAME_MILLIS);
 
             Assertions.assertFalse(channel.isPlaying());
             Assertions.assertTrue(track.isClosed());

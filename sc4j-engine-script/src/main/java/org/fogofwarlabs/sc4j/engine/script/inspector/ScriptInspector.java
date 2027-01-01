@@ -57,7 +57,7 @@ public final class ScriptInspector {
     static final @NotNull String FRONTEND_URL = "devtools://devtools/bundled/js_app.html?experiments=true&v8only=true&ws=";
 
     private static final @NotNull Duration DEFAULT_REQUEST_TIMEOUT = Duration.ofSeconds(5);
-    private static final long STOP_TIMEOUT_NANOSECONDS = 1_000_000_000L;
+    private static final long STOP_TIMEOUT_NANOS = 1_000_000_000L;
 
     private static final @NotNull Set<@NotNull String> OWN_DOMAINS = Set.of("Runtime", "Debugger");
 
@@ -191,7 +191,7 @@ public final class ScriptInspector {
     private final @NotNull InspectorPromises promises;
     private final @NotNull ConcurrentMap<@NotNull String, @NotNull ScriptInspectorDomain> domains;
 
-    private volatile long requestTimeoutNanoseconds;
+    private volatile long requestTimeoutNanos;
 
     /**
      * The remote objects of the console messages and exceptions, which have no ids.
@@ -220,7 +220,7 @@ public final class ScriptInspector {
         this.promises = new InspectorPromises(this);
         this.domains  = new ConcurrentHashMap<>();
 
-        this.requestTimeoutNanoseconds = DEFAULT_REQUEST_TIMEOUT.toNanos();
+        this.requestTimeoutNanos = DEFAULT_REQUEST_TIMEOUT.toNanos();
 
         this.logObjects = new InspectorObjects();
         this.debugger   = new InspectorDebugger(this);
@@ -326,8 +326,8 @@ public final class ScriptInspector {
     /**
      * @return the longest time in nanoseconds that a request to the script machine is queued
      */
-    long getRequestTimeoutNanoseconds() {
-        return this.requestTimeoutNanoseconds;
+    long getRequestTimeoutNanos() {
+        return this.requestTimeoutNanos;
     }
 
     /**
@@ -337,7 +337,7 @@ public final class ScriptInspector {
      * @param requestTimeout the longest time, or {@code null} for no limit
      */
     public void setRequestTimeout(@Nullable Duration requestTimeout) {
-        this.requestTimeoutNanoseconds = requestTimeout == null ? Long.MAX_VALUE : requestTimeout.toNanos();
+        this.requestTimeoutNanos = requestTimeout == null ? Long.MAX_VALUE : requestTimeout.toNanos();
     }
 
     /**
@@ -445,7 +445,7 @@ public final class ScriptInspector {
 
         this.promises.failAll(DETACHED_MESSAGE);
 
-        long deadline = System.nanoTime() + STOP_TIMEOUT_NANOSECONDS;
+        long deadline = System.nanoTime() + STOP_TIMEOUT_NANOS;
 
         for (InspectorSession session : open) {
             session.awaitFinished(deadline);

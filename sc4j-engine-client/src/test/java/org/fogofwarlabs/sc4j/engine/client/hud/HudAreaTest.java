@@ -90,8 +90,8 @@ final class HudAreaTest {
          * @param area the area whose press ended
          */
         @Override
-        public void onPressCanceled(@NotNull HudArea area) {
-            this.events.add("canceled");
+        public void onPressCancelled(@NotNull HudArea area) {
+            this.events.add("cancelled");
         }
     }
 
@@ -206,7 +206,7 @@ final class HudAreaTest {
         Assertions.assertTrue(hud.handleInput(createLeftPress(INSIDE_AREA, INSIDE_AREA)));
         Assertions.assertFalse(hud.handleInput(createLeftPress(OFF_AREA, OFF_AREA)), "a press elsewhere after a lost release goes to the world");
         Assertions.assertTrue(hud.handleInput(createRightPress(INSIDE_AREA, INSIDE_AREA)), "a solid area keeps the other buttons from the world");
-        Assertions.assertEquals(List.of("pressed", "released on", "pressed", "released off", "pressed", "canceled"), presses.events);
+        Assertions.assertEquals(List.of("pressed", "released on", "pressed", "released off", "pressed", "cancelled"), presses.events);
         Assertions.assertEquals(List.of(area), activated, "only the release on the area activates it");
     }
 
@@ -281,7 +281,7 @@ final class HudAreaTest {
         hud.close();
 
         Assertions.assertFalse(area.isPressed());
-        Assertions.assertEquals(List.of("pressed", "canceled"), presses.events);
+        Assertions.assertEquals(List.of("pressed", "cancelled"), presses.events);
     }
 
     @Test

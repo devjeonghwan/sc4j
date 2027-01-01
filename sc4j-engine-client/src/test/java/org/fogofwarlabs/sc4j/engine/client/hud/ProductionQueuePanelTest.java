@@ -315,7 +315,7 @@ final class ProductionQueuePanelTest {
             ProductionQueuePanel panel = new ProductionQueuePanel(skirmish.getView(), screen.getSelection(), screen.getIssuer(), new FixedFontFixture(0, LINE_HEIGHT),
                                                                   type -> type.getId().getName(), screen.getTexts());
 
-            screen.setTheme(Theme.builder().set(HudStyles.QUEUE_PANEL_WIDTH, NARROW_PANEL_WIDTH).build());
+            screen.setTheme(new Theme.Builder().set(HudStyles.QUEUE_PANEL_WIDTH, NARROW_PANEL_WIDTH).build());
             screen.getHud().setQueueDisplay(panel);
             SkirmishSessionScenario.getOrderedSelection(screen).select(keep);
             screen.draw(UiSurface.of(WIDTH, HEIGHT, DisplayScale.ONE));

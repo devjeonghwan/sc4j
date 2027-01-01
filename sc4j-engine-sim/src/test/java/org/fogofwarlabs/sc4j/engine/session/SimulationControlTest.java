@@ -36,13 +36,13 @@ import java.util.concurrent.TimeUnit;
 final class SimulationControlTest {
     private static final long CLOCK_START = 600_000L;
 
-    private static final int TICK_MILLISECONDS = 42;
-    private static final int LONG_TICK_MILLISECONDS = 100;
-    private static final int MAXIMUM_FRAME_MILLISECONDS = 42;
-    private static final int UNTIMED_TICK_MILLISECONDS = 16;
+    private static final int TICK_MILLIS = 42;
+    private static final int LONG_TICK_MILLIS = 100;
+    private static final int MAXIMUM_FRAME_MILLIS = 42;
+    private static final int UNTIMED_TICK_MILLIS = 16;
     private static final int FILM_TICKS_PER_SECOND = 24;
-    private static final long SECOND_MILLISECONDS = 1000L;
-    private static final long FRAME_MILLISECONDS = 16L;
+    private static final long SECOND_MILLIS = 1000L;
+    private static final long FRAME_MILLIS = 16L;
     private static final int FRAME_LIMIT = 1000;
 
     private static final int TICKS = 5;
@@ -113,7 +113,7 @@ final class SimulationControlTest {
         private void runFrame(@NotNull Runnable update) {
             Assertions.assertTrue(this.frames < FRAME_LIMIT, "the frame limit is not reached");
 
-            this.hostTime += FRAME_MILLISECONDS;
+            this.hostTime += FRAME_MILLIS;
 
             this.control.beginFrame(this.hostTime);
 
@@ -140,9 +140,9 @@ final class SimulationControlTest {
             SimulationPacer current = this.pacer;
 
             if (playing.getDriver() instanceof ReplayPlayer player) {
-                player.update(FRAME_MILLISECONDS);
+                player.update(FRAME_MILLIS);
             } else if (current != null) {
-                current.update(FRAME_MILLISECONDS, playing::runTick);
+                current.update(FRAME_MILLIS, playing::runTick);
             }
         }
 
@@ -318,7 +318,7 @@ final class SimulationControlTest {
     }
 
     private static @NotNull SimulationPacer createPacer() {
-        return new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS));
+        return new SimulationPacer(TickRate.ofMillis(TICK_MILLIS));
     }
 
     /**
@@ -363,7 +363,7 @@ final class SimulationControlTest {
         loop.runFrame();
 
         Assertions.assertEquals(TICKS, loop.stage.getTick());
-        Assertions.assertEquals(CLOCK_START + TICKS * TICK_MILLISECONDS, loop.time, "the client time does not change while the game is held");
+        Assertions.assertEquals(CLOCK_START + TICKS * TICK_MILLIS, loop.time, "the client time does not change while the game is held");
         Assertions.assertThrows(IllegalStateException.class, () -> loop.control.advance(advance), "an advance can be used once");
     }
 
@@ -383,7 +383,7 @@ final class SimulationControlTest {
 
         loop.runFrame();
 
-        Assertions.assertEquals(CLOCK_START + 2 * TICKS * TICK_MILLISECONDS, loop.time);
+        Assertions.assertEquals(CLOCK_START + 2 * TICKS * TICK_MILLIS, loop.time);
         Assertions.assertEquals(TICKS, loop.advance(TICKS).getTicksRun());
         Assertions.assertEquals(2 * TICKS, loop.stage.getTick());
 
@@ -414,12 +414,12 @@ final class SimulationControlTest {
 
     @Test
     void advance_should_add_a_long_tick_in_several_frames_when_the_frame_time_is_limited() {
-        FrameLoop loop = startLocal(new SimulationPacer(TickRate.ofMilliseconds(LONG_TICK_MILLISECONDS)));
+        FrameLoop loop = startLocal(new SimulationPacer(TickRate.ofMillis(LONG_TICK_MILLIS)));
         SimulationAdvance advance = new SimulationAdvance.Builder(1).build();
         List<Long> times = new ArrayList<>();
         List<Integer> ticks = new ArrayList<>();
 
-        loop.control.setMaximumFrameTime(MAXIMUM_FRAME_MILLISECONDS);
+        loop.control.setMaximumFrameTime(MAXIMUM_FRAME_MILLIS);
         loop.control.advance(advance);
 
         while (!advance.isDone()) {
@@ -431,7 +431,7 @@ final class SimulationControlTest {
         Assertions.assertEquals(List.of(42L, 84L, 100L), times);
         Assertions.assertEquals(List.of(0, 0, 1), ticks, "the tick runs in the last frame");
         Assertions.assertThrows(IllegalArgumentException.class, () -> loop.control.setMaximumFrameTime(-1));
-        Assertions.assertEquals(MAXIMUM_FRAME_MILLISECONDS, loop.control.getMaximumFrameTime());
+        Assertions.assertEquals(MAXIMUM_FRAME_MILLIS, loop.control.getMaximumFrameTime());
 
         int framesBefore = loop.frames;
 
@@ -442,12 +442,12 @@ final class SimulationControlTest {
         loop.advance(TICKS);
 
         Assertions.assertEquals(TICKS, loop.frames - framesBefore, "one frame adds the whole length of a tick");
-        Assertions.assertEquals(CLOCK_START + (TICKS + 1) * LONG_TICK_MILLISECONDS, loop.time);
+        Assertions.assertEquals(CLOCK_START + (TICKS + 1) * LONG_TICK_MILLIS, loop.time);
     }
 
     @Test
     void advance_should_add_the_client_time_of_the_game_when_the_ticks_are_untimed() {
-        for (long clientMilliseconds : new long[]{0L, UNTIMED_TICK_MILLISECONDS}) {
+        for (long clientMillis : new long[]{0L, UNTIMED_TICK_MILLIS}) {
             SimulationPacer pacer = createPacer();
 
             pacer.setUntimedTicks(new UntimedTicks() {
@@ -463,7 +463,7 @@ final class SimulationControlTest {
 
                 @Override
                 public long getClientMicroseconds() {
-                    return TimeUnit.MILLISECONDS.toMicros(clientMilliseconds);
+                    return TimeUnit.MILLISECONDS.toMicros(clientMillis);
                 }
             });
 
@@ -471,7 +471,7 @@ final class SimulationControlTest {
             SimulationAdvance advance = loop.advance(TICKS);
 
             Assertions.assertEquals(TICKS, advance.getTicksRun());
-            Assertions.assertEquals(CLOCK_START + TICKS * clientMilliseconds, loop.time);
+            Assertions.assertEquals(CLOCK_START + TICKS * clientMillis, loop.time);
         }
     }
 
@@ -482,7 +482,7 @@ final class SimulationControlTest {
 
         loop.advance(FILM_TICKS_PER_SECOND);
 
-        Assertions.assertEquals(CLOCK_START + SECOND_MILLISECONDS, loop.time);
+        Assertions.assertEquals(CLOCK_START + SECOND_MILLIS, loop.time);
         Assertions.assertEquals(FILM_TICKS_PER_SECOND, loop.frames - framesBefore);
     }
 
@@ -520,7 +520,7 @@ final class SimulationControlTest {
 
         Assertions.assertEquals(SimulationAdvance.Stop.BLOCKED, paused.findStop());
         Assertions.assertEquals(0, paused.getTicksRun());
-        Assertions.assertEquals(CLOCK_START + TICK_MILLISECONDS, loop.time);
+        Assertions.assertEquals(CLOCK_START + TICK_MILLIS, loop.time);
 
         SimulationAdvance skipped = new SimulationAdvance.Builder(1).build();
 
@@ -529,7 +529,7 @@ final class SimulationControlTest {
         });
 
         Assertions.assertEquals(SimulationAdvance.Stop.BLOCKED, skipped.findStop(), "the pacer was not updated");
-        Assertions.assertEquals(CLOCK_START + 2 * TICK_MILLISECONDS, loop.time, "a new advance adds the tick length again");
+        Assertions.assertEquals(CLOCK_START + 2 * TICK_MILLIS, loop.time, "a new advance adds the tick length again");
 
         pacer.setPaused(false);
         loop.runFrame();
@@ -559,28 +559,28 @@ final class SimulationControlTest {
     @Test
     void advance_should_stop_at_the_time_limit() {
         FrameLoop loop = startLocal(createPacer());
-        SimulationAdvance advance = loop.advance(new SimulationAdvance.Builder(Integer.MAX_VALUE).setTimeLimit(3 * FRAME_MILLISECONDS).build());
+        SimulationAdvance advance = loop.advance(new SimulationAdvance.Builder(Integer.MAX_VALUE).setTimeLimit(3 * FRAME_MILLIS).build());
 
         Assertions.assertEquals(SimulationAdvance.Stop.TIME_LIMIT, advance.findStop());
         Assertions.assertEquals(3, advance.getTicksRun());
 
         FrameLoop loading = new FrameLoop();
-        SimulationAdvance pending = loading.advance(new SimulationAdvance.Builder(1).setTimeLimit(FRAME_MILLISECONDS).build());
+        SimulationAdvance pending = loading.advance(new SimulationAdvance.Builder(1).setTimeLimit(FRAME_MILLIS).build());
 
         Assertions.assertEquals(SimulationAdvance.Stop.TIME_LIMIT, pending.findStop(), "the time limit counts while no game is shown");
     }
 
     @Test
     void a_started_tick_runs_before_the_time_limit_stops_the_advance() {
-        FrameLoop loop = startLocal(new SimulationPacer(TickRate.ofMilliseconds(LONG_TICK_MILLISECONDS)));
+        FrameLoop loop = startLocal(new SimulationPacer(TickRate.ofMillis(LONG_TICK_MILLIS)));
 
-        loop.control.setMaximumFrameTime(MAXIMUM_FRAME_MILLISECONDS);
+        loop.control.setMaximumFrameTime(MAXIMUM_FRAME_MILLIS);
 
         SimulationAdvance advance = loop.advance(new SimulationAdvance.Builder(TICKS).setTimeLimit(1).build());
 
         Assertions.assertEquals(SimulationAdvance.Stop.TIME_LIMIT, advance.findStop());
         Assertions.assertEquals(1, advance.getTicksRun());
-        Assertions.assertEquals(CLOCK_START + LONG_TICK_MILLISECONDS, loop.time);
+        Assertions.assertEquals(CLOCK_START + LONG_TICK_MILLIS, loop.time);
     }
 
     @Test
@@ -644,7 +644,7 @@ final class SimulationControlTest {
             loop.runFrame();
 
             Assertions.assertTrue(advance.isDone());
-            Assertions.assertEquals(CLOCK_START + TICK_MILLISECONDS, loop.time);
+            Assertions.assertEquals(CLOCK_START + TICK_MILLIS, loop.time);
         }
     }
 
@@ -667,13 +667,13 @@ final class SimulationControlTest {
         for (int frame = 1; frame <= LOADING_FRAMES; frame++) {
             loop.runFrame();
 
-            Assertions.assertEquals(heldTime + frame * FRAME_MILLISECONDS, loop.time);
+            Assertions.assertEquals(heldTime + frame * FRAME_MILLIS, loop.time);
         }
 
         int ran = loop.stage.getTick();
         long runningTime = loop.time;
 
-        Assertions.assertEquals(LOADING_FRAMES * FRAME_MILLISECONDS / TICK_MILLISECONDS, ran);
+        Assertions.assertEquals(LOADING_FRAMES * FRAME_MILLIS / TICK_MILLIS, ran);
 
         loop.control.hold();
         loop.runFrame();
@@ -782,7 +782,7 @@ final class SimulationControlTest {
         Assertions.assertEquals(SimulationAdvance.Stop.TICKS, advance.findStop());
         Assertions.assertEquals(TICKS, loop.stage.getTick());
         Assertions.assertEquals(SimulationControl.State.HELD, loop.control.getState());
-        Assertions.assertEquals(CLOCK_START + TICKS * TICK_MILLISECONDS, loop.time);
+        Assertions.assertEquals(CLOCK_START + TICKS * TICK_MILLIS, loop.time);
 
         loop.control.resume();
         loop.runFrame();
@@ -829,7 +829,7 @@ final class SimulationControlTest {
         Assertions.assertTrue(loop.control.isTickDelayed());
         Assertions.assertEquals(1, advance.getTicksRun());
         Assertions.assertEquals(SimulationControl.State.ADVANCING, loop.control.getState());
-        Assertions.assertEquals(CLOCK_START + 2 * TICK_MILLISECONDS, loop.time, "the length of the tick is added once");
+        Assertions.assertEquals(CLOCK_START + 2 * TICK_MILLIS, loop.time, "the length of the tick is added once");
 
         driver.available = true;
 
@@ -839,7 +839,7 @@ final class SimulationControlTest {
 
         Assertions.assertEquals(SimulationAdvance.Stop.TICKS, advance.findStop());
         Assertions.assertEquals(TICKS, loop.stage.getTick());
-        Assertions.assertEquals(CLOCK_START + TICKS * TICK_MILLISECONDS, loop.time);
+        Assertions.assertEquals(CLOCK_START + TICKS * TICK_MILLIS, loop.time);
     }
 
     @Test
@@ -904,7 +904,7 @@ final class SimulationControlTest {
         loop.play(createNetwork(driver), createPacer());
         loop.runFrame();
 
-        SimulationAdvance limited = loop.advance(new SimulationAdvance.Builder(TICKS).setTimeLimit(WAITING_FRAMES * FRAME_MILLISECONDS).build());
+        SimulationAdvance limited = loop.advance(new SimulationAdvance.Builder(TICKS).setTimeLimit(WAITING_FRAMES * FRAME_MILLIS).build());
 
         Assertions.assertEquals(SimulationAdvance.Stop.TIME_LIMIT, limited.findStop());
         Assertions.assertEquals(0, limited.getTicksRun());
@@ -969,7 +969,7 @@ final class SimulationControlTest {
         loop.runFrame();
 
         Assertions.assertEquals(SimulationControl.State.ENDED, loop.control.getState());
-        Assertions.assertEquals(CLOCK_START + TICK_MILLISECONDS, loop.time);
+        Assertions.assertEquals(CLOCK_START + TICK_MILLIS, loop.time);
 
         SimulationAdvance late = loop.advance(1);
 
@@ -979,8 +979,7 @@ final class SimulationControlTest {
         loop.control.resume();
         loop.runFrame();
 
-        Assertions.assertEquals(CLOCK_START + TICK_MILLISECONDS + FRAME_MILLISECONDS, loop.time,
-                                "the client time follows the host time after resume");
+        Assertions.assertEquals(CLOCK_START + TICK_MILLIS + FRAME_MILLIS, loop.time, "the client time follows the host time after resume");
         Assertions.assertEquals(1, loop.stage.getTick(), "resume runs no tick of an ended game");
         Assertions.assertEquals(SimulationControl.State.ENDED, loop.control.getState());
 
@@ -1029,7 +1028,7 @@ final class SimulationControlTest {
 
             loop.runFrame();
 
-            Assertions.assertEquals(leftTime + FRAME_MILLISECONDS, loop.time, "the client time follows the host time after the game is left");
+            Assertions.assertEquals(leftTime + FRAME_MILLIS, loop.time, "the client time follows the host time after the game is left");
         }
     }
 
@@ -1061,7 +1060,7 @@ final class SimulationControlTest {
         Assertions.assertEquals(SimulationAdvance.Stop.TICKS, advance.findStop());
         Assertions.assertEquals(SimulationControl.State.HELD, loop.control.getState());
         Assertions.assertNull(loop.stage.findEnd());
-        Assertions.assertEquals(2 * CLOCK_START + TICK_MILLISECONDS, loop.time);
+        Assertions.assertEquals(2 * CLOCK_START + TICK_MILLIS, loop.time);
     }
 
     @Test
@@ -1300,7 +1299,7 @@ final class SimulationControlTest {
 
         Assertions.assertNotNull(end);
         Assertions.assertEquals(SimulationEnd.STALLED_REASON, end.getReason());
-        Assertions.assertEquals(Map.of(SimulationEnd.MILLISECONDS_DETAIL, TICK_TIME_LIMIT), end.getDetails());
+        Assertions.assertEquals(Map.of(SimulationEnd.MILLIS_DETAIL, TICK_TIME_LIMIT), end.getDetails());
     }
 
     @Test
@@ -1397,7 +1396,7 @@ final class SimulationControlTest {
 
         Assertions.assertEquals(SimulationAdvance.Stop.TICKS, advance.findStop());
         Assertions.assertEquals(TICKS, loop.stage.getTick());
-        Assertions.assertEquals(CLOCK_START + TICKS * TICK_MILLISECONDS, loop.time);
+        Assertions.assertEquals(CLOCK_START + TICKS * TICK_MILLIS, loop.time);
         Assertions.assertEquals(List.of(1, 2, 3, 4, 5), log.ticks, "each tick is reported once");
         Assertions.assertEquals(List.of(), log.ends);
     }
@@ -1466,12 +1465,12 @@ final class SimulationControlTest {
         }
 
         Assertions.assertNull(advance.findStop());
-        Assertions.assertEquals(CLOCK_START + TICK_MILLISECONDS, loop.time, "the tick length is added once");
+        Assertions.assertEquals(CLOCK_START + TICK_MILLIS, loop.time, "the tick length is added once");
 
         loop.runFrame();
 
         Assertions.assertEquals(SimulationAdvance.Stop.TICKS, advance.findStop());
         Assertions.assertEquals(1, advance.getTicksRun());
-        Assertions.assertEquals(CLOCK_START + TICK_MILLISECONDS, loop.time);
+        Assertions.assertEquals(CLOCK_START + TICK_MILLIS, loop.time);
     }
 }

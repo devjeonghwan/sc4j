@@ -472,12 +472,12 @@ public final class NetworkGame<A> implements Closeable {
      * Runs the new ticks due after an elapsed time through the pacer ({@link #findPacer()}), each by {@link #runTick()}, as
      * {@link #runDueTicks(long, BooleanSupplier)} does.
      *
-     * @param elapsedMilliseconds the time since the last call in milliseconds, a negative time counts as none
+     * @param elapsedMillis the time since the last call in milliseconds, a negative time counts as none
      * @return the new ticks that ran
      * @throws UncheckedIOException if the network fails
      */
-    public int runDueTicks(long elapsedMilliseconds) {
-        return this.runDueTicks(elapsedMilliseconds, this::runTick);
+    public int runDueTicks(long elapsedMillis) {
+        return this.runDueTicks(elapsedMillis, this::runTick);
     }
 
     /**
@@ -494,12 +494,12 @@ public final class NetworkGame<A> implements Closeable {
      * ({@link NetworkSession#update}) and ends the session's wait for the others ({@link WaitingState#clear}). The machine keeps answering the
      * others but sends no new turns, so the others wait for it.
      *
-     * @param elapsedMilliseconds the time since the last call in milliseconds, a negative time counts as none
-     * @param tick                runs one new tick of this game by {@link #runTick()} with the caller's work around it: {@code true} if it ran, {@code false} if it could not run and the update stops
+     * @param elapsedMillis the time since the last call in milliseconds, a negative time counts as none
+     * @param tick          runs one new tick of this game by {@link #runTick()} with the caller's work around it: {@code true} if it ran, {@code false} if it could not run and the update stops
      * @return the new ticks that ran
      * @throws UncheckedIOException if the network fails
      */
-    public int runDueTicks(long elapsedMilliseconds, @NotNull BooleanSupplier tick) {
+    public int runDueTicks(long elapsedMillis, @NotNull BooleanSupplier tick) {
         SimulationPacer current = this.pacer;
         NetworkSession currentSession = this.networkSession;
 
@@ -520,7 +520,7 @@ public final class NetworkGame<A> implements Closeable {
         }
 
         int heldTicks = currentSession.getStatistics().getHeldTicks();
-        int ran = current.update(elapsedMilliseconds, tick);
+        int ran = current.update(elapsedMillis, tick);
 
         for (int held = currentSession.getStatistics().getHeldTicks() - heldTicks; held > 0; held--) {
             current.skipTick();

@@ -442,11 +442,11 @@ public final class SimulationPacer {
      * A pacer that follows a game clock first applies a changed tick rate as {@link #setTickRate} does, and after each tick applies the clock's
      * tick rate without limiting the owed time.
      *
-     * @param elapsedMilliseconds the time since the last update in milliseconds, a negative time counts as none
-     * @param tick                runs one tick: {@code true} if it ran, {@code false} if it could not run and the update stops
+     * @param elapsedMillis the time since the last update in milliseconds, a negative time counts as none
+     * @param tick          runs one tick: {@code true} if it ran, {@code false} if it could not run and the update stops
      * @return the number of ticks that ran
      */
-    public int update(long elapsedMilliseconds, @NotNull BooleanSupplier tick) {
+    public int update(long elapsedMillis, @NotNull BooleanSupplier tick) {
         GameClock followed = this.gameClock;
         UntimedTicks untimed = this.untimedTicks;
 
@@ -480,7 +480,7 @@ public final class SimulationPacer {
         long tickMicroseconds = this.getTickMicroseconds();
         boolean stopped = false;
 
-        this.owedMicroseconds += TimeUnit.MILLISECONDS.toMicros(Math.max(0L, elapsedMilliseconds)) * this.speed;
+        this.owedMicroseconds += TimeUnit.MILLISECONDS.toMicros(Math.max(0L, elapsedMillis)) * this.speed;
         this.owedMicroseconds = this.owedTimePolicy.limitBeforeTicks(this.owedMicroseconds, tickMicroseconds);
 
         while (ran < limit && this.owedMicroseconds >= tickMicroseconds && (untimed == null || !untimed.isNextTickUntimed())) {

@@ -10,7 +10,7 @@ final class ClientClock {
     /**
      * The start time of a held game is a multiple of this time.
      */
-    private static final long START_INTERVAL_MILLISECONDS = 600_000L;
+    private static final long START_INTERVAL_MILLIS = 600_000L;
 
     private long hostTime;
     private long offset;
@@ -74,10 +74,10 @@ final class ClientClock {
     }
 
     /**
-     * Holds the client time at the next multiple of {@value #START_INTERVAL_MILLISECONDS} ms above its current value.
+     * Holds the client time at the next multiple of {@value #START_INTERVAL_MILLIS} ms above its current value.
      */
     void holdAtNextStart() {
-        long start = (this.getTime(this.hostTime) / START_INTERVAL_MILLISECONDS + 1L) * START_INTERVAL_MILLISECONDS;
+        long start = (this.getTime(this.hostTime) / START_INTERVAL_MILLIS + 1L) * START_INTERVAL_MILLIS;
 
         this.heldMicroseconds = TimeUnit.MILLISECONDS.toMicros(start);
         this.held             = true;

@@ -195,7 +195,7 @@ final class ModRoomNetworkConditionsTest {
             for (Machine machine : machines) {
                 Assertions.assertEquals(reference.getFirst().tickHashes, machine.tickHashes, "the reference game's state hash after every tick");
                 Assertions.assertArrayEquals(referenceReplay, machine.recording.write(), "the reference game's replay");
-                Assertions.assertEquals(0, machine.session.getHashExchange().getDesyncMonitor().getMismatchCount());
+                Assertions.assertEquals(0, machine.session.getHashExchange().getDesyncMonitor().getDesyncCount());
             }
 
             return machines;
@@ -242,7 +242,7 @@ final class ModRoomNetworkConditionsTest {
             Assertions.assertTrue(network.getLostCount() > 0, "the links lose datagrams");
 
             for (Machine machine : machines) {
-                Assertions.assertEquals(0, machine.session.getHashExchange().getDesyncMonitor().getMismatchCount());
+                Assertions.assertEquals(0, machine.session.getHashExchange().getDesyncMonitor().getDesyncCount());
             }
         }
     }

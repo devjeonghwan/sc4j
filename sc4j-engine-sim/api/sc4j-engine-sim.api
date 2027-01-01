@@ -2648,7 +2648,7 @@ public interface org.fogofwarlabs.sc4j.engine.file.GamePlayback {
   public default void restoreStart(org.fogofwarlabs.sc4j.engine.game.Game) throws java.io.IOException;
 }
 
-public interface org.fogofwarlabs.sc4j.engine.file.GameRecording extends org.fogofwarlabs.sc4j.engine.simulation.TickRecorder {
+public interface org.fogofwarlabs.sc4j.engine.file.GameRecording extends org.fogofwarlabs.sc4j.engine.simulation.TickRecorder,org.fogofwarlabs.sc4j.engine.simulation.StatePart {
   public abstract byte[] write();
 }
 
@@ -2994,20 +2994,20 @@ public final class org.fogofwarlabs.sc4j.engine.game.Team {
 public final class org.fogofwarlabs.sc4j.engine.game.TickRate {
   public boolean equals(java.lang.Object);
   public int getMicroseconds();
-  public int getMilliseconds();
+  public int getMillis();
   public int getPeriodMicroseconds();
   public int getPeriodTicks();
   public int hashCode();
   public java.lang.String toString();
   public long toMicroseconds(long);
-  public long toMilliseconds(long);
-  public long toNanoseconds(long);
+  public long toMillis(long);
+  public long toNanos(long);
   public long toTicks(long);
   public static final int MAXIMUM_TICKS_PER_SECOND = 1000;
   public static final int MINIMUM_MICROSECONDS = 1000;
   public static final org.fogofwarlabs.sc4j.engine.game.TickRate DEFAULT;
   public static org.fogofwarlabs.sc4j.engine.game.TickRate ofMicroseconds(int);
-  public static org.fogofwarlabs.sc4j.engine.game.TickRate ofMilliseconds(int);
+  public static org.fogofwarlabs.sc4j.engine.game.TickRate ofMillis(int);
   public static org.fogofwarlabs.sc4j.engine.game.TickRate ofPeriod(int, int);
   public static org.fogofwarlabs.sc4j.engine.game.TickRate ofTicksPerSecond(int);
 }
@@ -3356,7 +3356,7 @@ public interface org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener {
 
 public final class org.fogofwarlabs.sc4j.engine.lockstep.DesyncMonitor {
   public boolean check(org.fogofwarlabs.sc4j.engine.lockstep.PeerTurn, int);
-  public int getMismatchCount();
+  public int getDesyncCount();
   public org.fogofwarlabs.sc4j.engine.lockstep.DesyncMonitor(org.fogofwarlabs.sc4j.engine.lockstep.SyncCheck, org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener);
   public void report(org.fogofwarlabs.sc4j.engine.lockstep.SyncMismatch, int);
 }
@@ -5305,9 +5305,9 @@ public final class org.fogofwarlabs.sc4j.engine.profile.Profile {
   public java.time.Duration getReportInterval();
   public java.util.List<org.fogofwarlabs.sc4j.engine.profile.ProfileCounter> getCounters();
   public java.util.List<org.fogofwarlabs.sc4j.engine.profile.ProfileSection> getSections();
-  public long getBudgetNanoseconds();
-  public long getRecentFrameNanoseconds();
-  public long getTickBudgetNanoseconds();
+  public long getBudgetNanos();
+  public long getRecentFrameNanos();
+  public long getTickBudgetNanos();
   public org.fogofwarlabs.sc4j.engine.profile.Profile(java.lang.String, java.time.Duration);
   public org.fogofwarlabs.sc4j.engine.profile.Profile(java.lang.String, java.time.Duration, java.util.function.LongSupplier);
   public org.fogofwarlabs.sc4j.engine.profile.ProfileCounter addCounter(java.lang.String);
@@ -5357,10 +5357,10 @@ public final class org.fogofwarlabs.sc4j.engine.profile.ProfileReport {
   public java.util.List<org.fogofwarlabs.sc4j.engine.profile.ProfileNote> getNotes();
   public java.util.List<org.fogofwarlabs.sc4j.engine.profile.SectionStatistics> getSections();
   public java.util.Map<org.fogofwarlabs.sc4j.engine.profile.ProfileSection, java.lang.Long> getWorstFrameSections();
-  public long getBudgetNanoseconds();
-  public long getGarbageCollectionMilliseconds();
+  public long getBudgetNanos();
+  public long getGarbageCollectionMillis();
   public long getGarbageCollections();
-  public long getWorstFrameNanoseconds();
+  public long getWorstFrameNanos();
   public org.fogofwarlabs.sc4j.engine.profile.CounterStatistics findCounter(java.lang.String);
   public org.fogofwarlabs.sc4j.engine.profile.SectionStatistics findSection(java.lang.String);
   public org.fogofwarlabs.sc4j.engine.profile.SectionStatistics getTotal();
@@ -5372,7 +5372,7 @@ public final class org.fogofwarlabs.sc4j.engine.profile.ProfileSection {
   public boolean measure(java.util.function.BooleanSupplier);
   public java.lang.String getName();
   public java.lang.String toString();
-  public long getRecentNanoseconds();
+  public long getRecentNanos();
   public org.fogofwarlabs.sc4j.engine.profile.ProfileSection findParent();
   public void add(long);
   public void begin();
@@ -5391,11 +5391,11 @@ public final class org.fogofwarlabs.sc4j.engine.profile.SectionStatistics {
   public int getFrames();
   public java.lang.String getName();
   public java.lang.String toString();
-  public long getAverageNanoseconds();
-  public long getAverageSelfNanoseconds();
-  public long getMaximumNanoseconds();
-  public long getPercentileNanoseconds(int);
-  public long getTotalNanoseconds();
+  public long getAverageNanos();
+  public long getAverageSelfNanos();
+  public long getMaximumNanos();
+  public long getPercentileNanos(int);
+  public long getTotalNanos();
   public org.fogofwarlabs.sc4j.engine.profile.ProfileSection findSection();
 }
 
@@ -6521,7 +6521,7 @@ public final class org.fogofwarlabs.sc4j.engine.session.SimulationEnd {
   public static final java.lang.String ERROR_REASON = "error";
   public static final java.lang.String FINISHED_REASON = "finished";
   public static final java.lang.String LEFT_REASON = "left";
-  public static final java.lang.String MILLISECONDS_DETAIL = "milliseconds";
+  public static final java.lang.String MILLIS_DETAIL = "millis";
   public static final java.lang.String OUTCOME_REASON = "outcome";
   public static final java.lang.String RESULT_DETAIL = "result";
   public static final java.lang.String STALLED_REASON = "stalled";
@@ -6600,7 +6600,7 @@ public interface org.fogofwarlabs.sc4j.engine.session.TickInputTransport extends
 
 public final class org.fogofwarlabs.sc4j.engine.session.TickWatch implements java.lang.AutoCloseable {
   public org.fogofwarlabs.sc4j.engine.session.TickWatch(org.fogofwarlabs.sc4j.engine.session.GameStage, java.util.function.LongSupplier);
-  public static final long STALL_MILLISECONDS = 5000l;
+  public static final long STALL_MILLIS = 5000l;
   public void addListener(org.fogofwarlabs.sc4j.engine.session.TickWatch$Listener);
   public void close();
   public void removeListener(org.fogofwarlabs.sc4j.engine.session.TickWatch$Listener);

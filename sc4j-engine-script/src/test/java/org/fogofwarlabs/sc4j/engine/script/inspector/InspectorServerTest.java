@@ -23,7 +23,7 @@ import java.util.Map;
  * loopback address it listens on and the close of its parent scope.
  */
 final class InspectorServerTest {
-    private static final int CONNECT_TIMEOUT_MILLISECONDS = 2_000;
+    private static final int CONNECT_TIMEOUT_MILLIS = 2_000;
     private static final @NotNull String CLIENT_KEY = "dGhlIHNhbXBsZSBub25jZQ==";
     private static final @NotNull String INSPECTOR_NAME = "Test inspector";
 
@@ -38,7 +38,7 @@ final class InspectorServerTest {
      */
     private static @NotNull String request(int port, @NotNull String request, boolean headerOnly) throws IOException {
         try (Socket socket = new Socket(ScriptInspector.HOST, port)) {
-            socket.setSoTimeout(CONNECT_TIMEOUT_MILLISECONDS * 5);
+            socket.setSoTimeout(CONNECT_TIMEOUT_MILLIS * 5);
             socket.getOutputStream().write(request.getBytes(StandardCharsets.ISO_8859_1));
             socket.getOutputStream().flush();
 
@@ -195,14 +195,14 @@ final class InspectorServerTest {
 
                     try (Socket socket = new Socket()) {
                         Assertions.assertThrows(IOException.class,
-                                                () -> socket.connect(new InetSocketAddress(address, port), CONNECT_TIMEOUT_MILLISECONDS),
+                                                () -> socket.connect(new InetSocketAddress(address, port), CONNECT_TIMEOUT_MILLIS),
                                                 address::toString);
                     }
                 }
             }
 
             try (Socket socket = new Socket()) {
-                socket.connect(new InetSocketAddress(ScriptInspector.HOST, port), CONNECT_TIMEOUT_MILLISECONDS);
+                socket.connect(new InetSocketAddress(ScriptInspector.HOST, port), CONNECT_TIMEOUT_MILLIS);
             }
         } finally {
             inspector.stop();
@@ -219,7 +219,7 @@ final class InspectorServerTest {
         parent.close();
 
         try (Socket socket = new Socket()) {
-            Assertions.assertThrows(IOException.class, () -> socket.connect(address, CONNECT_TIMEOUT_MILLISECONDS));
+            Assertions.assertThrows(IOException.class, () -> socket.connect(address, CONNECT_TIMEOUT_MILLIS));
         }
     }
 }

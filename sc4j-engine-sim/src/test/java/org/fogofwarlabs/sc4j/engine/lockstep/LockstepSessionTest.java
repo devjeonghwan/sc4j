@@ -139,8 +139,8 @@ final class LockstepSessionTest {
         Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(1).getTickHashes());
         Assertions.assertEquals(2, machines.get(0).getExecuted());
         Assertions.assertEquals(2, machines.get(1).getExecuted());
-        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
-        Assertions.assertEquals(0, machines.get(1).getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, machines.get(0).getSession().getHashExchange().getDesyncMonitor().getDesyncCount());
+        Assertions.assertEquals(0, machines.get(1).getSession().getHashExchange().getDesyncMonitor().getDesyncCount());
     }
 
     @Test
@@ -182,8 +182,8 @@ final class LockstepSessionTest {
         LockstepGameScenario.run(machines, FRAME_COUNT, () -> {
         });
 
-        Assertions.assertTrue(machines.get(0).getSession().getHashExchange().getDesyncMonitor().getMismatchCount() > 0);
-        Assertions.assertTrue(machines.get(1).getSession().getHashExchange().getDesyncMonitor().getMismatchCount() > 0);
+        Assertions.assertTrue(machines.get(0).getSession().getHashExchange().getDesyncMonitor().getDesyncCount() > 0);
+        Assertions.assertTrue(machines.get(1).getSession().getHashExchange().getDesyncMonitor().getDesyncCount() > 0);
     }
 
     @Test
@@ -332,7 +332,7 @@ final class LockstepSessionTest {
             Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(1).getTickHashes(), () -> "saved at tick " + saveTick);
 
             for (LockstepGameScenario.Machine machine : machines) {
-                Assertions.assertEquals(0, machine.getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
+                Assertions.assertEquals(0, machine.getSession().getHashExchange().getDesyncMonitor().getDesyncCount());
             }
         }
     }
@@ -355,7 +355,7 @@ final class LockstepSessionTest {
         }
 
         for (LockstepGameScenario.Machine machine : machines) {
-            Assertions.assertTrue(machine.getSession().getHashExchange().getDesyncMonitor().getMismatchCount() > 0);
+            Assertions.assertTrue(machine.getSession().getHashExchange().getDesyncMonitor().getDesyncCount() > 0);
         }
     }
 

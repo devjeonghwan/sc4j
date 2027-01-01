@@ -390,7 +390,7 @@ Example: [`ExampleRules`](../mods/example/src/main/java/org/fogofwarlabs/sc4j/ex
 
 `ModRegistration.getGameDefinition()` is a `GameDefinition.Builder`. It holds:
 
-- The tick duration a game starts at: `setTickRate(TickRate.ofTicksPerSecond(...))`, `TickRate.ofMicroseconds(...)` or `ofMilliseconds(...)`, an exact period, so 60 or 30 ticks per second stay exact; default `TickRate.DEFAULT`.
+- The tick duration a game starts at: `setTickRate(TickRate.ofTicksPerSecond(...))`, `TickRate.ofMicroseconds(...)` or `ofMillis(...)`, an exact period, so 60 or 30 ticks per second stay exact; default `TickRate.DEFAULT`.
   - The game's clock keeps the current tick rate, `game.getClock().getTickRate()`.
   - A command changes it with `setTickRate` at the tick it runs at on every machine; it is part of the state hash and the snapshot.
   - Clients show game time by the nominal tick rate.
@@ -1104,7 +1104,7 @@ Presses and hover:
 
 - A left press goes to the topmost shown widget under the pointer that is solid (`isSolid()`) or takes presses while enabled, when that widget is enabled and takes presses (`findWidgetAt(x, y)`; an open list first). So a solid widget, also one that is disabled or takes no presses, keeps the press from the widgets under it.
 - A held press always ends at its widget: the release reaches it wherever it lies (`onReleased(x, y, inside)`, `inside` when a press there would go to the widget, tested while the widget still holds the press), and only a release on it activates it.
-- A press the layer drops without a release is a cancel (`onPressCanceled()` of the widget): `cancelPress()`, a new press of the layer or a left press elsewhere on its stack after a lost release, the widget hidden or removed, the layer leaving its stack, a HUD closing.
+- A press the layer drops without a release is a cancel (`onPressCancelled()` of the widget): `cancelPress()`, a new press of the layer or a left press elsewhere on its stack after a lost release, the widget hidden or removed, the layer leaving its stack, a HUD closing.
 - A layer hovers what `findHoverAt(x, y)` finds (by default the widget a press would take; a game's layer may hover disabled widgets), and with `setHoveringWhilePressed(true)` its hover follows the pointer while a press is held.
 - While a layer holds a press, its move routing decides where pointer moves go (`setMoveRouting`):
   - `PRESS_HOLDER` (the default) gives them to the press holder;
@@ -1116,7 +1116,7 @@ Presses and hover:
 - Text input, dropped files and dropped folders reach the scene through the `SceneClient`, so a game hooks no host window.
 - The client takes the window's input method (IME) compositions and routes them like keys: to the top layer that takes text (`UiLayer.isTakingText()`: its focused widget is a text input, `Widget.isTextInput()`), else to a scene that takes text (`ClientScene.isTakingText()`).
 - It turns the input method on only while one of them takes text and cancels a composition that nothing shows.
-- The events are `COMPOSITION_CHANGED` (`findComposition()`: the text being composed and its cursor), `COMPOSITION_COMMITTED` (`getText()`) and `COMPOSITION_CANCELED`; a widget takes them in `handleCompositionChanged`, `handleCompositionCommitted` and `handleCompositionCanceled`.
+- The events are `COMPOSITION_CHANGED` (`findComposition()`: the text being composed and its cursor), `COMPOSITION_COMMITTED` (`getText()`) and `COMPOSITION_CANCELLED`; a widget takes them in `handleCompositionChanged`, `handleCompositionCommitted` and `handleCompositionCancelled`.
 - `TextInput` and the `Console` show the composition at the cursor and insert the committed text.
 - Both edit through the model `TextEditModel` (`ui.model`): Left, Right, Home and End move the cursor and with Shift extend the selection, and Ctrl+A, X, C, V, Z and Ctrl+Shift+Z select all, cut, copy, paste, undo and redo (`TextEditOperation`).
 - In a `TextInput` a press places the cursor, a drag selects and a double press selects a word; a text wider than the field scrolls to the cursor (`getScroll()`). A skin of its own reads `getSelectionStart()` and `getSelectionEnd()`.
@@ -1169,7 +1169,7 @@ Control kinds of a game:
   - The client binds its factory at start in a `WidgetFactoryRegistry` (`factories.bind(kind, factory)`, which also replaces the factory of an engine kind) and passes it with its context to `new DialogBuilder(context, factories, pictures)`.
   - A factory reads the context with `builder.requireContext(GameClient.class)` (`findContext` for an optional one).
   - Building a control whose kind has no factory fails with `IllegalStateException`.
-- A dialog format of a game implements `DialogFormat` (`getName`, `getFileSuffix`, `read(file, name, kinds)`), builds `ControlDefinition`s with `ControlDefinition.builder(kind)` (`setId`, `setName`, `setBounds`, `setText`, `set(property, value)`, `addChild`; `toBuilder()` for overlays) and is registered with `formats.register(format)`.
+- A dialog format of a game implements `DialogFormat` (`getName`, `getFileSuffix`, `read(file, name, kinds)`), builds `ControlDefinition`s with `new ControlDefinition.Builder(kind)` (`setId`, `setName`, `setBounds`, `setText`, `set(property, value)`, `addChild`; `toBuilder()` for overlays) and is registered with `formats.register(format)`.
 
 #### 2.5.8 Themes and the HUD
 
@@ -1182,7 +1182,7 @@ Look:
 - Content pictures live in an `IconCatalog` (`IconKind`, `HudIcons`); a faction's theme holds its faction's icons, for example its capacity icons.
 - List rows take the theme's `Widget.ROW_HEIGHT` (else the font's line height), the queue region the theme's `HudStyles.QUEUE_PANEL_WIDTH`.
 - A `Tooltip` draws its lines in a box next to an anchor (`draw(canvas, theme, left, top, bottom)`): above it, below it when it does not fit above, kept on the canvas. Its looks are `Tooltip.STYLE`, `Tooltip.PADDING`, `Tooltip.GAP` and `Tooltip.MAXIMUM_WIDTH` (wider lines wrap; none by default). `addLine(text, color)` adds a text or a `StyledText`; a line feed starts a new line, and `Font.getLineHeight(text)` gives each line's height. A subclass can override `drawRow`. The code that draws tooltips decides when and how many show.
-- A `StyledText` is a line with spans in colours of their own (`StyledText.builder().append(name, color).append(text).build()`, `StyledText.of(text)`). `draw(canvas, font, x, y, color)` draws the rest in the line colour and every span at its alpha; colour codes work inside each part.
+- A `StyledText` is a line with spans in colours of their own (`new StyledText.Builder().append(name, color).append(text).build()`, `StyledText.of(text)`). `draw(canvas, font, x, y, color)` draws the rest in the line colour and every span at its alpha; colour codes work inside each part.
 
 HUD roles:
 
@@ -1199,7 +1199,7 @@ HUD areas:
 - The game's renderer draws the part at the area's bounds (`getLeft`, `getTop`, `getWidth`, `getHeight`, `isShown`) after the screen's layout step (`screen.layOut(width, height)`) and takes the pointer events on it in its own input route.
 - The area takes the pointer where its hit shape takes it: `new HudArea(shape)` with a `HudHitShape`, `contains(area, x, y)` for a point relative to the area, which may lie outside its bounds; `HudHitShape.RECTANGLE` by default.
   - Only there does the pointer count as over the HUD, so art with transparent parts or art that reaches above its strip hits by its shape.
-- A part that acts on presses gives its area a `HudPressHandler` (`new HudArea(shape, handler)`), which receives the left presses on the area (`onPressed`, `onDragged`, `onReleased(area, x, y, inside)`, `onPressCanceled`; a `true` return reports an activation to the HUD's `LayerController`).
+- A part that acts on presses gives its area a `HudPressHandler` (`new HudArea(shape, handler)`), which receives the left presses on the area (`onPressed`, `onDragged`, `onReleased(area, x, y, inside)`, `onPressCancelled`; a `true` return reports an activation to the HUD's `LayerController`).
 - `new HudArea(shape, handler, false)` is not solid: it takes only the left presses its handler runs and leaves the other buttons to the rest of the input route.
   - The engine's cursor resolver and target picker still count its points as over the HUD; a game whose other buttons reach the world under the area picks through a target picker of its own.
   - A solid area over it keeps the presses from it.
@@ -1219,7 +1219,7 @@ HUD widgets:
 
 Command buttons:
 
-- `CommandButton.builder(label, action)` with `setDescription(styledText)` (a `StyledText` line the button's tooltip shows under the cost), `setHotkey(hotkey)`, `setIcon(lookup)`, `setCell(column, row)` and `setEnabled(false)`, then `build()`.
+- `new CommandButton.Builder(label, action)` with `setDescription(styledText)` (a `StyledText` line the button's tooltip shows under the cost), `setHotkey(hotkey)`, `setIcon(lookup)`, `setCell(column, row)` and `setEnabled(false)`, then `build()`.
 - The `CommandDisplay` shows its buttons in a grid (`setGrid(columns, rows)`): a button with a cell shows there, so a card may have gaps, and the others take the free cells row by row.
 - `setButtons` refuses buttons that do not fit (two in one cell, a cell outside the grid, more buttons than cells), and a grid they no longer all fit drops them all.
 - `CommandDisplay.findCells(buttons, columns, rows)` gives the cell of each button by this rule (row times the columns plus the column), or `null` if they do not fit, for a game's own `CommandDisplay`.
@@ -1261,7 +1261,7 @@ Sessions:
 Camera:
 
 - The `Camera` keeps its view in one `ViewTransform` (`getTransform()`, world to screen and back); `CameraScroll` scrolls it (`ContinuousScrollRate`; stepped and scripted moves in `camera.scripted`), with `ViewJumps` and `CameraCommands`. `ViewJumps` and the `/camera` command move the view through a `CameraControl`: the `Camera` itself, or a control of the game that limits or refuses the move.
-- A stepped rate (`ScrollRate.isStepped()`) moves one step per interface tick. The game screen counts those ticks on the real time of the frames with a `SimulationPacer` at the game's nominal tick rate (`screen.getInterfacePacer()`, `setTickRate` for another rate); a game that counts them itself calls `screen.update(milliseconds, interfaceTicks)`. A camera driver receives one `updateTick` per tick before `update(milliseconds, ...)`.
+- A stepped rate (`ScrollRate.isStepped()`) moves one step per interface tick. The game screen counts those ticks on the real time of the frames with a `SimulationPacer` at the game's nominal tick rate (`screen.getInterfacePacer()`, `setTickRate` for another rate); a game that counts them itself calls `screen.update(millis, interfaceTicks)`. A camera driver receives one `updateTick` per tick before `update(millis, ...)`.
 - A HUD that covers part of the screen gives the camera view insets (`setViewInsets(left, top, right, bottom)`): the free part of the screen stays inside the map's bounds and `centerOn` centers it, while `getViewWidth` and `getViewHeight` stay the whole screen.
 - `getShownX`, `getShownY`, `getShownWidth` and `getShownHeight` give the free part in projected units (world units with the square projection; the minimap outlines it).
 - On an axis on which the map is shorter than the free part, the free part is centered over the map (`MapAlignment.CENTER`, the default) or starts at the map's left or top edge (`camera.setMapAlignment(MapAlignment.START)`).
@@ -1290,8 +1290,8 @@ World view:
 - `createEmitter(style, seed)` gives an emitter the game keeps and moves (`setPosition`, `setRate`, `emit(count)`, `setTint`, `setOpacity`, `stop`); `play(style, x, y, height)` plays a style once at a point and the system drops the emitter when its particles died. A presentation listener plays a style where a post event happened and removes the returned emitter in `onRetracted` (`removeEmitter`).
 - `ImpactParticles(view, bus, particles, definition, styles)` is such a listener for projectile impacts that the viewed player sees: where a projectile ends, it plays the style that the function `styles` gives for its motion profile (`null` = no particles). A subclass overrides `play(event)`, for example for another style when the projectile did not hit (`event.isHit()`). Closing it closes its subscription.
 - A pack defines styles in its `particles` section ([section 3.3.1](#331-pack-parts-and-resources)).
-- The default system holds the particles while the game is paused or ran no tick for its hold time, and clears them, with the played emitters, after a jump. The hold time is 150 ms; a game whose ticks come further apart sets a longer one (`setHoldMilliseconds`).
-- `FogLayer` covers the tiles the viewed player has not explored and those out of sight, by default with one sharp texel per tile; `setTexelsPerCell`, `setSmoothingPasses`, `setFadeMilliseconds` and `setSampling(TextureSampling.LINEAR)` make it soft.
+- The default system holds the particles while the game is paused or ran no tick for its hold time, and clears them, with the played emitters, after a jump. The hold time is 150 ms; a game whose ticks come further apart sets a longer one (`setHoldMillis`).
+- `FogLayer` covers the tiles the viewed player has not explored and those out of sight, by default with one sharp texel per tile; `setTexelsPerCell`, `setSmoothingPasses`, `setFadeMillis` and `setSampling(TextureSampling.LINEAR)` make it soft.
 - A game's own field, for example smog over the map, uses `CellFieldTexture`, the base of the fog: a value per cell that fades to its target, is smoothed over the neighbouring cells and turns into texels through a `TexelPainter` (`TexelPainter.gradient(colors)`). `FogLayer.writeSight` writes a player's sight into a field, `VisibleCellRange.writeCellTransform` gives the transform from cell coordinates to the world, and `draw(Affine2)` draws the field on square and isometric grids. A `TexelPainter` returns texels packed `0xAARRGGBB`; `gradient` takes drawing colours packed `0xRRGGBBAA`. A subclass can replace the smoothing pass (`smooth`) and the sampling of the texels (`sample`).
 
 Game view:
@@ -1365,10 +1365,10 @@ Update:
 
 - The screen's update runs in steps that a game calls itself in an order of its own or takes over:
   1. `playEffects()`: the journal's play step.
-  2. `updateParts(milliseconds)` or `updateParts(milliseconds, interfaceTicks)`: selection, camera driver, world layers, minimap, viewed player, command card, notices, messages, theme.
+  2. `updateParts(millis)` or `updateParts(millis, interfaceTicks)`: selection, camera driver, world layers, minimap, viewed player, command card, notices, messages, theme.
   3. `updatePlacement()`: the footprint of a building that waits for its site.
   4. `updateCursor()`: passes the cursor context of the `CursorResolver` and the order type of the waiting action to the `CursorPresenter` set with `screen.setCursor(presenter)`.
-- `update(milliseconds)` and `update(milliseconds, interfaceTicks)` run them in that order.
+- `update(millis)` and `update(millis, interfaceTicks)` run them in that order.
 - The engine `CursorController` shows the still pictures of a `CursorSet` on the window's pointer. A game with another cursor, for example an animated sheet drawn into the frame, implements `CursorPresenter.show(context, orderType)` and draws the cursor itself.
 - The screen keeps its waiting dialog on the client's layer stack while the session waits.
 
@@ -1409,10 +1409,10 @@ Update:
 - Audio streams play on `StreamVoice`s; `MusicPlayer.fadeOut` runs on `update`. `VideoStream.readAudio(time)` gives the next audio of a video as a `SoundClip` (`null` if none is due), which `AudioStream.queue(clip, gain)` plays.
 - A pack sound (`ResourceTypes.SOUND`) is an `EncodedSound`: the file with its `SoundEncoding`, sample rate, channels and length, not decoded. `SoundCodecs` decode it whole (`decode`, a `SoundClip`) or in parts (`open`, a `SoundStream`). A mod adds a format with its own `SoundEncoding` and `SoundCodec`.
 - `SoundBank(mixer, codecs)` decodes and uploads a sound on its first `load` and shares the buffer among equal sounds, such as two loads of one pack sound; channels borrow it (`owned` false) and the bank releases it (`release`, `close`).
-- `PlayingSound` changes its gain, pan and looping while it holds its channel, and `fadeTo(gain, milliseconds)` fades its gain linearly.
+- `PlayingSound` changes its gain, pan and looping while it holds its channel, and `fadeTo(gain, millis)` fades its gain linearly.
 - Buses form a tree under the master bus (`AudioBus.createChild()`); a sound plays at the gains of every bus above it, and `AudioBus.fadeTo` fades a bus. The fades run on `AudioMixer.update(time)`, which `SceneClient` calls each frame.
 - `AudioMixer.createStreamingSound(bus, stream, decoder)` plays a long sound without decoding it whole: the decoder, for example the background lane of `client.getWork()`, decodes the next part while one plays.
-- `client.getMusic()` is a `MusicPlaylist`: `play(resources, tracks)` streams a list of pack sounds and fades from the list before over `getFadeMilliseconds()`; an empty list fades out. The tracks of a list play in turn; a subclass picks the next one (`selectNextTrack`). The example mod's look plays its menu track this way.
+- `client.getMusic()` is a `MusicPlaylist`: `play(resources, tracks)` streams a list of pack sounds and fades from the list before over `getFadeMillis()`; an empty list fades out. The tracks of a list play in turn; a subclass picks the next one (`selectNextTrack`). The example mod's look plays its menu track this way.
 - `AudioMixer.createMusicChannel(bus, decoder)` gives a `MusicChannel` for one track at a time, which a `MusicPlayer` controls. `play(stream, loop)` of both streams a track that `SoundCodecs.open` opened; `play(buffer, loop)` plays a short loop from a buffer. The channel owns the track. `isPlaying()` returns `false` at the end of a track that does not loop, and the mod chooses the next one.
 - `MusicPlayer.setVolumeSource(volume)` makes the player follow a `VolumeSource` (for example a `SettingVolume` of the run's options), with its ducking and fades multiplied in. A silent volume stops the track; the mod starts a track again from a listener of the volume, added after the player.
 - The platform packages for mods are `engine.client.platform`, `engine.client.render`, `engine.client.audio` and the interfaces of `engine.client.host` (`HostWindow`: `createInput`, `isKeyDown`, `setPointerMode`, `setPointerClip` with a `PointerClip` that the pointer stays in while the window is focused, `createCursorSurface`, focus, clipboard, `getTextInputMethod`; `SystemPointerSpeed`, `HostTickClock`). The packages under `engine.client.lwjgl` are internal ([section 4.7](#47-api-and-versions)).
@@ -1813,7 +1813,7 @@ Values beside the game:
 - A `SimulationState` (`SimulationControl.saveState()`, [saved states](client-control.md#52-saved-states) of the client control) holds the snapshot of a held game and the values beside it, such as the waiting commands and the camera.
 - A class that keeps such values implements `StatePart` and is added with `Simulation.addStatePart`. `saveValues()` returns the action that sets the values back.
   - The `GameScreen` adds its camera, selection and command page. A mod adds the other parts it uses, such as `ControlGroups` and `ViewJumps`.
-  - A recorder or an input source of the simulation that implements `StatePart` is included without being added. A game whose recorder does not implement it saves no state.
+  - A recorder or an input source of the simulation that implements `StatePart` is included without being added. Every `GameRecording` implements it. A game whose recorder does not implement it saves no state.
   - A value measured in client time is saved relative to it, because the client time does not go back (`DoublePressDetector.savePresses`).
 
 ### 2.9 Network games and Beacon.Link rooms
@@ -1921,7 +1921,7 @@ Room sessions (package `engine.net.room`):
 - A `RoomSession` is the `NetworkGame` over the lobby with the parts of its `NetworkGameFactory`, by default a `StandardNetworkGameFactory`: the links, timeouts and snapshot interval of the `NetworkGameSettings` and the recording of the started game in the replay format given to its `RoomSessionFactory`, or none (`findRecording()`; `StandardClient.createRoomSessionFactory` passes the run's first replay format).
   - `RoomGames.createNetworkGameFactory(settings, clock, format)` gives each room's factory; a mod overrides it, for example with a subclass of `StandardNetworkGameFactory`.
   - `reportReady()` reports the ready stage of the start barrier: the first tick waits for every machine, and a machine that does not report within the settings' ready drop time (`NetworkGameSettings.getReadyDropMillis()`, by default the transport's drop time of a disconnected participant; `withReadyDropMillis`) is removed.
-  - `runDueTicks(elapsedMilliseconds)` runs the due ticks, `isDecided()` returns whether the outcome is final, `close()` closes the lobby and the network.
+  - `runDueTicks(elapsedMillis)` runs the due ticks, `isDecided()` returns whether the outcome is final, `close()` closes the lobby and the network.
 - `GameChat` (`RoomSession.createChat()`) sends a line to every other machine (`send`) or to the member of a name (`sendTo`), at most 120 code points. `send` and `sendTo` return the line as the others read it, `receive()` the next line that arrived, or `null`; a `RoomChatLine` holds the writer, the name and the text.
 - `NetworkGameSettings(tickRate)` gives the turn rates (`getTurnRates()`, `getDefaultTurnRate()`), the turn-based rules (`createTurnBasedRules(turnRate)`), link conditions, timeouts and the snapshot interval. `createTurnRateData()` publishes the turn rate as one byte of room mod data, and `readTurnRate(description)` reads it.
 - `ModRoomRules` (package `engine.mod.room`) are the room rules of a mod's games: the room slots from the playing slots of `ModGames.createSetup`, the members' factions, the map's neutral players, and the mod data from a `RoomModData` hook (`setModData`).
@@ -2379,7 +2379,7 @@ Result: with `--control` each game of the mod is held before its first tick, and
 - Call the methods of `ClientControl` on the client thread. The requests to a domain run on it too, at the start of a frame, and it waits while script code runs. Script code runs at the start of a frame; its listeners and conditions also run after a tick. Only the response to a request can be sent from another thread.
 - `getSimulationControl()` returns the `SimulationControl`, which holds and advances the shown game; its `getState()` returns whether no game is shown, or the game is held, advances, runs or has ended.
 - `SessionScene.endGame(end)` or `ShownSession.end(end)` reports an end that the engine does not detect. `SimulationEnd.ofFailure(exception)` creates the end for an error, with the reason `stalled` if the exception is or was caused by a `StalledTickException`; a `SimulationEnd.Builder` creates an end with a reason and details of the mod, and `end.toBuilder()` adds details to an existing end.
-- `SimulationControl.setMaximumFrameTime(milliseconds)` limits the client time that one frame of an advance adds; the length of a longer tick is added in several frames. By default there is no limit.
+- `SimulationControl.setMaximumFrameTime(millis)` limits the client time that one frame of an advance adds; the length of a longer tick is added in several frames. By default there is no limit.
 - The control ends a tick that exceeds its time limit, by default 10 seconds, only where the game allows it. A loop whose length depends on the data of a map tests `game.getTickRunner().isStopRequested()` in each iteration and throws a `StalledTickException` (`StalledTickException.create(tickRunner)`) if the result is `true`; a subclass can contain values that describe the loop. The game then ends with `SimulationEnd.STALLED_REASON`. The exception leaves the update of the scene and ends the client unless the scene catches it. To keep the state of the game readable, the scene catches the exception that `game.getTickRunner().findFailure()` returns and rethrows every other one. Setup ticks are not ended.
 - `TickRunner.refuseStop()` excludes the running tick from the limit and from the reports of the `TickWatch`. A mod with its own `ScriptInspector` calls it in `ScriptInspectorTarget.onPaused()`, because the time of a debugger pause is part of the time of the tick.
 - A game with untimed ticks (`SimulationPacer.setUntimedTicks`) implements `UntimedTicks.getClientMicroseconds()` to define the client time that an advance adds for such a tick; the default is 0.
@@ -2938,7 +2938,7 @@ Release status:
 - The runtime offers the mod the status of the engine's check for a newer SC4J release (`ModRun.getServices().findReleaseStatus()`, a `ReleaseStatus` of `manifest.version`; `null` in tests).
 - The state is `CHECKING`, `UP_TO_DATE`, `UPDATE_AVAILABLE`, or `UNKNOWN` when the read failed (`getState()`, `findLatestVersion()`, `getRunningVersion()`). A menu may ask it on every frame: the latest release is read once, on a thread of its own, when the mod first asks.
 - A run that a launcher started uses the launcher's own result and reads the release itself only when the launcher has none.
-- A test gives a fixed status with `ModHostOptions.builder(install).setReleaseStatus(ReleaseStatus.of(running, state, latest))`.
+- A test gives a fixed status with `new ModHostOptions.Builder(install).setReleaseStatus(ReleaseStatus.of(running, state, latest))`.
 
 Native libraries:
 
@@ -3345,3 +3345,16 @@ Network games and the client:
 | a `MessageDisplay` of the mod's own | implements `addMessage(StyledText)` |
 | `new Console(registry, chat, …)`, `new CommandLine(receiver)` | also receive a `TextClipboard`; `CommandLine` and a `Console` with a `MessageLog` also the maximum length of the line |
 | `CommandLine.getText()`, `getComposition()`, `Console.getComposition()` | `CommandLine.getEditor()` (`TextEditModel`) |
+
+Names:
+
+| 0.4.0 | 0.5.0 |
+|---|---|
+| the static `builder(…)` of `CommandButton`, `ControlDefinition`, `ModHostOptions`, `SpriteLayout`, `StyledText`, `TextColorTable`, `TextStyle`, `Theme`, `UploadSettings`, `WindowSettings` and `WorkSettings` | the constructor of the `Builder` with the same arguments, for example `new TextStyle.Builder(style)` |
+| names with `Milliseconds` or `MILLISECONDS`, for example `TickRate.ofMilliseconds(…)`, `FrameTime.getMilliseconds()` | the same with `Millis` or `MILLIS`: `ofMillis(…)`, `getMillis()` |
+| names with `Nanoseconds` or `NANOSECONDS`, for example `Profile.getBudgetNanoseconds()` | the same with `Nanos` or `NANOS`: `getBudgetNanos()` |
+| `Widget.onPressCanceled()`, `HudArea.onPressCanceled()`, `HudPressHandler.onPressCanceled(area)` | `onPressCancelled` |
+| `Widget.handleCompositionCanceled()`, `TextCompositionListener.onCompositionCanceled()` | `handleCompositionCancelled()`, `onCompositionCancelled()` |
+| `InputEvent.Type.COMPOSITION_CANCELED`, `InputEvent.createCompositionCanceled()` | `COMPOSITION_CANCELLED`, `createCompositionCancelled()` |
+| `TransferState.CANCELED`, `TransferFailure.CANCELED_BY_PEER` | `CANCELLED`, `CANCELLED_BY_PEER` |
+| `DesyncMonitor.getMismatchCount()` | `getDesyncCount()` |

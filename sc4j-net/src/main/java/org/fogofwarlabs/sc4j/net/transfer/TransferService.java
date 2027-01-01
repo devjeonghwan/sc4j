@@ -367,7 +367,7 @@ public final class TransferService<A> implements Closeable {
                 }
 
                 if (download != null) {
-                    download.fail(TransferFailure.CANCELED_BY_PEER, nowMillis);
+                    download.fail(TransferFailure.CANCELLED_BY_PEER, nowMillis);
                 }
             }
             default -> {

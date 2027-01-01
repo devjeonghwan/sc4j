@@ -141,7 +141,7 @@ final class HeldNetworkGameTest {
             for (NetworkGame<NetworkAddress> game : games) {
                 game.poll();
 
-                Objects.requireNonNull(game.findGame()).getClock().setTickRate(TickRate.ofMilliseconds(TICK_MILLIS));
+                Objects.requireNonNull(game.findGame()).getClock().setTickRate(TickRate.ofMillis(TICK_MILLIS));
             }
 
             this.host  = new Client(games.getFirst(), this.clock.getMillis());

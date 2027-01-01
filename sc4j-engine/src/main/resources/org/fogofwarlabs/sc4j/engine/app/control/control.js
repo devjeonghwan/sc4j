@@ -43,12 +43,12 @@
         advance: async (ticks, options) => {
             const {until, timeLimit, tickTimeLimit} = typeof options === 'function' ? {until: options} : options ?? {};
             const tickCount = readTicks(ticks);
-            const timeLimitMilliseconds = readTimeLimit('timeLimit', timeLimit);
-            const tickTimeLimitMilliseconds = tickTimeLimit === null ? NO_TIME_LIMIT : readTimeLimit('tickTimeLimit', tickTimeLimit);
+            const timeLimitMillis = readTimeLimit('timeLimit', timeLimit);
+            const tickTimeLimitMillis = tickTimeLimit === null ? NO_TIME_LIMIT : readTimeLimit('tickTimeLimit', tickTimeLimit);
 
             // The condition is added after the arguments are checked. The advance removes it when it ends.
-            return await advance(tickCount, until === undefined ? null : addCondition(until), timeLimitMilliseconds,
-                                 tickTimeLimitMilliseconds);
+            return await advance(tickCount, until === undefined ? null : addCondition(until), timeLimitMillis,
+                                 tickTimeLimitMillis);
         },
 
         loadState: async state => loadState(readStateId(state)),

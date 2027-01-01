@@ -124,13 +124,13 @@ final class InspectorOutput {
     /**
      * Removes and returns the next message. If no message is queued and the output has not ended, waits up to the timeout.
      *
-     * @param timeoutMilliseconds the longest wait
+     * @param timeoutMillis the longest wait
      * @return the message, or {@code null} if no message is queued
      * @throws InterruptedException if the thread is interrupted while it waits
      */
-    synchronized @Nullable String poll(long timeoutMilliseconds) throws InterruptedException {
+    synchronized @Nullable String poll(long timeoutMillis) throws InterruptedException {
         if (!this.ended && this.messages.isEmpty() && this.logLines.isEmpty()) {
-            this.wait(timeoutMilliseconds);
+            this.wait(timeoutMillis);
         }
 
         long messageNumber = getSequenceNumber(this.messages.peekFirst());

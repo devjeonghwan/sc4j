@@ -31,7 +31,7 @@ interface GameEnd {
     tick: number;
     /**
      * Named values of the end. The engine sets `result` to `"victory"`, `"defeat"` or `"draw"` for a decided game with a local player, and
-     * `milliseconds` to the time limit of the tick for the reason `"stalled"`. The mod can add other values.
+     * `millis` to the time limit of the tick for the reason `"stalled"`. The mod can add other values.
      */
     details: Record<string, string | number | boolean>;
 }

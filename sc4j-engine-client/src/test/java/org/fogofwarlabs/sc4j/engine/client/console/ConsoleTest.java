@@ -27,8 +27,8 @@ final class ConsoleTest {
     private static final int TEXT_COLOR = 0xF0E6C8FF;
     private static final int NAME_COLOR = 0x20C020FF;
     private static final int ALPHA_MASK = 0xFF;
-    private static final long SHOWN_MILLISECONDS = 8000;
-    private static final long FADE_MILLISECONDS = 2000;
+    private static final long SHOWN_MILLIS = 8000;
+    private static final long FADE_MILLIS = 2000;
     /**
      * A composed Hangul syllable.
      */
@@ -96,15 +96,15 @@ final class ConsoleTest {
         Console console = new Console(new ConsoleCommandRegistry(PAGE_LINES), line -> {
         }, MAXIMUM_LINES, new TextClipboardFixture(null));
 
-        console.setLineTimes(SHOWN_MILLISECONDS, FADE_MILLISECONDS);
+        console.setLineTimes(SHOWN_MILLIS, FADE_MILLIS);
         console.addLine("old");
-        console.update(SHOWN_MILLISECONDS - 1);
+        console.update(SHOWN_MILLIS - 1);
         console.addLine("new");
 
         Assertions.assertEquals(List.of("old", "new"), draw(console).lines, "both lines show within their shown time");
         Assertions.assertEquals(List.of(TEXT_COLOR, TEXT_COLOR), draw(console).colors, "fully");
 
-        console.update(FADE_MILLISECONDS / 2);
+        console.update(FADE_MILLIS / 2);
 
         RecordingFont fading = draw(console);
 
@@ -113,7 +113,7 @@ final class ConsoleTest {
         Assertions.assertEquals(TEXT_COLOR & ~ALPHA_MASK, fading.colors.getFirst() & ~ALPHA_MASK, "in its own colour");
         Assertions.assertEquals(TEXT_COLOR, fading.colors.get(1), "the new line still shows fully");
 
-        console.update(FADE_MILLISECONDS);
+        console.update(FADE_MILLIS);
 
         Assertions.assertEquals(List.of("new"), draw(console).lines, "the faded line is no longer drawn");
         Assertions.assertEquals(List.of("old", "new"), console.getMessages().getTexts(), "but kept");
@@ -128,15 +128,15 @@ final class ConsoleTest {
         Console console = new Console(new ConsoleCommandRegistry(PAGE_LINES), line -> {
         }, MAXIMUM_LINES, new TextClipboardFixture(null));
 
-        console.setLineTimes(SHOWN_MILLISECONDS, FADE_MILLISECONDS);
-        console.addLine(StyledText.builder().append("host", NAME_COLOR).append(": gg").build());
+        console.setLineTimes(SHOWN_MILLIS, FADE_MILLIS);
+        console.addLine(new StyledText.Builder().append("host", NAME_COLOR).append(": gg").build());
 
         RecordingFont full = draw(console);
 
         Assertions.assertEquals(List.of("host", ": gg"), full.lines);
         Assertions.assertEquals(List.of(NAME_COLOR, TEXT_COLOR), full.colors);
 
-        console.update(SHOWN_MILLISECONDS + FADE_MILLISECONDS / 2);
+        console.update(SHOWN_MILLIS + FADE_MILLIS / 2);
 
         RecordingFont fading = draw(console);
         int alpha = fading.colors.get(1) & ALPHA_MASK;
@@ -205,7 +205,7 @@ final class ConsoleTest {
         Assertions.assertTrue(console.handleInput(composed));
         Assertions.assertEquals("gg " + COMPOSED, console.getCommandLine().getEditor().getShownText());
         Assertions.assertEquals("gg ", console.getInput());
-        Assertions.assertTrue(console.handleInput(InputEvent.createCompositionCanceled()));
+        Assertions.assertTrue(console.handleInput(InputEvent.createCompositionCancelled()));
         Assertions.assertNull(console.getCommandLine().getEditor().findComposition());
 
         console.handleInput(composed);

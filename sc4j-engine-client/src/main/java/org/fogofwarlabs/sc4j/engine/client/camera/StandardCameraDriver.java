@@ -166,15 +166,15 @@ public class StandardCameraDriver implements CameraDriver {
     /**
      * Moves the camera for the time since the last frame at a continuous rate. A stepped rate moves nothing here.
      *
-     * @param milliseconds the time since the last frame in milliseconds
-     * @param pointerX     the logical column of the pointer, negative without pointer
-     * @param pointerY     the logical row of the pointer
-     * @param dragging     whether a drag runs, which pauses the edge scroll
+     * @param millis   the time since the last frame in milliseconds
+     * @param pointerX the logical column of the pointer, negative without pointer
+     * @param pointerY the logical row of the pointer
+     * @param dragging whether a drag runs, which pauses the edge scroll
      */
     @Override
-    public void update(long milliseconds, float pointerX, float pointerY, boolean dragging) {
+    public void update(long millis, float pointerX, float pointerY, boolean dragging) {
         if (!this.scroll.getRate().isStepped()) {
-            this.updateScroll(milliseconds, pointerX, pointerY, dragging);
+            this.updateScroll(millis, pointerX, pointerY, dragging);
         }
     }
 
@@ -212,12 +212,12 @@ public class StandardCameraDriver implements CameraDriver {
     /**
      * Scrolls the camera for one update by the held keys and the pointer's edge.
      *
-     * @param milliseconds the time of the update in milliseconds, for a continuous rate
-     * @param pointerX     the logical column of the pointer, negative without pointer
-     * @param pointerY     the logical row of the pointer
-     * @param dragging     whether a drag runs, which pauses the edge scroll
+     * @param millis   the time of the update in milliseconds, for a continuous rate
+     * @param pointerX the logical column of the pointer, negative without pointer
+     * @param pointerY the logical row of the pointer
+     * @param dragging whether a drag runs, which pauses the edge scroll
      */
-    private void updateScroll(long milliseconds, float pointerX, float pointerY, boolean dragging) {
+    private void updateScroll(long millis, float pointerX, float pointerY, boolean dragging) {
         int horizontalKeys = 0;
         int verticalKeys = 0;
 
@@ -237,7 +237,7 @@ public class StandardCameraDriver implements CameraDriver {
                            pointerX, pointerY,
                            pointerX >= 0 && !dragging,
                            this.camera.getScreenWidth(), this.camera.getScreenHeight(),
-                           milliseconds);
+                           millis);
     }
 
     /**

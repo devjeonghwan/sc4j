@@ -82,7 +82,7 @@ public final class ModHostOptions {
          *
          * @param install the install
          */
-        private Builder(@NotNull InstallLayout install) {
+        public Builder(@NotNull InstallLayout install) {
             this.install     = install;
             this.modLayout   = null;
             this.permissions = null;
@@ -317,17 +317,6 @@ public final class ModHostOptions {
             return new ModHostOptions(this);
         }
     }
-
-    /**
-     * Creates a {@link Builder} instance with the defaults of every option but the install.
-     *
-     * @param install the install
-     * @return the created {@link Builder} instance
-     */
-    public static @NotNull Builder builder(@NotNull InstallLayout install) {
-        return new Builder(install);
-    }
-
 
     private final @NotNull InstallLayout install;
     private final @Nullable ModLayout modLayout;

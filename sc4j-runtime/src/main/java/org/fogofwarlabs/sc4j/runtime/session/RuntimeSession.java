@@ -375,24 +375,24 @@ public final class RuntimeSession {
                                  ? RuntimeStarter.unavailable()
                                  : new ModRuntimeStarter(ModRuntimeStarter.findCurrentProgram(install), install, modJar, modLayout, permissions,
                                                          this.commandLine);
-        ModHostOptions options = ModHostOptions.builder(install)
-                                               .setModLayout(modLayout)
-                                               .setPermissions(permissions)
-                                               .setUserPrompt(prompt)
-                                               .setLocale(language != null ? language : Locale.getDefault())
-                                               .setTypedSettings(this.commandLine.getTypedSettings())
-                                               .setArguments(this.commandLine.getModArguments())
-                                               .setArgumentsTyped(!this.commandLine.isStartedByMod())
-                                               .setTranslator(this.openTranslator(install, work))
-                                               .setRuntimeStarter(starter)
-                                               .setWork(work)
-                                               .setParentClassLoader(this.modParent)
-                                               .setBeaconLinkFactory(beaconLinkSetup == null
-                                                                     ? null
-                                                                     : identity -> this.createBeaconLink(beaconLinkSetup, identity, work))
-                                               .setReleaseStatus(toolId == null ? this.createReleaseStatus(work) : null)
-                                               .setClientPlatform(new LwjglPlatform(new FfmpegVideoDecoder(), work))
-                                               .build();
+        ModHostOptions options = new ModHostOptions.Builder(install)
+                .setModLayout(modLayout)
+                .setPermissions(permissions)
+                .setUserPrompt(prompt)
+                .setLocale(language != null ? language : Locale.getDefault())
+                .setTypedSettings(this.commandLine.getTypedSettings())
+                .setArguments(this.commandLine.getModArguments())
+                .setArgumentsTyped(!this.commandLine.isStartedByMod())
+                .setTranslator(this.openTranslator(install, work))
+                .setRuntimeStarter(starter)
+                .setWork(work)
+                .setParentClassLoader(this.modParent)
+                .setBeaconLinkFactory(beaconLinkSetup == null
+                                      ? null
+                                      : identity -> this.createBeaconLink(beaconLinkSetup, identity, work))
+                .setReleaseStatus(toolId == null ? this.createReleaseStatus(work) : null)
+                .setClientPlatform(new LwjglPlatform(new FfmpegVideoDecoder(), work))
+                .build();
 
         if (toolId != null) {
             this.runTool(source, options, toolId);

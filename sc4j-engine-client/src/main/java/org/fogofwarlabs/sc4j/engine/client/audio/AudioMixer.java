@@ -26,10 +26,10 @@ public final class AudioMixer implements AutoCloseable {
         /**
          * Updates the part at a time of the frame clock.
          *
-         * @param nowMilliseconds the frame clock in milliseconds
+         * @param nowMillis the frame clock in milliseconds
          * @return {@code true} if the part needs the next update, {@code false} otherwise
          */
-        boolean update(long nowMilliseconds);
+        boolean update(long nowMillis);
     }
 
     private final @NotNull AudioDevice device;
@@ -183,14 +183,14 @@ public final class AudioMixer implements AutoCloseable {
     /**
      * Advances the gain fades of the buses and sounds and feeds the streamed sounds. A client calls it once per frame; a closed mixer ignores it.
      *
-     * @param nowMilliseconds the frame clock in milliseconds
+     * @param nowMillis the frame clock in milliseconds
      * @throws IllegalStateException if a device operation fails
      */
-    public void update(long nowMilliseconds) {
+    public void update(long nowMillis) {
         int index = 0;
 
         while (!this.closed && index < this.updated.size()) {
-            if (this.updated.get(index).update(nowMilliseconds)) {
+            if (this.updated.get(index).update(nowMillis)) {
                 index++;
             } else {
                 this.updated.remove(index);

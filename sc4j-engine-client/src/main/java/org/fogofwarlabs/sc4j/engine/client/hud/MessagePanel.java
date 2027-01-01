@@ -81,11 +81,11 @@ public final class MessagePanel extends Widget implements MessageDisplay {
     /**
      * Lets time pass for the lines, for example their fading: the console's line times.
      *
-     * @param milliseconds the time since the last frame
+     * @param millis the time since the last frame
      */
     @Override
-    public void update(long milliseconds) {
-        this.console.update(milliseconds);
+    public void update(long millis) {
+        this.console.update(millis);
     }
 
     /**

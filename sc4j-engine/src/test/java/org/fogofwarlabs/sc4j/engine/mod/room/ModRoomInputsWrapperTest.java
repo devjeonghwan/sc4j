@@ -227,7 +227,7 @@ final class ModRoomInputsWrapperTest {
 
         for (Machine machine : List.of(first, second)) {
             Assertions.assertEquals(1, machine.setupTicks, "the setup tick ran on the game's simulation before the session");
-            Assertions.assertEquals(0, machine.session.getHashExchange().getDesyncMonitor().getMismatchCount());
+            Assertions.assertEquals(0, machine.session.getHashExchange().getDesyncMonitor().getDesyncCount());
         }
     }
 

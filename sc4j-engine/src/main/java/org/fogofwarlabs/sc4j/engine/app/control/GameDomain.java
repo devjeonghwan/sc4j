@@ -132,11 +132,11 @@ final class GameDomain implements ScriptInspectorDomain {
      * Sends the event {@code Game.stopIgnored} to the connections that have the domain enabled. The script code does not receive it. Can be called on
      * any thread.
      *
-     * @param tick         the tick that did not end after its time limit
-     * @param milliseconds the time that the tick has run in milliseconds
+     * @param tick   the tick that did not end after its time limit
+     * @param millis the time that the tick has run in milliseconds
      */
-    void sendStopIgnored(int tick, long milliseconds) {
-        this.inspector.sendEvent(this, STOP_IGNORED_EVENT, Map.of("tick", tick, "milliseconds", milliseconds));
+    void sendStopIgnored(int tick, long millis) {
+        this.inspector.sendEvent(this, STOP_IGNORED_EVENT, Map.of("tick", tick, "millis", millis));
     }
 
     private @NotNull Map<@NotNull String, @Nullable Object> describeStateHashes() {

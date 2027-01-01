@@ -17,7 +17,7 @@ final class MusicPlayerTest {
     private static final int FRAMES = 22_050;
     private static final float VOLUME = 0.8f;
     private static final float CHANGED_VOLUME = 0.5f;
-    private static final long FADE_PERIOD = MusicPlayer.DEFAULT_FADE_PERIOD_MILLISECONDS;
+    private static final long FADE_PERIOD = MusicPlayer.DEFAULT_FADE_PERIOD_MILLIS;
     private static final long START = 1000;
 
     /**

@@ -466,7 +466,7 @@ final class ClientControlScriptTest {
                                               const error = await control.advance(1, {tickTimeLimit: 0}).catch(thrown => thrown.name);
                                               const first = await control.advance(1, {tickTimeLimit: null});
                                               const {end} = await control.advance(100, {tickTimeLimit: 40});
-                                              return [error, first.tick, end.reason, end.details.milliseconds];
+                                              return [error, first.tick, end.reason, end.details.millis];
                                               """);
 
             Assertions.assertEquals(List.of("RangeError", 1L, "stalled", 40L), value);

@@ -57,7 +57,7 @@ final class UiLayerTest {
     private static final float INSIDE_RECORDER = 10;
     private static final float OFF_RECORDER = 150;
 
-    private static final @NotNull Theme THEME = Theme.builder().set(Widget.FONT, new FixedFontFixture(0, ROW_HEIGHT)).build();
+    private static final @NotNull Theme THEME = new Theme.Builder().set(Widget.FONT, new FixedFontFixture(0, ROW_HEIGHT)).build();
 
     /**
      * Records the ids of the activated, changed and hovered widgets and the cancels of a layer, bound to every widget of its controller.
@@ -197,8 +197,8 @@ final class UiLayerTest {
         }
 
         @Override
-        protected void onPressCanceled() {
-            this.events.add(this.isPressed() ? "canceled while held" : "canceled");
+        protected void onPressCancelled() {
+            this.events.add(this.isPressed() ? "cancelled while held" : "cancelled");
         }
 
         @Override
@@ -687,7 +687,7 @@ final class UiLayerTest {
         layer.pressAt(INSIDE_RECORDER, INSIDE_RECORDER);
         layer.pressAt(OFF_RECORDER, OFF_RECORDER);
 
-        Assertions.assertEquals(List.of("pressed", "canceled", "pressed", "canceled", "pressed", "canceled"), recorder.events,
+        Assertions.assertEquals(List.of("pressed", "cancelled", "pressed", "cancelled", "pressed", "cancelled"), recorder.events,
                                 "a cancel and each new press after a lost release");
 
         recorder.events.clear();
@@ -703,7 +703,7 @@ final class UiLayerTest {
         layer.pressAt(INSIDE_RECORDER, INSIDE_RECORDER);
         layer.remove(recorder);
 
-        Assertions.assertEquals(List.of("pressed", "canceled", "pressed", "canceled", "pressed", "canceled"), recorder.events,
+        Assertions.assertEquals(List.of("pressed", "cancelled", "pressed", "cancelled", "pressed", "cancelled"), recorder.events,
                                 "hiding the widget, the layer leaving its stack and removing the widget");
         Assertions.assertFalse(recorder.isPressed());
         Assertions.assertEquals(List.of(), listener.activated);

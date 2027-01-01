@@ -207,15 +207,15 @@ public final class NetworkGameScene extends SessionScene {
      * lines and, once the game is decided ({@link RoomSession#isDecided()}), shows its outcome. After a network failure the scene ends the
      * game with {@link SimulationEnd#ERROR_REASON} ({@link #endGame}) and leaves it.
      *
-     * @param elapsedMilliseconds the time since the last update in milliseconds
+     * @param elapsedMillis the time since the last update in milliseconds
      */
     @Override
-    protected void updateSession(long elapsedMilliseconds) {
+    protected void updateSession(long elapsedMillis) {
         GameChat shownChat = this.requireChat();
         boolean decided;
 
         try {
-            this.room.runDueTicks(elapsedMilliseconds);
+            this.room.runDueTicks(elapsedMillis);
 
             decided = this.room.isDecided();
         } catch (UncheckedIOException exception) {
@@ -242,10 +242,10 @@ public final class NetworkGameScene extends SessionScene {
      * <p>
      * Answers the other machines until the departure is complete or its time passed.
      *
-     * @param elapsedMilliseconds the time since the last update in milliseconds
+     * @param elapsedMillis the time since the last update in milliseconds
      */
     @Override
-    protected void updateLeftSession(long elapsedMilliseconds) {
+    protected void updateLeftSession(long elapsedMillis) {
         if (this.network.isFinished()) {
             return;
         }
@@ -314,7 +314,7 @@ public final class NetworkGameScene extends SessionScene {
     private void showChatLine(@NotNull RoomChatLine line) {
         NetworkSession current = this.network.findNetworkSession();
         Player writer = current == null ? null : current.getRoster().findPlayer(line.getPeer());
-        StyledText.Builder message = StyledText.builder();
+        StyledText.Builder message = new StyledText.Builder();
 
         if (writer != null) {
             message.append(line.getName(), this.getScreen().getView().getPlayerView(writer).getColor() << Byte.SIZE | OPAQUE_ALPHA);

@@ -1098,7 +1098,7 @@ final class NetworkGameTest {
             Assertions.assertEquals(PACED_ROUNDS / 2, ran, "one tick per tick duration, however often the client asks");
             Assertions.assertEquals(ran, getTick(game));
 
-            gameClock.setTickRate(TickRate.ofMilliseconds(SLOWER_TICK_MILLIS));
+            gameClock.setTickRate(TickRate.ofMillis(SLOWER_TICK_MILLIS));
 
             int slower = 0;
 
@@ -1107,7 +1107,7 @@ final class NetworkGameTest {
                 slower += game.runDueTicks(halfTick);
             }
 
-            Assertions.assertEquals(TickRate.ofMilliseconds(SLOWER_TICK_MILLIS), pacer.getTickRate());
+            Assertions.assertEquals(TickRate.ofMillis(SLOWER_TICK_MILLIS), pacer.getTickRate());
             Assertions.assertEquals(PACED_ROUNDS * halfTick / SLOWER_TICK_MILLIS, slower, "the ticks follow the game's new tick rate");
             Assertions.assertEquals(ran + slower, getTick(game));
         } finally {
@@ -1263,7 +1263,7 @@ final class NetworkGameTest {
             Assertions.assertEquals(0, game.runDueTicks(PACED_TICK_MILLIS), "the call that creates the game runs no tick");
             Assertions.assertNotNull(game.findPacer());
 
-            Objects.requireNonNull(game.findGame()).getClock().setTickRate(TickRate.ofMilliseconds(PACED_TICK_MILLIS));
+            Objects.requireNonNull(game.findGame()).getClock().setTickRate(TickRate.ofMillis(PACED_TICK_MILLIS));
         }
 
         return games;

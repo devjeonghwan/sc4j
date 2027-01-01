@@ -356,7 +356,7 @@ public class TextInput extends TextWidget {
      * @return {@code true} always: the widget used the cancel
      */
     @Override
-    public boolean handleCompositionCanceled() {
+    public boolean handleCompositionCancelled() {
         this.model.cancelComposition();
 
         return true;

@@ -113,7 +113,7 @@ public class CommandLine {
 
                 return true;
             }
-            case COMPOSITION_CANCELED -> {
+            case COMPOSITION_CANCELLED -> {
                 this.editor.cancelComposition();
 
                 return true;

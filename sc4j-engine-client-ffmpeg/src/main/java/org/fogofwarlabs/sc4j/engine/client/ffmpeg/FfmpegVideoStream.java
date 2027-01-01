@@ -88,8 +88,8 @@ final class FfmpegVideoStream implements VideoStream {
      */
     private static final int SCALER_PADDING_ROWS = 1;
 
-    private static final long FALLBACK_FRAME_MILLISECONDS = 67;
-    private static final double MILLISECONDS_PER_SECOND = 1000.0;
+    private static final long FALLBACK_FRAME_MILLIS = 67;
+    private static final double MILLIS_PER_SECOND = 1000.0;
 
     private static final int MAXIMUM_AUDIO_CHANNELS = 2;
     private static final int GROWTH_FACTOR = 2;
@@ -226,10 +226,10 @@ final class FfmpegVideoStream implements VideoStream {
      */
     private short @NotNull [] audioSamples;
     private int audioSampleCount;
-    private long audioMilliseconds;
+    private long audioMillis;
 
     private long frameTime;
-    private long lastFrameMilliseconds;
+    private long lastFrameMillis;
     private byte @Nullable [] pendingPixels;
 
     private boolean inputEnded;
@@ -243,7 +243,7 @@ final class FfmpegVideoStream implements VideoStream {
     private final int streamIndex;
     private final int width;
     private final int height;
-    private final long frameMilliseconds;
+    private final long frameMillis;
 
     private final int audioIndex;
 
@@ -270,14 +270,14 @@ final class FfmpegVideoStream implements VideoStream {
         this.opaque.put(this.streamId);
         STREAMS.put(this.streamId, this);
 
-        this.videoPackets      = new ArrayDeque<>();
-        this.audioSamples      = new short[0];
-        this.audioSampleCount  = 0;
-        this.audioMilliseconds = 0;
+        this.videoPackets     = new ArrayDeque<>();
+        this.audioSamples     = new short[0];
+        this.audioSampleCount = 0;
+        this.audioMillis      = 0;
 
-        this.frameTime             = -1;
-        this.lastFrameMilliseconds = -1;
-        this.pendingPixels         = null;
+        this.frameTime       = -1;
+        this.lastFrameMillis = -1;
+        this.pendingPixels   = null;
 
         this.inputEnded   = false;
         this.videoEnded   = false;
@@ -391,7 +391,7 @@ final class FfmpegVideoStream implements VideoStream {
 
         AVRational rate = stream.avg_frame_rate().num() > 0 ? stream.avg_frame_rate() : stream.r_frame_rate();
 
-        this.frameMilliseconds = rate.num() > 0 ? Math.round(MILLISECONDS_PER_SECOND * rate.den() / rate.num()) : FALLBACK_FRAME_MILLISECONDS;
+        this.frameMillis = rate.num() > 0 ? Math.round(MILLIS_PER_SECOND * rate.den() / rate.num()) : FALLBACK_FRAME_MILLIS;
 
         this.audioIndex = withAudio
                           ? av_find_best_stream(opened, AVMEDIA_TYPE_AUDIO, AUTOMATIC_STREAM, NO_RELATED_STREAM, (AVCodec) null, 0)
@@ -434,16 +434,16 @@ final class FfmpegVideoStream implements VideoStream {
      * @return the frame period in milliseconds from the stream frame rate
      */
     @Override
-    public long getFrameMilliseconds() {
-        return this.frameMilliseconds;
+    public long getFrameMillis() {
+        return this.frameMillis;
     }
 
     /**
      * @return the presentation time in milliseconds of the frame last read by {@link #readNextFrame} or {@link #readNextLoopedFrame}, {@code -1} if none
      */
     @Override
-    public long getLastFrameMilliseconds() {
-        return this.lastFrameMilliseconds;
+    public long getLastFrameMillis() {
+        return this.lastFrameMillis;
     }
 
     /**
@@ -474,12 +474,12 @@ final class FfmpegVideoStream implements VideoStream {
      * Reads ahead until the audio is decoded up to a time and returns the samples decoded since the last call, in the format of
      * {@link #getAudioSampleRate} and {@link #getAudioChannels}.
      *
-     * @param untilMilliseconds the time the audio should reach
+     * @param untilMillis the time the audio should reach
      * @return the samples, or {@code null} if none were decoded
      */
     @Override
-    public @Nullable SoundClip readAudio(long untilMilliseconds) {
-        while (this.audioCodec != null && !this.inputEnded && this.audioMilliseconds < untilMilliseconds) {
+    public @Nullable SoundClip readAudio(long untilMillis) {
+        while (this.audioCodec != null && !this.inputEnded && this.audioMillis < untilMillis) {
             this.readPacket();
         }
 
@@ -497,12 +497,12 @@ final class FfmpegVideoStream implements VideoStream {
     /**
      * Decodes the frame that is due at a time: the last frame whose presentation time is not later.
      *
-     * @param milliseconds the playback time
+     * @param millis the playback time
      * @return the RGBA pixels of a new frame, or {@code null} if the shown frame stays
      * @throws IllegalStateException if FFmpeg cannot convert the frame's pixel format
      */
     @Override
-    public byte @Nullable [] readFrameAt(long milliseconds) {
+    public byte @Nullable [] readFrameAt(long millis) {
         AVCodecContext decoder = this.codec;
         AVFormatContext opened = this.format;
 
@@ -513,7 +513,7 @@ final class FfmpegVideoStream implements VideoStream {
         byte[] latest = null;
 
         if (this.pendingPixels != null) {
-            if (this.frameTime > milliseconds) {
+            if (this.frameTime > millis) {
                 return null;
             }
 
@@ -527,12 +527,12 @@ final class FfmpegVideoStream implements VideoStream {
             if (avcodec_receive_frame(decoder, this.frame) >= 0) {
                 long time = this.frame.best_effort_timestamp();
 
-                this.frameTime = time == AV_NOPTS_VALUE ? this.frameTime + this.frameMilliseconds
-                                                        : Math.round(MILLISECONDS_PER_SECOND * time * timeBase.num() / timeBase.den());
+                this.frameTime = time == AV_NOPTS_VALUE ? this.frameTime + this.frameMillis
+                                                        : Math.round(MILLIS_PER_SECOND * time * timeBase.num() / timeBase.den());
 
                 byte[] pixels = this.convertFramePixels();
 
-                if (this.frameTime > milliseconds) {
+                if (this.frameTime > millis) {
                     this.pendingPixels = pixels;
 
                     return latest;
@@ -685,7 +685,7 @@ final class FfmpegVideoStream implements VideoStream {
             }
 
             this.audioSampleCount = end;
-            this.audioMilliseconds += Math.round(MILLISECONDS_PER_SECOND * sampleCount / decoder.sample_rate());
+            this.audioMillis += Math.round(MILLIS_PER_SECOND * sampleCount / decoder.sample_rate());
         }
     }
 
@@ -752,7 +752,7 @@ final class FfmpegVideoStream implements VideoStream {
         long time = this.frame.best_effort_timestamp();
         AVRational timeBase = opened.streams(this.streamIndex).time_base();
 
-        this.lastFrameMilliseconds = time == AV_NOPTS_VALUE ? -1 : Math.round(MILLISECONDS_PER_SECOND * time * timeBase.num() / timeBase.den());
+        this.lastFrameMillis = time == AV_NOPTS_VALUE ? -1 : Math.round(MILLIS_PER_SECOND * time * timeBase.num() / timeBase.den());
 
         return this.convertFramePixels();
     }

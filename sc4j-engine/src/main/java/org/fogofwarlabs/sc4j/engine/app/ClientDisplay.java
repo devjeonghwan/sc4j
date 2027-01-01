@@ -50,7 +50,7 @@ public final class ClientDisplay implements AutoCloseable {
     @OpenToMods("The window of the game itself.")
     public static @NotNull ClientDisplay createOffscreen(@NotNull ClientPlatform platform, @NotNull SettingValues settings, int width, int height) {
         ClientHost host = platform.createHost();
-        HostWindow window = host.createWindow(WindowSettings.builder(OFFSCREEN_TITLE, width, height).build());
+        HostWindow window = host.createWindow(new WindowSettings.Builder(OFFSCREEN_TITLE, width, height).build());
 
         return new ClientDisplay(window, settings, host);
     }

@@ -39,7 +39,7 @@ public final class InputScript {
     private static final int POINT_COORDINATE_COUNT = 2;
     private static final int MODIFIERS_PART_INDEX = 2;
 
-    private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
+    private static final long NANOS_PER_MILLI = 1_000_000L;
 
     private static final @NotNull String COMMENT_PREFIX = "#";
     private static final @NotNull String WORD_SEPARATOR_PATTERN = "\\s+";
@@ -284,7 +284,7 @@ public final class InputScript {
 
     private int nextStepIndex;
     private long resumeFrame;
-    private long resumeNanoseconds;
+    private long resumeNanos;
 
     /**
      * Creates an {@link InputScript} instance that runs the checked steps from the first one.
@@ -294,9 +294,9 @@ public final class InputScript {
     private InputScript(@NotNull List<String> steps) {
         this.steps = steps;
 
-        this.nextStepIndex     = 0;
-        this.resumeFrame       = 0;
-        this.resumeNanoseconds = System.nanoTime();
+        this.nextStepIndex = 0;
+        this.resumeFrame   = 0;
+        this.resumeNanos   = System.nanoTime();
     }
 
 
@@ -320,14 +320,14 @@ public final class InputScript {
             return;
         }
 
-        while (this.nextStepIndex < this.steps.size() && frame >= this.resumeFrame && System.nanoTime() - this.resumeNanoseconds >= 0) {
+        while (this.nextStepIndex < this.steps.size() && frame >= this.resumeFrame && System.nanoTime() - this.resumeNanos >= 0) {
             String step = this.steps.get(this.nextStepIndex++);
             String[] words = step.split(WORD_SEPARATOR_PATTERN, STEP_PART_COUNT);
             String argument = words.length > 1 ? words[1] : "";
 
             switch (words[0].toLowerCase(Locale.ROOT)) {
                 case WAIT_STEP -> this.resumeFrame = frame + Long.parseLong(argument);
-                case PAUSE_STEP -> this.resumeNanoseconds = System.nanoTime() + Long.parseLong(argument) * NANOSECONDS_PER_MILLISECOND;
+                case PAUSE_STEP -> this.resumeNanos = System.nanoTime() + Long.parseLong(argument) * NANOS_PER_MILLI;
                 case KEY_STEP -> {
                     String[] parts = argument.split(WORD_SEPARATOR_PATTERN);
                     Key key = parseKey(parts[0]);

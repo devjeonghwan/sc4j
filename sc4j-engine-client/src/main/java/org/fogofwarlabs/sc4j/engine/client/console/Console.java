@@ -45,8 +45,8 @@ public class Console {
     private final @NotNull MessageLog messages;
     private final @NotNull CommandLine commandLine;
 
-    private long shownMilliseconds;
-    private long fadeMilliseconds;
+    private long shownMillis;
+    private long fadeMillis;
 
     /**
      * Creates a closed {@link Console} instance without message lines, whose typed line has no length limit.
@@ -81,8 +81,8 @@ public class Console {
         this.messages    = messages;
         this.commandLine = new CommandLine(this::submit, maximumLength, clipboard);
 
-        this.shownMilliseconds = 0;
-        this.fadeMilliseconds  = 0;
+        this.shownMillis = 0;
+        this.fadeMillis  = 0;
     }
 
     /**
@@ -131,17 +131,17 @@ public class Console {
      * Sets how long a message line shows: fully for a time after it was added, then fading out over another; a shown time of {@code 0} keeps
      * the lines shown.
      *
-     * @param shownMilliseconds the time a line shows fully in milliseconds, {@code 0} for always
-     * @param fadeMilliseconds  the time a line then fades out over in milliseconds
+     * @param shownMillis the time a line shows fully in milliseconds, {@code 0} for always
+     * @param fadeMillis  the time a line then fades out over in milliseconds
      * @throws IllegalArgumentException if a time is negative
      */
-    public void setLineTimes(long shownMilliseconds, long fadeMilliseconds) {
-        if (shownMilliseconds < 0 || fadeMilliseconds < 0) {
-            throw Exceptions.newIllegalArgumentException("Invalid console line times {0} and {1}", shownMilliseconds, fadeMilliseconds);
+    public void setLineTimes(long shownMillis, long fadeMillis) {
+        if (shownMillis < 0 || fadeMillis < 0) {
+            throw Exceptions.newIllegalArgumentException("Invalid console line times {0} and {1}", shownMillis, fadeMillis);
         }
 
-        this.shownMilliseconds = shownMilliseconds;
-        this.fadeMilliseconds  = fadeMilliseconds;
+        this.shownMillis = shownMillis;
+        this.fadeMillis  = fadeMillis;
     }
 
 
@@ -180,10 +180,10 @@ public class Console {
     /**
      * Lets time pass for the message lines' fading.
      *
-     * @param milliseconds the time since the last update in milliseconds
+     * @param millis the time since the last update in milliseconds
      */
-    public void update(long milliseconds) {
-        this.messages.update(milliseconds);
+    public void update(long millis) {
+        this.messages.update(millis);
     }
 
     /**
@@ -262,16 +262,16 @@ public class Console {
      * @return the alpha of the line
      */
     private int findAlpha(long age, int fullAlpha) {
-        if (this.commandLine.isOpen() || this.shownMilliseconds == 0 || age < this.shownMilliseconds) {
+        if (this.commandLine.isOpen() || this.shownMillis == 0 || age < this.shownMillis) {
             return fullAlpha;
         }
 
-        long faded = age - this.shownMilliseconds;
+        long faded = age - this.shownMillis;
 
-        if (faded >= this.fadeMilliseconds) {
+        if (faded >= this.fadeMillis) {
             return 0;
         }
 
-        return (int) (fullAlpha * (this.fadeMilliseconds - faded) / this.fadeMilliseconds);
+        return (int) (fullAlpha * (this.fadeMillis - faded) / this.fadeMillis);
     }
 }

@@ -27,8 +27,8 @@ import java.util.function.Predicate;
  * the host's thread.
  */
 public final class DevToolsClientScenario implements AutoCloseable {
-    private static final long TIMEOUT_MILLISECONDS = 20_000;
-    private static final long POLL_MILLISECONDS = 5;
+    private static final long TIMEOUT_MILLIS = 20_000;
+    private static final long POLL_MILLIS = 5;
 
     /**
      * Reads the discovery list of an inspector.
@@ -275,7 +275,7 @@ public final class DevToolsClientScenario implements AutoCloseable {
      * @return the matching message
      */
     private @NotNull Map<String, Object> await(@NotNull Predicate<Map<String, Object>> matching, @NotNull String description) {
-        long deadline = System.currentTimeMillis() + TIMEOUT_MILLISECONDS;
+        long deadline = System.currentTimeMillis() + TIMEOUT_MILLIS;
 
         while (System.currentTimeMillis() < deadline) {
             Map<String, Object> message = this.poll();
@@ -295,13 +295,13 @@ public final class DevToolsClientScenario implements AutoCloseable {
     }
 
     /**
-     * Runs the pump, then waits up to {@value #POLL_MILLISECONDS} milliseconds for a message.
+     * Runs the pump, then waits up to {@value #POLL_MILLIS} milliseconds for a message.
      */
     private @Nullable Map<String, Object> poll() {
         this.pump.run();
 
         try {
-            return this.received.poll(POLL_MILLISECONDS, TimeUnit.MILLISECONDS);
+            return this.received.poll(POLL_MILLIS, TimeUnit.MILLISECONDS);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
 

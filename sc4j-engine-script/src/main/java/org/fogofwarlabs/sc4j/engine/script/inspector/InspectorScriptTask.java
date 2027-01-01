@@ -11,19 +11,19 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 final class InspectorScriptTask implements InspectorTask {
     private final @NotNull ScriptInspectorRequest request;
-    private final long createdNanoseconds;
+    private final long createdNanos;
 
     private final @NotNull AtomicBoolean claimed;
 
     /**
      * Creates an {@link InspectorScriptTask} instance that is not claimed.
      *
-     * @param request            the request
-     * @param createdNanoseconds the time the request arrived, from {@link System#nanoTime()}
+     * @param request      the request
+     * @param createdNanos the time the request arrived, from {@link System#nanoTime()}
      */
-    InspectorScriptTask(@NotNull ScriptInspectorRequest request, long createdNanoseconds) {
-        this.request            = request;
-        this.createdNanoseconds = createdNanoseconds;
+    InspectorScriptTask(@NotNull ScriptInspectorRequest request, long createdNanos) {
+        this.request      = request;
+        this.createdNanos = createdNanos;
 
         this.claimed = new AtomicBoolean(false);
     }
@@ -38,8 +38,8 @@ final class InspectorScriptTask implements InspectorTask {
     /**
      * @return the time the request arrived, from {@link System#nanoTime()}
      */
-    long getCreatedNanoseconds() {
-        return this.createdNanoseconds;
+    long getCreatedNanos() {
+        return this.createdNanos;
     }
 
     /**

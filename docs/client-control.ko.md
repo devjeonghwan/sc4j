@@ -311,7 +311,7 @@
 | `Game.ended` | `Game.enable` | `reason`, `message`, `tick`, `details` |
 | `Game.desynced` | `Game.enable` | `tick`, `player`, `message`, `count` |
 | `Game.departed` | `Game.enable` | `tick`, `player`, `kind`, `reason` |
-| `Game.stopIgnored` | `Game.enable` | `tick`: 실행 중인 틱 전에 게임이 실행한 틱 수. `milliseconds`: 그 틱이 실행된 시간 |
+| `Game.stopIgnored` | `Game.enable` | `tick`: 실행 중인 틱 전에 게임이 실행한 틱 수. `millis`: 그 틱이 실행된 시간 |
 | `Page.screenshotTaken` | `Page.enable` | `name`, `data`(PNG 파일, Base64), `width`, `height`, `tick`. `control.screenshot`의 스크린샷 |
 | `Runtime.consoleAPICalled` | `Runtime.enable` | `console.log` 등 콘솔 함수의 출력. Chrome DevTools Protocol과 같음 |
 | `Runtime.exceptionThrown` | `Runtime.enable` | `control.on` 리스너의 오류. Chrome DevTools Protocol과 같음 |
@@ -323,7 +323,7 @@
 | `reason` | `outcome`: 게임의 승패가 정해짐. `finished`: 리플레이가 끝까지 재생됨. `error`: 게임이 실패했거나 시작할 수 없었음. `stalled`: 틱이 시간 제한을 넘음(6.1절). `dropped`: 승패가 정해지지 않은 네트워크 게임에서 다른 참가자들이 이 클라이언트를 내보냄. `left`: 다른 끝이 있기 전에 게임에서 나감. 그 밖에 모드가 정한 이유 |
 | `message` | 끝에 대한 설명. 비어 있을 수 있음 |
 | `tick` | 게임이 실행한 틱 수. 시작할 수 없었던 게임은 `0` |
-| `details` | 텍스트, 숫자, 불리언 값을 가진 객체. 로컬 플레이어가 있는 게임의 승패가 정해지면 `result`가 `victory`, `defeat`, `draw` 중 하나임. 이유가 `stalled`이면 `milliseconds`가 시간 제한임. 모드가 값을 추가할 수 있음 |
+| `details` | 텍스트, 숫자, 불리언 값을 가진 객체. 로컬 플레이어가 있는 게임의 승패가 정해지면 `result`가 `victory`, `defeat`, `draw` 중 하나임. 이유가 `stalled`이면 `millis`가 시간 제한임. 모드가 값을 추가할 수 있음 |
 
 `Game.ended`는 게임마다 한 번, 이 끝으로 멈춘 진행의 응답보다 먼저 옵니다. 네트워크 게임의 승패는 게임에서 나갈 때나 다른 참가자들이 이 클라이언트를 내보낼 때 옵니다.
 

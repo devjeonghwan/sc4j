@@ -664,7 +664,7 @@ public class UiLayer extends Container {
     }
 
     /**
-     * Ends the held press without a release: nothing activates and the widget hears the cancel ({@link Widget#onPressCanceled}).
+     * Ends the held press without a release: nothing activates and the widget hears the cancel ({@link Widget#onPressCancelled}).
      * <p>
      * The press is also cancelled by a new press of the layer, a left press elsewhere on its stack, the pressed widget being hidden or leaving
      * the layer, and the layer leaving its stack.
@@ -676,7 +676,7 @@ public class UiLayer extends Container {
 
         if (widget != null) {
             widget.setPressed(false);
-            widget.onPressCanceled();
+            widget.onPressCancelled();
         }
     }
 
@@ -851,7 +851,7 @@ public class UiLayer extends Container {
 
                     yield steps != 0 && this.handleWheel(steps);
                 }
-                case COMPOSITION_CHANGED, COMPOSITION_COMMITTED, COMPOSITION_CANCELED -> this.handleComposition(event);
+                case COMPOSITION_CHANGED, COMPOSITION_COMMITTED, COMPOSITION_CANCELLED -> this.handleComposition(event);
                 case FILES_DROPPED -> {
                     Widget target = this.findWidgetAt(x, y);
                     Widget solid = this.findSolidAt(x, y);

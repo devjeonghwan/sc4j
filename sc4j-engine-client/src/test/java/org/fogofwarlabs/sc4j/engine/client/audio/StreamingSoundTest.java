@@ -17,8 +17,8 @@ final class StreamingSoundTest {
     /**
      * The sample frames of one decoded part at the test sample rate.
      */
-    private static final int CHUNK_FRAMES = (int) StreamingSound.CHUNK_MILLISECONDS;
-    private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000L;
+    private static final int CHUNK_FRAMES = (int) StreamingSound.CHUNK_MILLIS;
+    private static final long NANOS_PER_MILLI = 1_000_000L;
     private static final float DELTA = 1e-6f;
 
     /**
@@ -48,10 +48,10 @@ final class StreamingSoundTest {
         }
     }
 
-    private static void advance(@NotNull AudioMixer mixer, long @NotNull [] time, long milliseconds) {
-        time[0] += milliseconds * NANOSECONDS_PER_MILLISECOND;
+    private static void advance(@NotNull AudioMixer mixer, long @NotNull [] time, long millis) {
+        time[0] += millis * NANOS_PER_MILLI;
 
-        mixer.update(time[0] / NANOSECONDS_PER_MILLISECOND);
+        mixer.update(time[0] / NANOS_PER_MILLI);
     }
 
     @Test
@@ -82,7 +82,7 @@ final class StreamingSoundTest {
             Assertions.assertEquals(4, stream.getReadCount(), "three parts and the end");
 
             for (int step = 0; step < 4 && !sound.isClosed(); step++) {
-                advance(mixer, time, StreamingSound.CHUNK_MILLISECONDS);
+                advance(mixer, time, StreamingSound.CHUNK_MILLIS);
                 decoder.runAll();
             }
 
@@ -107,7 +107,7 @@ final class StreamingSoundTest {
             sound.start();
 
             for (int step = 0; step < 10; step++) {
-                advance(mixer, time, StreamingSound.CHUNK_MILLISECONDS / 2);
+                advance(mixer, time, StreamingSound.CHUNK_MILLIS / 2);
             }
 
             Assertions.assertTrue(sound.isPlaying());
@@ -138,7 +138,7 @@ final class StreamingSoundTest {
 
             Assertions.assertTrue(sound.isFailed());
 
-            advance(mixer, time, StreamingSound.CHUNK_MILLISECONDS + 1);
+            advance(mixer, time, StreamingSound.CHUNK_MILLIS + 1);
 
             Assertions.assertTrue(sound.isClosed(), "the part read before the failure played");
             Assertions.assertTrue(stream.isClosed());

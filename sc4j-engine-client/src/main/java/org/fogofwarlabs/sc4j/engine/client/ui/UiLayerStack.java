@@ -297,7 +297,7 @@ public final class UiLayerStack {
                  CHARACTER_TYPED,
                  COMPOSITION_CHANGED,
                  COMPOSITION_COMMITTED,
-                 COMPOSITION_CANCELED -> this.routeKey(event);
+                 COMPOSITION_CANCELLED -> this.routeKey(event);
         };
     }
 

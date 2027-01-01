@@ -36,7 +36,7 @@ import java.util.Objects;
  * shared session.
  */
 final class ShownSessionTest {
-    private static final int TICK_MILLISECONDS = 10;
+    private static final int TICK_MILLIS = 10;
 
     private static final @NotNull LaunchRequest CONTROLLED = new LaunchRequest.Builder().setControlPort(0).build();
 
@@ -106,7 +106,7 @@ final class ShownSessionTest {
     @Test
     void open_should_close_the_owned_session_it_replaces(@TempDir @NotNull Path storage) throws IOException, ModException {
         ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
-        SimulationPacer pacer = new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS));
+        SimulationPacer pacer = new SimulationPacer(TickRate.ofMillis(TICK_MILLIS));
 
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
              SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
@@ -137,7 +137,7 @@ final class ShownSessionTest {
     @Test
     void open_shared_should_leave_the_shared_session_open(@TempDir @NotNull Path storage) throws IOException, ModException {
         ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
-        SimulationPacer pacer = new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS));
+        SimulationPacer pacer = new SimulationPacer(TickRate.ofMillis(TICK_MILLIS));
 
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
              SceneClient client = ClientLaunchScenario.createClient(host, canvas);
@@ -160,8 +160,8 @@ final class ShownSessionTest {
     @Test
     void open_should_change_nothing_when_the_session_and_the_pacer_are_the_same(@TempDir @NotNull Path storage) throws IOException, ModException {
         ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
-        SimulationPacer pacer = new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS));
-        SimulationPacer changedPacer = new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS));
+        SimulationPacer pacer = new SimulationPacer(TickRate.ofMillis(TICK_MILLIS));
+        SimulationPacer changedPacer = new SimulationPacer(TickRate.ofMillis(TICK_MILLIS));
 
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
              SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
@@ -196,7 +196,7 @@ final class ShownSessionTest {
     @Test
     void open_should_keep_the_compute_lane_when_the_session_changes(@TempDir @NotNull Path storage) throws IOException, ModException {
         ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
-        SimulationPacer pacer = new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS));
+        SimulationPacer pacer = new SimulationPacer(TickRate.ofMillis(TICK_MILLIS));
 
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
              SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
@@ -226,7 +226,7 @@ final class ShownSessionTest {
     @Test
     void open_should_show_the_session_without_a_change_of_its_pace(@TempDir @NotNull Path storage) throws IOException, ModException {
         ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
-        SimulationPacer pacer = new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS));
+        SimulationPacer pacer = new SimulationPacer(TickRate.ofMillis(TICK_MILLIS));
 
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
              SceneClient client = ClientLaunchScenario.createClient(host, canvas)) {
@@ -241,10 +241,10 @@ final class ShownSessionTest {
             Assertions.assertFalse(client.isTimeHeld());
 
             session.getGame().getOutcome().decide(session.getGame().getPlayer(0), PlayerOutcome.VICTORY);
-            client.runFrame(TICK_MILLISECONDS, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+            client.runFrame(TICK_MILLIS, ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
 
             Assertions.assertEquals(SimulationEnd.OUTCOME_REASON, Objects.requireNonNull(stage.findEnd()).getReason());
-            Assertions.assertEquals(TICK_MILLISECONDS, client.getTime(), "the client time is the host time");
+            Assertions.assertEquals(TICK_MILLIS, client.getTime(), "the client time is the host time");
             Assertions.assertFalse(pacer.isHeld(), "the game is not held after its end");
 
             held.close();
@@ -256,7 +256,7 @@ final class ShownSessionTest {
     @Test
     void open_should_hold_the_session_when_the_client_has_a_control(@TempDir @NotNull Path storage) throws IOException, ModException {
         ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
-        SimulationPacer pacer = new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS));
+        SimulationPacer pacer = new SimulationPacer(TickRate.ofMillis(TICK_MILLIS));
 
         try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
              SceneClient client = ClientLaunchScenario.createClient(host, CONTROLLED, canvas)) {
@@ -294,7 +294,7 @@ final class ShownSessionTest {
 
             Assertions.assertNull(stage.findEnd(), "no session is held");
 
-            held.open(session, new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS)));
+            held.open(session, new SimulationPacer(TickRate.ofMillis(TICK_MILLIS)));
             held.end(end);
 
             Assertions.assertSame(end, stage.findEnd());
@@ -315,8 +315,8 @@ final class ShownSessionTest {
             ShownSession next = new ShownSession(client);
             GameSession shown = createSession(client.getWork());
 
-            previous.open(createSession(client.getWork()), new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS)));
-            next.open(shown, new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS)));
+            previous.open(createSession(client.getWork()), new SimulationPacer(TickRate.ofMillis(TICK_MILLIS)));
+            next.open(shown, new SimulationPacer(TickRate.ofMillis(TICK_MILLIS)));
             previous.end(new SimulationEnd.Builder(SimulationEnd.ERROR_REASON).build());
             previous.close();
 

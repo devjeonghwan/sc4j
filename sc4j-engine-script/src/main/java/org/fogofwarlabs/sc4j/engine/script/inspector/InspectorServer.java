@@ -33,7 +33,7 @@ final class InspectorServer implements Closeable {
     private static final @NotNull String CONNECTION_LABEL = "devtools-connection";
 
     private static final int BACKLOG = 16;
-    private static final int REQUEST_TIMEOUT_MILLISECONDS = 10_000;
+    private static final int REQUEST_TIMEOUT_MILLIS = 10_000;
 
     private static final int MAXIMUM_HEADER_LENGTH = 16 * 1024;
     private static final @NotNull String LINE_END = "\r\n";
@@ -343,7 +343,7 @@ final class InspectorServer implements Closeable {
 
     private void serveConnection(@NotNull Socket socket) {
         try (socket) {
-            socket.setSoTimeout(REQUEST_TIMEOUT_MILLISECONDS);
+            socket.setSoTimeout(REQUEST_TIMEOUT_MILLIS);
 
             InputStream input = new BufferedInputStream(socket.getInputStream());
             OutputStream output = new BufferedOutputStream(socket.getOutputStream());

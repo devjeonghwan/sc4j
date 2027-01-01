@@ -26,7 +26,7 @@ import java.util.concurrent.TimeUnit;
 final class TickWatchTest {
     private static final long LIMIT = 800L;
     private static final long PERIOD = 100L;
-    private static final int STALL_PERIODS = (int) (TickWatch.STALL_MILLISECONDS / PERIOD);
+    private static final int STALL_PERIODS = (int) (TickWatch.STALL_MILLIS / PERIOD);
 
     /**
      * Runs ticks of a simulation, which the test can replace.
@@ -64,7 +64,7 @@ final class TickWatchTest {
         private final @NotNull List<@NotNull String> ignored;
 
         private long limit;
-        private long milliseconds;
+        private long millis;
         private @NotNull Runnable action;
 
         private WatchScenario() {
@@ -76,13 +76,13 @@ final class TickWatchTest {
             this.driver  = new ReplacedDriver(this.createSimulation());
             this.session = SessionFactory.createReplay(new DirectWorkService().getRoot(), this.driver, commands);
 
-            this.watch   = new TickWatch(this.stage, () -> this.limit, () -> TimeUnit.MILLISECONDS.toNanos(this.milliseconds));
+            this.watch   = new TickWatch(this.stage, () -> this.limit, () -> TimeUnit.MILLISECONDS.toNanos(this.millis));
             this.stalled = new ArrayList<>();
             this.ignored = new ArrayList<>();
 
-            this.limit        = LIMIT;
-            this.milliseconds = 0L;
-            this.action       = () -> {
+            this.limit  = LIMIT;
+            this.millis = 0L;
+            this.action = () -> {
             };
 
             this.watch.addListener(new TickWatch.Listener() {
@@ -97,7 +97,7 @@ final class TickWatchTest {
                 }
             });
 
-            this.stage.show(this.session, new SimulationPacer(TickRate.ofMilliseconds(1)));
+            this.stage.show(this.session, new SimulationPacer(TickRate.ofMillis(1)));
         }
 
         private @NotNull Simulation createSimulation() {
@@ -118,7 +118,7 @@ final class TickWatchTest {
             for (int period = 0; period < periods; period++) {
                 this.watch.check();
 
-                this.milliseconds += PERIOD;
+                this.millis += PERIOD;
             }
         }
 
@@ -160,7 +160,7 @@ final class TickWatchTest {
 
     @Test
     void a_stalled_tick_is_reported_once_with_and_without_a_limit() {
-        for (long limit : new long[]{SimulationAdvance.NO_TIME_LIMIT, 2 * TickWatch.STALL_MILLISECONDS}) {
+        for (long limit : new long[]{SimulationAdvance.NO_TIME_LIMIT, 2 * TickWatch.STALL_MILLIS}) {
             WatchScenario scenario = new WatchScenario();
 
             scenario.limit = limit;
@@ -173,7 +173,7 @@ final class TickWatchTest {
                 Assertions.assertFalse(scenario.getRunner().isStopRequested());
             });
 
-            Assertions.assertEquals(List.of("0: " + TickWatch.STALL_MILLISECONDS), scenario.stalled);
+            Assertions.assertEquals(List.of("0: " + TickWatch.STALL_MILLIS), scenario.stalled);
             Assertions.assertEquals(List.of(), scenario.ignored);
         }
     }
@@ -184,7 +184,7 @@ final class TickWatchTest {
         List<Integer> calls = new ArrayList<>();
         TickWatch.Listener removed = new TickWatch.Listener() {
             @Override
-            public void onTickStalled(int tick, long milliseconds) {
+            public void onTickStalled(int tick, long millis) {
                 calls.add(tick);
 
                 throw Exceptions.newIllegalStateException("The listener fails.");

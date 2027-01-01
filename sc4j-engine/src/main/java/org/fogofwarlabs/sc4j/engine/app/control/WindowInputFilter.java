@@ -71,7 +71,7 @@ final class WindowInputFilter {
             case BUTTON_RELEASED -> {
                 return this.heldButtons.remove(Objects.requireNonNull(event.findButton()));
             }
-            case COMPOSITION_CANCELED -> {
+            case COMPOSITION_CANCELLED -> {
                 return true;
             }
             default -> {

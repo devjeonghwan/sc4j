@@ -94,7 +94,7 @@ final class GameSceneScenario implements AutoCloseable {
     /**
      * The duration of one tick of the games in milliseconds.
      */
-    static final long TICK_MILLISECONDS = 50;
+    static final long TICK_MILLIS = 50;
     /**
      * The frames after the first drawn frame of a loading scene until the scene of a local game shows: the frame that prepares it, the frame
      * that creates the game and the frame that opens the scene.
@@ -365,10 +365,10 @@ final class GameSceneScenario implements AutoCloseable {
         }
 
         @Override
-        protected void updateSession(long elapsedMilliseconds) {
+        protected void updateSession(long elapsedMillis) {
             GameSession playing = this.getSession();
 
-            this.pacer.update(elapsedMilliseconds, playing::runTick);
+            this.pacer.update(elapsedMillis, playing::runTick);
         }
 
         @Override
@@ -419,7 +419,7 @@ final class GameSceneScenario implements AutoCloseable {
         }
 
         @Override
-        protected void updateSession(long elapsedMilliseconds) {
+        protected void updateSession(long elapsedMillis) {
             // The test runs the ticks.
         }
 
@@ -612,7 +612,7 @@ final class GameSceneScenario implements AutoCloseable {
 
         this.client.start(started -> scene);
         this.runFrame(0);
-        this.runFrame(TICK_MILLISECONDS);
+        this.runFrame(TICK_MILLIS);
 
         return scene;
     }

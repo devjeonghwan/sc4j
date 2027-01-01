@@ -250,7 +250,7 @@ final class ClientControlTest {
 
             scenario.runFrames(IDLE_FRAMES);
 
-            long expected = (scenario.getHostTime() - started) / ControlledClientScenario.TICK_MILLISECONDS;
+            long expected = (scenario.getHostTime() - started) / ControlledClientScenario.TICK_MILLIS;
 
             Assertions.assertEquals(expected, scene.getTickTimes().size() - ticksBefore, 1, "the ticks follow the host time");
             Assertions.assertEquals("The game is not held.", scenario.callFailing("Game.advance", Map.of("ticks", 1)).get("message"));
@@ -312,7 +312,7 @@ final class ClientControlTest {
             Assertions.assertEquals(end, result.get("end"));
             Assertions.assertEquals("stalled", end.get("reason"));
             Assertions.assertEquals((long) STALLED_TICK, end.get("tick"));
-            Assertions.assertEquals(Map.of("milliseconds", TICK_TIME_LIMIT), end.get("details"));
+            Assertions.assertEquals(Map.of("millis", TICK_TIME_LIMIT), end.get("details"));
             Assertions.assertEquals("ended", scenario.call("Game.getState").get("state"));
             Assertions.assertEquals(0, scenario.getProgram().countEvents("Game.stopIgnored"));
         }
@@ -350,7 +350,7 @@ final class ClientControlTest {
                 Assertions.assertEquals(1, ignored.size());
                 Assertions.assertEquals(1, scenario.getProgram().countEvents("Game.stopIgnored"));
                 Assertions.assertEquals((long) STALLED_TICK, ignored.getFirst().get("tick"));
-                Assertions.assertTrue((Long) ignored.getFirst().get("milliseconds") >= 2 * TICK_TIME_LIMIT, ignored::toString);
+                Assertions.assertTrue((Long) ignored.getFirst().get("millis") >= 2 * TICK_TIME_LIMIT, ignored::toString);
             }
         }
     }
@@ -688,7 +688,7 @@ final class ClientControlTest {
 
             long elapsed = next.getTimes().getLast() - next.getTimes().getFirst();
 
-            Assertions.assertEquals((IDLE_FRAMES - 1) * ControlledClientScenario.FRAME_MILLISECONDS, elapsed,
+            Assertions.assertEquals((IDLE_FRAMES - 1) * ControlledClientScenario.FRAME_MILLIS, elapsed,
                                     "the client time follows the host time after the game is left");
             Assertions.assertEquals("loading", scenario.call("Game.getState").get("state"));
         }

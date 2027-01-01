@@ -107,7 +107,7 @@ final class SessionPartsTest {
         Assertions.assertEquals(HASH, ByteBuffer.wrap(mismatch.getLocalPayload()).getLong(), "the listener hears the local hash");
         Assertions.assertEquals(HASH + 1, ByteBuffer.wrap(mismatch.getReceivedPayload()).getLong(), "the listener hears the received hash");
         Assertions.assertEquals(List.of(HASH), recorded);
-        Assertions.assertEquals(1, hashes.getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(1, hashes.getDesyncMonitor().getDesyncCount());
         Assertions.assertTrue(CommandTurn.read(new PeerTurn(this.local, outgoing.takeTurn()), this.player, this.commands).hasStateHash(),
                               "the outgoing turns carry the recorded hash");
     }

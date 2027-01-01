@@ -106,7 +106,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
     /**
      * Records a game in the engine replay format.
      */
-    private static final class Recording implements GameRecording, StatePart {
+    private static final class Recording implements GameRecording {
         private final @NotNull EngineReplayFormat format;
         private final @NotNull ReplayRecorder recorder;
 

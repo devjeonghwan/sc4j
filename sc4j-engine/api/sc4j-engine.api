@@ -643,7 +643,7 @@ public abstract class org.fogofwarlabs.sc4j.engine.app.scene.LoadingScene implem
   protected final org.fogofwarlabs.sc4j.engine.app.SceneClient requireClient();
   protected org.fogofwarlabs.sc4j.engine.app.ClientScene findLoadedScene();
   protected org.fogofwarlabs.sc4j.engine.app.scene.LoadingScene(org.fogofwarlabs.sc4j.engine.client.scene.LoadingService);
-  protected static final long LOADING_BUDGET_NANOSECONDS = 12000000l;
+  protected static final long LOADING_BUDGET_NANOS = 12000000l;
   protected void cancelLoading();
   protected void finishLoading(org.fogofwarlabs.sc4j.engine.app.ClientScene, long);
   public org.fogofwarlabs.sc4j.engine.app.FrameContext getFrameContext();
@@ -772,8 +772,8 @@ public abstract class org.fogofwarlabs.sc4j.engine.app.scene.SessionScene implem
   public static final int OPTIONS_ID = 12;
   public static final int RESUME_ID = 10;
   public static final int SAVE_ID = 11;
-  public static final long MESSAGE_FADE_MILLISECONDS = 2000l;
-  public static final long MESSAGE_SHOWN_MILLISECONDS = 10000l;
+  public static final long MESSAGE_FADE_MILLIS = 2000l;
+  public static final long MESSAGE_SHOWN_MILLIS = 10000l;
   public void addMessage(java.lang.String);
   public void addMessage(org.fogofwarlabs.sc4j.engine.client.text.StyledText);
   public void close();
@@ -924,7 +924,7 @@ public class org.fogofwarlabs.sc4j.engine.app.scene.StandardMenuScene implements
 
 public class org.fogofwarlabs.sc4j.engine.app.scene.StandardNotifications {
   public org.fogofwarlabs.sc4j.engine.app.scene.StandardNotifications(org.fogofwarlabs.sc4j.engine.app.scene.StandardClient, org.fogofwarlabs.sc4j.engine.client.game.GameScreen, org.fogofwarlabs.sc4j.engine.client.console.Console, org.fogofwarlabs.sc4j.engine.player.Player);
-  public static final int ATTACK_INTERVAL_MILLISECONDS = 10000;
+  public static final int ATTACK_INTERVAL_MILLIS = 10000;
   public void close();
   public void subscribe(org.fogofwarlabs.sc4j.engine.event.PresentationEventBus);
   public void update();
@@ -1238,7 +1238,6 @@ public final class org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions {
   public org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues findSettings();
   public org.fogofwarlabs.sc4j.manifest.version.ReleaseStatus findReleaseStatus();
   public org.fogofwarlabs.sc4j.translate.Translator getTranslator();
-  public static org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder builder(org.fogofwarlabs.sc4j.install.InstallLayout);
 }
 
 public interface org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$BeaconLinkFactory {
@@ -1263,6 +1262,7 @@ public final class org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder 
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setTypedSettings(java.util.List<java.lang.String>);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setUserPrompt(org.fogofwarlabs.sc4j.engine.client.host.ClientUserPrompt);
   public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder setWork(org.fogofwarlabs.sc4j.base.work.WorkScope);
+  public org.fogofwarlabs.sc4j.engine.mod.host.ModHostOptions$Builder(org.fogofwarlabs.sc4j.install.InstallLayout);
 }
 
 public abstract class org.fogofwarlabs.sc4j.engine.mod.host.ModSource {

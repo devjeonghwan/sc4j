@@ -51,7 +51,7 @@ public final class SimulationEnd {
     /**
      * The detail of a game with {@link #STALLED_REASON} with the time limit that the tick exceeded, in milliseconds.
      */
-    public static final @NotNull String MILLISECONDS_DETAIL = "milliseconds";
+    public static final @NotNull String MILLIS_DETAIL = "millis";
 
     /**
      * Builds {@link SimulationEnd} instances.
@@ -136,7 +136,7 @@ public final class SimulationEnd {
      * Creates a {@link SimulationEnd} instance of a game that failed or could not start.
      * <p>
      * If the failure is or was caused by a {@link StalledTickException}, the end has the reason {@link #STALLED_REASON}, the message of that
-     * exception and the detail {@link #MILLISECONDS_DETAIL}. Otherwise it has the reason {@link #ERROR_REASON} and the message of the failure, or
+     * exception and the detail {@link #MILLIS_DETAIL}. Otherwise it has the reason {@link #ERROR_REASON} and the message of the failure, or
      * its class name if it has none.
      *
      * @param failure the failure
@@ -147,7 +147,7 @@ public final class SimulationEnd {
 
         if (stalled != null) {
             return new Builder(STALLED_REASON).setMessage(String.valueOf(stalled.getMessage()))
-                                              .addDetail(MILLISECONDS_DETAIL, stalled.getTimeLimit())
+                                              .addDetail(MILLIS_DETAIL, stalled.getTimeLimit())
                                               .build();
         }
 

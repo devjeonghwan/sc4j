@@ -105,16 +105,16 @@ public final class SimulationAdvance {
          * Sets the maximum host time of the advance. The time is measured from the first {@link SimulationControl#beginFrame} after the request and
          * includes frames without a shown game. It is checked only between two ticks.
          *
-         * @param milliseconds the time in milliseconds, or {@link #NO_TIME_LIMIT}
+         * @param millis the time in milliseconds, or {@link #NO_TIME_LIMIT}
          * @return this instance for chaining
          * @throws IllegalArgumentException if the time is negative
          */
-        public @NotNull Builder setTimeLimit(long milliseconds) {
-            if (milliseconds < 0L) {
-                throw Exceptions.newIllegalArgumentException("Invalid time limit of an advance: {0}", milliseconds);
+        public @NotNull Builder setTimeLimit(long millis) {
+            if (millis < 0L) {
+                throw Exceptions.newIllegalArgumentException("Invalid time limit of an advance: {0}", millis);
             }
 
-            this.timeLimit = milliseconds;
+            this.timeLimit = millis;
 
             return this;
         }
@@ -123,16 +123,16 @@ public final class SimulationAdvance {
          * Sets the maximum host time of one tick of the advance ({@link SimulationControl#getTickTimeLimit()}). A {@link TickWatch} enforces the
          * limit; the control only stores it.
          *
-         * @param milliseconds the time in milliseconds, or {@link #NO_TIME_LIMIT}
+         * @param millis the time in milliseconds, or {@link #NO_TIME_LIMIT}
          * @return this instance for chaining
          * @throws IllegalArgumentException if the time is negative
          */
-        public @NotNull Builder setTickTimeLimit(long milliseconds) {
-            if (milliseconds < 0L) {
-                throw Exceptions.newIllegalArgumentException("Invalid time limit of a tick: {0}", milliseconds);
+        public @NotNull Builder setTickTimeLimit(long millis) {
+            if (millis < 0L) {
+                throw Exceptions.newIllegalArgumentException("Invalid time limit of a tick: {0}", millis);
             }
 
-            this.tickTimeLimit = milliseconds;
+            this.tickTimeLimit = millis;
 
             return this;
         }

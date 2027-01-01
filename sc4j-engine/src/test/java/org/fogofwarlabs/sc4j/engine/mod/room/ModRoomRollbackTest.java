@@ -161,8 +161,8 @@ final class ModRoomRollbackTest {
         Assertions.assertArrayEquals(firstReplay, second.recording.write(), "both machines record the same replay");
         Assertions.assertEquals(COMMAND_COUNT, replay.getCommandCount(), "the scout orders of both people");
         Assertions.assertEquals(first.tickHashes, playedBack.subList(0, TICK_COUNT), "the replay plays the game back");
-        Assertions.assertEquals(0, first.session.getHashExchange().getDesyncMonitor().getMismatchCount());
-        Assertions.assertEquals(0, second.session.getHashExchange().getDesyncMonitor().getMismatchCount());
+        Assertions.assertEquals(0, first.session.getHashExchange().getDesyncMonitor().getDesyncCount());
+        Assertions.assertEquals(0, second.session.getHashExchange().getDesyncMonitor().getDesyncCount());
     }
 
     /**

@@ -1978,32 +1978,28 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
      * display. The restore ends a running selection drag.
      */
     private StatePart.@NotNull SavedValues saveView() {
-        Camera view = this.camera;
-        float x = view.getX();
-        float y = view.getY();
-        float zoom = view.getZoom();
+        float x = this.camera.getX();
+        float y = this.camera.getY();
+        float zoom = this.camera.getZoom();
         StatePart.SavedValues scroll = this.cameraDriver.saveValues();
-
         StatePart.SavedValues selected = this.selection.getSelection().saveValues();
         StatePart.SavedValues pending = this.issuer.saveValues();
         StatePart.SavedValues page = this.saveCommandPage();
 
         return () -> {
-            view.setZoom(zoom);
-            view.moveTo(x, y);
+            this.camera.setZoom(zoom);
+            this.camera.moveTo(x, y);
             scroll.restore();
 
             this.selection.cancelDrag();
             selected.restore();
             pending.restore();
-
-            // The page closes when the selection changed since it opened, so it follows the restored selection.
             page.restore();
         };
     }
 
     /**
-     * Saves the open page of the command display, and how often the selection changed since it opened.
+     * Saves the open page of the command display and how often the selection changed since it opened. Restored after the selection.
      */
     private StatePart.@NotNull SavedValues saveCommandPage() {
         CommandDisplay shown = this.hud.findCommandDisplay();

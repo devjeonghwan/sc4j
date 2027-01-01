@@ -17,8 +17,8 @@ import org.jetbrains.annotations.Nullable;
  * </ul>
  * <p>
  * <b>Ends.</b> Each shown game has at most one end; later ends are ignored, except that {@link #failOpening} replaces the end of a game that was
- * shown and left while its scene opened. {@link #endUpdate} and {@link #leave} detect these ends:
- * {@link SimulationEnd#ERROR_REASON} for a failed simulation, {@link SimulationEnd#STALLED_REASON} if a
+ * shown and left while its scene opened. A replay that goes back before its end has no end until it ends again. {@link #endUpdate} and
+ * {@link #leave} detect these ends: {@link SimulationEnd#ERROR_REASON} for a failed simulation, {@link SimulationEnd#STALLED_REASON} if a
  * {@link org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException} failed it, {@link SimulationEnd#OUTCOME_REASON} for a decided local game with
  * participants, {@link SimulationEnd#FINISHED_REASON} for a replay whose {@link ReplayPlayer} ({@link GameSession#findReplayPlayer()}) reached the
  * replay's end, and {@link SimulationEnd#DROPPED_REASON} for an undecided network game whose status reports that the other participants dropped the
@@ -65,10 +65,14 @@ public final class GameStage {
     }
 
     /**
-     * @return the end of the shown game, or the last end while none is shown; {@code null} if the shown game did not end or no end is known
+     * @return the end of the shown game, or the last end while none is shown; {@code null} if the shown game did not end, if it is a replay that
+     *         went back before its end, or if no end is known
      */
     public @Nullable SimulationEnd findEnd() {
-        return this.end;
+        SimulationEnd known = this.end;
+        ShownGame game = this.shown;
+
+        return known != null && game != null && game.isBeforeEnd(known) ? null : known;
     }
 
     /**
@@ -130,7 +134,7 @@ public final class GameStage {
 
         this.followSession(game, game.getSession(), game.getPacer());
 
-        if (this.end == null) {
+        if (this.findEnd() == null) {
             SimulationEnd found = game.findEnd(true);
 
             if (found != null) {
@@ -157,7 +161,7 @@ public final class GameStage {
      * @param end the end
      */
     public void end(@NotNull SimulationEnd end) {
-        if (this.shown != null && this.end != null) {
+        if (this.shown != null && this.findEnd() != null) {
             return;
         }
 
@@ -234,7 +238,8 @@ public final class GameStage {
     }
 
     /**
-     * Ends the update of the frame. Must be called after the scene's update returned. Detects the end of the game.
+     * Ends the update of the frame. Must be called after the scene's update returned. Detects the end of the game, and removes the end of a replay
+     * that went back before it.
      */
     public void endUpdate() {
         ShownGame game = this.shown;
@@ -244,6 +249,8 @@ public final class GameStage {
         }
 
         this.followSession(game, game.getSession(), game.getPacer());
+
+        this.end = this.findEnd();
 
         SimulationEnd found = this.end == null ? game.findEnd(false) : null;
 

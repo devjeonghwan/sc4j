@@ -106,12 +106,14 @@ public final class StateHashCheck implements SyncCheck, StatePart {
     }
 
     /**
+     * Saves the current values, between two ticks.
+     * <p>
      * Saves the kept state hashes.
      *
      * @return the saved values
      */
     @Override
-    public @NotNull SavedValues saveValues() {
+    public StatePart.@NotNull SavedValues saveValues() {
         int[] savedTicks = this.ticks.clone();
         long[] savedHashes = this.hashes.clone();
         int savedCount = this.count;

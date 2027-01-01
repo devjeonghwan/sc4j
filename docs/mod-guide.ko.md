@@ -1789,7 +1789,7 @@ run.getContext().getWork().getBlocking().submit("store save", () -> saves.store(
 - 시스템은 그 밖의 상태를 `attach`에서 `Game.addStateContributor(name, part, scope)`로 등록하고, 게임은 등록된 부분을 등록 순서로 해시하고 쓰고 읽습니다.
   - 부분의 계약이 게임이 그것을 두는 곳을 정합니다([3.1.2절](#312-상태-범위)): `StateHashContributor`는 상태 해시에, `SnapshotContributor`는 스냅샷에, `LocalSnapshotContributor`는 로컬 구역에 두고, `LocalStateRebuilder`는 복원 뒤에 호출합니다.
   - 범위는 어느 해시가 부분을 담는지 정합니다. `StateScope.LOCAL` 부분은 두 해시에도, 스냅샷의 공유 부분에도 들어가지 않습니다.
-  - 이름은 상태 해시 분해가 보여 주는 이름입니다. 게임 안에서 하나뿐이고, 게임 자신의 부분 이름(`clock`, `random`, `content`, `relations`, `outcome`, `terrain`)이 아니며 `content `나 `pool `로 시작하지 않습니다.
+  - 이름은 상태 해시 분해가 보여 주는 이름입니다. 게임 안에서 하나뿐이고, 게임 자신의 부분 이름(`clock`, `random`, `content`, `relations`, `outcome`, `events`, `terrain`, `lifecycle`)이 아니며 `content `나 `pool `로 시작하지 않습니다.
   - 부분은 한 번만, 시스템이 붙는 동안에만 등록됩니다. 상태 해시는 그 뒤에만 계산됩니다.
   - 같은 키로 다른 시스템을 바꾸는 시스템은 그 자리에 붙으므로 그 부분들도 그 자리를 지킵니다.
 - 어떤 게임에서 스냅샷 형태 없는 상태를 가진 부분은 거기서 `canSnapshot()`에 `false`를 답합니다.
@@ -2035,7 +2035,7 @@ RoomSession<NetworkAddress> session = factory.host(rooms, rules, room, "Host", "
 턴:
 
 - `LockstepTransport.receiveTurns()`는 다음 받기까지 목록과 턴을 다시 쓸 수 있으며, `sendTurn`은 바이트를 복사합니다.
-- `TurnExchange.exchange(turnsInTransit)`는 턴 단계 하나를 돌리고, `sendMissingTurns(turnsInTransit)`는 받지 않고 전송 중인 로컬 턴을 채우며, 기다리는 단계나 턴 단계 없는 프레임에 씁니다.
+- `TurnExchange.exchange(turnsInTransit)`는 턴 단계 하나를 돌리고, `sendMissingTurns(turnsInTransit)`는 받지 않고 전송 중인 로컬 턴을 채우며, 기다리는 단계나 턴 단계 없는 프레임에 씁니다. 저장한 턴으로 돌아간 뒤에는 그전에 보낸 턴이 모두 도착할 때까지 `IllegalStateException`을 던집니다.
 
 #### 2.9.8 계층 바꾸기
 
@@ -2376,7 +2376,7 @@ ClientFactory factory = client -> {
   - 모드의 확장 같은 다른 코드가 함수를 추가하게 하려면, 첫 씬을 만들기 전에 그 `ScriptConsoleApi` 객체를 모아 각각 `addConsoleApi`를 호출하세요. 프렐류드는 이 호출의 순서대로 실행되며, `host`([2.7.6절](#276-스크립트-api))를 통해 앞선 API의 객체에 함수를 추가할 수 있습니다.
 - `sendScriptEvent(event, values...)`는 스크립트 코드가 `control.on(event, listener)`로 추가한 리스너를 호출합니다. 모든 이벤트는 이름을 함께 쓰며, `tick`, `ended`, `desynced`, `departed`는 엔진이 쓰는 이름입니다. 값은 숫자, 텍스트, 불리언, `null` 등 `ScriptMachine`의 일반 값입니다. 스크립트 코드의 함수 안에서는 이 메서드를 호출할 수 없습니다.
 - `addDomain(domain)`은 `ScriptInspectorDomain`([2.7.5절](#275-디버깅과-devtools))의 메서드를 추가하고, `sendEvent(domain, event, parameters)`는 그 도메인을 켠 연결에 이벤트를 보냅니다. `Game`, `Page`, `Input`, `Runtime`, `Debugger`는 엔진이 쓰는 이름입니다. 도메인은 모드의 확장을 포함해 언제든 추가할 수 있고 클라이언트가 종료될 때까지 유지됩니다. 이미 쓰는 이름이면 `IllegalArgumentException`이 발생합니다.
-- `ClientControl`의 메서드는 클라이언트 스레드에서 호출하세요. 도메인의 요청도 그 스레드에서 프레임이 시작될 때 실행되며, 스크립트 코드가 실행되는 동안 그 스레드는 기다립니다. 스크립트 코드는 프레임이 시작될 때 실행되고, 리스너와 조건은 틱 뒤에도 실행됩니다. 요청의 응답만 다른 스레드에서 보낼 수 있습니다.
+- `ClientControl`의 메서드는 클라이언트 스레드에서 호출하세요. 도메인의 요청과 스크립트 코드도 그 스레드에서 프레임이 시작될 때 실행되고, 스크립트 코드의 리스너와 조건은 틱 뒤에도 실행됩니다. 요청의 응답만 다른 스레드에서 보낼 수 있습니다.
 - `getSimulationControl()`은 표시된 게임을 정지하고 진행하는 `SimulationControl`을 반환합니다. `SimulationControl`의 `getState()`는 표시된 게임이 없는지, 게임이 정지했는지, 진행 중인지, 실행 중인지, 끝났는지를 반환합니다.
 - `SessionScene.endGame(end)`이나 `ShownSession.end(end)`는 엔진이 알아낼 수 없는 끝을 알립니다. `SimulationEnd.ofFailure(exception)`은 오류로 생긴 끝을 만들며, 예외가 `StalledTickException`이거나 그것 때문에 생겼으면 이유는 `stalled`입니다. `SimulationEnd.Builder`는 모드가 정한 이유와 세부 값을 가진 끝을 만들고, `end.toBuilder()`는 이미 있는 끝에 세부 값을 추가합니다.
 - `SimulationControl.setMaximumFrameTime(millis)`는 진행의 한 프레임이 더하는 클라이언트 시간을 제한합니다. 더 긴 틱의 길이는 여러 프레임에 나누어 더합니다. 기본값은 제한 없음입니다.
@@ -3260,13 +3260,14 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | `Path`를 쓰는 `install.ModFiles` | `LocalFile`과 `LocalFolder`를 쓰는 `engine.mod.ModFiles` |
 | `ModFiles.getStorageDirectory()`, `getMapsDirectory()`, `getReplaysDirectory()`, `getSavesDirectory()`, `getCacheDirectory()` | `getStorageFolder()`, `getMapsFolder()`, `getReplaysFolder()`, `getSavesFolder()`, `getCacheFolder()` |
 | `ModFiles.resolve(path)`, `resolveFolder(path)` | `getFile(path)`, `getFolder(path)` |
+| `ModFiles.getSettingsFile()`, `getOptionsFile()`, `getLogDirectory()` | 이 파일에는 접근하지 않음. `ModContext.getSettings()`와 `getLogger()` |
 | 모드 코드의 `Files.createTempDirectory(prefix)` | `ModFiles.getCacheFolder()` 안의 폴더 |
 | `AtomicFileUtils.write(path, bytes)`, `TaskOutputUtils.writeFile(path, bytes)` | `LocalFile.write(bytes)` |
 | `directory`나 `file` 설정의 `SettingKey.of(key, Path.class)` | `SettingKey.of(key, String.class)`와 `ModFiles.getFolder(path)`나 `getFile(path)` |
 | `List<String>`인 `ModContext.getArguments()` | `ProgramArguments` (`getTexts()`) |
 | `HeadlessTask`, `ModRegistration.registerHeadlessTask(task)` | `ModTask`, `registerTask(task)` |
 | `ModRegistration.registerTool(id, tool)` | 매니페스트 `tools`의 `entry`에 도구의 클래스([4.1절](#41-매니페스트-필드)) |
-| `ModTool.run(ModRun, List<String>)` | `ModTool.run(ModContext)`. 인자는 `ModContext.getArguments()`에 있습니다 |
+| `ModTool.run(ModRun, List<String>)` | `ModTool.run(ModContext)`. 인자는 `ModContext.getArguments()`에 있음 |
 | `ModRun`이나 `load`가 연 것을 쓰는 도구 | 도구가 필요한 것을 직접 열고 닫음. 불러온 게임으로 하는 일은 `ModTask`([2.14절](#214-태스크와-도구)) |
 | 필수 설정이 없으면 거부되던 도구 실행 | 도구가 돌며 `SettingValues.hasValue(key)`로 검사 |
 | 저장되던, 도구가 바꾼 설정 | 저장하지 않음 |
@@ -3284,7 +3285,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | `engine.map.storage.RecentMaps` | `base.file.RecentItems` |
 | `load` 전에 디스크에서 검사하던 `directory`나 `file` 설정 | 없는 장소를 모드가 직접 처리 |
 | 테스트의 `ModHost.runTool(id, arguments)` | `TestModHost.runTool(manifest, mod, folder, id, arguments...)` |
-| 테스트의 `ModHost.readLaunchOptions(arguments)` | `readLaunchOptions()`. 인자는 `TestModHost.open`에 줍니다 |
+| 테스트의 `ModHost.readLaunchOptions(arguments)` | `readLaunchOptions()`. 인자는 `TestModHost.open`에 줌 |
 | `ModHostOptions.Builder.setFiles(files)` | `setModLayout(layout)` |
 
 게임, 리플레이, 저장 게임:
@@ -3303,7 +3304,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | 모드가 만들고 그냥 버린 게임 | 다 쓴 뒤 `Game.close()` |
 | `SystemRegistry.useDefault(key, factory)` | `SystemKey.of(name, type, factory)` |
 | `StandardOrders.getMove()`와 다른 게터 | `getType(StandardOrder.MOVE)`, `findType(order)` |
-| `StandardCommands.FIRST_MOD_ID` 9 | 32. 모드의 커맨드 id는 여기서 시작합니다 |
+| `StandardCommands.FIRST_MOD_ID` 9 | 32. 모드의 커맨드 id는 여기서 시작함 |
 | `DeclarativeRequirementSystem` | `StandardRequirementSystem` |
 | 모드 자신의 `VisibilitySystem` | `isCloaked(unit)`도 구현 |
 | 모드 자신의 `ColumnRegistrar` | `getPlayerCount()`도 구현 |
@@ -3320,11 +3321,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | `getRoundTripMillis(peer)`, `UNKNOWN_ROUND_TRIP`, `ParticipantChannel.getDelayMillis()`, `UNKNOWN_DELAY` | `getLatencyEstimate(peer)`, `getLatencyEstimate()` |
 | MP4 같은 다른 형식의 동영상 | WebM이나 Matroska 동영상 |
 | 모드 자신의 `HostWindow` | `cancelCloseRequest()`와 `setYielding(yielding)`도 구현 |
-| `HostWindow.getDisplayMode()`, `getPointerClip()`, `getClipboardText()` | `findDisplayMode()`, `findPointerClip()`, `findClipboardText()` |
-| `StandardCommandCardSource.getCancelAction()` | `findCancelAction()` |
 | 취소 커맨드를 받는 `StandardCommandCardSource.Builder` | `setCancellation(command)` |
-| `GameFileListScene.getSelectedEntry()`, `getBackdrop()` | `findSelectedEntry()`, `findBackdrop()` |
-| `MapFolders.getSaveFolder()` | `findSaveFolder()` |
 | `LinkScene.getNetwork()` | `findRoomNetwork()` |
 | `SessionKind`, `SessionRules.getKind()` | `InputExchange`, `getInputExchange()` |
 | `DesyncListener.onDesync`, `PeerDepartureListener.onDeparture` | `onDesynced`, `onDeparted` |
@@ -3339,7 +3336,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | `SimulationWatchdog`, `setStallListener(listener)` | `SceneClient.getTickWatch()`, `addListener(listener)`(`TickWatch.Listener`) |
 | `engine.client.world.layer.TerrainLayer` | `GroundLayer` |
 | `new CameraCommands(camera, scroll)` | 카메라 명령이 움직이는 `CameraControl`도 받음 |
-| `AudioMixer.createMusicChannel(bus)` | `createMusicChannel(bus, decoder)`. `decoder`는 스트리밍하는 곡을 디코딩하는 `Executor`입니다(예: `client.getWork().getBackground()`) |
+| `AudioMixer.createMusicChannel(bus)` | `createMusicChannel(bus, decoder)`. `decoder`는 스트리밍하는 곡을 디코딩하는 `Executor`(예: `client.getWork().getBackground()`) |
 | `byte[]`를 주는 `VideoStream.readAudio(time)` | `readAudio`가 돌려주는 `SoundClip` |
 | `String`을 주는 `Console.getLines()`, `MessageLog.getLines()`, `getLine(index)` | 같은 메서드가 돌려주는 `StyledText`. 일반 텍스트는 `MessageLog.getTexts()` |
 | 모드 자신의 `MessageDisplay` | `addMessage(StyledText)`를 구현 |

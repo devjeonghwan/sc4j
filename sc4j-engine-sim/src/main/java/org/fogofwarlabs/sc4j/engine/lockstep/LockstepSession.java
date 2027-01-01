@@ -10,7 +10,6 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.*;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.SimulationState;
-import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -77,8 +76,7 @@ public final class LockstepSession implements NetworkSession {
                 }
             }
 
-            Arrays.fill(session.dueTurns, false);
-            session.prepared = false;
+            session.clearPrepared();
         }
     }
 
@@ -98,13 +96,7 @@ public final class LockstepSession implements NetworkSession {
     private final @NotNull CommandTurn @NotNull [] receivedTurns;
     private final boolean @NotNull [] dueTurns;
 
-    private int hashedTick;
     private boolean prepared;
-
-    /**
-     * The tick of the last state hash received from each participant, by execution order.
-     */
-    private final int @NotNull [] receivedHashTicks;
 
     /**
      * Creates a {@link LockstepSession} instance of this machine's game before its first tick, with a new simulation of the game and the
@@ -167,14 +159,14 @@ public final class LockstepSession implements NetworkSession {
             this.receivedTurns[index] = new CommandTurn(participant.getPeer(), participant.findPlayer());
         }
 
-        this.hashedTick = 0;
-        this.prepared   = false;
-
-        this.receivedHashTicks = new int[roster.getCount()];
+        this.prepared = false;
 
         simulation.setInputs(wrapper.wrap(new TurnInputs()));
+
         simulation.addStatePart(() -> this.exchange.saveTurns(schedule.getLatencyTurns()));
-        simulation.addStatePart(this::saveHashes);
+        simulation.addStatePart(this.outgoing);
+        simulation.addStatePart(this.hashes);
+        simulation.addStatePart(() -> this::clearPrepared);
     }
 
     /**
@@ -284,9 +276,8 @@ public final class LockstepSession implements NetworkSession {
         int tick = this.simulation.getTick();
 
         if (this.schedule.isTurnTick(tick)) {
-            if (this.hashes.isHashTick(tick) && tick != this.hashedTick) {
+            if (this.hashes.isHashTick(tick) && tick != this.hashes.getLatestTick()) {
                 this.hashes.record(tick, this.simulation.computeSharedTickHash(), tick);
-                this.hashedTick = tick;
             }
 
             List<PeerTurn> turns = this.exchange.exchange(this.schedule.getLatencyTurns());
@@ -411,23 +402,21 @@ public final class LockstepSession implements NetworkSession {
         }
 
         this.dueTurns[index] = true;
-        this.checkHashTick(decoded, index, tick);
+        this.checkHashTick(decoded, tick);
         this.hashes.check(decoded, tick);
     }
 
     /**
      * Reports a desync if the participant is not at the same turn step: the tick of its state hash lies after the tick about to run or before the
-     * tick of its previous hash.
+     * tick of an earlier received one.
      */
-    private void checkHashTick(@NotNull CommandTurn turn, int index, int tick) {
+    private void checkHashTick(@NotNull CommandTurn turn, int tick) {
         if (!turn.hasStateHash()) {
             return;
         }
 
         int hashTick = turn.getHashTick();
-        int previous = this.receivedHashTicks[index];
-
-        this.receivedHashTicks[index] = hashTick;
+        int previous = this.hashes.getReceivedTick(turn.getPeer());
 
         if (hashTick < previous || hashTick > tick && hashTick != previous) {
             this.hashes.getDesyncMonitor().report(SyncMismatch.ofNoLocalValue(turn.getPeer(), hashTick, turn.getStateHash()), tick);
@@ -435,24 +424,11 @@ public final class LockstepSession implements NetworkSession {
     }
 
     /**
-     * Saves the queued commands and the exchanged state hashes.
+     * Ends the preparation of a tick, after its inputs were handed over or the game went back to a saved state.
      */
-    private StatePart.@NotNull SavedValues saveHashes() {
-        StatePart.SavedValues savedCommands = this.outgoing.saveValues();
-        StatePart.SavedValues savedHashes = this.hashes.saveValues();
-        int savedTick = this.hashedTick;
-        int[] savedHashTicks = this.receivedHashTicks.clone();
+    private void clearPrepared() {
+        Arrays.fill(this.dueTurns, false);
 
-        return () -> {
-            savedCommands.restore();
-            savedHashes.restore();
-
-            System.arraycopy(savedHashTicks, 0, this.receivedHashTicks, 0, savedHashTicks.length);
-
-            Arrays.fill(this.dueTurns, false);
-
-            this.hashedTick = savedTick;
-            this.prepared   = false;
-        };
+        this.prepared = false;
     }
 }

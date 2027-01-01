@@ -86,12 +86,14 @@ public final class LocalInputs implements CommandSink, TickInputs, StatePart {
     }
 
     /**
+     * Saves the current values, between two ticks.
+     * <p>
      * Saves the queued commands.
      *
      * @return the saved values
      */
     @Override
-    public @NotNull SavedValues saveValues() {
+    public StatePart.@NotNull SavedValues saveValues() {
         List<QueuedCommand<?>> saved = List.copyOf(this.commands);
 
         return () -> {

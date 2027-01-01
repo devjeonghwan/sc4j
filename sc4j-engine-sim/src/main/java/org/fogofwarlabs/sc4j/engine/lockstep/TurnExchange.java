@@ -216,8 +216,13 @@ public final class TurnExchange {
      *
      * @param turnsInTransit the local turns kept in transit
      * @return the number of turns sent, {@code 0} if the count was in transit already
+     * @throws IllegalStateException if turns that were sent before going back to saved turns did not arrive yet
      */
     public int sendMissingTurns(int turnsInTransit) {
+        if (this.isResuming()) {
+            throw Exceptions.newIllegalStateException("The turns that were sent before going back did not arrive yet.");
+        }
+
         int sent = this.sendTurns(turnsInTransit);
 
         this.raiseCommonCount(turnsInTransit);

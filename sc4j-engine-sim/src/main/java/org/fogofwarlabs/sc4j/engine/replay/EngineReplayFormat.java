@@ -144,16 +144,6 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
         }
 
         /**
-         * Saves the current values, between two ticks.
-         *
-         * @return the saved values of the recorder
-         */
-        @Override
-        public StatePart.@NotNull SavedValues saveValues() {
-            return this.recorder.saveValues();
-        }
-
-        /**
          * Submits one command of a player.
          *
          * @param <C>     the command class
@@ -164,6 +154,16 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
         @Override
         public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
             this.recorder.submit(player, type, command);
+        }
+
+        /**
+         * Saves the current values, between two ticks.
+         *
+         * @return the saved values of the recorder
+         */
+        @Override
+        public StatePart.@NotNull SavedValues saveValues() {
+            return this.recorder.saveValues();
         }
 
         /**

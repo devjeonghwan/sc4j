@@ -150,6 +150,18 @@ final class ShownGame {
     }
 
     /**
+     * Checks whether the game is a replay that went back before its end, for example by a seek.
+     *
+     * @param end the end that was found before
+     * @return {@code true} if the end is that of a finished replay and the replay is not finished now, {@code false} otherwise
+     */
+    boolean isBeforeEnd(@NotNull SimulationEnd end) {
+        ReplayPlayer player = this.session.findReplayPlayer();
+
+        return player != null && end.getReason().equals(SimulationEnd.FINISHED_REASON) && !player.isFinished();
+    }
+
+    /**
      * Removes the listeners from the simulation and the network events.
      */
     void release() {

@@ -319,7 +319,27 @@ final class GameStageTest {
 
         this.stage.endUpdate();
 
-        Assertions.assertEquals(SimulationEnd.FINISHED_REASON, Objects.requireNonNull(this.stage.findEnd()).getReason());
+        SimulationEnd first = this.stage.findEnd();
+
+        Assertions.assertEquals(SimulationEnd.FINISHED_REASON, Objects.requireNonNull(first).getReason());
+
+        this.stage.beginUpdate();
+        player.seek(TICKS - 1);
+
+        Assertions.assertNull(this.stage.findEnd(), "the replay went back before its end");
+
+        this.stage.endUpdate();
+
+        Assertions.assertNull(this.stage.findEnd(), "the replay is not finished");
+
+        this.stage.beginUpdate();
+        player.seek(TICKS);
+        this.stage.endUpdate();
+
+        SimulationEnd second = this.stage.findEnd();
+
+        Assertions.assertEquals(SimulationEnd.FINISHED_REASON, Objects.requireNonNull(second).getReason());
+        Assertions.assertNotSame(first, second, "the replay ended again");
     }
 
     @Test

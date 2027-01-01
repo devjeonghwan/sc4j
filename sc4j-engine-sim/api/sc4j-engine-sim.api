@@ -5714,7 +5714,6 @@ public final class org.fogofwarlabs.sc4j.engine.rollback.RollbackSession impleme
   public org.fogofwarlabs.sc4j.engine.session.SessionRules getRules();
   public org.fogofwarlabs.sc4j.engine.session.SessionStatistics getStatistics();
   public org.fogofwarlabs.sc4j.engine.simulation.Simulation getSimulation();
-  public org.fogofwarlabs.sc4j.engine.simulation.SimulationState saveState();
   public org.fogofwarlabs.sc4j.engine.timeline.TimelineCosts findTimelineCosts();
   public void dropWaitingPeers();
   public void leave(org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason);
@@ -6214,6 +6213,7 @@ public interface org.fogofwarlabs.sc4j.engine.session.GameStageListener {
 public final class org.fogofwarlabs.sc4j.engine.session.HashExchange implements org.fogofwarlabs.sc4j.engine.simulation.StatePart {
   public boolean isHashTick(int);
   public int getLatestTick();
+  public int getReceivedTick(org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer);
   public org.fogofwarlabs.sc4j.engine.lockstep.DesyncMonitor getDesyncMonitor();
   public org.fogofwarlabs.sc4j.engine.session.HashExchange(org.fogofwarlabs.sc4j.engine.session.SessionRoster, org.fogofwarlabs.sc4j.engine.simulation.HashSchedule, int, org.fogofwarlabs.sc4j.engine.lockstep.CommandTurnWriter, org.fogofwarlabs.sc4j.engine.lockstep.DesyncListener);
   public org.fogofwarlabs.sc4j.engine.simulation.HashSchedule getSchedule();
@@ -6318,7 +6318,6 @@ public final class org.fogofwarlabs.sc4j.engine.session.ReplayPlayer implements 
   public org.fogofwarlabs.sc4j.engine.session.ReplayPlayer(org.fogofwarlabs.sc4j.engine.simulation.Simulation, org.fogofwarlabs.sc4j.engine.simulation.TickInputs, org.fogofwarlabs.sc4j.engine.session.ReplayEnd, org.fogofwarlabs.sc4j.engine.session.ReplayPlayer$PauseMode, int);
   public org.fogofwarlabs.sc4j.engine.session.SimulationPacer getPacer();
   public org.fogofwarlabs.sc4j.engine.simulation.Simulation getSimulation();
-  public org.fogofwarlabs.sc4j.engine.simulation.SimulationState saveState();
   public org.fogofwarlabs.sc4j.engine.simulation.TickInputs getInputs();
   public org.fogofwarlabs.sc4j.engine.timeline.Timeline findTimeline();
   public static final int DEFAULT_SNAPSHOT_INTERVAL = 1000;

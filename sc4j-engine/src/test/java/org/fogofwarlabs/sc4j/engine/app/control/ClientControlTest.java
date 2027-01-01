@@ -31,7 +31,7 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Tests the control of a client over its port: holding, advancing and resuming a game, the time limit of a tick, the state hash, the event of its
+ * Tests the control of a client over its port: holding, advancing and resuming a game, its saved states, the time limit of a tick, the state hash, the event of its
  * end, the client time and the pictures.
  */
 final class ClientControlTest {
@@ -114,7 +114,7 @@ final class ClientControlTest {
         try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
             ControlledClientScenario.GameScene scene = scenario.startGame();
 
-            scene.select(1);
+            scene.select(FIRST_SELECTION);
             scenario.advance(TICKS);
 
             Map<String, Object> saved = scenario.call("Game.saveState");
@@ -128,7 +128,7 @@ final class ClientControlTest {
             Map<String, Object> laterHashes = scenario.call("Game.getStateHash");
 
             for (int count = 0; count < 2; count++) {
-                scene.select(2);
+                scene.select(SECOND_SELECTION);
 
                 Assertions.assertEquals(Map.of("tick", (long) TICKS), scenario.getProgram().call("Game.loadState", parameters));
                 Assertions.assertEquals(savedHashes, scenario.call("Game.getStateHash"));

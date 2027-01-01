@@ -575,14 +575,11 @@ public final class Simulation {
             parts.get(index).checkRestore();
         }
 
-        // The restore keeps the machine inputs that are set before it for the next tick.
-        this.game.getMachineInputs().setValues(machineInputs);
-
         this.effects.dropQueued();
 
         this.restoreGame(snapshot, true);
         this.dropCourse();
-        this.applyLiveInputs();
+        this.game.getMachineInputs().setValues(machineInputs);
 
         for (int index = 0; index < parts.size(); index++) {
             parts.get(index).restore();

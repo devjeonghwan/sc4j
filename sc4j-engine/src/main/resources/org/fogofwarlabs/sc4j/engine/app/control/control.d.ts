@@ -60,7 +60,10 @@ interface GameDeparture {
     player?: number;
     /** `"left"` if the participant left the game, `"dropped"` if the other participants removed it. */
     kind: "left" | "dropped";
-    /** The number that the participant sent: `0` for none, `1` for leaving the game. The mod defines other values. */
+    /**
+     * A number: `0` for none, `1` for leaving the game, other values defined by the mod. The participant sends it when it leaves; for a dropped
+     * participant the mod can set a value of its own.
+     */
     reason: number;
 }
 
@@ -78,7 +81,7 @@ interface GameState {
     desyncCount?: number;
     /** The end of the shown game, or of the last game while none is shown. Absent if there is none. */
     end?: GameEnd;
-    /** The version of the engine, for example `"1.2.3"`. */
+    /** The API version of the engine, for example `"0.5"`. */
     engineVersion: string;
     /** The id of the mod. */
     modId: string;
@@ -128,7 +131,7 @@ interface AdvanceOptions {
 }
 
 /**
- * A state of a game that `control.saveState` keeps in the memory of the client. It is no file: the game cannot be continued later.
+ * A state of a game that `control.saveState` keeps in the memory of the client. It is not written to a file and is freed when its game is left.
  */
 interface SavedState {
     /** The id of the state, the parameter of `Game.loadState` and `Game.freeState`. */
@@ -381,8 +384,8 @@ declare const control: {
     screenshot(name: string): Promise<ScreenshotResult>;
 
     /**
-     * Calls a function after each tick, before the condition of an advance is tested. A tick that a replay repeats or a network game corrects is
-     * reported again.
+     * Calls a function after each tick, before the condition of an advance is tested. A tick that a replay repeats, that a network
+     * game corrects or that runs again after `loadState` is reported again.
      *
      * @param listener the function. It receives the number of ticks the game ran, this one included.
      * @returns a function that removes the listener
@@ -390,7 +393,8 @@ declare const control: {
     on(event: "tick", listener: (tick: number) => unknown): () => void;
 
     /**
-     * Calls a function once for each game that ends. Each connection that called `Game.enable` receives the same values as the event `Game.ended`.
+     * Calls a function once for each game that ends, and again when a replay that went back before its end ends again. Each
+     * connection that called `Game.enable` receives the same values as the event `Game.ended`.
      *
      * @param listener the function. It receives the end.
      * @returns a function that removes the listener

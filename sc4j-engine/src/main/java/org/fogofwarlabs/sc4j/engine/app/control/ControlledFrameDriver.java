@@ -29,8 +29,7 @@ import java.util.function.LongSupplier;
 public final class ControlledFrameDriver implements FrameDriver {
     private static final @NotNull String CLOSED_MESSAGE = "The client closed.";
     /**
-     * The time that a tick of a network game is delayed before the frame loop waits between two frames. A tick is usually delayed for a shorter time
-     * if the turns of the other participants arrive without a pause.
+     * The time that a tick of a network game is delayed before the frame loop waits between two frames.
      */
     private static final long DELAY_NANOS = TimeUnit.MILLISECONDS.toNanos(5);
 
@@ -117,7 +116,7 @@ public final class ControlledFrameDriver implements FrameDriver {
         // The presses of the control are paired apart from those of the window.
         client.getInjectedInput().separateDoublePresses();
 
-        // Requests have no time limit. A frame that loads a game can be longer than the default limit.
+        // Requests have no time limit.
         this.inspector.setRequestTimeout(null);
         this.inspector.addDomain(this.gameDomain);
         this.inspector.addDomain(pageDomain);

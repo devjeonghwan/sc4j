@@ -80,13 +80,6 @@ public final class LockstepGameScenario {
         }
 
         @Override
-        public @NotNull SavedValues saveValues() {
-            TickRecorder recorder = this.target;
-
-            return recorder == null ? () -> {} : ((StatePart) recorder).saveValues();
-        }
-
-        @Override
         public <C> void submit(@NotNull Player player, @NotNull CommandType<C> type, @NotNull C command) {
             TickRecorder recorder = this.target;
 
@@ -104,6 +97,12 @@ public final class LockstepGameScenario {
             if (recorder != null) {
                 recorder.recordSessionCommand(tick, player, type, command);
             }
+        }
+
+        @Override
+        public StatePart.@NotNull SavedValues saveValues() {
+            return this.target instanceof StatePart part ? part.saveValues() : () -> {
+            };
         }
     }
 

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.app.control;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
@@ -288,10 +289,12 @@ final class ClientControlScriptTest {
                                               await control.advance(5);
                                               const state = await control.saveState();
                                               const saved = control.getStateHash();
-                                              const first = (await control.advance(5), control.getStateHash());
+                                              await control.advance(5);
+                                              const first = control.getStateHash();
                                               const {tick} = await control.loadState(state);
                                               const loaded = control.getStateHash();
-                                              const second = (await control.advance(5), control.getStateHash());
+                                              await control.advance(5);
+                                              const second = control.getStateHash();
                                               await control.freeState(state);
                                               const freed = await control.loadState(state).catch(error => error.message);
                                               const invalid = await control.loadState({}).catch(error => error instanceof TypeError);
@@ -443,6 +446,29 @@ final class ClientControlScriptTest {
                                               """);
 
             Assertions.assertEquals("The press was cancelled.", value);
+            Assertions.assertFalse(scenario.getClient().isKeyDown(Key.Q));
+        }
+    }
+
+    @Test
+    void a_press_that_the_scene_fails_to_handle_releases_the_key(@TempDir @NotNull Path storage) throws Exception {
+        try (ControlledClientScenario scenario = new ControlledClientScenario(storage)) {
+            ControlledClientScenario.RecordingScene scene = new ControlledClientScenario.RecordingScene() {
+                @Override
+                public boolean handleInput(@NotNull InputEvent event) {
+                    super.handleInput(event);
+
+                    throw Exceptions.newIllegalStateException("The scene fails.");
+                }
+            };
+
+            scenario.start(scene);
+
+            Object message = runValue(scenario, "return await control.press(\"Q\").catch(error => error.message);");
+
+            Assertions.assertTrue(String.valueOf(message).contains("The scene fails."), () -> "the promise is not rejected: " + message);
+            Assertions.assertEquals(List.of(InputEvent.Type.KEY_PRESSED, InputEvent.Type.KEY_RELEASED),
+                                    scene.getEvents().stream().map(InputEvent::getType).toList());
             Assertions.assertFalse(scenario.getClient().isKeyDown(Key.Q));
         }
     }

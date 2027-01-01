@@ -64,8 +64,9 @@ public interface GameStageListener {
 
     /**
      * Called exactly once for each game that ended: for the first end of a shown game, or for an end passed to {@link GameStage#end} while no game
-     * is shown. During the call {@link GameStage#findEnd} returns the end and {@link GameStage#getTick} the number of ticks of that game.
-     * {@link GameStage#findSession} returns its session if the game is still shown. The default does nothing.
+     * is shown. A replay that went back before its end can end again, which is another call. During the call
+     * {@link GameStage#findEnd} returns the end and {@link GameStage#getTick} the number of ticks of that game. {@link GameStage#findSession}
+     * returns its session if the game is still shown. The default does nothing.
      * <p>
      * If {@link GameStage#end} is called during a tick, this call can precede the {@link #onTick} call of that tick. For a game that was shown and
      * left while a scene opened, the call follows {@link #onLeft} when the result of the opening is known ({@link GameStage#beginOpening}).

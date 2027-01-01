@@ -118,6 +118,27 @@ final class TurnExchangeTest {
         }
     }
 
+    @Test
+    void missing_turns_are_refused_until_the_turns_sent_before_going_back_arrived() {
+        LockstepPeer first = new LockstepPeer(0);
+        LockstepPeer second = new LockstepPeer(1);
+        InMemoryLockstepNetwork network = new InMemoryLockstepNetwork(List.of(first, second));
+        List<Participant> participants = List.of(new Participant(network, first), new Participant(network, second));
+        SavedStep saved = new SavedStep(participants);
+
+        saved.restore(participants, 0);
+
+        Participant participant = participants.getFirst();
+
+        Assertions.assertThrows(IllegalStateException.class, () -> participant.exchange.sendMissingTurns(1));
+
+        saved.restore(participants, 1);
+
+        Assertions.assertFalse(participants.getLast().step(0));
+        Assertions.assertFalse(participant.step(0));
+        Assertions.assertEquals(1, participant.exchange.sendMissingTurns(1));
+    }
+
     private void runSteps(@NotNull Random random, int run) {
         List<LockstepPeer> peers = new ArrayList<>();
 

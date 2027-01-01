@@ -2,9 +2,9 @@
 
 **English** | [한국어](client-control.ko.md)
 
-How an external program, such as a test tool, a bot, a recording tool or a map checker, controls the client of a mod: it advances the game by ticks, sends input, captures screenshots and runs script code. The program can be written in any language that has WebSocket and JSON. The part of the mod: [mod author guide, section 2.13.1](mod-guide.md#2131-control-a-client-from-an-external-program).
+An external program, such as a test tool, a bot or a map checker, controls the client of a mod through WebSocket and JSON: it advances the game by ticks, sends input, captures screenshots and runs script code. What the mod does for it: [mod author guide, section 2.13.1](mod-guide.md#2131-control-a-client-from-an-external-program).
 
-The control port uses the message format and a part of the methods of the [Chrome DevTools Protocol](https://chromedevtools.github.io/devtools-protocol/). This document names every method and event that the engine provides. A mod can add domains and script functions; the documentation of the mod describes them.
+The control port uses the message format and a part of the methods of the [Chrome DevTools Protocol](https://chromedevtools.github.io/devtools-protocol/). A mod can add domains and script functions; the documentation of the mod describes them.
 
 ## 1. Terms
 
@@ -94,7 +94,7 @@ An event has no `id`:
 
 The client handles requests only at the start of a frame. In each frame it
 
-1. handles the requests in the order of their arrival and sends the responses of those that are complete: `Game.getState`, `Game.getStateHash`, `Game.hold`, `Game.resume`, `Game.quit`, all methods of `Input`, and `Runtime.evaluate` without `awaitPromise`;
+1. handles the requests in the order of their arrival and sends their responses, except those of `Game.advance`, `Page.captureScreenshot` and `Runtime.evaluate` with `awaitPromise`;
 2. sets the client time;
 3. updates the scene, which runs the ticks of the game and handles the input of this frame;
 4. draws the frame;
@@ -117,7 +117,6 @@ The client handles requests only at the start of a frame. In each frame it
 | `ended` | the shown game ended, or no game is shown and the last one had an end other than `left` (section 7), for example because it could not start | returns at once with `ticksRun` 0 and `stoppedBy` `ended` |
 
 - Each game is held before its first tick, unless `Game.resume` was called while no game was shown. After an end the next game is held again.
-- A network game is held and advanced in the same way. Each client holds only itself (section 5.1).
 - To wait in the state `loading` for a game that a menu starts, send `Game.advance`: its response arrives after the game was shown and the ticks ran.
 - The state stays `ended` until the next game is shown, also in the menus after the ended game was left. To wait for the next game, repeat `Game.getState` until the state is `held`.
 - While the end of a game is shown, the client time does not change. After `Game.resume` it follows the host time again, for example for the animations of a result screen.
@@ -136,7 +135,8 @@ The client handles requests only at the start of a frame. In each frame it
 
 Each participant of a network game is its own client. A program that controls several participants starts each client with its own control port and connects to each of them.
 
-- A held client keeps its connection to the other participants: it receives and answers their messages. It sends no commands for new ticks, so the other participants run only the ticks that they can run without them and then wait.
+- A network game is held and advanced as a local one. Each client holds only itself.
+- A held client receives and answers the messages of the other participants. It sends no commands for new ticks, so the other participants run only the ticks that they can run without them and then wait.
 - If the commands for the next tick did not arrive yet, the advance does not stop. It waits for them without a limit, and the client time does not change meanwhile. Set `timeLimit` to end the wait: the result then has `stoppedBy` `timeLimit`, and `ticksRun` contains the ticks that ran before.
 - During this wait the client can show its waiting dialog, and `Page.captureScreenshot` is answered with the next drawn frame.
 - To drop a participant that does not answer, send `Game.advance` without `timeLimit`, or with one that is longer than the wait after which the game permits the drop. While the advance waits, click the button of the waiting dialog with `Input.dispatchMouseEvent` (section 6.3). `Game.departed` then reports the participant with the `kind` `dropped`, and the advance runs its remaining ticks.
@@ -146,7 +146,6 @@ Each participant of a network game is its own client. A program that controls se
 - Send `Game.advance` with the same number of ticks to all controlled clients before you wait for a response. If only one client is advanced, it waits for the others.
 - A participant without a control port follows its host time. It waits while another participant is held, and its user can drop that participant when the game permits it.
 - In a game that runs ticks before all commands arrived (rollback), the last ticks are predictions. The client corrects them when the commands arrive, also while it is held, so the state and the state hash of a tick can change. The condition of an advance and the listeners of `control.on("tick", ...)` see the predicted state, and a corrected tick is reported again.
-- The event `Game.desynced` reports that the states of two participants differ, and `Game.departed` reports a participant that left or was dropped (section 7).
 
 ### 5.2 Saved states
 
@@ -160,7 +159,7 @@ Each participant of a network game is its own client. A program that controls se
 
 - The same requests after a load give the same state hashes as the first time.
 - A state can be saved and loaded while the game is `held`. An ended game cannot go back; save the state before the ticks that can end it.
-- A replay, a network game with rollback and a game with a part that has no snapshot save no state ([mod author guide](mod-guide.md)).
+- A replay, a network game with rollback and a game with a part that has no snapshot save no state ([mod author guide, section 2.8.3](mod-guide.md#283-state-snapshots-of-a-mods-parts)).
 - In a network game without rollback, save and load on every client: hold all clients at the same tick and call `Game.saveState` on each. To go back, hold all clients at the same tick again, advance the clients that are behind first, and call `Game.loadState` with the state of the same tick on each before one of them is advanced. Commands that were on the way at the save run again on every client, and commands that were sent after it run on none.
 - If only some clients load, or if they load at different ticks, the game is out of step: the clients report `Game.desynced` or wait for each other. If a participant left or was dropped after the save, the state cannot be loaded.
 
@@ -315,6 +314,8 @@ These methods work as in the Chrome DevTools Protocol. Every other method of the
 | `Page.screenshotTaken` | `Page.enable` | `name`, `data` (PNG file as Base64), `width`, `height`, `tick`; for a screenshot of `control.screenshot` |
 | `Runtime.consoleAPICalled` | `Runtime.enable` | output of `console.log` and the other console functions, as in the Chrome DevTools Protocol |
 | `Runtime.exceptionThrown` | `Runtime.enable` | an error in a listener of `control.on`, as in the Chrome DevTools Protocol |
+| `Runtime.executionContextCreated`, `Runtime.executionContextsCleared` | `Runtime.enable` | as in the Chrome DevTools Protocol |
+| `Debugger.scriptParsed`, `Debugger.paused`, `Debugger.resumed` | `Debugger.enable` | as in the Chrome DevTools Protocol |
 
 Parameters of `Game.ended`:
 
@@ -325,7 +326,7 @@ Parameters of `Game.ended`:
 | `tick` | the number of ticks that the game ran; `0` for a game that could not start |
 | `details` | an object with texts, numbers and booleans. A decided game with a local player has `result`: `victory`, `defeat` or `draw`. A game with the reason `stalled` has `millis`: the time limit. The mod can add values |
 
-`Game.ended` is sent once per game, before the response to the advance that it stopped. The outcome of a network game is sent when the game is left, or when the other participants drop this client.
+`Game.ended` is sent once per game, and again when a replay that went back before its end ends again. It is sent before the response to the advance that it stopped. The outcome of a network game is sent when the game is left, or when the other participants drop this client.
 
 Parameters of `Game.desynced` and `Game.departed`, the events of a network game:
 
@@ -339,8 +340,8 @@ Parameters of `Game.desynced` and `Game.departed`, the events of a network game:
 | `Game.departed` | `reason` | a number: `0` for none, `1` for leaving the game, other values defined by the mod. The participant sends it when it leaves; for a dropped participant the mod can set a value of its own |
 | both | `player` | the number of the player, `0` for the first, whose state differs or who departed; absent if the participant is no player or is not known |
 
-- `Game.desynced` is sent for each difference that the client detects, not only for the first. The game continues unless the mod ends it.
-- `Game.departed` is sent once per participant. The departure of the client itself is not reported; a drop ends its game with the reason `dropped`.
+- `Game.desynced` is sent for each difference that the client detects, not only for the first, and only for ticks whose commands are complete. The game continues unless the mod ends it.
+- `Game.departed` is sent once per participant, but not for the client itself.
 - Both are sent before the response to the advance during which they occurred, and before its condition is evaluated. What happens while a client is held can be reported only during its next advance.
 
 `Game.stopIgnored` is sent at most once per tick, while the tick runs. `control.on` does not receive it, because its listeners do not run during a tick.
@@ -409,7 +410,7 @@ These functions return a promise:
 | Event of `control.on` | Arguments of the listener | Time |
 |---|---|---|
 | `"tick"` | the number of ticks | after each tick, before the condition of an advance, also after `resume`. A tick that a replay repeats, that a network game corrects or that runs again after `loadState` is reported again |
-| `"ended"` | the parameters of `Game.ended` | once per game |
+| `"ended"` | the parameters of `Game.ended` | as `Game.ended` |
 | `"desynced"` | the parameters of `Game.desynced` | for each difference, before the condition of an advance |
 | `"departed"` | the parameters of `Game.departed` | once per participant, before the condition of an advance |
 | event of the mod | defined by the mod | defined by the mod |
@@ -461,11 +462,8 @@ The TypeScript declarations of `control` are in the file `org/fogofwarlabs/sc4j/
 ## 12. Not available
 
 - Methods to start or leave a game, to load a map or to choose a menu entry. Use the command line, the input of section 6.3 or the domains and script functions of the mod.
-- The content of the game, for example units or resources. The engine provides only screenshots and the state hash. A mod can provide the content with its own domains and script functions.
-- To run ticks backwards. A game goes back only to a saved state (section 5.2).
-- To hold or advance the clients of all participants of a network game with one request. Each client has its own port.
-- Sound and video recording, and screenshots in formats other than PNG.
-- Connections from another computer.
+- The content of the game, for example units or resources. A mod can provide it with its own domains and script functions.
+- Recording of sound and video.
 
 ## 13. Examples
 
@@ -613,6 +611,4 @@ try {
 
 - `startNetworkGame` is a function of the program that opens a room with the first client, joins it with the second one and starts the game, with the input of section 6.3 or with the domains and script functions of the mod. If the mod uses the scenes of the engine, a client also joins a room on start with `--join <host:port>` (section 2).
 - `--storage` gives each client its own folder for replays and saved games.
-- Both advances are requested before the program waits for a response, since each client waits for the commands of the other one (section 5.1).
-- `stateHash` can differ between the clients of an equal game, since it includes the machine state of each client.
-- In a rollback game the hashes of the last ticks can differ until the last commands arrived. `Game.desynced` reports only differences of ticks whose commands are complete.
+- The hashes of a rollback game can differ at the last ticks (section 5.1).

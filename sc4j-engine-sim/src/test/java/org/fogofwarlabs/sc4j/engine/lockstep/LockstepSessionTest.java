@@ -50,7 +50,9 @@ final class LockstepSessionTest {
 
     private static final int LEAVE_TICK = 700;
     private static final @NotNull DepartureReason LEAVE_REASON = DepartureReason.of(7);
-    // The departure comes with the leaver's last turns in transit, at the turn step that runs after them.
+    /**
+     * The tick of the turn step after the last turns that the leaving peer had in transit.
+     */
     private static final int DEPARTURE_TICK = LEAVE_TICK + LockstepGameScenario.LATENCY_TURNS * LockstepGameScenario.TICKS_PER_TURN;
 
     /**
@@ -284,18 +286,6 @@ final class LockstepSessionTest {
         Assertions.assertTrue(refused.getMessage().contains("were not handed over"), refused.getMessage());
     }
 
-    private int findFirstCommandId() {
-        CommandRegistry<CommandType<?>> commands = this.scenario.getCommands();
-
-        for (int id = 0; id < commands.getIdCount(); id++) {
-            if (commands.find(id) != null) {
-                return id;
-            }
-        }
-
-        throw Exceptions.newIllegalStateException("The scenario registers no command type.");
-    }
-
     @Test
     void every_peer_goes_back_to_a_state_with_the_turns_in_transit() throws IOException {
         for (int saveTick : SAVE_TICKS) {
@@ -377,6 +367,18 @@ final class LockstepSessionTest {
         Assertions.assertEquals(THIRD_ORDER_TICK, machines.getFirst().getSession().getSimulation().getTick());
     }
 
+    private int findFirstCommandId() {
+        CommandRegistry<CommandType<?>> commands = this.scenario.getCommands();
+
+        for (int id = 0; id < commands.getIdCount(); id++) {
+            if (commands.find(id) != null) {
+                return id;
+            }
+        }
+
+        throw Exceptions.newIllegalStateException("The scenario registers no command type.");
+    }
+
     private @NotNull List<LockstepGameScenario.@NotNull Machine> createMachines(long firstSeed, long secondSeed) throws IOException {
         LockstepPeer first = new LockstepPeer(0);
         LockstepPeer second = new LockstepPeer(1);
@@ -390,7 +392,7 @@ final class LockstepSessionTest {
     /**
      * Creates a machine whose game adds the player of every announced departure to a list.
      */
-    private @NotNull LockstepGameScenario.Machine createAnnouncingMachine(@NotNull LockstepPeer peer, @NotNull TickInputTransport transport,
+    private LockstepGameScenario.@NotNull Machine createAnnouncingMachine(@NotNull LockstepPeer peer, @NotNull TickInputTransport transport,
                                                                           @NotNull List<@NotNull String> announced, int orderTick) throws IOException {
         GameDefinition definition = this.scenario.createDefinition()
                                                  .addEventListeners((context, events) -> events.addListener(PlayerDepartedEvent.TYPE,
@@ -409,7 +411,7 @@ final class LockstepSessionTest {
     /**
      * Creates a machine whose session runs on a simulation created before it, with the wrapper around the session's inputs.
      */
-    private @NotNull LockstepGameScenario.Machine createWrappedMachine(@NotNull LockstepPeer peer, @NotNull TickInputTransport transport,
+    private LockstepGameScenario.@NotNull Machine createWrappedMachine(@NotNull LockstepPeer peer, @NotNull TickInputTransport transport,
                                                                        @NotNull SessionInputsWrapper wrapper, int orderTick) throws IOException {
         Simulation simulation = new Simulation(this.scenario.createGame(this.scenario.createSetup(LockstepGameScenario.SEED)));
         Game game = simulation.getGame();

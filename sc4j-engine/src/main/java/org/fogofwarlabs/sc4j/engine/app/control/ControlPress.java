@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.app.control;
 
+import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.engine.session.SimulationAdvance;
 import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
 import org.jetbrains.annotations.NotNull;
@@ -59,6 +60,8 @@ final class ControlPress extends ControlOperation {
 
     /**
      * Starts the operation. Called on the client thread while no script code runs.
+     * <p>
+     * Releases the key or button if the press fails with an exception.
      */
     @Override
     void start() {
@@ -78,7 +81,13 @@ final class ControlPress extends ControlOperation {
             this.advance = started;
         }
 
-        this.press.run();
+        try {
+            this.press.run();
+        } catch (RuntimeException exception) {
+            IgnoreException.execute(this.release::run);
+
+            throw exception;
+        }
     }
 
     /**

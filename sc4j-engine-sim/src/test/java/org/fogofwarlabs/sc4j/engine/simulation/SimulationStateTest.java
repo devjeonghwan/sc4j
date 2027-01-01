@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.simulation;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
@@ -36,7 +37,7 @@ final class SimulationStateTest {
     /**
      * Records nothing and saves no state.
      */
-    private static final class ForwardRecorder implements TickRecorder {
+    private static final class StatelessRecorder implements TickRecorder {
         @Override
         public void recordTick(int tick, @NotNull LongSupplier tickHash) {
         }
@@ -178,7 +179,7 @@ final class SimulationStateTest {
         this.session.getSimulation().addStatePart(() -> new StatePart.SavedValues() {
             @Override
             public void checkRestore() {
-                throw new IllegalStateException("refused");
+                throw Exceptions.newIllegalStateException("The part cannot go back.");
             }
 
             @Override
@@ -201,7 +202,7 @@ final class SimulationStateTest {
 
     @Test
     void a_game_whose_recorder_saves_no_state_is_refused() {
-        this.session.getSimulation().setRecorder(new ForwardRecorder());
+        this.session.getSimulation().setRecorder(new StatelessRecorder());
 
         Assertions.assertThrows(IllegalStateException.class, this.session.getDriver()::saveState);
     }

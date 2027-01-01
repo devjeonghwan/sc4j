@@ -45,7 +45,8 @@ public final class SessionFactory {
 
 
         /**
-         * Saves the current state of the game and of everything the driver keeps beside it, between two ticks.
+         * Saves the current state of the game and of everything the driver keeps beside it, between two ticks. The game goes back to it with
+         * {@link SimulationState#restore()}.
          *
          * @return the created {@link SimulationState} instance
          * @throws IllegalStateException if the game cannot snapshot, a tick failed, or the recorder saves no state

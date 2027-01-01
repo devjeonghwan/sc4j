@@ -1789,7 +1789,7 @@ Seeks over several updates:
 - A system registers its other state in `attach` with `Game.addStateContributor(name, part, scope)`, and the game hashes, writes and reads the registered parts in registration order.
   - The contracts of the part say where the game puts it ([section 3.1.2](#312-state-scopes)): a `StateHashContributor` into the state hashes, a `SnapshotContributor` into the snapshot, a `LocalSnapshotContributor` into the local section; a `LocalStateRebuilder` is called after a restore.
   - The scope says which hashes hold it; a `StateScope.LOCAL` part is in neither hash nor the shared part of the snapshot.
-  - The name is the one the state hash breakdowns show; it is unique in the game and is none of the game's own part names (`clock`, `random`, `content`, `relations`, `outcome`, `terrain`) and does not start with `content ` or `pool `.
+  - The name is the one the state hash breakdowns show; it is unique in the game and is none of the game's own part names (`clock`, `random`, `content`, `relations`, `outcome`, `events`, `terrain`, `lifecycle`) and does not start with `content ` or `pool `.
   - A part is registered once, and only while the systems attach; the state hashes are computed only after that.
   - A system that replaces another under the same key attaches at its place, so its parts keep that place.
 - A part that keeps state without a snapshot form in some games answers `false` from `canSnapshot()` there.
@@ -2035,7 +2035,7 @@ Session logs:
 Turns:
 
 - `LockstepTransport.receiveTurns()` may reuse its list and turns until the next receive; `sendTurn` copies the bytes.
-- `TurnExchange.exchange(turnsInTransit)` runs one turn step; `sendMissingTurns(turnsInTransit)` tops the local turns in transit up without receiving, for a step that waits or a frame without a turn step.
+- `TurnExchange.exchange(turnsInTransit)` runs one turn step; `sendMissingTurns(turnsInTransit)` tops the local turns in transit up without receiving, for a step that waits or a frame without a turn step. After going back to saved turns, it throws an `IllegalStateException` until the turns that were sent before have arrived.
 
 #### 2.9.8 Replacing a layer
 
@@ -2376,7 +2376,7 @@ Result: with `--control` each game of the mod is held before its first tick, and
   - To let other code of the mod, for example its extensions, add functions, collect their `ScriptConsoleApi` objects before the first scene is created and call `addConsoleApi` for each. The preludes run in the order of these calls, and a prelude can add functions to an object of an earlier API through `host` ([section 2.7.6](#276-script-api)).
 - `sendScriptEvent(event, values...)` calls the listeners that the script code added with `control.on(event, listener)`. All events share one set of names, in which the engine uses `tick`, `ended`, `desynced` and `departed`. The values are numbers, texts, booleans, `null` and other plain values of `ScriptMachine`. A function of the script code must not call this method.
 - `addDomain(domain)` adds the methods of a `ScriptInspectorDomain` ([section 2.7.5](#275-debugging-and-devtools)), and `sendEvent(domain, event, parameters)` sends an event to the connections that enabled the domain. The names `Game`, `Page`, `Input`, `Runtime` and `Debugger` are used by the engine. A domain can be added at any time, also by an extension of the mod, and stays until the client ends; a name that is in use is an `IllegalArgumentException`.
-- Call the methods of `ClientControl` on the client thread. The requests to a domain run on it too, at the start of a frame, and it waits while script code runs. Script code runs at the start of a frame; its listeners and conditions also run after a tick. Only the response to a request can be sent from another thread.
+- Call the methods of `ClientControl` on the client thread. Requests to a domain and script code run on it too, at the start of a frame; the listeners and conditions of script code also run after a tick. Only the response to a request can be sent from another thread.
 - `getSimulationControl()` returns the `SimulationControl`, which holds and advances the shown game; its `getState()` returns whether no game is shown, or the game is held, advances, runs or has ended.
 - `SessionScene.endGame(end)` or `ShownSession.end(end)` reports an end that the engine does not detect. `SimulationEnd.ofFailure(exception)` creates the end for an error, with the reason `stalled` if the exception is or was caused by a `StalledTickException`; a `SimulationEnd.Builder` creates an end with a reason and details of the mod, and `end.toBuilder()` adds details to an existing end.
 - `SimulationControl.setMaximumFrameTime(millis)` limits the client time that one frame of an advance adds; the length of a longer tick is added in several frames. By default there is no limit.
@@ -3260,6 +3260,7 @@ Files, network and the run:
 | `install.ModFiles` with `Path` | `engine.mod.ModFiles` with `LocalFile` and `LocalFolder` |
 | `ModFiles.getStorageDirectory()`, `getMapsDirectory()`, `getReplaysDirectory()`, `getSavesDirectory()`, `getCacheDirectory()` | `getStorageFolder()`, `getMapsFolder()`, `getReplaysFolder()`, `getSavesFolder()`, `getCacheFolder()` |
 | `ModFiles.resolve(path)`, `resolveFolder(path)` | `getFile(path)`, `getFolder(path)` |
+| `ModFiles.getSettingsFile()`, `getOptionsFile()`, `getLogDirectory()` | no access to these files; `ModContext.getSettings()` and `getLogger()` |
 | `Files.createTempDirectory(prefix)` in the mod's code | a folder in `ModFiles.getCacheFolder()` |
 | `AtomicFileUtils.write(path, bytes)`, `TaskOutputUtils.writeFile(path, bytes)` | `LocalFile.write(bytes)` |
 | `SettingKey.of(key, Path.class)` for a `directory` or `file` setting | `SettingKey.of(key, String.class)`, then `ModFiles.getFolder(path)` or `getFile(path)` |
@@ -3320,11 +3321,7 @@ Network games and the client:
 | `getRoundTripMillis(peer)`, `UNKNOWN_ROUND_TRIP`, `ParticipantChannel.getDelayMillis()`, `UNKNOWN_DELAY` | `getLatencyEstimate(peer)`, `getLatencyEstimate()` |
 | a video clip in another format, such as MP4 | a WebM or Matroska clip |
 | a `HostWindow` of the mod's own | also implements `cancelCloseRequest()` and `setYielding(yielding)` |
-| `HostWindow.getDisplayMode()`, `getPointerClip()`, `getClipboardText()` | `findDisplayMode()`, `findPointerClip()`, `findClipboardText()` |
-| `StandardCommandCardSource.getCancelAction()` | `findCancelAction()` |
 | `StandardCommandCardSource.Builder` with a cancel command | `setCancellation(command)` |
-| `GameFileListScene.getSelectedEntry()`, `getBackdrop()` | `findSelectedEntry()`, `findBackdrop()` |
-| `MapFolders.getSaveFolder()` | `findSaveFolder()` |
 | `LinkScene.getNetwork()` | `findRoomNetwork()` |
 | `SessionKind`, `SessionRules.getKind()` | `InputExchange`, `getInputExchange()` |
 | `DesyncListener.onDesync`, `PeerDepartureListener.onDeparture` | `onDesynced`, `onDeparted` |

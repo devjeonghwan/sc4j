@@ -36,7 +36,7 @@ public final class ScriptBudget {
     public static final @NotNull ScriptBudget UNLIMITED = new ScriptBudget(UNLIMITED_STEPS, UNLIMITED_FUEL, UNLIMITED_FUEL);
 
     /**
-     * Creates a {@link ScriptBudget} instance with a step limit, no soft fuel limit and a hard fuel limit of 40,000 for each step of the step
+     * Creates a {@link ScriptBudget} instance with a step limit, no soft fuel limit and a hard fuel limit of {@code 40,000} for each step of the step
      * limit, which traps a call that runs long without a check of its steps. If that product exceeds the range of a {@code long}, there is no
      * hard fuel limit.
      *

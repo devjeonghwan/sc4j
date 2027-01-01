@@ -68,7 +68,7 @@ final class ControlPicture extends ControlOperation {
     }
 
     /**
-     * Returns whether the operation requires a drawn frame. The default is {@code false}.
+     * Returns whether the operation requires a drawn frame.
      *
      * @return {@code true} if the frame must be drawn, {@code false} otherwise
      */
@@ -101,7 +101,7 @@ final class ControlPicture extends ControlOperation {
     }
 
     /**
-     * Continues the started operation at the end of a frame. The default does nothing.
+     * Continues the started operation at the end of a frame.
      *
      * @param drawn {@code true} if the frame was drawn, {@code false} otherwise
      */

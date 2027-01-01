@@ -63,7 +63,7 @@ final class ScriptRefusalExceptionTest {
     }
 
     @Test
-    void set_property_should_reject_a_value_that_scripts_cannot_take() {
+    void set_property_should_reject_a_value_that_is_not_plain() {
         ScriptRefusalException refusal = ScriptRefusalException.newError("no");
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> refusal.setProperty("code", new Object()));

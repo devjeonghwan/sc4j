@@ -213,6 +213,9 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
             }
         }
 
+        /**
+         * Closes the instance of the module.
+         */
         @Override
         public void close() {
             this.instance.close();
@@ -233,7 +236,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
      *
      * @param value the host value
      * @return the value, or the bytes of its plain value
-     * @throws IllegalArgumentException if scripts cannot take the value
+     * @throws IllegalArgumentException if scripts do not accept the value
      */
     static @Nullable Object prepareHostValue(@Nullable Object value) {
         if (value instanceof ScriptNull) {
@@ -246,7 +249,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
 
         if (value != null && !(value instanceof Integer || value instanceof Short || value instanceof Byte || value instanceof Long ||
                                value instanceof Double || value instanceof Float || value instanceof Boolean || value instanceof String)) {
-            throw Exceptions.newIllegalArgumentException("Scripts cannot take a value of {0}", value.getClass().getName());
+            throw Exceptions.newIllegalArgumentException("Scripts do not accept a value of {0}", value.getClass().getName());
         }
 
         return value;
@@ -567,7 +570,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
      * @param arguments    the arguments, {@code null} for {@code undefined}
      * @return the result, {@code null} for {@code undefined}
      * @throws ScriptException          if the function throws, is no function, runs out of memory or budget, or returns no plain value
-     * @throws IllegalArgumentException if an argument is or holds a value that scripts cannot take, contains itself or nests too deep
+     * @throws IllegalArgumentException if an argument is or holds a value that scripts do not accept, contains itself or nests too deep
      * @throws IllegalStateException    if the machine is closed or waits for a restored snapshot
      */
     public @Nullable Object call(@NotNull String functionName, @Nullable Object @NotNull ... arguments) throws ScriptException {
@@ -1137,7 +1140,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
      * @param value the host value
      * @return the owned script value
      * @throws ScriptException          if the memory runs out
-     * @throws IllegalArgumentException if scripts cannot take the value
+     * @throws IllegalArgumentException if scripts do not accept the value
      */
     long toValue(@Nullable Object value) throws ScriptException {
         return this.toScriptValue(prepareHostValue(value));
@@ -1673,7 +1676,7 @@ public final class ScriptMachine implements SnapshotContributor, StateHashContri
             case Boolean flag -> ScriptValueUtils.newBoolean(flag);
             case String text -> this.newStringValue(text);
             case byte[] plainValue -> this.newPlainValue(plainValue);
-            default -> throw Exceptions.newIllegalArgumentException("Scripts cannot take a value of {0}", value.getClass().getName());
+            default -> throw Exceptions.newIllegalArgumentException("Scripts do not accept a value of {0}", value.getClass().getName());
         };
     }
 

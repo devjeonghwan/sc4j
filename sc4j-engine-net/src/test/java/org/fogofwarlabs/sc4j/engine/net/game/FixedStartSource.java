@@ -56,7 +56,7 @@ final class FixedStartSource implements GameStartSource<NetworkAddress> {
 
 
     /**
-     * Handles the waiting messages of the source: the start is returned from now on.
+     * Handles the pending messages of the source. After the first call {@link #findStart()} returns the start.
      */
     @Override
     public void poll() {

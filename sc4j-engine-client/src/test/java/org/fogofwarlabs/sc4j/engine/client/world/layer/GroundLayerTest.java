@@ -31,11 +31,25 @@ final class GroundLayerTest {
      * Colours the tiles whose tile layer value is {@link #MARKED_TILE} in {@link #MARKED_COLOR} and the others as the engine default does.
      */
     private static final class MarkedTileColors extends TerrainColors {
+        /**
+         * Returns the layers of a terrain the colours are computed from.
+         *
+         * @param terrain the terrain
+         * @return the keys of the layers
+         */
         @Override
         public @NotNull List<@NotNull TerrainLayerKey> getColorLayers(@NotNull GameTerrain terrain) {
             return List.of(TerrainLayerKey.TILE);
         }
 
+        /**
+         * Returns the colour of one tile.
+         *
+         * @param terrain the terrain
+         * @param tileX   the horizontal tile
+         * @param tileY   the vertical tile
+         * @return the colour, packed {@code 0xAARRGGBB}
+         */
         @Override
         public int getColor(@NotNull GameTerrain terrain, int tileX, int tileY) {
             return terrain.get(TerrainLayerKey.TILE, tileX, tileY) == MARKED_TILE ? MARKED_COLOR : super.getColor(terrain, tileX, tileY);

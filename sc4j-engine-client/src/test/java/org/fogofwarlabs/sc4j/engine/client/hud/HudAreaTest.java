@@ -5,10 +5,8 @@ import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.engine.client.game.StandardCursorResolver;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
-import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
-import org.fogofwarlabs.sc4j.engine.client.text.Font;
-import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.client.text.FixedFontFixture;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.ui.Widget;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
@@ -43,56 +41,6 @@ final class HudAreaTest {
      */
     private static final @NotNull HudHitShape LEFT_HALF_RAISED = (area, x, y) -> x >= 0 && x < area.getWidth() / 2 &&
                                                                                  y >= -ART_RISE && y < area.getHeight();
-
-    /**
-     * Measures nothing and draws nothing.
-     */
-    private static final class EmptyFont implements Font {
-        /**
-         * @return the distance between the tops of two lines in font units (times the style's scale on the canvas)
-         */
-        @Override
-        public int getLineHeight() {
-            return LINE_HEIGHT;
-        }
-
-        /**
-         * @return the style of the forms without one: the font's own colour codes and kerning at one canvas unit per font unit
-         */
-        @Override
-        public @NotNull TextStyle getDefaultStyle() {
-            return TextStyle.DEFAULT;
-        }
-
-
-        /**
-         * Measures how far the pen moves over a line in a style.
-         *
-         * @param text  the line, without line breaks
-         * @param style the style: its colour codes do not advance, its kerning and scale apply
-         * @return the advance of the line in canvas units
-         */
-        @Override
-        public float measure(@NotNull CharSequence text, @NotNull TextStyle style) {
-            return 0;
-        }
-
-        /**
-         * Draws a line in a style. The pen starts at {@code x} and moves by each advance times the style's scale, in canvas units.
-         *
-         * @param canvas the canvas that draws, between its {@link Canvas#begin} and {@link Canvas#end}
-         * @param text   the line, without line breaks
-         * @param x      the left edge of the pen in canvas units
-         * @param y      the line top in canvas units
-         * @param color  the packed {@code 0xRRGGBBAA} colour the line starts in
-         * @param style  the style of the line
-         * @return the pen position after the line
-         */
-        @Override
-        public float draw(@NotNull Canvas canvas, @NotNull CharSequence text, float x, float y, int color, @NotNull TextStyle style) {
-            return x;
-        }
-    }
 
     /**
      * Notes the presses, releases and cancels of an area; a release on the area activates it.
@@ -217,7 +165,7 @@ final class HudAreaTest {
         HudArea area = new HudArea(LEFT_HALF_RAISED);
 
         try (GameScreen screen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT),
-                                                                      new UiLayerStack(), new EmptyFont())) {
+                                                                      new UiLayerStack(), new FixedFontFixture(0, LINE_HEIGHT))) {
             HudLayer hud = screen.getHud();
             StandardCursorResolver resolver = screen.getStandardCursorResolver();
 
@@ -282,7 +230,7 @@ final class HudAreaTest {
         HudArea area = new HudArea(LEFT_HALF_RAISED, new RecordingPresses(), false);
 
         try (GameScreen screen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT),
-                                                                      new UiLayerStack(), new EmptyFont())) {
+                                                                      new UiLayerStack(), new FixedFontFixture(0, LINE_HEIGHT))) {
             HudLayer hud = screen.getHud();
 
             hud.setConsolePlate(() -> area);
@@ -343,7 +291,7 @@ final class HudAreaTest {
         HudArea area = new HudArea(HudHitShape.RECTANGLE, presses);
 
         try (GameScreen screen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT),
-                                                                      new UiLayerStack(), new EmptyFont())) {
+                                                                      new UiLayerStack(), new FixedFontFixture(0, LINE_HEIGHT))) {
             HudLayer hud = screen.getHud();
 
             hud.setConsolePlate(() -> area);

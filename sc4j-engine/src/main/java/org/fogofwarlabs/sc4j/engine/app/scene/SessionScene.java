@@ -855,8 +855,8 @@ public abstract class SessionScene implements ClientScene {
      * Closes the scene and releases what it holds. A switcher closes a scene it opened when the scene is left or the switcher closes, and the
      * retained scene only when the switcher closes, also if it never opened it. It closes no other scene it never opened.
      * <p>
-     * Ends the profile's session, then releases the game menu with its options, the notifications, the scroll speed binding, the screen and the
-     * world, then closes the session the scene owns ({@link ShownSession#close()}).
+     * Leaves the game of the session ({@link ShownSession#leave()}), then releases the game menu with its options, the notifications, the scroll
+     * speed binding, the screen and the world, then closes the session the scene owns ({@link ShownSession#close()}).
      */
     @Override
     public void close() {

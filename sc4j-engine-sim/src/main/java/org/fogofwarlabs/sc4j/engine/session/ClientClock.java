@@ -56,7 +56,7 @@ final class ClientClock {
     }
 
     /**
-     * @return {@code true} if the client time is held, {@code false} if it follows the host time
+     * @return {@code true} if the client time is held, {@code false} otherwise
      */
     boolean isHeld() {
         return this.held;

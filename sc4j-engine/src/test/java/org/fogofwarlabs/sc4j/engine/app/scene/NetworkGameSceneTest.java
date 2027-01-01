@@ -52,7 +52,7 @@ final class NetworkGameSceneTest {
     private static final long SEED = 0x5C4A_2026_1218L;
     private static final long WAIT_SECONDS = 60L;
     private static final int PLAYED_TICKS = 20;
-    private static final int DESYNCED_TICKS = 80;
+    private static final int CONTINUED_TICKS = 80;
     private static final long WAIT_MILLISECONDS = 1000L;
     /**
      * The waiting times of a participant that is overdue after a short wait and can be dropped from then on.
@@ -357,14 +357,14 @@ final class NetworkGameSceneTest {
 
                 host.call("Game.enable", Map.of());
                 drawRandomValue(joinerScene.getGame());
-                advanceTo(host, joiner, DESYNCED_TICKS);
+                advanceTo(host, joiner, CONTINUED_TICKS);
 
                 Map<String, Object> desync = host.awaitEvent("Game.desynced");
                 long desyncCount = (long) host.call("Game.getState", Map.of()).get("desyncCount");
 
                 Assertions.assertEquals(List.of(joinerSlot, 1L), List.of(desync.get("player"), desync.get("count")));
                 Assertions.assertFalse(String.valueOf(desync.get("message")).isEmpty());
-                Assertions.assertTrue((long) desync.get("tick") > PLAYED_TICKS && (long) desync.get("tick") <= DESYNCED_TICKS, desync.toString());
+                Assertions.assertTrue((long) desync.get("tick") > PLAYED_TICKS && (long) desync.get("tick") <= CONTINUED_TICKS, desync.toString());
                 Assertions.assertTrue(desyncCount > 1L);
                 Assertions.assertEquals(desyncCount - 1L, host.countEvents("Game.desynced"), "every desync is reported");
 
@@ -430,15 +430,15 @@ final class NetworkGameSceneTest {
             try (DevToolsClientScenario host = connect(first, frames)) {
                 Assertions.assertEquals((long) PLAYED_TICKS, host.call("Game.advance", Map.of("ticks", PLAYED_TICKS)).get("tick"));
 
-                for (int frame = 0; frame < DESYNCED_TICKS; frame++) {
+                for (int frame = 0; frame < CONTINUED_TICKS; frame++) {
                     frames.run();
                 }
 
                 Assertions.assertEquals(PLAYED_TICKS, hostGame.getClock().getTick());
-                Assertions.assertTrue(joinerGame.getClock().getTick() < DESYNCED_TICKS, "the joiner waits for the host");
+                Assertions.assertTrue(joinerGame.getClock().getTick() < CONTINUED_TICKS, "the joiner waits for the host");
 
                 host.call("Game.resume", Map.of());
-                waitUntil(() -> hostGame.getClock().getTick() >= DESYNCED_TICKS && joinerGame.getClock().getTick() >= DESYNCED_TICKS, frames::run);
+                waitUntil(() -> hostGame.getClock().getTick() >= CONTINUED_TICKS && joinerGame.getClock().getTick() >= CONTINUED_TICKS, frames::run);
             }
         }
     }

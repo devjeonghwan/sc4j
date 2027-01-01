@@ -385,7 +385,7 @@ public class TextInput extends TextWidget {
         }
 
         int cursor = this.model.getShownCaret();
-        // An edit before the first shown character may leave the index inside a surrogate pair.
+        // Moves an index inside a surrogate pair to the end of the pair.
         int previous = shown.offsetByCodePoints(0, shown.codePointCount(0, Math.min(this.scroll, cursor)));
         int first = cursor;
 

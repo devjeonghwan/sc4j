@@ -68,7 +68,7 @@ public final class ScriptConsoleDefinition {
     }
 
     /**
-     * Sets the budget of each call of the machine: an evaluation, an event or a condition. By default a call runs at most 5,000,000 steps.
+     * Sets the budget of each call of the machine: an evaluation, an event or a condition. By default a call runs at most {@code 5,000,000} steps.
      *
      * @param budget the budget
      * @return this instance for chaining

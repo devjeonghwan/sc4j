@@ -54,6 +54,8 @@ public final class InjectedInput {
     }
 
     /**
+     * Returns whether a key is held down.
+     *
      * @param key the key
      * @return {@code true} if the key was pressed and not released since, {@code false} otherwise
      */
@@ -62,6 +64,8 @@ public final class InjectedInput {
     }
 
     /**
+     * Returns whether a button is held down.
+     *
      * @param button the button
      * @return {@code true} if the button was pressed and not released since, {@code false} otherwise
      */

@@ -153,7 +153,7 @@ final class LobbyTest {
             try {
                 return LobbyTest.this.scenario.createSetup(seed);
             } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
+                throw Exceptions.newUncheckedIOException(exception);
             }
         }
     }

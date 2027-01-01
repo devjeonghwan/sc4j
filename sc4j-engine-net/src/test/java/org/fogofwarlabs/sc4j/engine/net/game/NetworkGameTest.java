@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.net.game;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.identity.SessionIdentity;
 import org.fogofwarlabs.sc4j.base.version.SemanticVersion;
 import org.fogofwarlabs.sc4j.base.work.DirectWorkService;
@@ -371,7 +372,7 @@ final class NetworkGameTest {
             try {
                 return NetworkGameTest.this.scenario.createSetup(seed);
             } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
+                throw Exceptions.newUncheckedIOException(exception);
             }
         }
     }

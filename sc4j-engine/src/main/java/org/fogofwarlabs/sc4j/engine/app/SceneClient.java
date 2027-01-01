@@ -158,7 +158,7 @@ public final class SceneClient implements AutoCloseable {
         /**
          * Called before the switcher opens a scene. {@link #onSwitched} or {@link #onCoveredSwitched} follows if the scene opens, and
          * {@link #onOpenFailed} if it does not; a first scene that does not open is only reported by the exception of
-         * {@link SceneSwitcher#start}. The default does nothing.
+         * {@link SceneSwitcher#start}.
          *
          * @param scene the scene that is opened next
          */

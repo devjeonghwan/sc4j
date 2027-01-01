@@ -184,6 +184,9 @@ final class HeldNetworkGameTest {
             Assertions.assertEquals(this.host.computeStateHash(), this.guest.computeStateHash());
         }
 
+        /**
+         * Closes the games of both machines.
+         */
         @Override
         public void close() {
             this.guest.game.close();

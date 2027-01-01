@@ -56,7 +56,6 @@ public final class ScriptConsole implements ScriptInspectorTarget, AutoCloseable
 
     private static final @NotNull String ADD_CONDITION_FUNCTION = "function (condition) { return sc4j.addCondition(condition); }";
 
-
     /**
      * Opens a console: starts the script runtime, installs the functions and preludes of the APIs and attaches the console to the inspector. The
      * server of the inspector must be running.

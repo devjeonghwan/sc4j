@@ -178,8 +178,7 @@ public final class ClientShell implements HostApplication {
     /**
      * Returns the frame rate limit of the frame just run; the host reads it after a presented frame.
      *
-     * @return the frame limit in effect ({@link ClientDisplay#getAppliedFrameLimit}), {@code 0} for {@link FrameDriver.Wait#NONE} and
-     *         {@link FrameDriver.Wait#SHORT} or without a limit
+     * @return the frame limit in effect ({@link ClientDisplay#getAppliedFrameLimit}), {@code 0} for {@link FrameDriver.Wait#NONE} and {@link FrameDriver.Wait#SHORT} or without a limit
      */
     @Override
     public int getFrameRateLimit() {

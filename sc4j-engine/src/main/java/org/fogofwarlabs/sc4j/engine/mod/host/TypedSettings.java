@@ -42,47 +42,7 @@ final class TypedSettings {
         List<Permission> places = new ArrayList<>();
 
         for (String text : texts) {
-            int separator = text.indexOf(VALUE_SEPARATOR);
-
-            if (separator < 0) {
-                problems.add(ProblemCode.VALUES_SYNTAX, SETTINGS_SUBJECT, "Expected <key>=<value>, not {0}.", text);
-
-                continue;
-            }
-
-            String key = text.substring(0, separator);
-            String value = text.substring(separator + 1);
-            SettingDefinition<?> definition = schema.findDefinition(key);
-
-            if (definition == null) {
-                problems.add(ProblemCode.VALUES_SYNTAX, SETTINGS_SUBJECT, "{0} is not one of the settings {1}.",
-                             key, schema.getDefinitions().stream().map(SettingDefinition::getName).toList());
-
-                continue;
-            }
-
-            SettingType type = definition instanceof ListSetting<?> list ? list.getElement().getType() : definition.getType();
-
-            // SettingArgumentsUtils reads a boolean option with another value as true and the value as a separate argument.
-            if (type == SettingType.BOOLEAN && !value.equals(Boolean.toString(true)) && !value.equals(Boolean.toString(false))) {
-                problems.add(ProblemCode.VALUE_TYPE, key, "Expected {0}.", type.getExpectation());
-
-                continue;
-            }
-
-            if ((type == SettingType.DIRECTORY || type == SettingType.FILE) && !value.isBlank()) {
-                try {
-                    value = LocalPathUtils.parse(workingFolder.resolve(value).toAbsolutePath().toString()).toString();
-                    places.add(type == SettingType.DIRECTORY ? Permission.ofReadFolder(value) : Permission.ofReadFile(value));
-                } catch (IllegalArgumentException exception) {
-                    problems.add(ProblemCode.VALUE_TYPE, key, "Expected {0}: {1}", type.getExpectation(), exception.getMessage());
-
-                    continue;
-                }
-            }
-
-            arguments.add(OPTION_PREFIX + key);
-            arguments.add(value);
+            parseText(schema, text, workingFolder, arguments, places, problems);
         }
 
         if (!problems.isValid()) {
@@ -107,6 +67,55 @@ final class TypedSettings {
         }
 
         return new TypedSettings(values, SettingsSchema.of(savedSettings), places);
+    }
+
+    /**
+     * Adds the command line arguments of a typed setting, or a problem if the setting or its value is invalid.
+     */
+    private static void parseText(@NotNull SettingsSchema schema, @NotNull String text, @NotNull Path workingFolder,
+                                  @NotNull List<@NotNull String> arguments, @NotNull List<@NotNull Permission> places,
+                                  @NotNull ValidationResult.Builder problems) {
+        int separator = text.indexOf(VALUE_SEPARATOR);
+
+        if (separator < 0) {
+            problems.add(ProblemCode.VALUES_SYNTAX, SETTINGS_SUBJECT, "Expected <key>=<value>, not {0}.", text);
+
+            return;
+        }
+
+        String key = text.substring(0, separator);
+        String value = text.substring(separator + 1);
+        SettingDefinition<?> definition = schema.findDefinition(key);
+
+        if (definition == null) {
+            problems.add(ProblemCode.VALUES_SYNTAX, SETTINGS_SUBJECT, "{0} is not one of the settings {1}.",
+                         key, schema.getDefinitions().stream().map(SettingDefinition::getName).toList());
+
+            return;
+        }
+
+        SettingType type = definition instanceof ListSetting<?> list ? list.getElement().getType() : definition.getType();
+
+        // SettingArgumentsUtils reads a boolean option with another value as true and the value as a separate argument.
+        if (type == SettingType.BOOLEAN && !value.equals(Boolean.toString(true)) && !value.equals(Boolean.toString(false))) {
+            problems.add(ProblemCode.VALUE_TYPE, key, "Expected {0}.", type.getExpectation());
+
+            return;
+        }
+
+        if ((type == SettingType.DIRECTORY || type == SettingType.FILE) && !value.isBlank()) {
+            try {
+                value = LocalPathUtils.parse(workingFolder.resolve(value).toAbsolutePath().toString()).toString();
+                places.add(type == SettingType.DIRECTORY ? Permission.ofReadFolder(value) : Permission.ofReadFile(value));
+            } catch (IllegalArgumentException exception) {
+                problems.add(ProblemCode.VALUE_TYPE, key, "Expected {0}: {1}", type.getExpectation(), exception.getMessage());
+
+                return;
+            }
+        }
+
+        arguments.add(OPTION_PREFIX + key);
+        arguments.add(value);
     }
 
 

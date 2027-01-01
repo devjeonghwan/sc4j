@@ -93,7 +93,7 @@ public final class ScriptRefusalException extends RuntimeException {
      * @param name  the name of the property
      * @param value the value by the value rule of {@link ScriptMachine}, {@link ScriptNull#INSTANCE} for {@code null}
      * @return this instance for chaining
-     * @throws IllegalArgumentException if scripts cannot take the value
+     * @throws IllegalArgumentException if scripts do not accept the value
      */
     public @NotNull ScriptRefusalException setProperty(@NotNull String name, @NotNull Object value) {
         ScriptMachine.prepareHostValue(value);

@@ -47,8 +47,7 @@ final class ControlPress extends ControlOperation {
     }
 
     /**
-     * Returns whether the operation can advance the game. Such an operation does not start while a stopped advance is not done yet. The default is
-     * {@code false}.
+     * Returns whether the operation can advance the game. Such an operation does not start while a stopped advance is not done yet.
      *
      * @return {@code true} if the operation can advance the game, {@code false} otherwise
      */
@@ -91,7 +90,7 @@ final class ControlPress extends ControlOperation {
     }
 
     /**
-     * Aborts the operation after its connection closed or its start failed with an exception. The default does nothing.
+     * Aborts the operation after its connection closed or its start failed with an exception.
      * <p>
      * Stops the advance and holds the game.
      */
@@ -105,7 +104,7 @@ final class ControlPress extends ControlOperation {
     }
 
     /**
-     * Continues the started operation at the end of a frame. The default does nothing.
+     * Continues the started operation at the end of a frame.
      *
      * @param drawn {@code true} if the frame was drawn, {@code false} otherwise
      */

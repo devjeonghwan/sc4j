@@ -44,8 +44,6 @@ final class ControlOperations {
     }
 
     /**
-     * Returns whether an operation is pending, runs or was answered since the start of the last frame.
-     *
      * @return {@code true} if an operation is pending, runs or was answered since the start of the last frame, {@code false} otherwise
      */
     boolean isBusy() {

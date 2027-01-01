@@ -5,8 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
-import org.fogofwarlabs.sc4j.engine.client.text.Font;
-import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.client.text.FixedFontFixture;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -58,32 +57,7 @@ final class UiLayerTest {
     private static final float INSIDE_RECORDER = 10;
     private static final float OFF_RECORDER = 150;
 
-    private static final @NotNull Theme THEME = Theme.builder().set(Widget.FONT, new EmptyFont()).build();
-
-    /**
-     * Measures and draws nothing.
-     */
-    private static final class EmptyFont implements Font {
-        @Override
-        public int getLineHeight() {
-            return ROW_HEIGHT;
-        }
-
-        @Override
-        public @NotNull TextStyle getDefaultStyle() {
-            return TextStyle.DEFAULT;
-        }
-
-        @Override
-        public float measure(@NotNull CharSequence text, @NotNull TextStyle style) {
-            return 0;
-        }
-
-        @Override
-        public float draw(@NotNull Canvas canvas, @NotNull CharSequence text, float x, float y, int color, @NotNull TextStyle style) {
-            return x;
-        }
-    }
+    private static final @NotNull Theme THEME = Theme.builder().set(Widget.FONT, new FixedFontFixture(0, ROW_HEIGHT)).build();
 
     /**
      * Records the ids of the activated, changed and hovered widgets and the cancels of a layer, bound to every widget of its controller.

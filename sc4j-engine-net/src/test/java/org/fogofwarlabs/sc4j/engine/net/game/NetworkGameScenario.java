@@ -35,9 +35,15 @@ final class NetworkGameScenario {
     private static final int SESSION_ID = 0x5C4_0001;
 
     /**
-     * Gives the network games the scenario's game and commands.
+     * Provides the network games with the scenario's game and commands.
      */
     private final class ScenarioGames implements GameSource {
+        /**
+         * Creates a game of a setup in its start state, ready for its first tick. The caller closes the game ({@link Game#close()}).
+         *
+         * @param setup the setup
+         * @return the created {@link Game} instance
+         */
         @Override
         public @NotNull Game createGame(@NotNull GameSetup setup) {
             try {
@@ -47,6 +53,9 @@ final class NetworkGameScenario {
             }
         }
 
+        /**
+         * @return the command types of the games by id
+         */
         @Override
         public @NotNull CommandRegistry<? extends CommandType<?>> getCommands() {
             return NetworkGameScenario.this.lockstep.getCommands();

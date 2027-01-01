@@ -255,7 +255,7 @@ public final class NetworkGame<A> implements Closeable {
     }
 
     /**
-     * @return the desyncs that the game's session detects and the departures that it takes from its transport, this machine's included
+     * @return the events of the game's session: the desyncs it detects and the departures it takes from its transport, this machine's included
      */
     public @NotNull NetworkEvents getEvents() {
         return this.events;

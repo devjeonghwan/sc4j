@@ -735,7 +735,7 @@ final class RollbackSessionTest {
     }
 
     @Test
-    void a_long_game_with_growing_snapshots_holds_the_buffers_of_its_rollback_depth_and_creates_none_after_a_warm_up() throws IOException {
+    void growing_snapshots_reuse_the_buffers_of_the_rollback_depth_after_a_warm_up() throws IOException {
         List<RollbackGameScenario.Machine> machines = this.createGrowingMachines();
         long[] createdBuffers = new long[machines.size()];
 

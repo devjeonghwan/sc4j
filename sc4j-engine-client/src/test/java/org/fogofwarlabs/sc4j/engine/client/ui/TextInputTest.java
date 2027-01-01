@@ -4,10 +4,8 @@ import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
 import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
-import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
-import org.fogofwarlabs.sc4j.engine.client.text.Font;
-import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.client.text.FixedFontFixture;
 import org.fogofwarlabs.sc4j.engine.client.ui.model.TextClipboardFixture;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.jetbrains.annotations.NotNull;
@@ -38,31 +36,6 @@ final class TextInputTest {
     private static final @NotNull String SUPPLEMENTARY = "😀";
 
     /**
-     * Measures every character as one width and draws nothing.
-     */
-    private static final class FixedFont implements Font {
-        @Override
-        public int getLineHeight() {
-            return LINE_HEIGHT;
-        }
-
-        @Override
-        public @NotNull TextStyle getDefaultStyle() {
-            return TextStyle.DEFAULT;
-        }
-
-        @Override
-        public float measure(@NotNull CharSequence text, @NotNull TextStyle style) {
-            return text.length() * CHARACTER_WIDTH;
-        }
-
-        @Override
-        public float draw(@NotNull Canvas canvas, @NotNull CharSequence text, float x, float y, int color, @NotNull TextStyle style) {
-            return x + this.measure(text, style);
-        }
-    }
-
-    /**
      * Holds a focused text input in a layer of a stack with a clipboard and the texts it reported.
      */
     private static final class Field {
@@ -80,7 +53,7 @@ final class TextInputTest {
         private final @NotNull List<@NotNull String> reported;
 
         private Field(int shownCharacters, @NotNull String text) {
-            Theme theme = Theme.builder().set(Widget.FONT, new FixedFont()).set(TextInput.TEXT_INSET, INSET).build();
+            Theme theme = Theme.builder().set(Widget.FONT, new FixedFontFixture(CHARACTER_WIDTH, LINE_HEIGHT)).set(TextInput.TEXT_INSET, INSET).build();
             UiLayer layer = new UiLayer("field", theme, true);
             float width = shownCharacters * CHARACTER_WIDTH + 2 * INSET + FieldSkinUtils.CARET_WIDTH;
 

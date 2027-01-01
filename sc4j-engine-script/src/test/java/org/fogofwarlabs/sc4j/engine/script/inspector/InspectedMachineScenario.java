@@ -98,8 +98,7 @@ final class InspectedMachineScenario implements AutoCloseable {
 
         /**
          * Called when the debugger pauses the machine, on the thread of the machine and before the connections receive the pause. A breakpoint whose
-         * condition is {@code false} does not pause. The call of the machine continues after the pause, so its duration includes the pause. The
-         * default does nothing.
+         * condition is {@code false} does not pause. The call of the machine continues after the pause, so its duration includes the pause.
          */
         @Override
         public void onPaused() {

@@ -47,7 +47,7 @@ final class ControlAction extends ControlOperation {
     }
 
     /**
-     * Returns whether the start of the operation cancels the pending operations that were added before it. The default is {@code false}.
+     * Returns whether the start of the operation cancels the pending operations that were added before it.
      *
      * @return {@code true} if the start cancels the pending operations, {@code false} otherwise
      */

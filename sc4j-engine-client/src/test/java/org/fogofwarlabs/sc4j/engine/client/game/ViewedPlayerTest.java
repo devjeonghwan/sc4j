@@ -9,11 +9,9 @@ import org.fogofwarlabs.sc4j.engine.client.display.DisplayScale;
 import org.fogofwarlabs.sc4j.engine.client.display.UiSurface;
 import org.fogofwarlabs.sc4j.engine.client.hud.ResourceDisplay;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
-import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.Texture;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
-import org.fogofwarlabs.sc4j.engine.client.text.Font;
-import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.client.text.FixedFontFixture;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.view.GameView;
 import org.fogofwarlabs.sc4j.engine.client.world.layer.RecordingCanvas;
@@ -56,56 +54,6 @@ final class ViewedPlayerTest {
     private static final int PICK_OFFSET = 4;
 
     /**
-     * Measures nothing and draws nothing.
-     */
-    private static final class EmptyFont implements Font {
-        /**
-         * @return the distance between the tops of two lines in font units (times the style's scale on the canvas)
-         */
-        @Override
-        public int getLineHeight() {
-            return LINE_HEIGHT;
-        }
-
-        /**
-         * @return the style of the forms without one: the font's own colour codes and kerning at one canvas unit per font unit
-         */
-        @Override
-        public @NotNull TextStyle getDefaultStyle() {
-            return TextStyle.DEFAULT;
-        }
-
-
-        /**
-         * Measures how far the pen moves over a line in a style.
-         *
-         * @param text  the line, without line breaks
-         * @param style the style: its colour codes do not advance, its kerning and scale apply
-         * @return the advance of the line in canvas units
-         */
-        @Override
-        public float measure(@NotNull CharSequence text, @NotNull TextStyle style) {
-            return 0;
-        }
-
-        /**
-         * Draws a line in a style. The pen starts at {@code x} and moves by each advance times the style's scale, in canvas units.
-         *
-         * @param canvas the canvas that draws, between its {@link Canvas#begin} and {@link Canvas#end}
-         * @param text   the line, without line breaks
-         * @param x      the left edge of the pen in canvas units
-         * @param y      the line top in canvas units
-         * @param color  the packed {@code 0xRRGGBBAA} colour the line starts in
-         * @param style  the style of the line
-         * @return the pen position after the line
-         */
-        @Override
-        public float draw(@NotNull Canvas canvas, @NotNull CharSequence text, float x, float y, int color, @NotNull TextStyle style) {
-            return x;
-        }
-    }
-
-    /**
      * A unit layer that draws nothing and holds the sighting memory set on it.
      */
     private static final class MemoryLayer implements WorldLayer {
@@ -123,7 +71,7 @@ final class ViewedPlayerTest {
 
     private static @NotNull GameScreen createScreen(@NotNull SkirmishSessionScenario skirmish, SightingMemory.@NotNull Builder memory,
                                                     @NotNull WorldLayer unitLayer) {
-        return new GameScreen.Builder(skirmish.getSession(), skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT), new UiLayerStack(), new EmptyFont(),
+        return new GameScreen.Builder(skirmish.getSession(), skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT), new UiLayerStack(), new FixedFontFixture(0, LINE_HEIGHT),
                                       new SquareProjection(), type -> type.getId().getName(), Locale.ENGLISH)
                 .setUnitLayer(unitLayer)
                 .setSightingMemory(memory)
@@ -152,7 +100,7 @@ final class ViewedPlayerTest {
         skirmish.runTicks(TICKS);
 
         try (GameScreen screen = SkirmishSessionScenario.createScreen(session, view, new ImageCanvas(WIDTH, HEIGHT), new UiLayerStack(),
-                                                                      new EmptyFont())) {
+                                                                      new FixedFontFixture(0, LINE_HEIGHT))) {
             ResourceDisplay resources = screen.getHud().findResourceDisplay();
 
             Assertions.assertNotNull(local);
@@ -192,7 +140,7 @@ final class ViewedPlayerTest {
 
         skirmish.runTicks(TICKS);
 
-        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, view, canvas, new UiLayerStack(), new EmptyFont())) {
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, view, canvas, new UiLayerStack(), new FixedFontFixture(0, LINE_HEIGHT))) {
             screen.draw(surface);
 
             fogTextures = canvas.getUploadedTextures().stream()

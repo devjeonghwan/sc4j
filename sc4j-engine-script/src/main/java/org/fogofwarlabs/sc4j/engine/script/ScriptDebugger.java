@@ -648,7 +648,7 @@ public final class ScriptDebugger {
      * @param arguments   the arguments: values of this debugger, or host values as {@link ScriptMachine#call} takes them
      * @return the result of the function, or the value it or the compilation threw
      * @throws ScriptException          if the memory or the budget runs out
-     * @throws IllegalArgumentException if an argument is a released value or a value that scripts cannot take
+     * @throws IllegalArgumentException if an argument is a released value or a value that scripts do not accept
      * @throws IllegalStateException    if the machine is closed or waits for a restored snapshot
      */
     public @NotNull ScriptDebugResult callFunction(@NotNull String declaration, @Nullable ScriptDebugValue thisValue,

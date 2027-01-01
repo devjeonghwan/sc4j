@@ -102,7 +102,7 @@ final class ScriptInspectorDomainTest {
          * @param webSocket the {@link WebSocket} that is connected
          */
         @Override
-        public void onOpen(WebSocket webSocket) {
+        public void onOpen(@NotNull WebSocket webSocket) {
             // readAnswers requests each part.
         }
 
@@ -115,7 +115,7 @@ final class ScriptInspectorDomainTest {
          * @return a {@link CompletionStage} that completes when the data may be reclaimed, or {@code null} if it may be reclaimed immediately
          */
         @Override
-        public @Nullable CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
+        public @Nullable CompletionStage<?> onText(@NotNull WebSocket webSocket, @NotNull CharSequence data, boolean last) {
             this.parts.add(last ? data + END_OF_MESSAGE : data.toString());
 
             return null;
@@ -390,7 +390,7 @@ final class ScriptInspectorDomainTest {
         WebSocket silent = HttpClient.newHttpClient().newWebSocketBuilder()
                                      .buildAsync(URI.create(this.inspector.findSocketUrl()), new WebSocket.Listener() {
                                          @Override
-                                         public void onOpen(WebSocket webSocket) {
+                                         public void onOpen(@NotNull WebSocket webSocket) {
                                          }
                                      })
                                      .join();

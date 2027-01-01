@@ -11,8 +11,7 @@ import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
-import org.fogofwarlabs.sc4j.engine.client.text.Font;
-import org.fogofwarlabs.sc4j.engine.client.text.TextStyle;
+import org.fogofwarlabs.sc4j.engine.client.text.FixedFontFixture;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayerStack;
 import org.fogofwarlabs.sc4j.engine.client.ui.theme.Theme;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
@@ -124,31 +123,6 @@ final class WaitingDialogTest {
         }
     }
 
-    /**
-     * Measures {@value #CHARACTER_WIDTH} per character and draws nothing.
-     */
-    private static final class FixedFont implements Font {
-        @Override
-        public int getLineHeight() {
-            return LINE_HEIGHT;
-        }
-
-        @Override
-        public @NotNull TextStyle getDefaultStyle() {
-            return TextStyle.DEFAULT;
-        }
-
-        @Override
-        public float measure(@NotNull CharSequence text, @NotNull TextStyle style) {
-            return text.length() * CHARACTER_WIDTH;
-        }
-
-        @Override
-        public float draw(@NotNull Canvas canvas, @NotNull CharSequence text, float x, float y, int color, @NotNull TextStyle style) {
-            return x + this.measure(text, style);
-        }
-    }
-
     private static @NotNull GameSession createNetworkSession(@NotNull SkirmishSessionScenario skirmish, @NotNull LockstepTransport transport,
                                                              @NotNull LockstepPeer remote) {
         Game game = skirmish.getSession().getGame();
@@ -170,7 +144,7 @@ final class WaitingDialogTest {
     private static @NotNull GameScreen createScreenOfDialog(@NotNull GameSession session, @NotNull SkirmishSessionScenario skirmish,
                                                             @NotNull Canvas canvas, @NotNull UiLayerStack layers,
                                                             @NotNull List<@NotNull WaitingDialog> created) {
-        return new GameScreen.Builder(session, skirmish.getView(), canvas, layers, new FixedFont(), new SquareProjection(),
+        return new GameScreen.Builder(session, skirmish.getView(), canvas, layers, new FixedFontFixture(CHARACTER_WIDTH, LINE_HEIGHT), new SquareProjection(),
                                       type -> type.getId().getName(), Locale.ENGLISH)
                 .setWaitingDialog(context -> {
                     SessionStatus network = context.getSession().findNetworkStatus();
@@ -205,7 +179,7 @@ final class WaitingDialogTest {
         GameSession session = createNetworkSession(skirmish, new StalledTransport(), new LockstepPeer(1));
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
-        try (GameScreen screen = new GameScreen.Builder(session, skirmish.getView(), canvas, new UiLayerStack(), new FixedFont(),
+        try (GameScreen screen = new GameScreen.Builder(session, skirmish.getView(), canvas, new UiLayerStack(), new FixedFontFixture(CHARACTER_WIDTH, LINE_HEIGHT),
                                                         new SquareProjection(), type -> type.getId().getName(), Locale.ENGLISH)
                 .setWaitingDialog(context -> Assertions.fail("The factory of the dialog is not called."))
                 .setWaitingDialogShown(false)
@@ -227,8 +201,8 @@ final class WaitingDialogTest {
         UiLayerStack layers = new UiLayerStack();
 
         try (GameScreen localScreen = SkirmishSessionScenario.createScreen(skirmish.getSession(), skirmish.getView(), canvas,
-                                                                           new UiLayerStack(), new FixedFont());
-             GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, layers, new FixedFont())) {
+                                                                           new UiLayerStack(), new FixedFontFixture(CHARACTER_WIDTH, LINE_HEIGHT));
+             GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, layers, new FixedFontFixture(CHARACTER_WIDTH, LINE_HEIGHT))) {
             WaitingDialog dialog = screen.findWaitingDialog();
 
             Assertions.assertNull(localScreen.findWaitingDialog(), "a local game has no waiting dialog");
@@ -302,7 +276,7 @@ final class WaitingDialogTest {
         GameSession session = createNetworkSession(skirmish, transport, remote);
         ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
 
-        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new FixedFont())) {
+        try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), new FixedFontFixture(CHARACTER_WIDTH, LINE_HEIGHT))) {
             WaitingDialog dialog = screen.findWaitingDialog();
             Minimap minimap = Assertions.assertInstanceOf(Minimap.class, screen.getHud().findMinimapDisplay());
             Camera camera = screen.getCamera();
@@ -355,7 +329,7 @@ final class WaitingDialogTest {
         HudArea area = new HudArea(HudHitShape.RECTANGLE, presses);
 
         try (GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), new ImageCanvas(WIDTH, HEIGHT),
-                                                                      layers, new FixedFont())) {
+                                                                      layers, new FixedFontFixture(CHARACTER_WIDTH, LINE_HEIGHT))) {
             WaitingDialog dialog = screen.findWaitingDialog();
             HudLayer hud = screen.getHud();
 

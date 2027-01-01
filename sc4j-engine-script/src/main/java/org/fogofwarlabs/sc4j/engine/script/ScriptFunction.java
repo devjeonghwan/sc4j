@@ -19,7 +19,7 @@ public interface ScriptFunction {
      * their order. A thrown {@link ScriptException} becomes an error that the script can catch, of the type of its error name
      * ({@link ScriptErrorType}, else {@code Error}) with its message, except a {@link ScriptTrapException} of a nested call, which traps the
      * calling code too. A thrown {@link ScriptRefusalException} becomes an error of its type with its message and its properties. Any other
-     * exception, also for a result that scripts cannot take, traps the calling code ({@link ScriptTrapException} with it as the cause), except a
+     * exception, also for a result that scripts do not accept, traps the calling code ({@link ScriptTrapException} with it as the cause), except a
      * {@link RuntimeException} that a function of a script namespace throws, which becomes an {@code Error} ({@link ScriptNamespace}). When a
      * nested call met an error that no catch of the script stops, such as the step limit or running out of memory, the calling code ends with
      * the same error, whatever the function returns or throws.

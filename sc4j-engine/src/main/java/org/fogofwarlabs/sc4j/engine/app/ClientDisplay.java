@@ -26,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
  * The frame limit in effect is the one of the current scene's frame context ({@link #getFrameContext}, set by the client each frame from
  * {@link ClientScene#getFrameContext}). A mod or a scene may override the display mode, the vertical sync and the frame limit
  * ({@link #setDisplayModeOverride}, {@link #setVsyncOverride}, {@link #setFrameLimitOverride}), for example to open a run in a window, to
- * throttle its drawing or to draw unpaced during a load: an override applies at once, leaves the saved settings as they are and stays until it
+ * throttle its drawing or to draw unpaced during a load: an override applies at once, does not change the saved settings and stays until it
  * is lifted with {@code null}. The values in effect are {@link #getAppliedDisplayMode}, {@link #getAppliedVsync} and
  * {@link #getAppliedFrameLimit}.
  */

@@ -1632,7 +1632,7 @@ Exceptions of a function:
 | Another `RuntimeException` | In a namespace of the scripts: an `Error` with the path of the function and the message, for example `game.unit.getHealth failed: ...`. It is logged once for each function and machine. In a host namespace: the call traps. |
 | An `Error` of Java | The call traps. |
 
-A result that scripts cannot take also traps the call, in both kinds of namespaces.
+A result that scripts do not accept also traps the call, in both kinds of namespaces.
 
 #### 2.7.7 Script console
 

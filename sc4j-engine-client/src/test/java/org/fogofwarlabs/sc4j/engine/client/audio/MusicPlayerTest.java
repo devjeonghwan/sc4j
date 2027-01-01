@@ -21,6 +21,49 @@ final class MusicPlayerTest {
     private static final long START = 1000;
 
     /**
+     * Records whether it was released and holds no samples.
+     */
+    private static final class TestBuffer implements AudioBuffer {
+        private boolean released;
+
+        private TestBuffer() {
+            this.released = false;
+        }
+
+        /**
+         * @return the number of sample frames per second
+         */
+        @Override
+        public int getSampleRate() {
+            return SAMPLE_RATE;
+        }
+
+        /**
+         * @return the number of channels
+         */
+        @Override
+        public int getChannelCount() {
+            return 1;
+        }
+
+        /**
+         * @return the number of sample frames
+         */
+        @Override
+        public int getFrameCount() {
+            return FRAMES;
+        }
+
+        /**
+         * Records the release.
+         */
+        @Override
+        public void release() {
+            this.released = true;
+        }
+    }
+
+    /**
      * Gives a volume the test sets.
      */
     private static final class TestVolume implements VolumeSource {
@@ -198,6 +241,17 @@ final class MusicPlayerTest {
             Assertions.assertFalse(player.isPlaying());
             Assertions.assertTrue(track.isClosed());
         }
+    }
+
+    @Test
+    void player_without_a_channel_releases_the_buffer_of_a_track() {
+        TestBuffer track = new TestBuffer();
+        MusicPlayer player = new MusicPlayer(null, null);
+
+        player.play(track, false);
+
+        Assertions.assertFalse(player.isActive());
+        Assertions.assertTrue(track.released);
     }
 
     @Test

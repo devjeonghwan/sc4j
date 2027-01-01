@@ -3280,7 +3280,7 @@ An install holds `launcher/`, `runtime/`, `mods/` and, once used, `userdata/`.
 
 A mod built for 0.4.0 is built again for 0.5.0: set `sc4jVersion`, fix what the compiler and `checkMod` report, and rebuild the mods it requires first.
 
-A method that may return `null` is now named `find…`, and one that never does `get…`: where the compiler misses a `get…` that is not in the tables, the same method is there as `find…`.
+A method that may return `null` is now named `find…`, and one that never does `get…`: where the compiler misses a `get…` that is not in the tables, the same method is there as `find…`. This also holds for the methods that a mod implements, for example `TriggerContext.findCurrentPlayer()`.
 
 Files, network and the run:
 
@@ -3288,6 +3288,9 @@ Files, network and the run:
 |---|---|
 | `java.nio.file.Path`, `Files` in the mod's code and in engine calls | `LocalFile`, `LocalFolder` (`base.file`) |
 | `install.ModFiles` with `Path` | `engine.mod.ModFiles` with `LocalFile` and `LocalFolder` |
+| `ModFiles.getStorageDirectory()`, `getMapsDirectory()`, `getReplaysDirectory()` | `getStorageFolder()`, `getMapsFolder()`, `getReplaysFolder()` |
+| `Files.createTempDirectory(prefix)` in the mod's code | a folder in `ModFiles.getCacheFolder()` |
+| `AtomicFileUtils.write(path, bytes)`, `TaskOutputUtils.writeFile(path, bytes)` | `LocalFile.write(bytes)` |
 | `SettingKey.of(key, Path.class)` for a `directory` or `file` setting | `SettingKey.of(key, String.class)`, then `ModFiles.getFolder(path)` or `getFile(path)` |
 | `ModContext.getArguments()` as `List<String>` | `ProgramArguments` (`getTexts()`) |
 | `HeadlessTask`, `ModRegistration.registerHeadlessTask(task)` | `ModTask`, `registerTask(task)` |
@@ -3297,6 +3300,7 @@ Files, network and the run:
 | a tool's run refused without a required setting | the tool runs and checks `SettingValues.hasValue(key)` |
 | settings changed by a tool saved | not saved |
 | `TaskArguments` | `ProgramArguments.parseOptions`, `ProgramOptions` |
+| `TaskArguments.findPath(option)` | `ProgramOptions.findFile(option)` for a file to read, `findSaveFile(option)` for a file to write |
 | `RuntimeStarter.createCommand(arguments)` | `RuntimeStarter.start(arguments)`, `StartedRuntime` |
 | `InputEvent.getFiles()` with `Path`, `Widget.handleFilesDropped(files)` | `getFiles()` and `getFolders()`, `handleFilesDropped(files, folders)` |
 | `InetSocketAddress` | `NetworkAddress` (`net`) |
@@ -3323,7 +3327,7 @@ Games, replays and saved games:
 | `ModRun.getSaveFormats()`, `writeSave(...)`, `readSave(file)` | `ModRun.getSaves()` (`GameFileLibrary`) |
 | `engine.app.ReplayLibrary`, `GameFileListUtils` | `engine.file.GameFileLibrary`, `AutomaticReplay` |
 | `StandardClient.getReplays()`, `storeReplay(recording)` | `ModRun.getReplays()`, `AutomaticReplay` |
-| `engine.app.GameFileEntry` | `engine.file.GameFileEntry` |
+| `engine.app.GameFileEntry`, `getPath()` | `engine.file.GameFileEntry`, `getFile()` |
 | `StartDataKey`, `MapDataKey` | `engine.content.type.DataKey` |
 | a game the mod created and forgot | `Game.close()` once it is no longer used |
 | `SystemRegistry.useDefault(key, factory)` | `SystemKey.of(name, type, factory)` |
@@ -3340,6 +3344,7 @@ Network games and the client:
 | 0.4.0 | 0.5.0 |
 |---|---|
 | `LobbyChatLine` | `RoomChatLine` |
+| `BeaconLinkSession.getObservedAddress()` to check the registration | `isRegistered()` |
 | `GameChat.createLocalLine(text)`, `receive()` as `String`, `sendTo` as `boolean` | the `RoomChatLine` that `send`, `sendTo` and `receive` return |
 | `getRoundTripMillis(peer)`, `UNKNOWN_ROUND_TRIP`, `ParticipantChannel.getDelayMillis()`, `UNKNOWN_DELAY` | `getLatencyEstimate(peer)`, `getLatencyEstimate()` |
 | a video clip in another format, such as MP4 | a WebM or Matroska clip |
@@ -3363,7 +3368,7 @@ Network games and the client:
 | `SimulationWatchdog`, `setStallListener(listener)` | `SceneClient.getTickWatch()`, `addListener(listener)` (`TickWatch.Listener`) |
 | `engine.client.world.layer.TerrainLayer` | `GroundLayer` |
 | `new CameraCommands(camera, scroll)` | also receives the `CameraControl` that the camera commands move |
-| `AudioMixer.createMusicChannel(bus)` | `createMusicChannel(bus, decoder)` |
+| `AudioMixer.createMusicChannel(bus)` | `createMusicChannel(bus, decoder)`; the `decoder` is the `Executor` that decodes streamed tracks, for example `client.getWork().getBackground()` |
 | `VideoStream.readAudio(time)` as `byte[]` | the `SoundClip` that `readAudio` returns |
 | `Console.getLines()`, `MessageLog.getLines()`, `getLine(index)` as `String` | the `StyledText` that they return; `MessageLog.getTexts()` for the plain texts |
 | a `MessageDisplay` of the mod's own | implements `addMessage(StyledText)` |

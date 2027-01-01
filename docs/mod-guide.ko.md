@@ -3280,7 +3280,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 
 0.4.0용으로 만든 모드는 0.5.0으로 다시 빌드합니다: `sc4jVersion`을 정하고, 컴파일러와 `checkMod`가 알려 주는 것을 고칩니다. 그 모드가 요구하는 모드를 먼저 다시 빌드합니다.
 
-`null`을 돌려줄 수 있는 메서드의 이름은 이제 `find…`이고, 그렇지 않은 메서드는 `get…`입니다. 컴파일러가 찾지 못하는 `get…`이 아래 표에 없으면, 같은 메서드가 `find…`라는 이름으로 있습니다.
+`null`을 돌려줄 수 있는 메서드의 이름은 이제 `find…`이고, 그렇지 않은 메서드는 `get…`입니다. 컴파일러가 찾지 못하는 `get…`이 아래 표에 없으면, 같은 메서드가 `find…`라는 이름으로 있습니다. 모드가 구현하는 메서드도 같습니다(예: `TriggerContext.findCurrentPlayer()`).
 
 파일, 네트워크, 실행:
 
@@ -3288,6 +3288,9 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 |---|---|
 | 모드 코드와 엔진 호출의 `java.nio.file.Path`, `Files` | `LocalFile`, `LocalFolder` (`base.file`) |
 | `Path`를 쓰는 `install.ModFiles` | `LocalFile`과 `LocalFolder`를 쓰는 `engine.mod.ModFiles` |
+| `ModFiles.getStorageDirectory()`, `getMapsDirectory()`, `getReplaysDirectory()` | `getStorageFolder()`, `getMapsFolder()`, `getReplaysFolder()` |
+| 모드 코드의 `Files.createTempDirectory(prefix)` | `ModFiles.getCacheFolder()` 안의 폴더 |
+| `AtomicFileUtils.write(path, bytes)`, `TaskOutputUtils.writeFile(path, bytes)` | `LocalFile.write(bytes)` |
 | `directory`나 `file` 설정의 `SettingKey.of(key, Path.class)` | `SettingKey.of(key, String.class)`와 `ModFiles.getFolder(path)`나 `getFile(path)` |
 | `List<String>`인 `ModContext.getArguments()` | `ProgramArguments` (`getTexts()`) |
 | `HeadlessTask`, `ModRegistration.registerHeadlessTask(task)` | `ModTask`, `registerTask(task)` |
@@ -3297,6 +3300,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | 필수 설정이 없으면 거부되던 도구 실행 | 도구가 돌며 `SettingValues.hasValue(key)`로 검사 |
 | 저장되던, 도구가 바꾼 설정 | 저장하지 않음 |
 | `TaskArguments` | `ProgramArguments.parseOptions`, `ProgramOptions` |
+| `TaskArguments.findPath(option)` | 읽을 파일은 `ProgramOptions.findFile(option)`, 쓸 파일은 `findSaveFile(option)` |
 | `RuntimeStarter.createCommand(arguments)` | `RuntimeStarter.start(arguments)`, `StartedRuntime` |
 | `Path`를 주는 `InputEvent.getFiles()`, `Widget.handleFilesDropped(files)` | `getFiles()`와 `getFolders()`, `handleFilesDropped(files, folders)` |
 | `InetSocketAddress` | `NetworkAddress` (`net`) |
@@ -3323,7 +3327,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | `ModRun.getSaveFormats()`, `writeSave(...)`, `readSave(file)` | `ModRun.getSaves()` (`GameFileLibrary`) |
 | `engine.app.ReplayLibrary`, `GameFileListUtils` | `engine.file.GameFileLibrary`, `AutomaticReplay` |
 | `StandardClient.getReplays()`, `storeReplay(recording)` | `ModRun.getReplays()`, `AutomaticReplay` |
-| `engine.app.GameFileEntry` | `engine.file.GameFileEntry` |
+| `engine.app.GameFileEntry`, `getPath()` | `engine.file.GameFileEntry`, `getFile()` |
 | `StartDataKey`, `MapDataKey` | `engine.content.type.DataKey` |
 | 모드가 만들고 그냥 버린 게임 | 다 쓴 뒤 `Game.close()` |
 | `SystemRegistry.useDefault(key, factory)` | `SystemKey.of(name, type, factory)` |
@@ -3340,6 +3344,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | 0.4.0 | 0.5.0 |
 |---|---|
 | `LobbyChatLine` | `RoomChatLine` |
+| 등록 여부를 확인하는 `BeaconLinkSession.getObservedAddress()` | `isRegistered()` |
 | `GameChat.createLocalLine(text)`, `String`을 주는 `receive()`, `boolean`을 주는 `sendTo` | `send`, `sendTo`, `receive`가 돌려주는 `RoomChatLine` |
 | `getRoundTripMillis(peer)`, `UNKNOWN_ROUND_TRIP`, `ParticipantChannel.getDelayMillis()`, `UNKNOWN_DELAY` | `getLatencyEstimate(peer)`, `getLatencyEstimate()` |
 | MP4 같은 다른 형식의 동영상 | WebM이나 Matroska 동영상 |
@@ -3363,7 +3368,7 @@ SC4J.bat tool --allow write-folder=C:\Export my-mod export
 | `SimulationWatchdog`, `setStallListener(listener)` | `SceneClient.getTickWatch()`, `addListener(listener)`(`TickWatch.Listener`) |
 | `engine.client.world.layer.TerrainLayer` | `GroundLayer` |
 | `new CameraCommands(camera, scroll)` | 카메라 명령이 움직이는 `CameraControl`도 받음 |
-| `AudioMixer.createMusicChannel(bus)` | `createMusicChannel(bus, decoder)` |
+| `AudioMixer.createMusicChannel(bus)` | `createMusicChannel(bus, decoder)`. `decoder`는 스트리밍하는 곡을 디코딩하는 `Executor`입니다(예: `client.getWork().getBackground()`) |
 | `byte[]`를 주는 `VideoStream.readAudio(time)` | `readAudio`가 돌려주는 `SoundClip` |
 | `String`을 주는 `Console.getLines()`, `MessageLog.getLines()`, `getLine(index)` | 같은 메서드가 돌려주는 `StyledText`. 일반 텍스트는 `MessageLog.getTexts()` |
 | 모드 자신의 `MessageDisplay` | `addMessage(StyledText)`를 구현 |

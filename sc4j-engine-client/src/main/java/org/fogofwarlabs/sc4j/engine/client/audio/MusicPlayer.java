@@ -244,7 +244,8 @@ public final class MusicPlayer implements AutoCloseable {
     }
 
     /**
-     * Plays a buffered track on the channel ({@link MusicChannel#play(AudioBuffer, boolean)}) and ends a running fade-out at full level.
+     * Plays a buffered track on the channel ({@link MusicChannel#play(AudioBuffer, boolean)}) and ends a running fade-out at full level. The
+     * player owns the buffer; without a channel it releases the buffer.
      *
      * @param track the samples of the whole track
      * @param loop  whether the track repeats
@@ -254,6 +255,8 @@ public final class MusicPlayer implements AutoCloseable {
         MusicChannel output = this.channel;
 
         if (output == null) {
+            track.release();
+
             return;
         }
 

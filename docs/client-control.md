@@ -144,6 +144,7 @@ Each participant of a network game is its own client. A program that controls se
 - The mod defines the waiting dialog and its times. In the dialog of the engine a participant appears after 2 seconds. A connected participant can be dropped after 20 seconds, a disconnected one as soon as it appears; a disconnected one is dropped without a click after 60 seconds.
 - If the other participants drop this client, its game ends with the reason `dropped` (section 7), and a running advance stops with `ended`. A held client can detect this only during its next advance.
 - Send `Game.advance` with the same number of ticks to all controlled clients before you wait for a response. If only one client is advanced, it waits for the others.
+- An advance runs no tick after the game of its client ended, for example because its player lost. The other participants then wait for this client. Send it `Game.quit`.
 - A participant without a control port follows its host time. It waits while another participant is held, and its user can drop that participant when the game permits it.
 - In a game that runs ticks before all commands arrived (rollback), the last ticks are predictions. The client corrects them when the commands arrive, also while it is held, so the state and the state hash of a tick can change. The condition of an advance and the listeners of `control.on("tick", ...)` see the predicted state, and a corrected tick is reported again.
 
@@ -326,7 +327,7 @@ Parameters of `Game.ended`:
 | `tick` | the number of ticks that the game ran; `0` for a game that could not start |
 | `details` | an object with texts, numbers and booleans. A decided game with a local player has `result`: `victory`, `defeat` or `draw`. A game with the reason `stalled` has `millis`: the time limit. The mod can add values |
 
-`Game.ended` is sent once per game, and again when a replay that went back before its end ends again. It is sent before the response to the advance that it stopped. The outcome of a network game is sent when the game is left, or when the other participants drop this client.
+`Game.ended` is sent once per game, and again when a replay that went back before its end ends again. It is sent before the response to the advance that it stopped. The outcome of a network game is sent when the game is left, when the other participants drop this client, or earlier if the mod ends the game when it is decided.
 
 Parameters of `Game.desynced` and `Game.departed`, the events of a network game:
 

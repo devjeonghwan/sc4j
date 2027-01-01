@@ -197,10 +197,12 @@ final class RuntimeSessionTest {
         InstallLayout install = createInstall(directory.resolve("install"), MANIFEST.formatted(EngineVersion.CURRENT, RecordingMod.class.getName()),
                                               true, true);
         Path foreign = Files.writeString(directory.resolve("foreign.bin"), "not a replay of this mod");
+        Path missing = directory.resolve("missing.sc4r");
 
         Assertions.assertEquals(RuntimeExitCode.CONFIGURATION_ERROR, run(install, "--replay", foreign.toString()));
         Assertions.assertTrue(readLog(install, MOD_ID).contains("is no replay of the mod"));
-        Assertions.assertEquals(RuntimeExitCode.CONFIGURATION_ERROR, run(install, "--replay", directory.resolve("missing.sc4r").toString()));
+        Assertions.assertEquals(RuntimeExitCode.CONFIGURATION_ERROR, run(install, "--replay", missing.toString()));
+        Assertions.assertTrue(readLog(install, MOD_ID).contains("The file does not exist: "));
         Assertions.assertFalse(Files.exists(install.getModLayout(MOD_ID).getStorageDirectory().resolve(RecordingTask.LAUNCH_FILE)));
     }
 

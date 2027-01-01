@@ -21,7 +21,8 @@ import java.util.function.LongSupplier;
  * <p>
  * The {@link TickWatch} of the client requests the end of a tick that exceeds its time limit ({@link SimulationControl#getTickTimeLimit()}).
  * <p>
- * The frames of an advance are not drawn, except its last one. Window input reaches the client only while the client time follows the host time
+ * The frames of an advance are not drawn, except its last one and, while its tick is delayed by other participants of a network game, one frame in
+ * each interval ({@link SimulationControl#isFrameDrawn()}). Window input reaches the client only while the client time follows the host time
  * ({@link WindowInputFilter}).
  */
 @ApiStatus.Internal
@@ -310,7 +311,8 @@ public final class ControlledFrameDriver implements FrameDriver {
      * Returns whether the frame is drawn. The result is valid between {@link #endUpdate()} and {@link #endFrame}.
      * <p>
      * A frame that {@link SimulationControl#isFrameDrawn()} excludes is not drawn, also if a picture is pending. Of the other frames, the one in
-     * which an advance stopped and those that a picture requires are drawn although a scene skipped them.
+     * which an advance stopped, those of a delayed tick ({@link SimulationControl#isTickDelayed()}) and those that a picture requires are drawn
+     * although a scene skipped them.
      *
      * @param skipped {@code true} if a scene skipped the drawing ({@link SceneClient#skipFrame()}), {@code false} otherwise
      * @return {@code true} if the frame is drawn, {@code false} otherwise
@@ -319,8 +321,9 @@ public final class ControlledFrameDriver implements FrameDriver {
     public boolean isFrameDrawn(boolean skipped) {
         SimulationAdvance advance = this.simulation.findAdvance();
         boolean advanceStopped = advance != null && advance.findStop() != null;
+        boolean skippable = !advanceStopped && !this.simulation.isTickDelayed() && !this.operations.isDrawRequired();
 
-        return this.simulation.isFrameDrawn() && (!skipped || advanceStopped || this.operations.isDrawRequired());
+        return this.simulation.isFrameDrawn() && !(skipped && skippable);
     }
 
     /**

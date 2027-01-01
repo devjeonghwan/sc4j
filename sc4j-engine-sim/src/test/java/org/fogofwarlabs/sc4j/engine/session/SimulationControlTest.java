@@ -46,6 +46,8 @@ final class SimulationControlTest {
     private static final int TICKS = 5;
     private static final int LOADING_FRAMES = 7;
     private static final int WAITING_FRAMES = 4;
+    private static final int DELAY_DRAW_FRAMES = 7;
+    private static final int DELAY_DRAWS = 3;
     private static final long TICK_TIME_LIMIT = 200L;
     private static final int REPLAY_TICKS = 6;
     private static final int SEEK_TICK = 4;
@@ -791,6 +793,58 @@ final class SimulationControlTest {
         Assertions.assertEquals(SimulationAdvance.Stop.TICKS, advance.findStop());
         Assertions.assertEquals(TICKS, loop.stage.getTick());
         Assertions.assertEquals(CLOCK_START + TICKS * TICK_MILLISECONDS, loop.time);
+    }
+
+    @Test
+    void the_frames_of_a_delayed_tick_are_drawn_at_an_interval() {
+        FrameLoop loop = new FrameLoop();
+        NetworkDriver driver = new NetworkDriver();
+        SimulationAdvance advance = new SimulationAdvance.Builder(TICKS).build();
+
+        loop.play(createNetwork(driver), createPacer());
+        loop.runFrame();
+        loop.control.advance(advance);
+
+        int drawnBefore = loop.drawnFrames;
+
+        // The turns of the other participants arrive after a short delay of each tick.
+        for (int tick = 1; tick < TICKS; tick++) {
+            driver.available = false;
+
+            for (int frame = 0; frame < WAITING_FRAMES; frame++) {
+                loop.runFrame();
+            }
+
+            driver.available = true;
+
+            loop.runFrame();
+        }
+
+        Assertions.assertEquals(TICKS - 1, advance.getTicksRun());
+        Assertions.assertEquals(drawnBefore, loop.drawnFrames, "a short delay draws no frame");
+
+        driver.available = false;
+
+        for (int draw = 1; draw <= DELAY_DRAWS; draw++) {
+            for (int frame = 0; frame < DELAY_DRAW_FRAMES; frame++) {
+                loop.runFrame();
+            }
+
+            Assertions.assertEquals(drawnBefore + draw - 1, loop.drawnFrames);
+
+            loop.runFrame();
+
+            Assertions.assertEquals(drawnBefore + draw, loop.drawnFrames, "one frame of each interval is drawn");
+        }
+
+        Assertions.assertNull(advance.findStop());
+
+        driver.available = true;
+
+        loop.runFrame();
+
+        Assertions.assertTrue(advance.isDone());
+        Assertions.assertEquals(drawnBefore + DELAY_DRAWS + 1, loop.drawnFrames, "the last frame of the advance is drawn");
     }
 
     @Test

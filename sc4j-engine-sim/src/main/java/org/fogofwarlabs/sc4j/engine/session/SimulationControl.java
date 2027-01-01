@@ -46,7 +46,9 @@ import java.util.concurrent.TimeUnit;
  * participant did not arrive, does not stop the advance. It is granted again in each frame, without more client time, until it runs or the advance
  * stops for another reason such as its time limit ({@link SimulationAdvance#getTimeLimit()}). The network session receives and answers the messages
  * of the other participants in each update of the scene, also while the game is held. {@link #isTickDelayed()} returns whether a granted tick did not
- * run. If the other participants dropped this client, the game ends ({@link SimulationEnd#DROPPED_REASON}), which stops the advance.
+ * run. While a tick is delayed, one frame in each {@value #DELAY_DRAW_INTERVAL_MILLISECONDS} ms of host time must be drawn ({@link #isFrameDrawn}),
+ * so the client can show for whom it waits. If the other participants dropped this client, the game ends ({@link SimulationEnd#DROPPED_REASON}),
+ * which stops the advance.
  * <p>
  * <b>Tick time limit.</b> The control stores the time limit of the ticks ({@link #getTickTimeLimit()}), which a {@link TickWatch} reads on its own
  * thread to request the end of a tick that exceeds it. A new limit applies from the next {@link #beginFrame} or {@link GameStage#show}.
@@ -63,6 +65,11 @@ public final class SimulationControl {
      * The value of {@link #setMaximumFrameTime} for no limit.
      */
     public static final long NO_FRAME_TIME_LIMIT = 0L;
+
+    /**
+     * The host time between two drawn frames of a delayed tick, and from the start of the delay to the first of them.
+     */
+    private static final long DELAY_DRAW_INTERVAL_MILLISECONDS = 100L;
 
     /**
      * Names the states of a {@link SimulationControl}.
@@ -158,6 +165,10 @@ public final class SimulationControl {
     private @Nullable SimulationAdvance advance;
     private boolean drawSkippable;
     private boolean tickDelayed;
+    /**
+     * The host time from which the next frame of a delayed tick is drawn.
+     */
+    private long delayDrawHostTime;
 
     private volatile long tickTimeLimit;
 
@@ -182,9 +193,10 @@ public final class SimulationControl {
         this.game    = null;
         this.holding = true;
 
-        this.advance       = null;
-        this.drawSkippable = false;
-        this.tickDelayed   = false;
+        this.advance           = null;
+        this.drawSkippable     = false;
+        this.tickDelayed       = false;
+        this.delayDrawHostTime = 0L;
 
         this.tickTimeLimit = SimulationAdvance.NO_TIME_LIMIT;
 
@@ -285,12 +297,14 @@ public final class SimulationControl {
 
     /**
      * Checks whether the frame must be drawn. The result is valid between {@link #endUpdate} and {@link #endFrame}. The drawing can be skipped
-     * only if an advance is still running after the update and the pacer of the shown game was updated in an earlier frame.
+     * only if an advance is still running after the update and the pacer of the shown game was updated in an earlier frame. While the tick of the
+     * advance is delayed ({@link #isTickDelayed()}), one frame in each {@value #DELAY_DRAW_INTERVAL_MILLISECONDS} ms of host time must be drawn, the
+     * first one this time after the start of the delay.
      *
      * @return {@code true} if the frame must be drawn, {@code false} otherwise
      */
     public boolean isFrameDrawn() {
-        return !this.drawSkippable || this.findRunningAdvance() == null;
+        return !this.drawSkippable || this.findRunningAdvance() == null || this.isDelayDrawDue();
     }
 
     /**
@@ -300,6 +314,13 @@ public final class SimulationControl {
         SimulationEnd known = this.stage.findEnd();
 
         return known != null && (this.game != null || !known.getReason().equals(SimulationEnd.LEFT_REASON));
+    }
+
+    /**
+     * Checks whether the tick of the frame is delayed and the time of the next drawn frame of the delay is reached.
+     */
+    private boolean isDelayDrawDue() {
+        return this.tickDelayed && this.clock.getHostTime() >= this.delayDrawHostTime;
     }
 
     private @Nullable SimulationAdvance findRunningAdvance() {
@@ -391,6 +412,10 @@ public final class SimulationControl {
     public long beginFrame(long hostTime) {
         PacedGame shown = this.game;
         SimulationAdvance running = this.findRunningAdvance();
+
+        if (!this.tickDelayed || this.isDelayDrawDue()) {
+            this.delayDrawHostTime = hostTime + DELAY_DRAW_INTERVAL_MILLISECONDS;
+        }
 
         this.drawSkippable = false;
         this.tickDelayed   = false;

@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.engine.app;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.render.Canvas;
 import org.fogofwarlabs.sc4j.engine.client.render.image.ImageCanvas;
 import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
@@ -25,15 +26,17 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Tests how the frame loop waits while an advance is delayed by the other participants of a network game.
+ * Tests how the frame loop waits and which frames are drawn while an advance is delayed by the other participants of a network game.
  */
 final class DelayedAdvanceTest {
     private static final int TICK_MILLISECONDS = 10;
@@ -41,14 +44,16 @@ final class DelayedAdvanceTest {
     private static final long LIMIT_SECONDS = 20L;
 
     /**
-     * Shows a network game without local player whose ticks run while {@link #available} is {@code true}.
+     * Shows a network game without local player whose ticks run while {@link #available} is {@code true}. The scene skips the drawing of each frame.
      */
     private static final class NetworkScene implements ClientScene, SimulationDriver {
         private final @NotNull Simulation simulation;
         private final @NotNull SimulationPacer pacer;
 
+        private @Nullable SceneClient client;
         private @Nullable GameSession session;
         private boolean available;
+        private int drawCount;
 
         private NetworkScene() {
             GameSetup setup = new GameSetup.Builder(new MapReference("empty", 0L, new byte[0])).build();
@@ -56,8 +61,10 @@ final class DelayedAdvanceTest {
             this.simulation = new Simulation(Game.create(new GameDefinition.Builder().build(), setup));
             this.pacer      = new SimulationPacer(TickRate.ofMilliseconds(TICK_MILLISECONDS));
 
+            this.client    = null;
             this.session   = null;
             this.available = false;
+            this.drawCount = 0;
         }
 
         @Override
@@ -82,6 +89,7 @@ final class DelayedAdvanceTest {
 
             GameSession opened = SessionFactory.createNetwork(context.getWork(), this, commands, null, null, null, new NetworkEvents());
 
+            this.client  = context;
             this.session = opened;
 
             context.getStage().show(opened, this.pacer);
@@ -90,10 +98,13 @@ final class DelayedAdvanceTest {
         @Override
         public void update(long time) {
             this.pacer.update(0, Objects.requireNonNull(this.session)::runTick);
+
+            Objects.requireNonNull(this.client).skipFrame();
         }
 
         @Override
         public void draw(@NotNull Canvas surface) {
+            this.drawCount++;
         }
 
         @Override
@@ -142,6 +153,52 @@ final class DelayedAdvanceTest {
 
                 Assertions.assertEquals(FrameDriver.Wait.NONE, driver.getWait(false), "the program can send its next request");
                 Assertions.assertEquals(1, client.getStage().getTick());
+            }
+        }
+    }
+
+    @Test
+    void skipped_frames_are_drawn_and_a_picture_is_answered_while_a_tick_is_delayed(@TempDir @NotNull Path storage) throws Exception {
+        ImageCanvas canvas = new ImageCanvas(ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+        LaunchRequest request = new LaunchRequest.Builder().setControlPort(0).build();
+        NetworkScene scene = new NetworkScene();
+        AtomicLong time = new AtomicLong();
+
+        try (ModHost host = ClientLaunchScenario.openHost(storage, List.of());
+             SceneClient client = ClientLaunchScenario.createClient(host, request, canvas)) {
+            client.start(started -> scene);
+
+            SimulationControl control = Objects.requireNonNull(client.findControl()).getSimulationControl();
+            int port = URI.create(Objects.requireNonNull(client.findControl()).getSocketUrl()).getPort();
+
+            try (DevToolsClientScenario program = DevToolsClientScenario.connect(port, () -> {
+                try {
+                    client.runFrame(time.addAndGet(TICK_MILLISECONDS), ClientLaunchScenario.WIDTH, ClientLaunchScenario.HEIGHT);
+                } catch (IOException exception) {
+                    throw Exceptions.newUncheckedIOException(exception);
+                }
+            })) {
+                long advance = program.post("Game.advance", Map.of("ticks", 1));
+
+                while (!control.isTickDelayed()) {
+                    Assertions.assertFalse(program.isAnswered(advance));
+                }
+
+                int drawCount = scene.drawCount;
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(LIMIT_SECONDS);
+
+                while (scene.drawCount == drawCount) {
+                    Assertions.assertTrue(System.nanoTime() < deadline, "a frame is drawn without a request for a picture");
+                    Assertions.assertFalse(program.isAnswered(advance));
+                }
+
+                Assertions.assertEquals(0L, program.call("Page.captureScreenshot", Map.of()).get("tick"));
+                Assertions.assertTrue(control.isTickDelayed());
+                Assertions.assertFalse(program.isAnswered(advance));
+
+                scene.available = true;
+
+                Assertions.assertEquals("ticks", DevToolsClientScenario.asObject(program.awaitAnswer(advance).get("result")).get("stoppedBy"));
             }
         }
     }

@@ -2391,8 +2391,12 @@ ClientFactory factory = client -> {
 
 - `SceneClient.findControl()`은 제어 포트가 있는 클라이언트의 `ClientControl`을 반환하고, 포트가 없으면 `null`을 반환합니다.
 - `addConsoleApi(api)`는 [`ScriptConsoleApi`](#277-스크립트-콘솔)의 함수를 스크립트 코드에 추가합니다. `ClientFactory`가 첫 씬을 만드는 동안에만 호출할 수 있습니다.
-- `sendScriptEvent(event, values...)`는 스크립트 코드가 `control.on(event, listener)`로 추가한 리스너를 호출합니다.
-- `addDomain(domain)`은 `ScriptInspectorDomain`([2.7.5절](#275-디버깅과-devtools))의 메서드를 추가하고, `sendEvent(domain, event, parameters)`는 그 도메인을 켠 연결에 이벤트를 보냅니다. `Game`, `Page`, `Input`, `Runtime`, `Debugger`는 엔진이 쓰는 이름입니다.
+  - 모든 API와 엔진의 객체 `control`은 스크립트 머신 하나에 있습니다. 전역 객체의 이름과 프렐류드의 파일 이름은 서로 달라야 하고, `control`과 `control.js`는 엔진이 쓰며, 한 API가 정한 제한은 모두에 적용됩니다.
+  - 이름이 겹치거나 프렐류드가 실패하면 클라이언트가 시작되지 않습니다. 스크립트 런타임을 쓸 수 없으면 클라이언트는 스크립트 함수 없이 시작되고, 도메인은 동작합니다.
+  - 모드의 확장 같은 다른 코드가 함수를 추가하게 하려면, 첫 씬을 만들기 전에 그 `ScriptConsoleApi` 객체를 모아 각각 `addConsoleApi`를 호출하세요. 프렐류드는 이 호출의 순서대로 실행되며, `host`([2.7.6절](#276-스크립트-api))를 통해 앞선 API의 객체에 함수를 추가할 수 있습니다.
+- `sendScriptEvent(event, values...)`는 스크립트 코드가 `control.on(event, listener)`로 추가한 리스너를 호출합니다. 모든 이벤트는 이름을 함께 쓰며, `tick`, `ended`, `desynced`, `departed`는 엔진이 쓰는 이름입니다. 값은 숫자, 텍스트, 불리언, `null` 등 `ScriptMachine`의 일반 값입니다. 스크립트 코드의 함수 안에서는 이 메서드를 호출할 수 없습니다.
+- `addDomain(domain)`은 `ScriptInspectorDomain`([2.7.5절](#275-디버깅과-devtools))의 메서드를 추가하고, `sendEvent(domain, event, parameters)`는 그 도메인을 켠 연결에 이벤트를 보냅니다. `Game`, `Page`, `Input`, `Runtime`, `Debugger`는 엔진이 쓰는 이름입니다. 도메인은 모드의 확장을 포함해 언제든 추가할 수 있고 클라이언트가 종료될 때까지 유지됩니다. 이미 쓰는 이름이면 `IllegalArgumentException`이 발생합니다.
+- `ClientControl`의 메서드는 클라이언트 스레드에서 호출하세요. 도메인의 요청도 그 스레드에서 프레임이 시작될 때 실행되며, 스크립트 코드가 실행되는 동안 그 스레드는 기다립니다. 스크립트 코드는 프레임이 시작될 때 실행되고, 리스너와 조건은 틱 뒤에도 실행됩니다. 요청의 응답만 다른 스레드에서 보낼 수 있습니다.
 - `getSimulationControl()`은 표시된 게임을 정지하고 진행하는 `SimulationControl`을 반환합니다. `SimulationControl`의 `getState()`는 표시된 게임이 없는지, 게임이 정지했는지, 진행 중인지, 실행 중인지, 끝났는지를 반환합니다.
 - `SessionScene.endGame(end)`이나 `ShownSession.end(end)`는 엔진이 알아낼 수 없는 끝을 알립니다. `SimulationEnd.ofFailure(exception)`은 오류로 생긴 끝을 만들며, 예외가 `StalledTickException`이거나 그것 때문에 생겼으면 이유는 `stalled`입니다. `SimulationEnd.Builder`는 모드가 정한 이유와 세부 값을 가진 끝을 만들고, `end.toBuilder()`는 이미 있는 끝에 세부 값을 추가합니다.
 - `SimulationControl.setMaximumFrameTime(milliseconds)`는 진행의 한 프레임이 더하는 클라이언트 시간을 제한합니다. 더 긴 틱의 길이는 여러 프레임에 나누어 더합니다. 기본값은 제한 없음입니다.

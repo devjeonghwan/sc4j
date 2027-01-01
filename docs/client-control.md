@@ -48,6 +48,12 @@ All options: [mod author guide, section 4.4](mod-guide.md#44-runtime-command-lin
 - The standard output also contains log lines before and after the address line; warnings and errors go to the standard error. The program must read both streams until the client ends; a full pipe blocks the client.
 - A program that did not start the client itself and knows the port reads the address from `http://127.0.0.1:<port>/json/version`, in the property `webSocketDebuggerUrl`. The port opens before the first scene; requests sent before the first frame are handled in the first frame.
 - The client ends on `Game.quit`, when its window is closed or when the mod ends it. It does not end when a connection closes.
+- A program can also start Java without the start script. The file `<install>/runtime/bin/sc4j-runtime.launch` contains the Java arguments in UTF-8, one per line:
+  1. Create the folder `<install>/runtime/.cache/tmp` if it does not exist. Java uses it for temporary files (`java.io.tmpdir`) and does not create it; the start scripts do.
+  2. Replace `${APP_HOME}` in each line with the absolute path of `<install>/runtime`.
+  3. Start `<install>/java/bin/java`, or a JDK 25 if the install has no folder `java`, with the lines as arguments, followed by the options of the runtime. `java @sc4j-runtime.launch` does not work, because Java does not replace `${APP_HOME}`.
+
+  The started process is then the client. `sc4j-runtime.bat` runs the client in a child process, so the client continues to run if only the process of the script is ended.
 
 | Exit code | Meaning |
 |---|---|
@@ -95,6 +101,7 @@ The client handles requests only at the start of a frame. In each frame it
 5. sends the responses to `Game.advance` requests that stopped in this frame and to `Page.captureScreenshot`.
 
 - An advance runs at most one tick per frame. Its frames are not drawn, except the last one, also if a screenshot is pending. The frame of the last tick is therefore drawn before the response to `Game.advance`; a minimized window draws no frame.
+- While an advance waits for the other participants of a network game (section 5.1), one frame is drawn about every 100 ms of host time.
 - A `Game.getState` sent together with `Game.advance` can be handled before the first tick of the advance. Wait for the response to `Game.advance` to read the state after its ticks.
 - Input that is sent while the game is held arrives in the next frame. A command to the game that results from it runs in a tick, so advance the game to see its effect.
 
@@ -131,6 +138,10 @@ Each participant of a network game is its own client. A program that controls se
 
 - A held client keeps its connection to the other participants: it receives and answers their messages. It sends no commands for new ticks, so the other participants run only the ticks that they can run without them and then wait.
 - If the commands for the next tick did not arrive yet, the advance does not stop. It waits for them without a limit, and the client time does not change meanwhile. Set `timeLimit` to end the wait: the result then has `stoppedBy` `timeLimit`, and `ticksRun` contains the ticks that ran before.
+- During this wait the client can show its waiting dialog, and `Page.captureScreenshot` is answered with the next drawn frame.
+- To drop a participant that does not answer, send `Game.advance` without `timeLimit`, or with one that is longer than the wait after which the game permits the drop. While the advance waits, click the button of the waiting dialog with `Input.dispatchMouseEvent` (section 6.3). `Game.departed` then reports the participant with the `kind` `dropped`, and the advance runs its remaining ticks.
+- The wait for a participant is measured only while an advance waits or the game runs after `Game.resume`. While the game is held, the wait ends, and the next advance measures it from zero. Short advances with a `timeLimit` therefore do not add up to the wait that the drop requires.
+- The mod defines the waiting dialog and its times. In the dialog of the engine a participant appears after 2 seconds. A connected participant can be dropped after 20 seconds, a disconnected one as soon as it appears; a disconnected one is dropped without a click after 60 seconds.
 - If the other participants drop this client, its game ends with the reason `dropped` (section 7), and a running advance stops with `ended`. A held client can detect this only during its next advance.
 - Send `Game.advance` with the same number of ticks to all controlled clients before you wait for a response. If only one client is advanced, it waits for the others.
 - A participant without a control port follows its host time. It waits while another participant is held, and its user can drop that participant when the game permits it.
@@ -152,7 +163,7 @@ Parameters without "required" are optional. A method without a listed result ret
 | `Game.resume` | - | The game follows the host time; cancels an advance. If no game is shown, the next one is not held. After the end of a game only the client time follows the host time again |
 | `Game.quit` | - | The client ends after the current frame; cancels an advance |
 
-`tick` is the number of ticks that the shown game ran, or the last game while none is shown; `0` before the first game.
+`tick` is the number of ticks that the shown game ran, or the last game while none is shown; `0` before the first game. It also counts the ticks that the game ran while it was paused by its own rules; a game time that the mod shows or provides can leave them out.
 
 The two state hashes of `Game.getStateHash`:
 
@@ -201,7 +212,7 @@ A tick that exceeds `tickTimeLimit` is ended:
 |---|---|---|
 | `Page.captureScreenshot` | `format`: only `png`, the default | `data`: the PNG file as Base64; `width`, `height` in pixels; `tick`: the ticks that the game had run when the frame was drawn |
 
-- The screenshot shows the next drawn frame. During an advance it shows the frame after the last tick. For a screenshot of each tick, advance the game by single ticks.
+- The screenshot shows the next drawn frame. During an advance it shows the frame after the last tick, or an earlier one while the advance waits for the other participants of a network game (section 5.1). For a screenshot of each tick, advance the game by single ticks.
 - The parameters `clip` and `quality` of the Chrome DevTools Protocol are errors.
 - A minimized window cannot be captured. A client with `--hidden` can.
 
@@ -306,7 +317,7 @@ Parameters of `Game.desynced` and `Game.departed`, the events of a network game:
 | `Game.desynced` | `count` | the number of these events in this game, this one included; the same value as `desyncCount` of `Game.getState` |
 | `Game.departed` | `tick` | the number of ticks that the game ran before the departure |
 | `Game.departed` | `kind` | `left`: the participant left the game; `dropped`: the other participants removed it |
-| `Game.departed` | `reason` | a number that the departing participant sent: `0` for none, `1` for leaving the game, other values defined by the mod |
+| `Game.departed` | `reason` | a number: `0` for none, `1` for leaving the game, other values defined by the mod. The participant sends it when it leaves; for a dropped participant the mod can set a value of its own |
 | both | `player` | the number of the player, `0` for the first, whose state differs or who departed; absent if the participant is no player or is not known |
 
 - `Game.desynced` is sent for each difference that the client detects, not only for the first. The game continues unless the mod ends it.

@@ -11,7 +11,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
 /**
- * Captures the next drawn frame as a PNG picture. During an advance this is the frame drawn after its last tick.
+ * Captures the next drawn frame as a PNG picture. During an advance this is the frame drawn after its last tick, or an earlier one that is drawn
+ * while a tick of a network game is delayed.
  */
 final class ControlPicture extends ControlOperation {
     private static final @NotNull String MINIMIZED_MESSAGE = "The window is minimized.";

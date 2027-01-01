@@ -40,6 +40,13 @@ final class ClientClock {
     }
 
     /**
+     * @return the host time of the frame in milliseconds
+     */
+    long getHostTime() {
+        return this.hostTime;
+    }
+
+    /**
      * Sets the host time of the frame, from which the clock is held and released.
      *
      * @param hostTime the host time in milliseconds

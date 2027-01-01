@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.runtime.session;
 
+import org.fogofwarlabs.sc4j.base.exception.FailureTextUtils;
 import org.fogofwarlabs.sc4j.base.exception.IgnoreException;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
@@ -208,7 +209,7 @@ public final class RuntimeSession {
             InputScript.load(inputScript);
         } catch (IOException exception) {
             throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception,
-                                        "The input script cannot be read: {0} ({1})", inputScript, exception.getMessage());
+                                        "The input script cannot be read: {0} ({1})", inputScript, FailureTextUtils.describe(exception));
         } catch (IllegalArgumentException exception) {
             throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, null,
                                         "The input script {0} has a malformed step: {1}", inputScript, exception.getMessage());
@@ -229,7 +230,7 @@ public final class RuntimeSession {
             request = ReplayRequest.find(LocalFile.of(replay, permissions), replayFormats);
         } catch (IOException exception) {
             throw SessionFailure.create(RuntimeExitCode.CONFIGURATION_ERROR, exception,
-                                        "The replay cannot be read: {0} ({1})", replay, exception.getMessage());
+                                        "The replay cannot be read: {0} ({1})", replay, FailureTextUtils.describe(exception));
         }
 
         if (request == null) {

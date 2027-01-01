@@ -3,11 +3,14 @@ package org.fogofwarlabs.sc4j.engine.app.scene;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.app.AppText;
 import org.fogofwarlabs.sc4j.engine.app.control.ClientControl;
+import org.fogofwarlabs.sc4j.engine.client.hud.WaitingDialog;
 import org.fogofwarlabs.sc4j.engine.client.text.StyledText;
+import org.fogofwarlabs.sc4j.engine.client.ui.Button;
 import org.fogofwarlabs.sc4j.engine.game.ControllerKind;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.PlayerOutcome;
 import org.fogofwarlabs.sc4j.engine.game.PlayerSlot;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
 import org.fogofwarlabs.sc4j.engine.mod.ModException;
 import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMapState;
@@ -42,8 +45,8 @@ import java.util.stream.Stream;
 
 /**
  * Tests the engine default network game scene: two clients in one process start the game of a room over an in-memory network, wait for each
- * other, chat in it and show the outcome of the decided game, clients with a control hold and advance it, and a scene that fails to open closes its
- * room.
+ * other, chat in it and show the outcome of the decided game, clients with a control hold and advance it and drop a participant, and a scene
+ * that fails to open closes its room.
  */
 final class NetworkGameSceneTest {
     private static final long SEED = 0x5C4A_2026_1218L;
@@ -51,6 +54,10 @@ final class NetworkGameSceneTest {
     private static final int PLAYED_TICKS = 20;
     private static final int DESYNCED_TICKS = 80;
     private static final long WAIT_MILLISECONDS = 1000L;
+    /**
+     * The waiting times of a participant that is overdue after a short wait and can be dropped from then on.
+     */
+    private static final @NotNull WaitingTimes SHORT_WAITING_TIMES = new WaitingTimes(200L, 0L, WaitingTimes.STANDARD_DISCONNECTED_DROP_MILLIS);
 
     private static final int OPAQUE_ALPHA = 0xFF;
 
@@ -229,6 +236,19 @@ final class NetworkGameSceneTest {
         return program.post("Game.advance", Map.of("ticks", tick - current));
     }
 
+    /**
+     * Clicks the centre of the drop button of a waiting dialog.
+     */
+    private static void clickDropButton(@NotNull DevToolsClientScenario program, @NotNull WaitingDialog dialog) {
+        Button button = dialog.getDropButton();
+        double x = dialog.getX() + button.getX() + button.getWidth() / 2;
+        double y = dialog.getY() + button.getY() + button.getHeight() / 2;
+
+        for (String type : List.of("mousePressed", "mouseReleased")) {
+            program.call("Input.dispatchMouseEvent", Map.of("type", type, "x", x, "y", y, "button", "left"));
+        }
+    }
+
     private static long countFiles(@NotNull Path directory) throws IOException {
         try (Stream<Path> files = Files.list(directory)) {
             return files.count();
@@ -358,6 +378,42 @@ final class NetworkGameSceneTest {
                                         List.of(departure.get("player"), departure.get("kind"), departure.get("reason")));
                 Assertions.assertEquals(0, host.countEvents("Game.departed"));
                 Assertions.assertEquals("held", host.call("Game.getState", Map.of()).get("state"));
+            }
+        }
+    }
+
+    @Test
+    void a_program_drops_a_participant_with_the_waiting_dialog_during_an_advance(@TempDir @NotNull Path storage) throws Exception {
+        try (GameSceneScenario first = new GameSceneScenario(storage.resolve(HOST_NAME), CONTROLLED);
+             GameSceneScenario second = new GameSceneScenario(storage.resolve(JOINER_NAME), CONTROLLED)) {
+            first.setWaitingTimes(SHORT_WAITING_TIMES);
+            second.setWaitingTimes(SHORT_WAITING_TIMES);
+
+            StartedRooms rooms = startRooms(first, second);
+            Frames frames = new Frames(first, second);
+            NetworkGameScene hostScene = first.startNetworkGame(rooms.host);
+            WaitingDialog dialog = Objects.requireNonNull(hostScene.getScreen().findWaitingDialog());
+
+            second.startNetworkGame(rooms.joiner);
+
+            try (DevToolsClientScenario host = connect(first, frames)) {
+                host.call("Game.enable", Map.of());
+
+                long advance = host.post("Game.advance", Map.of("ticks", PLAYED_TICKS));
+
+                waitUntil(() -> first.getClient().getLayers().contains(dialog) && dialog.getDropButton().isEnabled(), frames::run);
+
+                long waitingTick = hostScene.getGame().getClock().getTick();
+
+                Assertions.assertTrue(waitingTick < PLAYED_TICKS);
+                Assertions.assertEquals(waitingTick, host.call("Page.captureScreenshot", Map.of()).get("tick"));
+                Assertions.assertFalse(host.isAnswered(advance), "the advance continues");
+
+                clickDropButton(host, dialog);
+
+                Assertions.assertEquals("ticks", DevToolsClientScenario.asObject(host.awaitAnswer(advance).get("result")).get("stoppedBy"));
+                Assertions.assertEquals("dropped", host.awaitEvent("Game.departed").get("kind"));
+                Assertions.assertFalse(first.getClient().getLayers().contains(dialog));
             }
         }
     }

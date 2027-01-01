@@ -32,6 +32,7 @@ import org.fogofwarlabs.sc4j.engine.content.type.Faction;
 import org.fogofwarlabs.sc4j.engine.content.type.UnitType;
 import org.fogofwarlabs.sc4j.engine.entity.Unit;
 import org.fogofwarlabs.sc4j.engine.game.*;
+import org.fogofwarlabs.sc4j.engine.lockstep.WaitingTimes;
 import org.fogofwarlabs.sc4j.engine.map.MapModel;
 import org.fogofwarlabs.sc4j.engine.map.MapTestResources;
 import org.fogofwarlabs.sc4j.engine.map.format.json.JsonMapLoader;
@@ -46,6 +47,7 @@ import org.fogofwarlabs.sc4j.engine.net.lobby.LobbyMaps;
 import org.fogofwarlabs.sc4j.engine.net.lobby.RoomState;
 import org.fogofwarlabs.sc4j.engine.net.room.NetworkGameSettings;
 import org.fogofwarlabs.sc4j.engine.net.room.RoomSession;
+import org.fogofwarlabs.sc4j.engine.net.transport.TransportTimeouts;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.replay.EngineReplayFormat;
 import org.fogofwarlabs.sc4j.engine.rules.StandardCommands;
@@ -456,6 +458,7 @@ final class GameSceneScenario implements AutoCloseable {
     private final @NotNull RecordingLook look;
     private final @NotNull StandardClient standard;
     private final @NotNull List<@NotNull RoomSession<?>> rooms;
+    private @NotNull NetworkGameSettings networkSettings;
 
     /**
      * Creates a {@link GameSceneScenario} instance: boots the test mod with the engine replay and save formats in a folder and opens an offscreen
@@ -499,6 +502,8 @@ final class GameSceneScenario implements AutoCloseable {
         this.look     = new RecordingLook(this.font, skirmish.getKeeper());
         this.standard = new StandardClient(this.client, created, this.look);
         this.rooms    = new ArrayList<>();
+
+        this.networkSettings = new NetworkGameSettings(created.definition.getTickRate());
     }
 
     /**
@@ -527,6 +532,15 @@ final class GameSceneScenario implements AutoCloseable {
      */
     @NotNull StandardClient getStandard() {
         return this.standard;
+    }
+
+    /**
+     * Sets the waiting times of the network games whose rooms are hosted or joined after the call. The default is {@link WaitingTimes#STANDARD}.
+     *
+     * @param times the waiting times
+     */
+    void setWaitingTimes(@NotNull WaitingTimes times) {
+        this.networkSettings = this.networkSettings.withTimeouts(new TransportTimeouts(TransportTimeouts.DEFAULT_RESEND_MILLIS, times));
     }
 
     /**
@@ -648,7 +662,7 @@ final class GameSceneScenario implements AutoCloseable {
      */
     <A> @NotNull RoomSession<A> hostRoom(@NotNull GameNetwork<A> network, @NotNull String name) throws IOException {
         ModRoomRules rules = new ModRoomRules(this.games);
-        NetworkGameSettings settings = this.createNetworkSettings();
+        NetworkGameSettings settings = this.networkSettings;
         RoomState room = rules.createRoom(this.games.map, ROOM_CAPACITY, settings.createTurnBasedRules(settings.getDefaultTurnRate()));
         RoomSession<A> created = this.standard.createRoomSessionFactory(settings).host(network, rules, room, name, NO_PASSWORD, null, name);
 
@@ -667,15 +681,11 @@ final class GameSceneScenario implements AutoCloseable {
      * @return the created {@link RoomSession} instance
      */
     <A> @NotNull RoomSession<A> joinRoom(@NotNull GameNetwork<A> network, @NotNull RoomJoin<A> join, @NotNull String name) {
-        RoomSession<A> created = this.standard.createRoomSessionFactory(this.createNetworkSettings()).join(network, join, name);
+        RoomSession<A> created = this.standard.createRoomSessionFactory(this.networkSettings).join(network, join, name);
 
         this.rooms.add(created);
 
         return created;
-    }
-
-    private @NotNull NetworkGameSettings createNetworkSettings() {
-        return new NetworkGameSettings(this.games.definition.getTickRate());
     }
 
     /**

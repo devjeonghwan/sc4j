@@ -48,6 +48,10 @@ public final class org.fogofwarlabs.sc4j.base.exception.Exceptions {
   public static java.lang.UnsupportedOperationException newUnsupportedOperationException(java.lang.Throwable, java.lang.String, java.lang.Object...);
 }
 
+public final class org.fogofwarlabs.sc4j.base.exception.FailureTextUtils {
+  public static java.lang.String describe(java.lang.Throwable);
+}
+
 public final class org.fogofwarlabs.sc4j.base.exception.IgnoreException {
   public static void execute(org.fogofwarlabs.sc4j.base.exception.IgnoreException$Callback...);
 }

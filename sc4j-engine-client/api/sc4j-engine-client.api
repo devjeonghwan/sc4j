@@ -306,13 +306,14 @@ public interface org.fogofwarlabs.sc4j.engine.client.camera.CameraControl {
   public abstract void moveTo(float, float);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.client.camera.CameraDriver {
+public interface org.fogofwarlabs.sc4j.engine.client.camera.CameraDriver extends org.fogofwarlabs.sc4j.engine.simulation.StatePart {
   public abstract boolean handleKey(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
   public abstract int getScrollEdgeX();
   public abstract int getScrollEdgeY();
   public abstract org.fogofwarlabs.sc4j.engine.client.camera.Camera getCamera();
   public abstract void registerCommands(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry);
   public abstract void update(long, float, float, boolean);
+  public default org.fogofwarlabs.sc4j.engine.simulation.StatePart$SavedValues saveValues();
   public default void updateTick(float, float, boolean);
 }
 
@@ -323,7 +324,7 @@ public class org.fogofwarlabs.sc4j.engine.client.camera.CameraFollow {
   public void update();
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.camera.CameraScroll {
+public final class org.fogofwarlabs.sc4j.engine.client.camera.CameraScroll implements org.fogofwarlabs.sc4j.engine.simulation.StatePart {
   public boolean isEdgeScrolling();
   public boolean isKeyScrolling();
   public int getEdgeDirection();
@@ -332,6 +333,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.camera.CameraScroll {
   public int getEdgeY();
   public org.fogofwarlabs.sc4j.engine.client.camera.CameraScroll(int, org.fogofwarlabs.sc4j.engine.client.camera.ScrollRate);
   public org.fogofwarlabs.sc4j.engine.client.camera.ScrollRate getRate();
+  public org.fogofwarlabs.sc4j.engine.simulation.StatePart$SavedValues saveValues();
   public static final int DEFAULT_EDGE_WIDTH = 4;
   public static final int NO_DIRECTION = -1;
   public static float move(float, int, float, float, float);
@@ -397,6 +399,7 @@ public class org.fogofwarlabs.sc4j.engine.client.camera.StandardCameraDriver imp
   public org.fogofwarlabs.sc4j.engine.client.camera.ScrollRate getScrollRate();
   public org.fogofwarlabs.sc4j.engine.client.camera.StandardCameraDriver(org.fogofwarlabs.sc4j.engine.client.camera.Camera, org.fogofwarlabs.sc4j.engine.client.camera.ScrollRate, org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable<org.fogofwarlabs.sc4j.engine.client.camera.ScrollDirection>);
   public org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable<org.fogofwarlabs.sc4j.engine.client.camera.ScrollDirection> getBindings();
+  public org.fogofwarlabs.sc4j.engine.simulation.StatePart$SavedValues saveValues();
   public static org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable<org.fogofwarlabs.sc4j.engine.client.camera.ScrollDirection> createDefaultBindings();
   public void registerCommands(org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry);
   public void setScrollRate(org.fogofwarlabs.sc4j.engine.client.camera.ScrollRate);
@@ -404,10 +407,11 @@ public class org.fogofwarlabs.sc4j.engine.client.camera.StandardCameraDriver imp
   public void updateTick(float, float, boolean);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps {
+public final class org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps implements org.fogofwarlabs.sc4j.engine.simulation.StatePart {
   public int getSlotCount();
   public org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps(org.fogofwarlabs.sc4j.engine.client.camera.CameraControl, int, int);
   public org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps(org.fogofwarlabs.sc4j.engine.client.camera.CameraControl, org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps$AlertPosition, int, int);
+  public org.fogofwarlabs.sc4j.engine.simulation.StatePart$SavedValues saveValues();
   public void centerOn(int, int);
   public void jumpToAlert();
   public void jumpToSlot(int);
@@ -444,10 +448,11 @@ public final class org.fogofwarlabs.sc4j.engine.client.camera.ViewTransform {
   public void set(int, int, float, float, float);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.camera.scripted.CameraTargetScroll {
+public final class org.fogofwarlabs.sc4j.engine.client.camera.scripted.CameraTargetScroll implements org.fogofwarlabs.sc4j.engine.simulation.StatePart {
   public boolean isActive();
   public boolean tick(org.fogofwarlabs.sc4j.engine.client.camera.CameraControl);
   public org.fogofwarlabs.sc4j.engine.client.camera.scripted.CameraTargetScroll(int, int, org.fogofwarlabs.sc4j.engine.client.camera.scripted.ScrollStepTable);
+  public org.fogofwarlabs.sc4j.engine.simulation.StatePart$SavedValues saveValues();
   public void finish();
   public void reset();
   public void start(int, int, java.lang.Runnable);
@@ -504,7 +509,7 @@ public interface org.fogofwarlabs.sc4j.engine.client.command.CommandAction {
   public default org.fogofwarlabs.sc4j.engine.entity.Unit findPlacementBuilder(org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer {
+public interface org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer extends org.fogofwarlabs.sc4j.engine.simulation.StatePart {
   public abstract <C> void submit(org.fogofwarlabs.sc4j.engine.command.CommandType<C>, C);
   public abstract boolean cancel();
   public abstract boolean handleInput(org.fogofwarlabs.sc4j.engine.client.input.InputEvent);
@@ -546,21 +551,23 @@ public final class org.fogofwarlabs.sc4j.engine.client.command.ConstructAction i
   public org.fogofwarlabs.sc4j.engine.entity.Unit findPlacementBuilder(org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.command.ControlGroups {
+public final class org.fogofwarlabs.sc4j.engine.client.command.ControlGroups implements org.fogofwarlabs.sc4j.engine.simulation.StatePart {
   public boolean recall(int, org.fogofwarlabs.sc4j.engine.client.command.EditableSelection);
   public int getCount();
   public java.util.List<org.fogofwarlabs.sc4j.engine.entity.Unit> getUnits(int);
   public org.fogofwarlabs.sc4j.engine.client.command.ControlGroups(int);
+  public org.fogofwarlabs.sc4j.engine.simulation.StatePart$SavedValues saveValues();
   public void add(int, java.util.Collection<? extends org.fogofwarlabs.sc4j.engine.entity.Unit>);
   public void assign(int, java.util.Collection<? extends org.fogofwarlabs.sc4j.engine.entity.Unit>);
   public void retain(java.util.function.Predicate<? super org.fogofwarlabs.sc4j.engine.entity.Unit>);
 }
 
-public interface org.fogofwarlabs.sc4j.engine.client.command.EditableSelection extends org.fogofwarlabs.sc4j.engine.client.command.Selection {
+public interface org.fogofwarlabs.sc4j.engine.client.command.EditableSelection extends org.fogofwarlabs.sc4j.engine.client.command.Selection,org.fogofwarlabs.sc4j.engine.simulation.StatePart {
   public abstract boolean remove(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public abstract void select(java.util.Collection<? extends org.fogofwarlabs.sc4j.engine.entity.Unit>);
   public abstract void select(org.fogofwarlabs.sc4j.engine.entity.Unit);
   public default boolean add(org.fogofwarlabs.sc4j.engine.entity.Unit);
+  public default org.fogofwarlabs.sc4j.engine.simulation.StatePart$SavedValues saveValues();
   public default void clear();
 }
 
@@ -590,6 +597,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection 
   public int getSize();
   public java.util.List<org.fogofwarlabs.sc4j.engine.entity.Unit> getUnits();
   public org.fogofwarlabs.sc4j.engine.client.command.OrderedSelection(int);
+  public org.fogofwarlabs.sc4j.engine.simulation.StatePart$SavedValues saveValues();
   public static final int UNBOUNDED_CAPACITY = 2147483647;
   public void addAll(java.util.Collection<? extends org.fogofwarlabs.sc4j.engine.entity.Unit>);
   public void addListener(org.fogofwarlabs.sc4j.engine.client.command.Selection$Listener);
@@ -669,6 +677,7 @@ public class org.fogofwarlabs.sc4j.engine.client.command.StandardCommandIssuer i
   public org.fogofwarlabs.sc4j.engine.client.command.TargetingMode getTargeting();
   public org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable<org.fogofwarlabs.sc4j.engine.client.command.CommandAction> getBindings();
   public org.fogofwarlabs.sc4j.engine.player.Player findPlayer();
+  public org.fogofwarlabs.sc4j.engine.simulation.StatePart$SavedValues saveValues();
   public static final int COMPARED_MODIFIERS;
   public static org.fogofwarlabs.sc4j.engine.client.command.StandardCommandIssuer ofPlayerSupplier(java.util.function.Supplier<org.fogofwarlabs.sc4j.engine.player.Player>, org.fogofwarlabs.sc4j.engine.command.CommandSink, org.fogofwarlabs.sc4j.engine.client.command.Selection, org.fogofwarlabs.sc4j.engine.client.input.KeyBindingTable<org.fogofwarlabs.sc4j.engine.client.command.CommandAction>, org.fogofwarlabs.sc4j.engine.client.command.TargetPicker, org.fogofwarlabs.sc4j.engine.client.command.TargetingMode);
   public void addListener(org.fogofwarlabs.sc4j.engine.client.command.CommandIssuer$Listener);
@@ -688,11 +697,12 @@ public interface org.fogofwarlabs.sc4j.engine.client.command.TargetPicker {
   public abstract org.fogofwarlabs.sc4j.engine.client.command.CommandTarget pick(float, float);
 }
 
-public final class org.fogofwarlabs.sc4j.engine.client.command.TargetingMode {
+public final class org.fogofwarlabs.sc4j.engine.client.command.TargetingMode implements org.fogofwarlabs.sc4j.engine.simulation.StatePart {
   public boolean cancel();
   public boolean isActive();
   public org.fogofwarlabs.sc4j.engine.client.command.CommandAction findAction();
   public org.fogofwarlabs.sc4j.engine.client.command.TargetingMode();
+  public org.fogofwarlabs.sc4j.engine.simulation.StatePart$SavedValues saveValues();
   public void start(org.fogofwarlabs.sc4j.engine.client.command.CommandAction);
 }
 
@@ -1904,6 +1914,7 @@ public final class org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector
   public long getTimeLimit();
   public org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector();
   public org.fogofwarlabs.sc4j.engine.client.input.DoublePressDetector(long, int);
+  public org.fogofwarlabs.sc4j.engine.simulation.StatePart$SavedValues savePresses(java.util.function.LongSupplier);
   public static final int DEFAULT_DISTANCE_LIMIT = 4;
   public static final long DEFAULT_TIME_LIMIT = 500l;
   public void setDistanceLimit(int);

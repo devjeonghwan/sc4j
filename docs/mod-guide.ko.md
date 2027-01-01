@@ -1808,6 +1808,14 @@ run.getContext().getWork().getBlocking().submit("store save", () -> saves.store(
 
 스냅샷의 로컬 구역은 [3.1.3절](#313-롤백에서-머신별-상태)에 있습니다.
 
+게임 밖의 값:
+
+- `SimulationState`(`SimulationControl.saveState()`, 클라이언트 제어의 [저장한 상태](client-control.ko.md#52-저장한-상태))는 정지한 게임의 스냅샷과, 기다리는 커맨드와 카메라 같은 게임 밖의 값을 담습니다.
+- 그런 값을 가진 클래스는 `StatePart`를 구현하고 `Simulation.addStatePart`로 추가합니다. `saveValues()`는 값을 되돌리는 동작을 반환합니다.
+  - `GameScreen`은 자기 카메라, 선택, 명령 페이지를 추가합니다. `ControlGroups`와 `ViewJumps`처럼 모드가 쓰는 그 밖의 부분은 모드가 추가합니다.
+  - 시뮬레이션의 기록기나 입력이 `StatePart`를 구현하면 추가하지 않아도 포함됩니다. 기록기가 구현하지 않는 게임은 상태를 저장하지 않습니다.
+  - 클라이언트 시간은 되돌아가지 않으므로, 클라이언트 시간으로 잰 값은 그 시간에 상대적인 값으로 저장합니다(`DoublePressDetector.savePresses`).
+
 ### 2.9 네트워크 게임과 Beacon.Link 방
 
 목표: 로컬 네트워크나 Beacon.Link로 여러 기계가 함께 하는 게임.

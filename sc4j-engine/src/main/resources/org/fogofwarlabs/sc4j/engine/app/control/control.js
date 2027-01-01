@@ -4,7 +4,7 @@
 (function () {
     'use strict';
 
-    const {advance, pressButton, releaseButton, pressKey, releaseKey, press, click} = control;
+    const {advance, loadState, freeState, pressButton, releaseButton, pressKey, releaseKey, press, click} = control;
     const {on, addCondition} = sc4j;
 
     const DEFAULT_PRESS_TICKS = 2;
@@ -31,6 +31,14 @@
         return timeLimit;
     };
 
+    const readStateId = state => {
+        if (!Number.isInteger(state?.id)) {
+            throw new TypeError("'state' must be a state that control.saveState returned.");
+        }
+
+        return state.id;
+    };
+
     Object.assign(control, {
         advance: async (ticks, options) => {
             const {until, timeLimit, tickTimeLimit} = typeof options === 'function' ? {until: options} : options ?? {};
@@ -42,6 +50,9 @@
             return await advance(tickCount, until === undefined ? null : addCondition(until), timeLimitMilliseconds,
                                  tickTimeLimitMilliseconds);
         },
+
+        loadState: async state => loadState(readStateId(state)),
+        freeState: async state => freeState(readStateId(state)),
 
         pressButton: async (x, y, {button = 'left', modifiers = []} = {}) => pressButton(x, y, button, modifiers),
         releaseButton: async (x, y, {button = 'left', modifiers = []} = {}) => releaseButton(x, y, button, modifiers),

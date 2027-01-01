@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.camera.scripted.ScrollStepTable;
 import org.fogofwarlabs.sc4j.engine.client.camera.scripted.SteppedScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
 import org.fogofwarlabs.sc4j.engine.client.projection.SquareProjection;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -73,6 +74,27 @@ final class CameraScrollTest {
         update(scroll, camera, 1, 0, CENTER_X, CENTER_Y, true);
 
         Assertions.assertEquals(stopped + step(1), camera.getX(), "a still update resets the step");
+    }
+
+    @Test
+    void a_scroll_goes_back_to_its_saved_acceleration() {
+        CameraScroll scroll = new CameraScroll(EDGE_WIDTH, new SteppedScrollRate(STEPS));
+        WholePixelCameraFixture camera = new WholePixelCameraFixture(START, START, MAXIMUM, MAXIMUM, WIDTH, HEIGHT);
+
+        update(scroll, camera, 0, 0, WIDTH - 1, CENTER_Y, true);
+
+        StatePart.SavedValues saved = scroll.saveValues();
+
+        update(scroll, camera, 0, 0, CENTER_X, CENTER_Y, true);
+        saved.restore();
+
+        Assertions.assertEquals(RIGHT, scroll.getEdgeDirection());
+
+        float x = camera.getX();
+
+        update(scroll, camera, 0, 0, WIDTH - 1, CENTER_Y, true);
+
+        Assertions.assertEquals(x + step(2), camera.getX(), "the second update after the save takes step 2");
     }
 
     @Test

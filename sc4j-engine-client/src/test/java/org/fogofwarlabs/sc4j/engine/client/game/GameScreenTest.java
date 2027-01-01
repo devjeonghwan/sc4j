@@ -50,6 +50,7 @@ import org.fogofwarlabs.sc4j.engine.resource.text.FontFace;
 import org.fogofwarlabs.sc4j.engine.resource.text.FontGlyph;
 import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
+import org.fogofwarlabs.sc4j.engine.simulation.SimulationState;
 import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -1567,6 +1568,57 @@ final class GameScreenTest {
             screen.update(1);
 
             Assertions.assertSame(action.get(), card.getButtons().getFirst().getAction());
+        }
+    }
+
+    @Test
+    void game_screen_goes_back_to_its_saved_view() throws IOException {
+        SkirmishSessionScenario skirmish = new SkirmishSessionScenario();
+        GameSession session = skirmish.getSession();
+        ImageCanvas canvas = new ImageCanvas(WIDTH, HEIGHT);
+
+        skirmish.runTicks(TICKS);
+
+        try (BitmapFont font = new BitmapFont(canvas.getDevice(), createFace(), NO_COLOR_CODES);
+             GameScreen screen = SkirmishSessionScenario.createScreen(session, skirmish.getView(), canvas, new UiLayerStack(), font)) {
+            CommandCard card = Assertions.assertInstanceOf(CommandCard.class, screen.getHud().findCommandDisplay());
+            CommandPage page = new CommandPage();
+            OrderAction move = new OrderAction(session.getGame(), new IssueOrderCommandType(COMMAND_ID), skirmish.getScenario().getMove(), true);
+            Unit scout = skirmish.getView().findUnitAt(SCOUT_X, SCOUT_Y);
+
+            Assertions.assertNotNull(scout);
+
+            screen.getSelection().select(scout);
+            screen.update(1);
+            card.openPage(page);
+            screen.getIssuer().run(move, false);
+            screen.update(1);
+
+            float x = screen.getCamera().getX();
+
+            try (SimulationState state = session.getSimulation().saveState()) {
+                for (int count = 0; count < 2; count++) {
+                    screen.getCamera().moveTo(x + 1, 0);
+                    screen.getIssuer().cancel();
+                    screen.getSelection().clear();
+                    screen.update(1);
+
+                    Assertions.assertSame(CommandPage.ROOT, card.getPage());
+
+                    state.restore();
+                    screen.update(1);
+
+                    Assertions.assertEquals(x, screen.getCamera().getX());
+                    Assertions.assertEquals(List.of(scout), screen.getSelection().getUnits());
+                    Assertions.assertSame(move, screen.getIssuer().findPendingAction());
+                    Assertions.assertSame(page, card.getPage());
+                }
+            }
+
+            screen.getSelection().clear();
+            screen.update(1);
+
+            Assertions.assertSame(CommandPage.ROOT, card.getPage(), "a later change of the selection closes the page");
         }
     }
 

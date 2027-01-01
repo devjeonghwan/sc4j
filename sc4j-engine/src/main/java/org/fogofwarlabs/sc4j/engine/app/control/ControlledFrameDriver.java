@@ -96,7 +96,8 @@ public final class ControlledFrameDriver implements FrameDriver {
         this.pictures   = new FramePictures(client);
 
         GameEvents events = new GameEvents(stage, this.console);
-        ControlledGame game = new ControlledGame(client, stage, this.simulation, events);
+        SavedStates states = new SavedStates(client.getInjectedInput());
+        ControlledGame game = new ControlledGame(client, stage, this.simulation, events, states);
         PageDomain pageDomain = new PageDomain(this.inspector, this.operations, game, this.pictures);
 
         this.gameDomain = new GameDomain(this.inspector, this.console, this.operations, game, events);
@@ -111,6 +112,7 @@ public final class ControlledFrameDriver implements FrameDriver {
         this.delayLong             = false;
 
         stage.addListener(events);
+        stage.addListener(states);
 
         // The presses of the control are paired apart from those of the window.
         client.getInjectedInput().separateDoublePresses();

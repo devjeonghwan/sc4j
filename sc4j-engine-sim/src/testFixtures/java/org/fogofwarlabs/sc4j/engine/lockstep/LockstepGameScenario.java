@@ -16,6 +16,8 @@ import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.NetworkEvents;
 import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
 import org.fogofwarlabs.sc4j.engine.session.TickInputTransport;
+import org.fogofwarlabs.sc4j.engine.simulation.SimulationState;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -57,7 +59,7 @@ public final class LockstepGameScenario {
     /**
      * Counts the commands a machine's simulation runs and hands every tick and session command on to the machine's recorder, if one is set.
      */
-    private static final class CountingRecorder implements TickRecorder {
+    private static final class CountingRecorder implements TickRecorder, StatePart {
         private @Nullable TickRecorder target;
 
         private int executed;
@@ -75,6 +77,13 @@ public final class LockstepGameScenario {
             if (recorder != null) {
                 recorder.recordTick(tick, tickHash);
             }
+        }
+
+        @Override
+        public @NotNull SavedValues saveValues() {
+            TickRecorder recorder = this.target;
+
+            return recorder == null ? () -> {} : ((StatePart) recorder).saveValues();
         }
 
         @Override
@@ -240,6 +249,17 @@ public final class LockstepGameScenario {
             this.tickHashes.add(this.session.getSimulation().computeTickHash());
 
             return true;
+        }
+
+        /**
+         * Goes back to a state of the session. The state hashes of the dropped ticks are removed.
+         *
+         * @param state the state
+         */
+        public void restore(@NotNull SimulationState state) {
+            state.restore();
+
+            this.tickHashes.subList(state.getTick(), this.tickHashes.size()).clear();
         }
 
         private boolean isFinished(int frameCount) {

@@ -35,6 +35,7 @@ import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.engine.session.SessionStatus;
 import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.LocalSnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
@@ -972,6 +973,8 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     private int commandPageChanges;
     private boolean commandPageWaiting;
 
+    private final @NotNull StatePart viewPart;
+
     private GameScreen(@NotNull Builder builder) {
         PartContext context = new PartContext(this);
         GameSession shownSession = builder.session;
@@ -1075,7 +1078,10 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         this.commandPageChanges = 0;
         this.commandPageWaiting = false;
 
+        this.viewPart = this::saveView;
+
         this.issuer.addListener(this.refusalNotices);
+        this.simulation.addStatePart(this.viewPart);
 
         if (this.sightingKeeper != null) {
             this.simulation.addTickListener(this.sightingKeeper);
@@ -1968,6 +1974,58 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     }
 
     /**
+     * Saves the position and the zoom of the camera, the values of its driver, the selection, the pending action and the open page of the command
+     * display. The restore ends a running selection drag.
+     */
+    private StatePart.@NotNull SavedValues saveView() {
+        Camera view = this.camera;
+        float x = view.getX();
+        float y = view.getY();
+        float zoom = view.getZoom();
+        StatePart.SavedValues scroll = this.cameraDriver.saveValues();
+
+        StatePart.SavedValues selected = this.selection.getSelection().saveValues();
+        StatePart.SavedValues pending = this.issuer.saveValues();
+        StatePart.SavedValues page = this.saveCommandPage();
+
+        return () -> {
+            view.setZoom(zoom);
+            view.moveTo(x, y);
+            scroll.restore();
+
+            this.selection.cancelDrag();
+            selected.restore();
+            pending.restore();
+
+            // The page closes when the selection changed since it opened, so it follows the restored selection.
+            page.restore();
+        };
+    }
+
+    /**
+     * Saves the open page of the command display, and how often the selection changed since it opened.
+     */
+    private StatePart.@NotNull SavedValues saveCommandPage() {
+        CommandDisplay shown = this.hud.findCommandDisplay();
+        CommandPage open = shown != null ? shown.getPage() : CommandPage.ROOT;
+        CommandPage followed = this.commandPage;
+        int changes = this.selection.getSelection().getChangeCount() - this.commandPageChanges;
+        boolean waiting = this.commandPageWaiting;
+
+        return () -> {
+            CommandDisplay card = this.hud.findCommandDisplay();
+
+            if (card != null && card.getPage() != open) {
+                card.openPage(open);
+            }
+
+            this.commandPage        = followed;
+            this.commandPageChanges = this.selection.getSelection().getChangeCount() - changes;
+            this.commandPageWaiting = waiting;
+        };
+    }
+
+    /**
      * Places the waiting dialog at the center of the free view and keeps it on the layer stack while the session waits.
      * <p>
      * Pushing the dialog cancels the HUD's held press.
@@ -1997,9 +2055,9 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
     /**
      * Disposes resources.
      * <p>
-     * Cancels the running selection drag, removes the issuer's refusal listener, the sighting memory's tick listener and local snapshot part,
-     * the world view's sighting memory and the waiting dialog, and closes the HUD and the colour terrain and fog layers the screen created. A
-     * camera and world layers given by the mod stay open.
+     * Cancels the running selection drag, removes the issuer's refusal listener, the state part of the view, the sighting memory's tick
+     * listener and local snapshot part, the world view's sighting memory and the waiting dialog, and closes the HUD and the colour terrain and fog
+     * layers the screen created. A camera and world layers given by the mod stay open.
      */
     @Override
     public void close() {
@@ -2011,6 +2069,7 @@ public final class GameScreen implements TargetPicker, AutoCloseable {
         IgnoreException.execute(
                 this.selection::cancelDrag,
                 () -> this.issuer.removeListener(this.refusalNotices),
+                () -> this.simulation.removeStatePart(this.viewPart),
                 () -> {
                     if (keeper != null) {
                         this.simulation.removeTickListener(keeper);

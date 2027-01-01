@@ -12,6 +12,7 @@ import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
 import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
 import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
+import org.fogofwarlabs.sc4j.engine.simulation.SimulationState;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.StateHashContributor;
@@ -25,6 +26,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -363,6 +365,51 @@ final class SimulationControlTest {
         Assertions.assertEquals(TICKS, loop.stage.getTick());
         Assertions.assertEquals(CLOCK_START + TICKS * TICK_MILLISECONDS, loop.time, "the client time does not change while the game is held");
         Assertions.assertThrows(IllegalStateException.class, () -> loop.control.advance(advance), "an advance can be used once");
+    }
+
+    @Test
+    void restore_state_should_bring_the_held_game_back_and_keep_the_client_time() {
+        FrameLoop loop = startLocal(createPacer());
+
+        loop.advance(TICKS);
+
+        SimulationState state = loop.control.saveState();
+
+        loop.advance(TICKS);
+        loop.control.restoreState(state);
+
+        Assertions.assertEquals(TICKS, loop.stage.getTick());
+        Assertions.assertEquals(SimulationControl.State.HELD, loop.control.getState());
+
+        loop.runFrame();
+
+        Assertions.assertEquals(CLOCK_START + 2 * TICKS * TICK_MILLISECONDS, loop.time);
+        Assertions.assertEquals(TICKS, loop.advance(TICKS).getTicksRun());
+        Assertions.assertEquals(2 * TICKS, loop.stage.getTick());
+
+        loop.play(createLocal(), createPacer());
+
+        Assertions.assertThrows(IllegalStateException.class, () -> loop.control.restoreState(state), "the state of another game");
+        Assertions.assertEquals(0, loop.stage.getTick());
+    }
+
+    @Test
+    void save_state_should_refuse_a_game_that_is_not_held_or_cannot_save_a_state() throws IOException {
+        FrameLoop empty = new FrameLoop();
+        FrameLoop running = startLocal(createPacer());
+        FrameLoop ended = startLocal(createPacer());
+        FrameLoop replay = new FrameLoop();
+        FrameLoop open = new FrameLoop();
+
+        running.control.resume();
+        decide(Objects.requireNonNull(ended.session), PlayerOutcome.VICTORY);
+        ended.runFrame();
+        replay.play(createReplay(), createPacer());
+        open.play(createNetwork(new NetworkDriver()), createPacer());
+
+        for (FrameLoop loop : List.of(empty, running, ended, replay, open)) {
+            Assertions.assertThrows(IllegalStateException.class, loop.control::saveState);
+        }
     }
 
     @Test

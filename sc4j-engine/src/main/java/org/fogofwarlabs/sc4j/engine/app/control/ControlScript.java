@@ -174,6 +174,11 @@ final class ControlScript implements ScriptConsoleApi {
         this.defineOperation(definition, control, "hold", 0, (call, reply) -> this.game.createHold(reply));
         this.defineOperation(definition, control, "resume", 0, (call, reply) -> this.game.createResume(reply));
         this.defineOperation(definition, control, "advance", 4, this::createAdvance);
+        this.defineOperation(definition, control, "saveState", 0, (call, reply) -> this.game.createStateSave(reply));
+        this.defineOperation(definition, control, "loadState", 1,
+                             (call, reply) -> this.game.createStateLoad(reply, call.getArguments().getInt(0)));
+        this.defineOperation(definition, control, "freeState", 1,
+                             (call, reply) -> this.game.createStateFree(reply, call.getArguments().getInt(0)));
         this.defineOperation(definition, control, "quit", 0, (call, reply) -> this.game.createQuit(reply));
 
         this.defineInput(definition, control, "movePointer", 2, this::readPointerMove);

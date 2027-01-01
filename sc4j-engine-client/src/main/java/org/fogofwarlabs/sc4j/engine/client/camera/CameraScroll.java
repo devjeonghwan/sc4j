@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.engine.client.camera;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.client.camera.scripted.SteppedScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.function.Predicate;
@@ -16,7 +17,7 @@ import java.util.function.Predicate;
  * to the last step of the rate ({@link ScrollRate#getStepCount()}); an update without movement resets it. Every update moves the
  * {@link CameraControl} to a position inside its range, also when nothing scrolls.
  */
-public final class CameraScroll {
+public final class CameraScroll implements StatePart {
     /**
      * The default width of the edge band in pixels.
      */
@@ -299,5 +300,33 @@ public final class CameraScroll {
     public void clearEdge() {
         this.edgeX = 0;
         this.edgeY = 0;
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the acceleration, the pending key scroll and the edge direction.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        int savedStep = this.step;
+        boolean savedKeyboard = this.keyboardScrolled;
+        float savedPointerX = this.lastPointerX;
+        float savedPointerY = this.lastPointerY;
+        int savedEdgeX = this.edgeX;
+        int savedEdgeY = this.edgeY;
+
+        return () -> {
+            this.step = savedStep;
+
+            this.keyboardScrolled = savedKeyboard;
+            this.lastPointerX     = savedPointerX;
+            this.lastPointerY     = savedPointerY;
+
+            this.edgeX = savedEdgeX;
+            this.edgeY = savedEdgeY;
+        };
     }
 }

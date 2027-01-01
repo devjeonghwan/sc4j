@@ -148,6 +148,22 @@
 - 모든 커맨드가 도착하기 전에 틱을 실행하는 게임(롤백)에서 마지막 틱들은 예측입니다. 커맨드가 도착하면 정지한 동안에도 클라이언트가 예측을 바로잡으므로, 같은 틱의 상태와 상태 해시가 바뀔 수 있습니다. 진행의 조건과 `control.on("tick", ...)`의 리스너는 예측된 상태를 보고, 바로잡은 틱은 다시 알립니다.
 - 이벤트 `Game.desynced`는 두 참가자의 상태가 다름을 알리고, `Game.departed`는 게임에서 나갔거나 내보내진 참가자를 알립니다(7절).
 
+### 5.2 저장한 상태
+
+`Game.saveState`는 정지한 게임의 상태를 클라이언트의 메모리에 둡니다. `Game.loadState`는 같은 게임을 그 상태로 되돌리며, 몇 번이든, 어떤 상태 순서로든 되돌릴 수 있습니다. 저장한 상태는 저장 게임이 아닙니다. 파일에 쓰지 않고, 그 게임에서 나가면 해제됩니다. 상태마다 `Game.freeState`로 해제할 때까지 메모리를 사용합니다.
+
+| `Game.loadState` 뒤 | |
+|---|---|
+| 저장할 때와 같음 | 틱 수, 두 상태 해시, 다음 틱을 기다리는 커맨드, 선택, 부대 지정, 대상을 기다리는 커맨드, 카메라, 모드가 포함하는 그 밖의 값 |
+| 버려짐 | 저장 뒤에 실행한 틱. 기록 중인 리플레이에서도 버려지며, 리플레이에는 저장 전의 틱과 불러온 뒤에 실행한 틱이 들어감. 아직 시작하지 않은 소리와 효과, 끝나지 않은 마우스 드래그 |
+| 변하지 않음 | 클라이언트 시간과 그에 따라 움직이는 애니메이션(커서 등), `desyncCount`, 재생 중인 소리, 눌린 키와 버튼, 열린 메뉴, `control.on`의 리스너, 스크립트 코드의 변수 |
+
+- 불러온 뒤에 같은 요청을 보내면 처음과 같은 상태 해시가 나옵니다.
+- 상태는 게임이 `held`일 때 저장하고 불러올 수 있습니다. 끝난 게임은 되돌릴 수 없으므로, 게임을 끝낼 수 있는 틱보다 먼저 저장하세요.
+- 리플레이, 롤백을 쓰는 네트워크 게임, 스냅샷이 없는 부분이 있는 게임은 상태를 저장하지 않습니다([모드 제작 가이드](mod-guide.ko.md)).
+- 롤백을 쓰지 않는 네트워크 게임에서는 모든 클라이언트에서 저장하고 불러오세요. 저장하려면 모든 클라이언트를 같은 틱에 정지시키고 각각 `Game.saveState`를 호출합니다. 되돌리려면 모든 클라이언트를 다시 같은 틱에 정지시키고(뒤처진 클라이언트를 먼저 진행함) 어느 하나도 진행하기 전에 각각 같은 틱의 상태로 `Game.loadState`를 호출합니다. 저장할 때 전송 중이던 커맨드는 모든 클라이언트에서 다시 실행되고, 저장 뒤에 보낸 커맨드는 어느 클라이언트에서도 실행되지 않습니다.
+- 일부 클라이언트만 불러오거나 서로 다른 틱에서 불러오면 게임이 서로 어긋나, 클라이언트가 `Game.desynced`를 알리거나 서로 기다립니다. 저장한 뒤에 참가자가 나갔거나 내보내졌으면 그 상태를 불러올 수 없습니다.
+
 ## 6. 메서드
 
 "필수"라고 적지 않은 매개변수는 생략할 수 있습니다. 결과를 적지 않은 메서드는 빈 객체를 반환합니다.
@@ -161,6 +177,9 @@
 | `Game.advance` | `ticks`(필수), `until`, `timeLimit`, `tickTimeLimit` | `ticksRun`, `tick`, `stoppedBy`, `end`, `exceptionDetails` |
 | `Game.hold` | - | `tick`. 게임을 정지하고 모든 연결의 진행을 취소함. 표시된 게임이 없으면 다음 게임이 정지함. 게임이 끝난 뒤에는 효과가 없음 |
 | `Game.resume` | - | 게임이 호스트 시간을 따르고, 진행은 취소됨. 표시된 게임이 없으면 다음 게임이 정지하지 않음. 게임이 끝난 뒤에는 클라이언트 시간만 다시 호스트 시간을 따름 |
+| `Game.saveState` | - | `id`: 저장한 상태의 번호(5.2절). `tick` |
+| `Game.loadState` | `id`(필수) | `tick`. 정지한 게임을 저장한 상태로 되돌림 |
+| `Game.freeState` | `id`(필수) | 저장한 상태를 해제함 |
 | `Game.quit` | - | 현재 프레임 뒤에 클라이언트가 종료되고, 진행은 취소됨 |
 
 `tick`은 표시된 게임이 실행한 틱 수이며, 표시된 게임이 없으면 마지막 게임의 틱 수입니다. 첫 게임 전에는 `0`입니다. 게임이 자체 규칙으로 일시 정지한 동안 실행한 틱도 셉니다. 모드가 표시하거나 제공하는 게임 시간에는 이런 틱이 빠질 수 있습니다.
@@ -333,8 +352,12 @@
 | -32602 | `'ticks' must be ...` | 매개변수가 없거나, 타입이나 값이 잘못됨 |
 | -32601 | `'Game.start' wasn't found` | 알 수 없는 메서드 |
 | -32000 | `Another advance is not done yet.` | 진행이 실행 중이거나 대기 중임 |
-| -32000 | `The game is not held.` | `Game.resume` 뒤(게임이 표시되기 전 포함)의 `Game.advance` |
-| -32000 | `No game is shown.` | 표시된 게임이 없을 때의 `Game.getStateHash` |
+| -32000 | `The game is not held.` | `Game.resume` 뒤(게임이 표시되기 전 포함)의 `Game.advance`. 게임이 정지하지 않았을 때의 `Game.saveState`나 `Game.loadState` |
+| -32000 | `No game is shown.` | 표시된 게임이 없을 때의 `Game.getStateHash`, `Game.saveState`, `Game.loadState` |
+| -32000 | `The game ended.` | 게임이 끝난 뒤의 `Game.saveState`나 `Game.loadState` |
+| -32000 | `There is no saved state 3.`, `The saved state 3 was freed or its game was left.` | 알 수 없는 `id`나 해제된 상태로 부른 `Game.loadState`나 `Game.freeState` |
+| -32000 | `... cannot save a state.`, `The part ... cannot write or read its state in this game.` | 상태를 저장할 수 없는 게임(5.2절)에서의 `Game.saveState` |
+| -32000 | `A participant left the game after the state was saved.` | 참가자가 떠난 뒤의 `Game.loadState` |
 | -32000 | `The window is minimized.` | 최소화된 창에서의 `Page.captureScreenshot` |
 | -32000 | `The picture was not captured: ...` | 프레임을 읽거나 인코딩할 수 없음 |
 | -32000 | `No script machine is attached.` | 스크립트 런타임이 없을 때의 `until`(9.3절) |
@@ -366,6 +389,8 @@
 |---|---|
 | `control.advance(ticks, options)` | `Game.advance`와 같음. `options`는 조건 함수이거나, 함수 `until`을 가진 `{until, timeLimit, tickTimeLimit}`. 값: `Game.advance`의 결과. 조건의 오류는 프로미스를 거부함 |
 | `control.hold()`, `control.resume()`, `control.quit()` | `Game`의 메서드와 같음. `hold`의 값은 `{tick}` |
+| `control.saveState()` | `Game.saveState`와 같음. 값: 저장한 상태 `{id, tick}` |
+| `control.loadState(state)`, `control.freeState(state)` | `Game`의 메서드와 같으며 `saveState`의 값을 받음. `loadState`의 값은 `{tick}` |
 | `control.press(key, {modifiers, ticks})` | 키를 누르고 `ticks`틱 뒤에 해제함. 기본값은 2 |
 | `control.click(x, y, {button, modifiers, ticks})` | 포인터를 옮기고 버튼(기본값 `"left"`)을 누른 뒤 `ticks`틱 뒤에 해제함. 기본값은 2 |
 | `control.pressKey(key, {modifiers})`, `control.releaseKey(key, {modifiers})` | 키 이벤트 하나 |
@@ -383,7 +408,7 @@
 
 | `control.on`의 이벤트 | 리스너의 인수 | 시점 |
 |---|---|---|
-| `"tick"` | 틱 수 | 틱마다, 진행의 조건보다 먼저. `resume` 뒤에도 옴. 리플레이가 다시 실행하거나 네트워크 게임이 바로잡은 틱은 다시 알림 |
+| `"tick"` | 틱 수 | 틱마다, 진행의 조건보다 먼저. `resume` 뒤에도 옴. 리플레이가 다시 실행하거나, 네트워크 게임이 바로잡거나, `loadState` 뒤에 다시 실행한 틱은 다시 알림 |
 | `"ended"` | `Game.ended`의 매개변수 | 게임마다 한 번 |
 | `"desynced"` | `Game.desynced`의 매개변수 | 차이마다, 진행의 조건보다 먼저 |
 | `"departed"` | `Game.departed`의 매개변수 | 참가자마다 한 번, 진행의 조건보다 먼저 |
@@ -437,7 +462,7 @@
 
 - 게임을 시작하거나, 게임에서 나가거나, 맵을 불러오거나, 메뉴 항목을 고르는 메서드. 명령줄, 6.3절의 입력, 모드의 도메인과 스크립트 함수를 쓰세요.
 - 유닛이나 자원 같은 게임의 내용. 엔진은 스크린샷과 상태 해시만 제공합니다. 모드가 자기 도메인과 스크립트 함수로 제공할 수 있습니다.
-- 틱을 거꾸로 실행하기.
+- 틱을 거꾸로 실행하기. 게임은 저장한 상태(5.2절)로만 돌아갑니다.
 - 네트워크 게임의 모든 참가자를 요청 하나로 정지하거나 진행하기. 클라이언트마다 포트가 따로 있습니다.
 - 소리와 영상 녹화, PNG가 아닌 형식의 스크린샷.
 - 다른 컴퓨터에서의 연결.

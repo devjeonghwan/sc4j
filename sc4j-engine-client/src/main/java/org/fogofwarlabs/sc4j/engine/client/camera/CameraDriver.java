@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.client.camera;
 
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -9,7 +10,7 @@ import org.jetbrains.annotations.NotNull;
  * ({@link #updateTick}) and every frame ({@link #update}) and reads the scroll edge for the scroll cursors. {@link StandardCameraDriver} is the
  * engine default.
  */
-public interface CameraDriver {
+public interface CameraDriver extends StatePart {
     /**
      * @return the camera it moves
      */
@@ -61,4 +62,15 @@ public interface CameraDriver {
      * @param registry the registry of the client's commands
      */
     void registerCommands(@NotNull ConsoleCommandRegistry registry);
+
+    /**
+     * Saves the current values, between two ticks.
+     *
+     * @return the saved values
+     * @implSpec Saves nothing. A driver whose scroll accelerates or runs toward a target saves that scroll.
+     */
+    @Override
+    default StatePart.@NotNull SavedValues saveValues() {
+        return () -> {};
+    }
 }

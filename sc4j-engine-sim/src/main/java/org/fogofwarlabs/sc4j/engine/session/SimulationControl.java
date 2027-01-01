@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.engine.session;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
+import org.fogofwarlabs.sc4j.engine.simulation.SimulationState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -17,7 +18,8 @@ import java.util.concurrent.TimeUnit;
  * <p>
  * All methods except {@link #getTickTimeLimit()} are called on the thread that runs the frames. There are two callers:
  * <ul>
- *     <li>The code that controls the game calls {@link #hold}, {@link #resume} and {@link #advance} between two frames.</li>
+ *     <li>The code that controls the game calls {@link #hold}, {@link #resume}, {@link #advance}, {@link #saveState} and {@link #restoreState}
+ *     between two frames.</li>
  *     <li>The frame loop calls, in each frame and in this order:
  *     <ol>
  *         <li>{@link #beginFrame} once, before the client time of the frame is read;</li>
@@ -371,6 +373,52 @@ public final class SimulationControl {
         }
 
         this.clock.release();
+    }
+
+    /**
+     * Saves the state of the held game ({@link SimulationDriver#saveState()}), to which {@link #restoreState} goes back. The caller closes the state.
+     *
+     * @return the created {@link SimulationState} instance
+     * @throws IllegalStateException if the state is not {@link State#HELD} or the game cannot save a state
+     */
+    public @NotNull SimulationState saveState() {
+        return this.requireHeldGame().getSession().getDriver().saveState();
+    }
+
+    /**
+     * Brings the held game back to a saved state ({@link SimulationState#restore()}). The game stays held and the client time does not change. In a
+     * network game every participant must restore the state of the same tick while its game is held at the same tick.
+     *
+     * @param state the state ({@link #saveState()})
+     * @throws IllegalStateException if the state is not {@link State#HELD}, or the saved state was closed, belongs to another game or cannot be
+     *                               restored any more; the game is unchanged then
+     */
+    public void restoreState(@NotNull SimulationState state) {
+        PacedGame shown = this.requireHeldGame();
+
+        if (state.getSimulation() != shown.getSession().getSimulation()) {
+            throw Exceptions.newIllegalStateException("The saved state belongs to another game.");
+        }
+
+        state.restore();
+    }
+
+    private @NotNull PacedGame requireHeldGame() {
+        PacedGame shown = this.game;
+
+        if (this.isEnded()) {
+            throw Exceptions.newIllegalStateException("The game ended.");
+        }
+
+        if (shown == null) {
+            throw Exceptions.newIllegalStateException("No game is shown.");
+        }
+
+        if (this.getState() != State.HELD) {
+            throw Exceptions.newIllegalStateException("The game is not held.");
+        }
+
+        return shown;
     }
 
     /**

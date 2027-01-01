@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.engine.session.NetworkEvents;
 import org.fogofwarlabs.sc4j.engine.session.SimulationAdvance;
 import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
 import org.fogofwarlabs.sc4j.engine.session.SimulationEnd;
+import org.fogofwarlabs.sc4j.engine.simulation.SimulationState;
 import org.fogofwarlabs.sc4j.manifest.ModManifest;
 import org.fogofwarlabs.sc4j.manifest.version.EngineVersion;
 import org.jetbrains.annotations.NotNull;
@@ -49,6 +50,7 @@ final class ControlledGame {
     private final @NotNull GameStage stage;
     private final @NotNull SimulationControl simulation;
     private final @NotNull GameEvents events;
+    private final @NotNull SavedStates states;
 
     /**
      * Creates a {@link ControlledGame} instance.
@@ -57,12 +59,15 @@ final class ControlledGame {
      * @param stage      the stage of the client
      * @param simulation the simulation control of the client
      * @param events     the events of the games, which hold the last end
+     * @param states     the saved states of the shown game
      */
-    ControlledGame(@NotNull SceneClient client, @NotNull GameStage stage, @NotNull SimulationControl simulation, @NotNull GameEvents events) {
+    ControlledGame(@NotNull SceneClient client, @NotNull GameStage stage, @NotNull SimulationControl simulation,
+                   @NotNull GameEvents events, @NotNull SavedStates states) {
         this.client     = client;
         this.stage      = stage;
         this.simulation = simulation;
         this.events     = events;
+        this.states     = states;
     }
 
     /**
@@ -195,6 +200,50 @@ final class ControlledGame {
 
             return Map.of();
         });
+    }
+
+    /**
+     * Creates the operation that saves the state of the held game ({@link SimulationControl#saveState}).
+     *
+     * @param reply the reply that receives the values {@code id} and {@code tick}
+     * @return the created {@link ControlOperation} instance
+     */
+    @NotNull ControlOperation createStateSave(@NotNull ControlReply reply) {
+        return new ControlAction(reply, false, () -> {
+            SimulationState state = this.simulation.saveState();
+            Map<String, Object> result = new LinkedHashMap<>();
+
+            result.put("id", this.states.add(state));
+            result.put("tick", state.getTick());
+
+            return result;
+        });
+    }
+
+    /**
+     * Creates the operation that brings the held game back to a saved state ({@link SimulationControl#restoreState}).
+     *
+     * @param reply the reply that receives the value {@code tick}
+     * @param id    the id of the state
+     * @return the created {@link ControlOperation} instance
+     */
+    @NotNull ControlOperation createStateLoad(@NotNull ControlReply reply, int id) {
+        return new ControlAction(reply, false, () -> {
+            this.simulation.restoreState(this.states.get(id));
+
+            return Map.of("tick", this.stage.getTick());
+        });
+    }
+
+    /**
+     * Creates the operation that frees a saved state.
+     *
+     * @param reply the reply that receives an empty result
+     * @param id    the id of the state
+     * @return the created {@link ControlOperation} instance
+     */
+    @NotNull ControlOperation createStateFree(@NotNull ControlReply reply, int id) {
+        return ControlAction.of(reply, () -> this.states.free(id));
     }
 
     /**

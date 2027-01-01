@@ -16,6 +16,7 @@ import org.fogofwarlabs.sc4j.engine.session.SessionInputsWrapper;
 import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
 import org.fogofwarlabs.sc4j.engine.session.TickInputTransport;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.SimulationState;
 import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
 import org.fogofwarlabs.sc4j.engine.simulation.TickRecorder;
 import org.jetbrains.annotations.NotNull;
@@ -40,6 +41,12 @@ final class LockstepSessionTest {
     private static final int PATROL_TICK = 40;
     private static final int MOVE_TICK = 600;
     private static final int THIRD_ORDER_TICK = 900;
+
+    /**
+     * The ticks at which states are saved: before the first turn, between two turn steps, with an order in transit and after it ran.
+     */
+    private static final int @NotNull [] SAVE_TICKS = {0, 15, PATROL_TICK + 1, PATROL_TICK + 2, 200};
+    private static final int RESTORE_LEAD_TICKS = 50;
 
     private static final int LEAVE_TICK = 700;
     private static final @NotNull DepartureReason LEAVE_REASON = DepartureReason.of(7);
@@ -287,6 +294,87 @@ final class LockstepSessionTest {
         }
 
         throw Exceptions.newIllegalStateException("The scenario registers no command type.");
+    }
+
+    @Test
+    void every_peer_goes_back_to_a_state_with_the_turns_in_transit() throws IOException {
+        for (int saveTick : SAVE_TICKS) {
+            List<LockstepGameScenario.Machine> machines = this.createMachines(LockstepGameScenario.SEED, LockstepGameScenario.SEED);
+
+            LockstepGameScenario.run(machines, saveTick, () -> {
+            });
+
+            List<SimulationState> states = machines.stream().map(machine -> machine.getSession().saveState()).toList();
+
+            LockstepGameScenario.run(machines, MOVE_TICK, () -> {
+            });
+
+            List<Long> firstHashes = List.copyOf(machines.getFirst().getTickHashes());
+
+            // The first peer tries to run a tick before the second one goes back.
+            for (int lead : new int[]{0, 1, LockstepGameScenario.TICKS_PER_TURN, RESTORE_LEAD_TICKS}) {
+                machines.get(0).restore(states.get(0));
+                machines.get(0).step();
+                machines.get(1).restore(states.get(1));
+
+                LockstepGameScenario.run(machines, saveTick + lead, () -> {
+                });
+            }
+
+            LockstepGameScenario.run(machines, MOVE_TICK, () -> {
+            });
+
+            Assertions.assertEquals(firstHashes, machines.get(0).getTickHashes(), () -> "saved at tick " + saveTick);
+
+            LockstepGameScenario.run(machines, FRAME_COUNT, () -> {
+            });
+
+            Assertions.assertEquals(machines.get(0).getTickHashes(), machines.get(1).getTickHashes(), () -> "saved at tick " + saveTick);
+
+            for (LockstepGameScenario.Machine machine : machines) {
+                Assertions.assertEquals(0, machine.getSession().getHashExchange().getDesyncMonitor().getMismatchCount());
+            }
+        }
+    }
+
+    @Test
+    void a_peer_that_goes_back_alone_is_reported_as_a_desync_by_every_participant() throws IOException {
+        List<LockstepGameScenario.Machine> machines = this.createMachines(LockstepGameScenario.SEED, LockstepGameScenario.SEED);
+
+        LockstepGameScenario.run(machines, PATROL_TICK, () -> {
+        });
+
+        SimulationState state = machines.getFirst().getSession().saveState();
+
+        LockstepGameScenario.run(machines, MOVE_TICK, () -> {
+        });
+        machines.getFirst().restore(state);
+
+        for (int round = 0; round < FRAME_COUNT; round++) {
+            machines.forEach(LockstepGameScenario.Machine::step);
+        }
+
+        for (LockstepGameScenario.Machine machine : machines) {
+            Assertions.assertTrue(machine.getSession().getHashExchange().getDesyncMonitor().getMismatchCount() > 0);
+        }
+    }
+
+    @Test
+    void a_state_is_refused_after_a_peer_departed() throws IOException {
+        List<LockstepGameScenario.Machine> machines = this.createMachines(LockstepGameScenario.SEED, LockstepGameScenario.SEED);
+
+        LockstepGameScenario.run(machines, PATROL_TICK, () -> {
+        });
+
+        SimulationState state = machines.getFirst().getSession().saveState();
+
+        machines.getLast().setLeave(LEAVE_TICK, LEAVE_REASON);
+        LockstepGameScenario.run(machines, THIRD_ORDER_TICK, () -> {
+        });
+
+        Assertions.assertEquals(1, machines.getFirst().getDepartures().size());
+        Assertions.assertThrows(IllegalStateException.class, state::restore);
+        Assertions.assertEquals(THIRD_ORDER_TICK, machines.getFirst().getSession().getSimulation().getTick());
     }
 
     private @NotNull List<LockstepGameScenario.@NotNull Machine> createMachines(long firstSeed, long secondSeed) throws IOException {

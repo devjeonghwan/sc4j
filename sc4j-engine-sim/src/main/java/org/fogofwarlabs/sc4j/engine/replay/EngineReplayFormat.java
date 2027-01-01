@@ -14,6 +14,7 @@ import org.fogofwarlabs.sc4j.engine.game.GameSetupCodec;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.session.DepartureCommandType;
 import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -105,7 +106,7 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
     /**
      * Records a game in the engine replay format.
      */
-    private static final class Recording implements GameRecording {
+    private static final class Recording implements GameRecording, StatePart {
         private final @NotNull EngineReplayFormat format;
         private final @NotNull ReplayRecorder recorder;
 
@@ -140,6 +141,16 @@ public final class EngineReplayFormat implements GameFileFormat<GameFileSummary>
         @Override
         public boolean isHashTick(int tick) {
             return this.recorder.isHashTick(tick);
+        }
+
+        /**
+         * Saves the current values, between two ticks.
+         *
+         * @return the saved values of the recorder
+         */
+        @Override
+        public StatePart.@NotNull SavedValues saveValues() {
+            return this.recorder.saveValues();
         }
 
         /**

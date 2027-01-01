@@ -8,11 +8,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.GameSource;
 import org.fogofwarlabs.sc4j.engine.player.Player;
-import org.fogofwarlabs.sc4j.engine.simulation.LocalInputs;
-import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
-import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
-import org.fogofwarlabs.sc4j.engine.simulation.SimulationState;
-import org.fogofwarlabs.sc4j.engine.simulation.TickInputs;
+import org.fogofwarlabs.sc4j.engine.simulation.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

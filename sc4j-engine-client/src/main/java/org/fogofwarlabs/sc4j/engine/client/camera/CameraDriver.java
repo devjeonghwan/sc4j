@@ -71,6 +71,7 @@ public interface CameraDriver extends StatePart {
      */
     @Override
     default StatePart.@NotNull SavedValues saveValues() {
-        return () -> {};
+        return () -> {
+        };
     }
 }

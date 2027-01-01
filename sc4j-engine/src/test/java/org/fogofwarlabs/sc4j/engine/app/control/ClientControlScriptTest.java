@@ -11,23 +11,11 @@ import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.game.Game;
 import org.fogofwarlabs.sc4j.engine.game.tick.StalledTickException;
 import org.fogofwarlabs.sc4j.engine.game.tick.TickRunner;
-import org.fogofwarlabs.sc4j.engine.lockstep.DepartureKind;
-import org.fogofwarlabs.sc4j.engine.lockstep.DepartureReason;
-import org.fogofwarlabs.sc4j.engine.lockstep.InMemoryLockstepNetwork;
-import org.fogofwarlabs.sc4j.engine.lockstep.LockstepPeer;
-import org.fogofwarlabs.sc4j.engine.lockstep.LockstepSession;
-import org.fogofwarlabs.sc4j.engine.lockstep.PeerDeparture;
-import org.fogofwarlabs.sc4j.engine.lockstep.SyncMismatch;
-import org.fogofwarlabs.sc4j.engine.lockstep.TurnSchedule;
+import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.rules.StandardCommands;
 import org.fogofwarlabs.sc4j.engine.script.RequiresWasmtime;
 import org.fogofwarlabs.sc4j.engine.script.inspector.DevToolsClientScenario;
-import org.fogofwarlabs.sc4j.engine.session.GameSession;
-import org.fogofwarlabs.sc4j.engine.session.NetworkEvents;
-import org.fogofwarlabs.sc4j.engine.session.SessionFactory;
-import org.fogofwarlabs.sc4j.engine.session.SessionRoster;
-import org.fogofwarlabs.sc4j.engine.session.SimulationControl;
-import org.fogofwarlabs.sc4j.engine.session.SimulationPacer;
+import org.fogofwarlabs.sc4j.engine.session.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
@@ -35,11 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 
 /**
  * Tests the object {@code control} of the script code of a controlled client on the script runtime.

@@ -409,8 +409,8 @@ final class InspectorEvaluator {
         Map<String, Object> created = new LinkedHashMap<>();
 
         created.put("result", request.getBoolean("returnByValue", false) ? this.objects.createValueObject(target.getDebugger(), result.getValue())
-                                                                      : this.objects.createRemoteObject(target, result.getValue(), origin,
-                                                                                                        request.getBoolean("generatePreview", false)));
+                                                                         : this.objects.createRemoteObject(target, result.getValue(), origin,
+                                                                                                           request.getBoolean("generatePreview", false)));
 
         return created;
     }

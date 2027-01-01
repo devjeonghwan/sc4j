@@ -73,6 +73,7 @@ public interface EditableSelection extends Selection, StatePart {
      */
     @Override
     default StatePart.@NotNull SavedValues saveValues() {
-        return () -> {};
+        return () -> {
+        };
     }
 }

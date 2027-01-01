@@ -22,10 +22,10 @@ final class ScriptStackFrameTest {
     @Test
     void parse_should_read_the_frames_from_the_innermost_on() {
         List<ScriptStackFrame> frames = ScriptStackFrame.parse("""
-                                                                    at broken.js:3:14
-                                                                    at fail (lib/throw.js:2:7)
-                                                                    at <anonymous> (main.js:10:1)
-                                                                """);
+                                                                   at broken.js:3:14
+                                                                   at fail (lib/throw.js:2:7)
+                                                                   at <anonymous> (main.js:10:1)
+                                                               """);
 
         Assertions.assertEquals(3, frames.size());
         assertFrame(null, "broken.js", 3, 14, frames.get(0));
@@ -36,11 +36,11 @@ final class ScriptStackFrameTest {
     @Test
     void parse_should_read_names_with_parentheses_and_colons() {
         List<ScriptStackFrame> frames = ScriptStackFrame.parse("""
-                                                                    at on (unit (main.js:1:2)
-                                                                    at start (copy (1).js:3:4)
-                                                                    at copy (1).js:5:6
-                                                                    at load (mod:core.js:7:8)
-                                                                """);
+                                                                   at on (unit (main.js:1:2)
+                                                                   at start (copy (1).js:3:4)
+                                                                   at copy (1).js:5:6
+                                                                   at load (mod:core.js:7:8)
+                                                               """);
 
         Assertions.assertEquals(4, frames.size());
         assertFrame("on (unit", "main.js", 1, 2, frames.get(0));
